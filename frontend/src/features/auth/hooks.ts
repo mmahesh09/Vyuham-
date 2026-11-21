@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   USER_ALREADY_EXISTS: "An account with this email already exists",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "An account with this email already exists",
   INVALID_TOKEN: "This reset link is invalid or has expired. Request a new one.",
+  PASSWORD_COMPROMISED: "This password has appeared in a data breach. Please choose a different one.",
 };
 
 type AuthResult<T> = { data: T | null; error: { message?: string; status: number; code?: string } | null };

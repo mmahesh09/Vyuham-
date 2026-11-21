@@ -20,9 +20,11 @@ import { Input } from "@/components/ui/input";
 import { api, ApiError, type User } from "@/lib/api/client";
 import { authClient } from "@/lib/auth-client";
 
+import { SessionsCard } from "./sessions-card";
+
 type Danger = { kind: "leave" | "workspace" | "account" } | null;
 
-/** Password, data export and the deletes behind the DPDP rights in the privacy policy. */
+/** Password, signed-in devices, data export and the deletes behind the DPDP rights in the privacy policy. */
 export function AccountPanel({ user }: { user: User }) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -121,6 +123,8 @@ export function AccountPanel({ user }: { user: User }) {
         </div>
         <p className="text-xs text-faint">Signed in with Google or Apple only? Use “Forgot password” on the login page to set one.</p>
       </form>
+
+      <SessionsCard />
 
       <div className="flex flex-col gap-2 border-t border-line pt-5">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
