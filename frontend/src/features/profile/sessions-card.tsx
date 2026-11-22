@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { Laptop, ShieldCheck, Smartphone } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
@@ -13,6 +14,9 @@ type DeviceSession = { id: string; token: string; userAgent?: string | null; ipA
 
 /** Better Auth stores IPv6 addresses masked to /64; an all-zero one (local dev) tells the reader nothing. */
 const shownIp = (ip: string | null | undefined) => (ip && !/^[0:.]+$/.test(ip) ? ip : null);
+
+/** Enough to spot a stranger; the rest are behind "Show all". */
+const VISIBLE = 5;
 
 const sessionKeys = { all: ["auth", "sessions"] as const };
 
@@ -25,6 +29,7 @@ async function unwrap<T>(call: Promise<{ data: T | null; error: { message?: stri
 /** Every device signed in to this account, with a way to sign any of them out (it stops working at once, API included). */
 export function SessionsCard() {
   const qc = useQueryClient();
+  const [showAll, setShowAll] = useState(false);
   const current = authClient.useSession();
   const sessions = useQuery({
     queryKey: sessionKeys.all,
@@ -48,7 +53,7 @@ export function SessionsCard() {
         <p className="text-[13px] text-faint">Loading…</p>
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
-          {list.map((s) => {
+          {(showAll ? list : list.slice(0, VISIBLE)).map((s) => {
             const device = describeDevice(s.userAgent);
             const Icon = device.mobile ? Smartphone : Laptop;
             const isCurrent = s.id === currentId;
@@ -75,6 +80,11 @@ export function SessionsCard() {
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-3">
+        {list.length > VISIBLE && (
+          <Button variant="ghost" onClick={() => setShowAll(!showAll)}>
+            {showAll ? "Show fewer" : `Show all ${list.length}`}
+          </Button>
+        )}
         {list.length > 1 && (
           <Button variant="outline" className="self-start" disabled={revokeOthers.isPending} onClick={() => revokeOthers.mutate()}>
             {revokeOthers.isPending ? "Signing out…" : "Sign out all other devices"}

@@ -19,6 +19,7 @@ import {
   type ResetInput,
   type SignupInput,
 } from "./schemas";
+import { PasskeyButton } from "./passkey-button";
 import { SocialButtons } from "./social-buttons";
 
 type Providers = Record<SocialProvider, boolean>;
@@ -43,7 +44,10 @@ export function LoginForm({ providers, initialError }: { providers: Providers; i
 
   return (
     <div className="flex flex-col gap-6">
-      <SocialButtons verb="Log in" enabled={providers} />
+      <div className="flex flex-col gap-3">
+        <SocialButtons verb="Log in" enabled={providers} />
+        <PasskeyButton />
+      </div>
       <OrDivider />
       <form
         onSubmit={handleSubmit((v) => login.mutateAsync(v).catch((e) => applyServerError(e, setError)))}
@@ -55,7 +59,7 @@ export function LoginForm({ providers, initialError }: { providers: Providers; i
           type="email"
           label="Email"
           placeholder="Your email address"
-          autoComplete="email"
+          autoComplete="username webauthn"
           error={errors.email?.message}
           {...register("email")}
         />

@@ -21,7 +21,7 @@ from app.models import Workspace, WorkspaceMember
 SESSION_COOKIES = ("__Secure-better-auth.session_token", "better-auth.session_token")
 
 _SESSION_QUERY = text(
-    'SELECT u.id, u.email, u.name, u.company, u."emailVerified", s."expiresAt" '
+    'SELECT u.id, u.email, u.name, u.company, u."emailVerified", u."twoFactorEnabled", s."expiresAt" '
     'FROM "session" s JOIN "user" u ON u.id = s."userId" '
     'WHERE s.token = :token'
 )
@@ -34,6 +34,7 @@ class AuthUser:
     name: str
     company: str | None
     email_verified: bool = False
+    two_factor_enabled: bool = False
 
 
 def _as_utc(value: object) -> datetime | None:
@@ -66,7 +67,14 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> AuthUser:
     expires = _as_utc(row.expiresAt) if row else None
     if row is None or expires is None or expires <= datetime.now(timezone.utc):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
-    return AuthUser(id=row.id, email=row.email, name=row.name, company=row.company, email_verified=bool(row.emailVerified))
+    return AuthUser(
+        id=row.id,
+        email=row.email,
+        name=row.name,
+        company=row.company,
+        email_verified=bool(row.emailVerified),
+        two_factor_enabled=bool(row.twoFactorEnabled),
+    )
 
 
 def require_verified_email(user: AuthUser) -> None:
@@ -100,11 +108,12 @@ def current_membership(user: AuthUser = Depends(current_user), db: Session = Dep
 
 
 def is_staff(user: AuthUser) -> bool:
-    """Vyuham support staff (SUPPORT_STAFF_EMAILS). In production the address must be confirmed."""
+    """Vyuham support staff (SUPPORT_STAFF_EMAILS). In production the address must be confirmed and the account
+    must have two-factor sign-in on: staff can read every workspace's tickets, so a guessed password isn't enough."""
     from app.config import get_settings
 
     s = get_settings()
-    if s.environment == "production" and not user.email_verified:
+    if s.environment == "production" and not (user.email_verified and user.two_factor_enabled):
         return False
     return user.email.lower() in s.staff_emails
 
