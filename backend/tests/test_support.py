@@ -362,3 +362,26 @@ def test_ticket_detail_links_published_article(client, engine):
     client.put(f"/kb/admin/articles/{a['id']}", json={"title": a["title"], "summary": a["summary"], "body": a["body"], "tags": a["tags"], "status": "published"})
     login(client, engine, "u1")
     assert client.get(f"/support/tickets/{t['id']}").json()["kb_article"]["slug"] == a["slug"]
+
+
+def test_production_staff_need_confirmed_email_and_two_factor(monkeypatch):
+    """Staff read every workspace's tickets, so in production a password alone isn't enough."""
+    from app.security import AuthUser, is_staff
+
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    staff = dict(id="s", email="staff@acme.co", name="Staff", company=None)
+    assert not is_staff(AuthUser(**staff, email_verified=True, two_factor_enabled=False))
+    assert not is_staff(AuthUser(**staff, email_verified=False, two_factor_enabled=True))
+    assert is_staff(AuthUser(**staff, email_verified=True, two_factor_enabled=True))
+    assert not is_staff(AuthUser(**{**staff, "email": "u1@acme.co"}, email_verified=True, two_factor_enabled=True))
+
+
+def test_session_reports_two_factor_flag(client, engine):
+    from sqlalchemy import update
+
+    from app.auth_tables import user_table
+
+    login(client, engine, "staff")
+    with engine.begin() as conn:
+        conn.execute(update(user_table).where(user_table.c.id == "staff").values(twoFactorEnabled=True))
+    assert client.get("/me").json()["is_staff"] is True  # development: the 2FA rule only applies in production

@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app.auth_tables import account_table, session_table, user_table, verification_table
+from app.auth_tables import account_table, passkey_table, session_table, two_factor_table, user_table, verification_table
 from app.config import get_settings
 from app.db import Base, get_db
 from app.models import (
@@ -252,6 +252,10 @@ def delete_account(body: ConfirmIn, user: AuthUser = Depends(current_user), db: 
     for col in ("invited_by", "accepted_by", "revoked_by"):
         db.execute(update(Invitation).where(getattr(Invitation, col) == uid).values({col: None}))
     db.execute(delete(session_table).where(session_table.c.userId == uid))
+    db.execute(delete(two_factor_table).where(two_factor_table.c.userId == uid))
+    db.execute(delete(passkey_table).where(passkey_table.c.userId == uid))
+    # "Trust this device" records from the second sign-in step hold the user id as their value.
+    db.execute(delete(verification_table).where(verification_table.c.identifier.like("trust-device-%"), verification_table.c.value == uid))
     db.execute(delete(account_table).where(account_table.c.userId == uid))
     db.execute(delete(verification_table).where(verification_table.c.identifier == user.email))
     db.execute(delete(user_table).where(user_table.c.id == uid))

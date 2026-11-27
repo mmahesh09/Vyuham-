@@ -18,6 +18,15 @@ const MESSAGES: Record<string, string> = {
   USER_ALREADY_EXISTS: "An account with this email already exists",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "An account with this email already exists",
   INVALID_TOKEN: "This reset link is invalid or has expired. Request a new one.",
+  INVALID_CODE: "That code didn't work. Check your authenticator app and try again.",
+  INVALID_BACKUP_CODE: "That backup code didn't work, or it has already been used.",
+  INVALID_TWO_FACTOR_COOKIE: "Your sign-in timed out. Log in again.",
+  ACCOUNT_TEMPORARILY_LOCKED: "Too many wrong codes. Wait 15 minutes, then try again.",
+  AUTH_CANCELLED: "Passkey sign-in was cancelled.",
+  AUTHENTICATION_FAILED: "That passkey isn't registered here. Log in with your password, then add it under Profile.",
+  PASSKEY_NOT_FOUND: "That passkey isn't registered here. Log in with your password, then add it under Profile.",
+  REGISTRATION_CANCELLED: "Adding the passkey was cancelled.",
+  PREVIOUSLY_REGISTERED: "This device already has a passkey for your account.",
   PASSWORD_COMPROMISED: "This password has appeared in a data breach. Please choose a different one.",
 };
 
@@ -59,9 +68,35 @@ function useOnSignedIn() {
 }
 
 export function useLogin() {
+  const router = useRouter();
   const onSignedIn = useOnSignedIn();
   return useMutation({
     mutationFn: (input: LoginInput) => unwrap(authClient.signIn.email(input)),
+    onSuccess: (data) => {
+      // Two-factor is on: Better Auth hasn't created a session yet, it wants a code first.
+      if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) router.push("/login/two-factor");
+      else onSignedIn();
+    },
+  });
+}
+
+/** Second sign-in step: a code from the authenticator app, or one of the backup codes. */
+export function useVerifyTwoFactor() {
+  const onSignedIn = useOnSignedIn();
+  return useMutation({
+    mutationFn: ({ code, backup, trustDevice }: { code: string; backup: boolean; trustDevice: boolean }) =>
+      unwrap<unknown>(
+        backup ? authClient.twoFactor.verifyBackupCode({ code, trustDevice }) : authClient.twoFactor.verifyTotp({ code, trustDevice }),
+      ),
+    onSuccess: onSignedIn,
+  });
+}
+
+/** Sign in with a passkey (Face ID, Windows Hello, a security key…). `autoFill` serves the browser's passkey suggestions. */
+export function usePasskeySignIn() {
+  const onSignedIn = useOnSignedIn();
+  return useMutation({
+    mutationFn: (opts?: { autoFill?: boolean }) => unwrap<unknown>(authClient.signIn.passkey(opts)),
     onSuccess: onSignedIn,
   });
 }

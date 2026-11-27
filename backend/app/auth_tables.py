@@ -4,7 +4,7 @@ Column names are Better Auth's defaults (camelCase). Keep in sync with frontend/
 (e.g. the extra `company` field on user).
 """
 
-from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text, false, true
 
 from app.db import Base
 
@@ -20,6 +20,7 @@ user_table = Table(
     Column("image", Text),
     Column("company", String(120)),
     Column("privacyConsentVersion", String(32)),  # policy version agreed to at sign-up (DPDP Act s.6(10))
+    Column("twoFactorEnabled", Boolean, nullable=False, default=False, server_default=false()),  # twoFactor plugin
     ts("createdAt"),
     ts("updatedAt"),
 )
@@ -75,4 +76,34 @@ verification_table = Table(
     ts("expiresAt"),
     ts("createdAt"),
     ts("updatedAt"),
+)
+
+# Authenticator-app secret and hashed backup codes (twoFactor plugin). Better Auth encrypts the secret.
+two_factor_table = Table(
+    "twoFactor",
+    Base.metadata,
+    Column("id", String(64), primary_key=True),
+    Column("secret", Text, nullable=False, index=True),
+    Column("backupCodes", Text, nullable=False),
+    Column("userId", String(64), ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("verified", Boolean, nullable=False, default=True, server_default=true()),
+    Column("failedVerificationCount", Integer, nullable=False, default=0, server_default="0"),
+    ts("lockedUntil", True),
+)
+
+# WebAuthn credentials (@better-auth/passkey). Only public keys are stored.
+passkey_table = Table(
+    "passkey",
+    Base.metadata,
+    Column("id", String(64), primary_key=True),
+    Column("name", Text),
+    Column("publicKey", Text, nullable=False),
+    Column("userId", String(64), ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("credentialID", String(512), nullable=False, index=True),
+    Column("counter", BigInteger, nullable=False),
+    Column("deviceType", String(32), nullable=False),
+    Column("backedUp", Boolean, nullable=False),
+    Column("transports", Text),
+    ts("createdAt", True),
+    Column("aaguid", String(64)),
 )

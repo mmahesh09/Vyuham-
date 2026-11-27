@@ -442,7 +442,7 @@ function ProfileEditor({ user, profile }: { user: User; profile: Profile }) {
             <Card id="account" className="scroll-mt-6">
               <CardHeader>
                 <CardTitle>Account</CardTitle>
-                <CardDescription>Password, your data, and leaving or deleting.</CardDescription>
+                <CardDescription>Password, two-factor, passkeys, signed-in devices, your data, and leaving or deleting.</CardDescription>
               </CardHeader>
               <CardContent>
                 <AccountPanel user={user} />

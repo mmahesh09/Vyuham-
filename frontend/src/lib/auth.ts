@@ -5,6 +5,8 @@ import path from "node:path";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
+import { twoFactor } from "better-auth/plugins/two-factor";
+import { passkey } from "@better-auth/passkey";
 
 import { renderEmail, sendEmail } from "@/lib/email";
 
@@ -88,6 +90,10 @@ async function createAuth() {
         "/sign-up/email": { window: 60, max: 3 },
         "/request-password-reset": { window: 60, max: 3 },
         "/send-verification-email": { window: 60, max: 3 },
+        // The second sign-in step. The plugin also locks the code out for 15 minutes after 10 wrong tries.
+        "/two-factor/verify-totp": { window: 60, max: 5 },
+        "/two-factor/verify-backup-code": { window: 60, max: 5 },
+        "/passkey/verify-authentication": { window: 60, max: 10 },
       },
     },
     socialProviders: {
@@ -119,6 +125,13 @@ async function createAuth() {
       // Refuse passwords that appear in known breaches (sign-up, reset, change). Only the first 5 characters of the
       // password's SHA-1 hash leave the server (k-anonymity), so the password itself is never sent.
       haveIBeenPwned({ customPasswordCompromisedMessage: "This password has appeared in a data breach. Please choose a different one." }),
+      // Authenticator-app codes as a second step after email + password. Better Auth only creates the session once the
+      // code is verified, so FastAPI never sees a half-signed-in user. Google/Apple sign-ins rely on the provider's own
+      // 2FA, and passkeys are two factors on their own (device + biometric/PIN).
+      twoFactor({ issuer: "Vyuham", backupCodeOptions: { amount: 10, length: 10 } }),
+      // WebAuthn. The relying-party ID and allowed origin come from BETTER_AUTH_URL, so passkeys made on one domain
+      // only work there (they won't work on Vercel preview URLs).
+      passkey({ rpName: "Vyuham" }),
       nextCookies(), // must stay last
     ],
   });

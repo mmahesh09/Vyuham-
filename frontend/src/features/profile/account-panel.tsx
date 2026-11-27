@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { api, ApiError, type User } from "@/lib/api/client";
 import { authClient } from "@/lib/auth-client";
 
+import { PasskeysCard, TwoFactorCard } from "./security-cards";
 import { SessionsCard } from "./sessions-card";
 
 type Danger = { kind: "leave" | "workspace" | "account" } | null;
@@ -123,6 +124,10 @@ export function AccountPanel({ user }: { user: User }) {
         </div>
         <p className="text-xs text-faint">Signed in with Google or Apple only? Use “Forgot password” on the login page to set one.</p>
       </form>
+
+      <TwoFactorCard />
+
+      <PasskeysCard />
 
       <SessionsCard />
 

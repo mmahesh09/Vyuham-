@@ -1,11 +1,11 @@
 import io
 import zipfile
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, insert, select, text
 
-from app.auth_tables import session_table, user_table
+from app.auth_tables import passkey_table, session_table, two_factor_table, user_table, verification_table
 from app.models import Dataset, UserProfile, WorkspaceMember
-from tests.conftest import accept, add_user, invite
+from tests.conftest import NOW, accept, add_user, invite
 from tests.test_query import sign_in, upload
 
 U1 = "tok-1.c2lnbmF0dXJl"
@@ -30,11 +30,17 @@ def test_delete_solo_account_erases_everything(client, engine, data_dir):
     ws = sign_in(client, engine)
     upload(client)
     client.put("/me/profile", json={"job_role": "Owner"})
+    with engine.begin() as c:  # two-factor and a passkey, the way Better Auth stores them
+        c.execute(insert(two_factor_table).values(id="tf1", secret="enc", backupCodes="enc", userId="u1"))
+        c.execute(insert(passkey_table).values(id="pk1", publicKey="pk", userId="u1", credentialID="cred", counter=0, deviceType="singleDevice", backedUp=False))
+        c.execute(insert(verification_table).values(id="v1", identifier="trust-device-abc", value="u1", expiresAt=NOW, createdAt=NOW, updatedAt=NOW))
     assert client.request("DELETE", "/account", json={"confirm": "wrong@x.co"}).status_code == 422
     assert client.request("DELETE", "/account", json={"confirm": "U1@ACME.CO"}).status_code == 204
     with engine.connect() as c:
         assert c.execute(select(func.count()).select_from(user_table)).scalar() == 0
         assert c.execute(select(func.count()).select_from(session_table)).scalar() == 0
+        for table in (two_factor_table, passkey_table, verification_table):
+            assert c.execute(select(func.count()).select_from(table)).scalar() == 0, table.name
         for model in (WorkspaceMember, UserProfile, Dataset):
             assert c.execute(select(func.count()).select_from(model)).scalar() == 0
         assert c.execute(text("SELECT COUNT(*) FROM workspaces")).scalar() == 0
