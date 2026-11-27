@@ -22,9 +22,13 @@ export type SessionResult =
  * A backend outage is reported separately from "signed out": treating it as signed out
  * sends a just-logged-in user straight back to /login, which looks like login is broken.
  */
+/** Better Auth's session cookie; the __Secure- prefix is used over HTTPS. Same names as backend/app/security.py. */
+const SESSION_COOKIES = ["__Secure-better-auth.session_token", "better-auth.session_token"];
+
 export const getSession = cache(async (): Promise<SessionResult> => {
-  const cookieHeader = (await cookies()).toString();
-  if (!cookieHeader.includes("better-auth.session_token")) return { status: "signed-out" };
+  const jar = await cookies();
+  if (!SESSION_COOKIES.some((name) => jar.get(name)?.value)) return { status: "signed-out" };
+  const cookieHeader = jar.toString();
   let res: Response;
   try {
     res = await fetch(`${BACKEND_URL}/me`, { headers: { cookie: cookieHeader }, cache: "no-store" });

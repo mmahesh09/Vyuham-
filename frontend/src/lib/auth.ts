@@ -3,9 +3,10 @@ import "server-only";
 import path from "node:path";
 
 import { betterAuth } from "better-auth";
+import { nextCookies } from "better-auth/next-js";
+import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
 
 import { renderEmail, sendEmail } from "@/lib/email";
-import { nextCookies } from "better-auth/next-js";
 
 /**
  * Better Auth owns sign-up, log-in, social sign-in and password reset.
@@ -41,7 +42,15 @@ async function database() {
   return db;
 }
 
+/** Production must not fall back to a default secret or a guessed base URL (it signs cookies and builds email links). */
+function assertProductionEnv() {
+  if (env.VERCEL_ENV !== "production") return;
+  const missing = ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL"].filter((k) => !env[k]);
+  if (missing.length) throw new Error(`Missing ${missing.join(", ")} in production. Set them in the Vercel project's environment variables.`);
+}
+
 async function createAuth() {
+  assertProductionEnv();
   return betterAuth({
     appName: "Vyuham",
     database: await database(),
@@ -100,7 +109,18 @@ async function createAuth() {
       },
     },
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
-    plugins: [nextCookies()],
+    advanced: {
+      // The rate limiter keys on the client IP. Vercel sets x-real-ip itself (a client can't spoof it). Better Auth skips
+      // an x-forwarded-for holding a proxy chain, and without an IP every visitor shares one counter per path, so
+      // 5 sign-ins a minute would apply to the whole site.
+      ipAddress: { ipAddressHeaders: ["x-real-ip", "x-forwarded-for"] },
+    },
+    plugins: [
+      // Refuse passwords that appear in known breaches (sign-up, reset, change). Only the first 5 characters of the
+      // password's SHA-1 hash leave the server (k-anonymity), so the password itself is never sent.
+      haveIBeenPwned({ customPasswordCompromisedMessage: "This password has appeared in a data breach. Please choose a different one." }),
+      nextCookies(), // must stay last
+    ],
   });
 }
 
