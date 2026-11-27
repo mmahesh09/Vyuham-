@@ -3,7 +3,7 @@
 import type { SQLNamespace } from "@codemirror/lang-sql";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Blocks, CalendarClock, Code2, FileCode2, Keyboard, Loader2, PanelBottom, PanelLeft, Play, Plus, Save, Sparkles, Square, Wand2, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
 
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,21 @@ import { SqlEditor, type SqlEditorHandle } from "./sql-editor";
 import { isDirty, useLabState, type Tab } from "./use-lab-state";
 
 type MobileView = "schema" | "query" | "results";
+
+/**
+ * VS Code's editor on desktop, fetched only when it first renders (it's a large download). React.lazy rather than
+ * next/dynamic, which preloads the chunk even when the component never renders; phones keep CodeMirror.
+ */
+const MonacoSqlEditor = lazy(() => import("./monaco-sql-editor"));
+const editorFallback = <div className="h-full min-h-[120px] animate-pulse bg-surface-2/30" aria-label="Loading the editor" />;
+
+/** True once the page is running in the browser, so phones never start downloading Monaco during hydration. */
+const useMounted = () =>
+  useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
 const errorLineOf = (out?: Output) => {
   const m = out?.error?.match(/\(line (\d+)\)/);
@@ -92,6 +107,7 @@ export function SqlWorkspace() {
   const lab = useLabState(me?.workspace.id);
   const { active, openTab, updateTab } = lab;
   const desktop = useIsDesktop();
+  const mounted = useMounted();
 
   const editor = useRef<SqlEditorHandle>(null);
   const explorerPanel = usePanelRef();
@@ -135,6 +151,10 @@ export function SqlWorkspace() {
       ),
     [schema.data],
   );
+
+  // Stable references, so the Monaco editor doesn't re-register its providers on every render.
+  const tables = useMemo(() => schema.data ?? [], [schema.data]);
+  const tabIds = useMemo(() => lab.tabs.map((t) => t.id), [lab.tabs]);
 
   const inBuilder = active?.mode === "builder" && !!active.builder;
   const compiled = useMemo(
@@ -302,7 +322,7 @@ export function SqlWorkspace() {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
       // The editor runs its own Ctrl/⌘+Enter; this covers focus anywhere else (e.g. after "Use this join").
-      if (mod && e.key === "Enter" && !(e.target instanceof HTMLElement && e.target.closest(".cm-editor"))) {
+      if (mod && e.key === "Enter" && !(e.target instanceof HTMLElement && e.target.closest(".cm-editor, .monaco-editor"))) {
         e.preventDefault();
         doRun();
       } else if (mod && e.key.toLowerCase() === "b") {
@@ -486,16 +506,34 @@ export function SqlWorkspace() {
             </div>
           ) : (
           <div className="min-h-0 flex-1 bg-bg/40">
-            <SqlEditor
-              ref={editor}
-              value={active.sql}
-              onChange={(sql) => updateTab(active.id, { sql })}
-              schema={completion}
-              onRun={doRun}
-              onSave={doSave}
-              onSelectionChange={setHasSelection}
-              errorLine={errorLine}
-            />
+            {!mounted ? null : desktop ? (
+              <Suspense fallback={editorFallback}>
+                <MonacoSqlEditor
+                  handleRef={editor}
+                  tabId={active.id}
+                  tabIds={tabIds}
+                  value={active.sql}
+                  onChange={(sql) => updateTab(active.id, { sql })}
+                  tables={tables}
+                  onRun={doRun}
+                  onSave={doSave}
+                  onSelectionChange={setHasSelection}
+                  errorLine={errorLine}
+                  errorMessage={out?.error}
+                />
+              </Suspense>
+            ) : (
+              <SqlEditor
+                ref={editor}
+                value={active.sql}
+                onChange={(sql) => updateTab(active.id, { sql })}
+                schema={completion}
+                onRun={doRun}
+                onSave={doSave}
+                onSelectionChange={setHasSelection}
+                errorLine={errorLine}
+              />
+            )}
           </div>
           )}
           {!inBuilder && params.length > 0 && (
@@ -675,7 +713,7 @@ export function SqlWorkspace() {
         </>
       )}
 
-      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} desktop={desktop} />
       {active?.savedId && <ScheduleDialog open={scheduleOpen} onOpenChange={setScheduleOpen} savedId={active.savedId} name={active.title} />}
     </div>
   );

@@ -21,9 +21,9 @@ import {
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { format, type FormatOptionsWithLanguage } from "sql-formatter";
+import { format } from "sql-formatter";
 
-import { PARAM_PATTERN } from "./params";
+import { FORMAT_OPTIONS, PARAM_PATTERN } from "./params";
 
 export type SqlEditorHandle = {
   /** Replace the selection (or insert at the cursor) and focus the editor. */
@@ -125,13 +125,6 @@ const errorLineField = StateField.define<DecorationSet>({
   },
   provide: (f) => EditorView.decorations.from(f),
 });
-
-const FORMAT_OPTIONS: FormatOptionsWithLanguage = {
-  language: "duckdb",
-  keywordCase: "upper",
-  tabWidth: 2,
-  paramTypes: { custom: [{ regex: PARAM_PATTERN }] },
-};
 
 /** CodeMirror 6 SQL editor: highlighting, schema autocomplete, {{param}} chips, run selection, format. */
 export const SqlEditor = forwardRef<SqlEditorHandle, Props>(function SqlEditor(

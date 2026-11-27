@@ -668,3 +668,14 @@ details[open] mark.mark {
   color: var(--shiki-light) !important;
   background-color: var(--shiki-light-bg) !important;
 }
+
+/* SQL Lab's Monaco editor (features/sql-lab/monaco-sql-editor.tsx): {{param}} chips and the failing line. */
+.monaco-editor .monaco-param {
+  color: var(--accent) !important;
+  background-color: color-mix(in oklab, var(--accent) 14%, transparent);
+  border-radius: 4px;
+}
+.monaco-editor .monaco-error-line {
+  background-color: color-mix(in oklab, var(--accent) 16%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}

@@ -1,5 +1,7 @@
 /** SQL Lab `{{name}}` parameters. Mirrors backend/app/sql_params.py: values are sent separately and bound, never pasted into the SQL. */
 
+import type { FormatOptionsWithLanguage } from "sql-formatter";
+
 export type ParamType = "text" | "number" | "date";
 export type Param = { name: string; type: ParamType; value: string };
 
@@ -36,6 +38,14 @@ export type Saved = {
 const PARAM_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_]{0,39})\s*\}\}/g;
 /** For CodeMirror decorations and the formatter: the same pattern as a source string. */
 export const PARAM_PATTERN = PARAM_RE.source;
+
+/** sql-formatter settings shared by both editors: DuckDB, upper-case keywords, `{{param}}` left as it is. */
+export const FORMAT_OPTIONS: FormatOptionsWithLanguage = {
+  language: "duckdb",
+  keywordCase: "upper",
+  tabWidth: 2,
+  paramTypes: { custom: [{ regex: PARAM_PATTERN }] },
+};
 
 /** Placeholder names in order of first use. */
 export function paramNames(sql: string): string[] {

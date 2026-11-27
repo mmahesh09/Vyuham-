@@ -15,8 +15,19 @@ export const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ["?"], label: "Show these shortcuts" },
 ];
 
+/** Editor shortcuts that come with the desktop (VS Code) editor. */
+export const EDITOR_SHORTCUTS: { keys: string[]; label: string }[] = [
+  { keys: ["Ctrl/⌘", "F"], label: "Find" },
+  { keys: ["Ctrl/⌘", "H"], label: "Find and replace" },
+  { keys: ["F1"], label: "All editor commands" },
+  { keys: ["Ctrl/⌘", "D"], label: "Select the next match too" },
+  { keys: ["Alt", "Click"], label: "Add another cursor" },
+  { keys: ["Ctrl/⌘", "/"], label: "Comment or uncomment lines" },
+];
+
 /** Keyboard shortcuts for SQL Lab (opened with "?" or the keyboard button). */
-export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function ShortcutsDialog({ open, onOpenChange, desktop = false }: { open: boolean; onOpenChange: (open: boolean) => void; desktop?: boolean }) {
+  const shortcuts = desktop ? [...SHORTCUTS.slice(0, -1), ...EDITOR_SHORTCUTS, SHORTCUTS[SHORTCUTS.length - 1]] : SHORTCUTS;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -25,7 +36,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
           <DialogDescription>Everything in SQL Lab works from the keyboard.</DialogDescription>
         </DialogHeader>
         <ul className="flex flex-col divide-y divide-line">
-          {SHORTCUTS.map((s) => (
+          {shortcuts.map((s) => (
             <li key={s.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
               <span className="text-muted">{s.label}</span>
               <span className="flex shrink-0 items-center gap-1">
