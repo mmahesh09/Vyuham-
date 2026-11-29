@@ -1,3 +1,4 @@
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -12,7 +13,17 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
-DATABASE_URL = get_settings().database_url
+def _migrations_url() -> str:
+    """Migrations run as the schema owner. The API itself connects as a role without BYPASSRLS
+    (DEPLOY.md, "Render"), which can't create tables, so MIGRATIONS_DATABASE_URL may name the owner."""
+    url = os.environ.get("MIGRATIONS_DATABASE_URL") or get_settings().database_url
+    for prefix in ("postgres://", "postgresql://"):  # managed Postgres URLs, as Settings does
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+DATABASE_URL = _migrations_url()
 
 
 def run_migrations_offline() -> None:

@@ -1,0 +1,59 @@
+# Render Blueprint for the Vyuham API (FastAPI). The web app stays on Vercel and proxies /api/* here.
+# Create it once: Render dashboard -> New -> Blueprint -> this repo. Fill the `sync: false` values when asked.
+# See DEPLOY.md, "Render".
+services:
+  - type: web
+    name: vyuham-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Same region as the Neon database: the API talks to Postgres on almost every request.
+    region: singapore
+    plan: standard # 2 GB memory: DuckDB queries take up to 512 MB each
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /health/ready
+    # Render builds the Dockerfile's last stage (API + Chromium for PDF fallback); run the API from it.
+    # Migrations run first as the schema owner (MIGRATIONS_DATABASE_URL); a failed migration stops the deploy.
+    dockerCommand: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1} --timeout-graceful-shutdown 25"
+    disk:
+      name: vyuham-data
+      mountPath: /data # uploaded datasets (Parquet) and report files: the only copy, so keep snapshots on
+      sizeGB: 10
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: PORT
+        value: "8000"
+      - key: DATA_DIR
+        value: /data
+      - key: WEB_CONCURRENCY
+        value: "1" # no Redis: the API runs scheduled jobs itself, so one process per instance, one instance
+      - key: LOG_FORMAT
+        value: json
+      - key: APP_URL
+        value: https://vyuham-six.vercel.app
+      - key: PRINT_BASE_URL
+        value: https://vyuham-six.vercel.app
+      - key: SIGNING_SECRET
+        generateValue: true
+      # Neon, pooled URL, as the vyuham_api role (no BYPASSRLS). DEPLOY.md, "Render", step 2.
+      - key: DATABASE_URL
+        sync: false
+      # Neon, unpooled URL, as the owner role: only Alembic uses it.
+      - key: MIGRATIONS_DATABASE_URL
+        sync: false
+      # A Fernet key; keep a copy outside Render. Losing it means every saved database password is unreadable.
+      - key: CONNECTIONS_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: SUPPORT_STAFF_EMAILS
+        sync: false
