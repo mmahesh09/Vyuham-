@@ -12,10 +12,13 @@ from __future__ import annotations
 
 import re
 import time
+from collections.abc import Callable, Iterator
+from contextvars import ContextVar
+from typing import Any
 
 import pandas as pd
 import sqlglot
-from sqlalchemy import select, text
+from sqlalchemy import bindparam, column, func, select, text
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
@@ -45,6 +48,9 @@ BLOCKED_PREFIXES = (
 ALLOWED_PG_FUNCTIONS = {"pg_typeof", "pg_size_pretty", "pg_column_size"}
 EXECUTABLE_COMMENT = re.compile(r"/\*M?!")
 NOT_READ_ONLY = "Only SELECT queries can be synced. This one writes or locks data."
+# Called with the number of rows read so far after every batch, by whoever runs the read (app/incremental.py):
+# it records progress and raises to cancel. A context variable, so `extract` keeps its signature.
+BATCH_HOOK: ContextVar[Callable[[int], None] | None] = ContextVar("vyuham_batch_hook", default=None)
 
 
 def _function_name(node: exp.Func) -> str:
@@ -86,7 +92,9 @@ def validate_query(sql: str, kind: str) -> str:
         raise QueryProblem("This query is too long.")
     if EXECUTABLE_COMMENT.search(sql):
         raise QueryProblem("Remove the /*! ... */ comment from this query.")
-    dialect = "postgres" if kind == "postgres" else "mysql"
+    from app.connectors import registry
+
+    dialect = registry.get(kind).dialect
     root = _parse(sql, dialect)
     _check(root)
     canonical = root.sql(dialect=dialect, comments=False)
@@ -102,6 +110,8 @@ def _read_frames(result, max_rows: int) -> pd.DataFrame:
     while rows := result.fetchmany(CHUNK):
         chunks.append(pd.DataFrame.from_records([tuple(r) for r in rows], columns=columns, coerce_float=True))
         total += len(rows)
+        if (hook := BATCH_HOOK.get()) is not None:
+            hook(total)
         if total > max_rows:
             raise QueryProblem(f"This returns more than {max_rows:,} rows, the beta limit. Use a query with a filter or fewer rows.")
         if time.monotonic() > deadline:
@@ -109,11 +119,17 @@ def _read_frames(result, max_rows: int) -> pd.DataFrame:
     return pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame(columns=columns)
 
 
-def extract(spec: ConnSpec, *, table: str | None = None, query: str | None = None, max_rows: int = 1_000_000) -> pd.DataFrame:
-    """All rows of `table` ("schema.table") or of `query`, capped at `max_rows` (more is an error)."""
+def extract(
+    spec: ConnSpec, *, table: str | None = None, query: str | None = None, max_rows: int = 1_000_000,
+    columns: list[str] | None = None,
+) -> pd.DataFrame:
+    """All rows of `table` ("schema.table") or of `query`, capped at `max_rows` (more is an error).
+    `columns` picks some of the source's columns (all when empty)."""
     if (table is None) == (query is None):
         raise ConnectorError("Pick a table or write a query.")
     limit = int(max_rows) + 1
+    if columns:
+        return _drain(stream(spec, table=table, query=query, columns=columns, limit=limit), max_rows)
     if table is not None:
         stmt = select(text("*")).select_from(table_ref(find_table(spec, table))).limit(limit)
         with session(spec) as conn:
@@ -126,3 +142,102 @@ def extract(spec: ConnSpec, *, table: str | None = None, query: str | None = Non
         streaming = conn.execution_options(stream_results=True, no_parameters=True)
         with streaming.exec_driver_sql(sql) as result:
             return _read_frames(result, max_rows)
+
+
+# ---------- batched reads for incremental syncs ----------
+
+
+def _drain(batches: Iterator[pd.DataFrame], max_rows: int) -> pd.DataFrame:
+    frames, total = [], 0
+    for b in batches:
+        frames.append(b)
+        total += len(b)
+        if total > max_rows:
+            raise QueryProblem(f"This returns more than {max_rows:,} rows, the beta limit. Use a query with a filter or fewer rows.")
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
+def _columns(names: list[str] | None):
+    return [column(n) for n in names] if names else [text("*")]
+
+
+def _placeholder(conn) -> str:
+    return "?" if conn.dialect.paramstyle == "qmark" else "%s"
+
+
+def stream(
+    spec: ConnSpec, *, table: str | None = None, query: str | None = None, columns: list[str] | None = None,
+    cursor: str | None = None, after: Any = None, inclusive: bool = False, limit: int | None = None,
+    batch: int = CHUNK, deadline: float | None = None,
+) -> Iterator[pd.DataFrame]:
+    """Rows in batches of `batch`, so a large read never sits in memory at once.
+
+    With `cursor` and `after`, only rows whose cursor is past `after` (or equal, when `inclusive`), in cursor
+    order. Raw values, exactly as the driver returns them; typing happens later, per batch.
+    """
+    if (table is None) == (query is None):
+        raise ConnectorError("Pick a table or write a query.")
+    started = time.monotonic()
+    budget = READ_DEADLINE_SECONDS if deadline is None else deadline
+    with session(spec) as conn:
+        if table is not None:
+            stmt = select(*_columns(columns)).select_from(table_ref(find_table(spec, table)))
+            if cursor is not None and after is not None:
+                c = column(cursor)
+                stmt = stmt.where(c >= bindparam("after", after) if inclusive else c > bindparam("after", after))
+            if cursor is not None:
+                stmt = stmt.order_by(column(cursor))
+            if limit is not None:
+                stmt = stmt.limit(limit)
+            result_ctx = conn.execution_options(stream_results=True).execute(stmt)
+        else:
+            q = spec.connector.quote
+            picked = ", ".join(q(c) for c in columns) if columns else "*"
+            sql = f"SELECT {picked} FROM ({validate_query(query or '', spec.kind)}) AS vyuham_query"
+            params: tuple = ()
+            if cursor is not None and after is not None:
+                mark = _placeholder(conn)
+                if mark == "%s":
+                    sql = sql.replace("%", "%%")  # with parameters, a literal % in the query must be doubled
+                sql += f" WHERE {q(cursor)} {'>=' if inclusive else '>'} {mark}"
+                params = (after,)
+            if cursor is not None:
+                sql += f" ORDER BY {q(cursor)}"
+            if limit is not None:
+                sql += f" LIMIT {int(limit)}"
+            if params:
+                result_ctx = conn.execution_options(stream_results=True).exec_driver_sql(sql, params)
+            else:  # no_parameters: a % or : in the query is plain text, not a placeholder
+                result_ctx = conn.execution_options(stream_results=True, no_parameters=True).exec_driver_sql(sql)
+        with result_ctx as result:
+            names = list(result.keys())
+            total = 0
+            while rows := result.fetchmany(batch):
+                total += len(rows)
+                yield pd.DataFrame.from_records([tuple(r) for r in rows], columns=names, coerce_float=True)
+                if (hook := BATCH_HOOK.get()) is not None:
+                    hook(total)
+                if time.monotonic() - started > budget:
+                    raise QueryProblem(
+                        f"Reading this data took longer than {int(budget // 60)} minutes. "
+                        "Sync fewer rows at a time, or use a query with a filter."
+                    )
+
+
+def source_columns(spec: ConnSpec, *, table: str | None = None, query: str | None = None) -> list[str]:
+    """The source's column names, in order, without reading any rows."""
+    with session(spec) as conn:
+        if table is not None:
+            stmt = select(text("*")).select_from(table_ref(find_table(spec, table))).limit(0)
+            return list(conn.execute(stmt).keys())
+        sql = f"SELECT * FROM ({validate_query(query or '', spec.kind)}) AS vyuham_query LIMIT 0"
+        return list(conn.execution_options(no_parameters=True).exec_driver_sql(sql).keys())
+
+
+def count_rows(spec: ConnSpec, *, table: str | None = None, query: str | None = None) -> int:
+    """Rows at the source now, for reconciliation."""
+    with session(spec) as conn:
+        if table is not None:
+            return int(conn.execute(select(func.count()).select_from(table_ref(find_table(spec, table)))).scalar_one())
+        sql = f"SELECT COUNT(*) FROM ({validate_query(query or '', spec.kind)}) AS vyuham_query"
+        return int(conn.execution_options(no_parameters=True).exec_driver_sql(sql).scalar_one())

@@ -12,7 +12,7 @@ from app.analytics.semantic import refresh_calculated
 from app.config import get_settings
 from app.db import get_db
 from app.ingest import IngestError, ingest, write_parquet
-from app.models import Alert, Dataset, LineageEdge, WorkspaceMember
+from app.models import Alert, Dataset, LineageEdge, SyncRun, WorkspaceMember
 from app.query import QueryError, column_readability, connect, distinct_values, page_rows
 from app.schemas import DatasetOut, DatasetPatch, RowsOut
 from app.security import current_membership
@@ -270,6 +270,7 @@ def delete_dataset(dataset_id: str, member: WorkspaceMember = Depends(current_me
     db.execute(update(Alert).where(Alert.dataset_id == dataset.id).values(dataset_id=None, state="error"))
     # Lineage points at ids, not foreign keys: drop the edges into and out of this dataset.
     db.execute(delete(LineageEdge).where(or_(LineageEdge.from_id == dataset.id, LineageEdge.to_id == dataset.id)))
+    db.execute(delete(SyncRun).where(SyncRun.dataset_id == dataset.id))  # SQLite doesn't cascade
     from app.audit import record_action
 
     record_action(db, member, "dataset.delete", "dataset", dataset.id, {"name": dataset.name})

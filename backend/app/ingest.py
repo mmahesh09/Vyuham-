@@ -499,12 +499,21 @@ def profile_frame(df: pd.DataFrame, max_rows: int = 1_000_000) -> IngestResult:
     return IngestResult(frame=pd.DataFrame(typed), columns=profiles, sheets=[], sheet=None)
 
 
-def write_parquet(frame: pd.DataFrame, path: Path) -> int:
-    """Write atomically (temp file, then rename). Returns the file size in bytes."""
+def write_parquet(frame: pd.DataFrame, path: Path, metadata: dict[str, str] | None = None) -> int:
+    """Write atomically (temp file, then rename). Returns the file size in bytes.
+    `metadata` is stored in the file's key-value metadata (the sync checkpoint, app/incremental.py)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(f".{uuid.uuid4().hex}.tmp")  # unique: two syncs of one dataset can overlap
     try:
-        frame.to_parquet(tmp, index=False)
+        if metadata:
+            import pyarrow as pa
+            import pyarrow.parquet as pq
+
+            table = pa.Table.from_pandas(frame, preserve_index=False)
+            merged = {**(table.schema.metadata or {}), **{k.encode(): v.encode() for k, v in metadata.items()}}
+            pq.write_table(table.replace_schema_metadata(merged), tmp)
+        else:
+            frame.to_parquet(tmp, index=False)
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)

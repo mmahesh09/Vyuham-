@@ -27,6 +27,10 @@ export type Dataset = {
   sync_started_at?: string | null;
   sync_finished_at?: string | null;
   sync_error?: string | null;
+  /** How syncs read the source (null = full refresh) and the checkpoint reached so far. */
+  sync_strategy?: "full" | "append" | "upsert" | null;
+  sync_config?: Record<string, unknown> | null;
+  sync_watermark?: { type: string; value: string } | null;
   /** Medallion layer, set by people or pipelines. */
   layer?: Layer | null;
   description?: string | null;
@@ -38,7 +42,9 @@ export type Layer = "bronze" | "silver" | "gold";
 /** Rebuilt by re-running a query or re-downloading a link (Refresh now works the same way as for databases). */
 export const isRebuilt = (d: Pick<Dataset, "origin">) => d.origin?.kind === "sql" || d.origin?.kind === "url";
 
-export const isSynced = (d: Pick<Dataset, "source_kind">) => d.source_kind === "postgres" || d.source_kind === "mysql";
+/** From a database connection (any connector; the connection may since have been deleted). */
+export const isSynced = (d: Pick<Dataset, "source_kind"> & Partial<Pick<Dataset, "connection_id">>) =>
+  d.source_kind === "postgres" || d.source_kind === "mysql" || !!d.connection_id;
 
 export type DatasetColumn = {
   name: string;
