@@ -1,0 +1,90 @@
+<mxfile host="Claude" type="device">
+  <diagram id="stack-vs-workspace" name="Stack vs workspace">
+    <mxGraphModel dx="1220" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1220" pageHeight="600" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="lane-stack-title" value="&lt;b&gt;A typical cloud data stack&lt;/b&gt;: separate layers you set up, connect and pay for" style="text;html=1;align=left;verticalAlign=middle;fontSize=18;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="40" y="30" width="1140" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s-sources" value="&lt;b&gt;Sources&lt;/b&gt;&lt;br&gt;apps, files, databases" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3f4f6;strokeColor=#9ca3af;fontSize=15;fontColor=#1f2937;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="160" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-ingest" value="&lt;b&gt;Ingestion&lt;/b&gt;&lt;br&gt;connectors, CDC" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontSize=15;fontColor=#1f2937;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="236" y="90" width="160" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-store" value="&lt;b&gt;Warehouse or lakehouse&lt;/b&gt;&lt;br&gt;storage and compute" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontSize=15;fontColor=#1f2937;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="432" y="90" width="160" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-transform" value="&lt;b&gt;Transformation&lt;/b&gt;&lt;br&gt;SQL, Spark, dbt" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontSize=15;fontColor=#1f2937;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="628" y="90" width="160" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-orchestrate" value="&lt;b&gt;Orchestration&lt;/b&gt;&lt;br&gt;schedules, retries" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontSize=15;fontColor=#1f2937;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="824" y="90" width="160" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-bi" value="&lt;b&gt;BI tool&lt;/b&gt;&lt;br&gt;dashboards, licences" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#3b82f6;fontSize=15;fontColor=#1f2937;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1020" y="90" width="160" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e-s1" style="endArrow=block;endFill=1;html=1;strokeColor=#6b7280;strokeWidth=2;" edge="1" parent="1" source="s-sources" target="s-ingest">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e-s2" style="endArrow=block;endFill=1;html=1;strokeColor=#6b7280;strokeWidth=2;" edge="1" parent="1" source="s-ingest" target="s-store">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e-s3" style="endArrow=block;endFill=1;html=1;strokeColor=#6b7280;strokeWidth=2;" edge="1" parent="1" source="s-store" target="s-transform">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e-s4" style="endArrow=block;endFill=1;html=1;strokeColor=#6b7280;strokeWidth=2;" edge="1" parent="1" source="s-transform" target="s-orchestrate">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e-s5" style="endArrow=block;endFill=1;html=1;strokeColor=#6b7280;strokeWidth=2;" edge="1" parent="1" source="s-orchestrate" target="s-bi">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="stack-note" value="Databricks, Snowflake, BigQuery and Fabric each bundle several of these layers. Someone still configures, secures and tunes each one." style="text;html=1;align=left;verticalAlign=top;fontSize=14;fontColor=#4b5563;fontStyle=2;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="236" y="192" width="944" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="lane-ws-title" value="&lt;b&gt;Vyuham&lt;/b&gt;: the same jobs in one workspace" style="text;html=1;align=left;verticalAlign=middle;fontSize=18;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="40" y="262" width="1140" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="v-sources" value="&lt;b&gt;Sources&lt;/b&gt;&lt;br&gt;Excel, CSV, PostgreSQL, MySQL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3f4f6;strokeColor=#9ca3af;fontSize=15;fontColor=#1f2937;arcSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="370" width="160" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="v-workspace" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ecfdf5;strokeColor=#10b981;strokeWidth=2;arcSize=4;container=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="236" y="316" width="944" height="240" as="geometry"/>
+        </mxCell>
+        <mxCell id="v-ws-label" value="&lt;b&gt;One Vyuham workspace&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=15;fontColor=#047857;" vertex="1" parent="v-workspace">
+          <mxGeometry x="20" y="6" width="400" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="v-pipelines" value="&lt;b&gt;Pipelines and dynamic tables&lt;/b&gt;&lt;br&gt;clean, check, join in SQL;&lt;br&gt;schedules and retries" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d1fae5;strokeColor=#10b981;fontSize=15;fontColor=#1f2937;arcSize=10;" vertex="1" parent="v-workspace">
+          <mxGeometry x="42" y="44" width="260" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="v-data" value="&lt;b&gt;Workspace datasets&lt;/b&gt;&lt;br&gt;Parquet files, queried&lt;br&gt;with DuckDB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d1fae5;strokeColor=#10b981;fontSize=15;fontColor=#1f2937;arcSize=10;" vertex="1" parent="v-workspace">
+          <mxGeometry x="342" y="44" width="260" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="v-serve" value="&lt;b&gt;Dashboards, Ask and alerts&lt;/b&gt;&lt;br&gt;SQL Workbench, share links,&lt;br&gt;scheduled reports" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d1fae5;strokeColor=#10b981;fontSize=15;fontColor=#1f2937;arcSize=10;" vertex="1" parent="v-workspace">
+          <mxGeometry x="642" y="44" width="260" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="v-governance" value="&lt;b&gt;Governance on every query&lt;/b&gt;: column masking by role, access rules, audit log" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#10b981;dashed=1;fontSize=15;fontColor=#1f2937;arcSize=20;" vertex="1" parent="v-workspace">
+          <mxGeometry x="42" y="174" width="860" height="44" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e-v0" style="endArrow=block;endFill=1;html=1;strokeColor=#6b7280;strokeWidth=2;" edge="1" parent="1" source="v-sources" target="v-pipelines">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e-v1" style="endArrow=block;endFill=1;html=1;strokeColor=#10b981;strokeWidth=2;" edge="1" parent="1" source="v-pipelines" target="v-data">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e-v2" style="endArrow=block;endFill=1;html=1;strokeColor=#10b981;strokeWidth=2;" edge="1" parent="1" source="v-data" target="v-serve">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

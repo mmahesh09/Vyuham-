@@ -2,7 +2,7 @@
 title: "What is Vyuham? Analytics and data engineering in one workspace"
 description: "Vyuham turns Excel files, CSVs and PostgreSQL or MySQL tables into dashboards you can question in plain English, and lets you build the pipelines, SQL and refreshing tables behind them. Here's what it does, who it's for and its limits."
 date: 2026-11-19
-updated: 2026-11-24
+updated: 2026-11-29
 author: The Vyuham team
 tags: [guides, dashboards, data-engineering, small-business]
 ---
@@ -33,9 +33,12 @@ work is lining them up so you can see what's happening. Our logo shows that idea
 
 ### 1. Bring your data
 
-Upload an Excel or CSV file of up to 10 MB and 1 million rows. Vyuham labels each column as a number, date, category or
-text, and shows you a preview. If it reads a customer ID as a number, you can change the label, and later charts use your
+Upload an Excel, CSV, JSON, JSONL or Parquet file of up to 10 MB and 1 million rows. Vyuham labels each column as a
+number, date, category or text, and shows you a preview. If it reads a customer ID as a number, you can change the label, and later charts use your
 correction.
+
+You can also import from a public link to a CSV, Excel, JSON or Parquet file, or to a Google Sheet shared with "Anyone with
+the link". Vyuham fetches it again every hour or every day, so the dataset follows the sheet.
 
 If your data lives in a database, connect [PostgreSQL](https://www.postgresql.org/) or [MySQL](https://www.mysql.com/),
 choose the tables you want, and set them to refresh every hour or every day.
@@ -69,19 +72,20 @@ copy. Alerts tell you when a number crosses a line, and scheduled reports send t
 When the raw data needs work before anyone asks about it, build that work in Vyuham too.
 
 - **Pipelines.** Steps on a canvas: read a dataset, remove duplicates, run quality checks, transform rows in SQL and write a
-  Bronze, Silver or Gold table. A pipeline runs on demand, hourly or daily in the background. Each step keeps a log, and you
-  can retry only the steps that failed.
+  Bronze, Silver or Gold table. A pipeline runs on demand, or every hour, day or week in your time zone, in the background.
+  Each step keeps a log, you can retry only the steps that failed, and a failed run notifies the workspace and emails the
+  person who built the pipeline.
 - **The AI Data Engineer.** Describe the pipeline in a sentence. It reads your real table and column names, drafts the
   steps, checks each one against your data and explains the design. Nothing it writes runs until a person approves it.
 - **SQL Workbench.** Tabs, autocomplete, query plans, parameters and a cancel button, plus AI help to write, explain, fix or
-  optimize a query. Every query is read-only and has a time limit.
+  optimize a query, or turn it into Python. Every query is read-only and has a time limit.
 - **Dynamic tables.** Save a query as a table and choose how fresh it should be. Vyuham works out what it depends on,
   refreshes upstream tables first, retries failures and records every refresh.
 
 ### 5. Decide who sees what
 
 A scanner finds columns that look like emails, phone numbers, names, addresses, card numbers or government IDs. You label
-them and choose a masking rule per role: partial, hashed, redacted or hidden. The query engine applies the rule, so a viewer
+them and choose a masking rule per role: partial, hashed, redacted, fully masked or hidden. The query engine applies the rule, so a viewer
 sees the masked value in a chart, an export, a shared link and an AI request alike. An audit log records who read, exported
 or changed what. A workload report shows which queries and pipelines use the most time, with costs estimated from rates you
 enter.
@@ -136,7 +140,8 @@ cloud bill.
 **Labels need to be consistent.** "Paid" and "PAID" count as two different values, so tidy those before you upload. A good
 rule of thumb is one header row, one record per row and one date format per column.
 
-**Google Sheets isn't connected, and there are no notebooks.** Download a sheet as Excel or CSV for now.
+**Google Sheets works through a public link, and there are no notebooks.** A sheet has to be shared with "Anyone with the
+link" to import, and it refreshes hourly or daily rather than live. For a private sheet, download it as Excel or CSV.
 
 **Databases must be reachable from the internet.** Vyuham refuses private and local addresses, so a database that only
 exists inside your office network won't connect.
@@ -175,8 +180,10 @@ is recorded in the audit log. You can read more on the [privacy page](/privacy).
 
 ## How much does Vyuham cost?
 
-Vyuham is free during the beta, and you don't need a card to sign up. After the beta, the plan is one flat monthly price for
-the whole company, so adding a teammate won't add to the bill. Anything you build during the beta stays yours.
+Vyuham is free during the beta, and you don't need a card to sign up. When paid plans open, each plan is a flat monthly
+price in Indian rupees, before taxes, with a set number of users included: Free for one person, Starter at ₹999 a month
+for one user, Pro at ₹2,999 for five and Business at ₹7,999 for fifteen. There's no charge per query or per refresh. See
+[pricing](/pricing) for every limit. Anything you build during the beta stays yours.
 
 ## Frequently asked questions
 
@@ -192,7 +199,8 @@ are SQL, which you can write yourself or ask the AI Data Engineer to draft for y
 
 ### What file types does Vyuham accept?
 
-Excel (.xlsx) and CSV files, up to 10 MB and 1 million rows each.
+Excel (.xlsx), CSV, JSON, JSONL and Parquet files, up to 10 MB and 1 million rows each. You can also import any of these
+from a public link, or a Google Sheet shared with "Anyone with the link".
 
 ### Which databases can I connect?
 
