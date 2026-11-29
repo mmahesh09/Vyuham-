@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 import { useMarkRead, useNotifications, useUnreadCount } from "./api";
 
-/** The bell: alerts and digests for you. Opening it marks everything read. */
+/** The bell: alerts and digests for you. Opening a notification marks it read; "Mark all read" clears the rest. */
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const unread = useUnreadCount();
@@ -20,10 +20,7 @@ export function NotificationBell() {
   return (
     <Popover
       open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (!o && count > 0) markRead.mutate();
-      }}
+      onOpenChange={setOpen}
     >
       <PopoverTrigger
         data-tour="bell"
@@ -45,9 +42,16 @@ export function NotificationBell() {
       <PopoverContent align="end" side="bottom" className="w-[min(24rem,calc(100vw-2rem))] gap-0 p-0">
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
           <span className="text-sm font-semibold">Notifications</span>
-          <Link href="/alerts?tab=history" onClick={() => setOpen(false)} className="text-xs text-highlight hover:underline">
-            All history
-          </Link>
+          <span className="flex items-center gap-3">
+            {count > 0 && (
+              <button type="button" onClick={() => markRead.mutate(undefined)} disabled={markRead.isPending} className="text-xs text-muted hover:text-text">
+                Mark all read
+              </button>
+            )}
+            <Link href="/alerts?tab=history" onClick={() => setOpen(false)} className="text-xs text-highlight hover:underline">
+              All history
+            </Link>
+          </span>
         </div>
         {!list.data?.length ? (
           <p className="px-3 py-8 text-center text-sm text-faint">{list.isPending ? "Loading…" : "Nothing yet. Alerts and digests will show up here."}</p>
@@ -55,7 +59,7 @@ export function NotificationBell() {
           <ul className="flex max-h-96 flex-col overflow-y-auto">
             {list.data.map((n) => (
               <li key={n.id} className="border-b border-line/60 last:border-b-0">
-                <Link href={n.link ?? "/alerts"} onClick={() => setOpen(false)} className="flex gap-2.5 px-3 py-2.5 hover:bg-surface-2">
+                <Link href={n.link ?? "/alerts"} onClick={() => { if (!n.read_at) markRead.mutate([n.id]); setOpen(false); }} className="flex gap-2.5 px-3 py-2.5 hover:bg-surface-2">
                   {n.kind === "digest" ? <CalendarClock className="mt-0.5 size-4 shrink-0 text-highlight" aria-hidden /> : <BellRing className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />}
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className={`text-sm ${n.read_at ? "text-muted" : "font-semibold"}`}>{n.title}</span>

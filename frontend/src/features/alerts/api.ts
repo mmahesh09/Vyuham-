@@ -131,7 +131,8 @@ export function useRunAutomation() {
 export function useMarkRead() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api<void>("/notifications/read", { method: "POST" }),
-    onSuccess: () => (qc.setQueryData(keys.unread, { count: 0 }), qc.invalidateQueries({ queryKey: keys.notifications })),
+    /** Mark the given notifications read, or every unread one in this workspace when no ids are given. */
+    mutationFn: (ids?: string[]) => api<void>("/notifications/read", { method: "POST", body: JSON.stringify({ ids: ids ?? null }) }),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: keys.unread }), qc.invalidateQueries({ queryKey: keys.notifications })]),
   });
 }

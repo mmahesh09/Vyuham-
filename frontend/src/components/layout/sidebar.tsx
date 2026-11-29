@@ -31,6 +31,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Logo, LogoMark } from "@/components/layout/logo";
+import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useLogout } from "@/features/auth/hooks";
 import { StatusMenu } from "@/features/presence/status-menu";
@@ -162,7 +163,7 @@ export function SidebarNav({
         <StatusMenu initials={initials(userName)} />
         {!collapsed && (
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[13.5px] font-semibold text-text">{workspaceName}</span>
+            <WorkspaceSwitcher workspaceName={workspaceName} />
             <TeamStatusPopover className="truncate text-left text-[12px] text-faint hover:text-text" />
           </div>
         )}

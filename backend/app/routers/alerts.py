@@ -340,14 +340,24 @@ def notifications(member: WorkspaceMember = Depends(current_membership), db: Ses
 
 @router.get("/notifications/unread-count")
 def unread_count(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    n = db.scalar(select(func.count()).where(Notification.user_id == member.user_id, Notification.read_at.is_(None)))
-    return {"count": n}
+    """Unread notifications in this workspace: the same ones the list shows."""
+    n = db.scalar(select(func.count()).where(
+        Notification.user_id == member.user_id, Notification.workspace_id == member.workspace_id, Notification.read_at.is_(None),
+    ))
+    return {"count": n or 0}
+
+
+class MarkReadIn(BaseModel):
+    ids: list[str] | None = Field(default=None, max_length=200)  # None = every unread one in this workspace
 
 
 @router.post("/notifications/read", status_code=status.HTTP_204_NO_CONTENT)
-def mark_read(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    db.execute(
-        update(Notification).where(Notification.user_id == member.user_id, Notification.read_at.is_(None)).values(read_at=datetime.now(timezone.utc))
+def mark_read(body: MarkReadIn | None = None, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Mark notifications read: the given ones, or all of this workspace's. Never another workspace's."""
+    stmt = update(Notification).where(
+        Notification.user_id == member.user_id, Notification.workspace_id == member.workspace_id, Notification.read_at.is_(None),
     )
+    if body is not None and body.ids is not None:
+        stmt = stmt.where(Notification.id.in_(body.ids))
+    db.execute(stmt.values(read_at=datetime.now(timezone.utc)))
     db.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)

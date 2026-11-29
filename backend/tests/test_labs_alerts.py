@@ -172,3 +172,27 @@ def test_dashboard_digest_runs_and_tick(client, engine):
 def test_webhook_guard_blocks(url):
     with pytest.raises(WebhookError):
         check_webhook_url(url)
+
+
+def test_notifications_are_counted_and_read_per_workspace_and_one_at_a_time(client, engine):
+    from app.models import Notification
+
+    ws = sign_in(client, engine)
+    other = sign_in(client, engine, uid="u2", token="tok-2", company="Other")  # a second company's workspace
+    with Session(engine) as s:
+        mine = [Notification(workspace_id=ws, user_id="u1", title=f"n{i}", body="") for i in range(3)]
+        elsewhere = Notification(workspace_id=other, user_id="u1", title="other workspace", body="")
+        s.add_all([*mine, elsewhere])
+        s.commit()
+        ids = [n.id for n in mine]
+        elsewhere_id = elsewhere.id
+    client.cookies.set("better-auth.session_token", "tok-1")  # back to the first person
+    assert client.get("/notifications/unread-count").json() == {"count": 3}  # not the other workspace's
+    assert client.post("/notifications/read", json={"ids": [ids[0], elsewhere_id]}).status_code == 204
+    assert client.get("/notifications/unread-count").json() == {"count": 2}
+    read = {n["id"]: n["read_at"] for n in client.get("/notifications").json()}
+    assert read[ids[0]] and not read[ids[1]]
+    assert client.post("/notifications/read").status_code == 204  # all of this workspace's
+    assert client.get("/notifications/unread-count").json() == {"count": 0}
+    with Session(engine) as s:
+        assert s.get(Notification, elsewhere_id).read_at is None  # never touched from here

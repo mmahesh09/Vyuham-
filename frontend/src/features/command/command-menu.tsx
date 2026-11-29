@@ -1,24 +1,18 @@
 "use client";
 
 import { Command } from "cmdk";
-import { BellRing, Code2, Database, FileSpreadsheet, FileText, House, LayoutDashboard, LayoutGrid, LayoutTemplate, Sparkle, UserRound, Users, type LucideIcon } from "lucide-react";
+import { FileSpreadsheet, LayoutDashboard, Sparkle, UserRound, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { NAV_GROUPS } from "@/components/layout/sidebar";
 import { useDashboards } from "@/features/dashboards/hooks";
 import { useDatasets } from "@/features/datasets/api";
 import { useUiStore } from "@/stores/ui-store";
 
+/** Every page in the sidebar (one list, so the two never disagree), plus the profile. Decks is a separate app. */
 const PAGES: { label: string; href: string; icon: LucideIcon }[] = [
-  { label: "Home", href: "/home", icon: House },
-  { label: "Data", href: "/data", icon: Database },
-  { label: "Dashboards", href: "/dashboards", icon: LayoutDashboard },
-  { label: "Templates", href: "/templates", icon: LayoutTemplate },
-  { label: "SQL Lab", href: "/sql", icon: Code2 },
-  { label: "Dashboard Lab", href: "/lab", icon: LayoutGrid },
-  { label: "Alerts & automations", href: "/alerts", icon: BellRing },
-  { label: "Reports", href: "/reports", icon: FileText },
-  { label: "Team", href: "/team", icon: Users },
+  ...NAV_GROUPS.flatMap((g) => g.items.filter((i) => !i.external).map(({ label, href, icon }) => ({ label, href, icon }))),
   { label: "Profile", href: "/profile", icon: UserRound },
 ];
 
