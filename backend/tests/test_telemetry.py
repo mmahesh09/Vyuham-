@@ -55,3 +55,23 @@ def test_sends_traces_when_an_endpoint_is_set(tmp_path):
         server.shutdown()
     assert done.returncode == 0, done.stderr
     assert any(path == "/api/otel/v1/traces" and auth == "Bearer test-token" and size > 0 for path, auth, size in _Collector.received), _Collector.received
+
+
+def test_json_logs_are_one_scrubbed_object_per_line():
+    import json
+    import logging
+
+    from app.telemetry import JsonFormatter
+
+    try:
+        raise RuntimeError("connect failed for postgres://admin:hunter2@db/app")
+    except RuntimeError:
+        import sys
+
+        record = logging.LogRecord("app.test", logging.ERROR, __file__, 1, "sync failed for %s", ("ann@example.com",), sys.exc_info())
+    line = JsonFormatter().format(record)
+    assert "\n" not in line
+    entry = json.loads(line)
+    assert entry["level"] == "ERROR" and entry["logger"] == "app.test" and entry["error"] == "RuntimeError"
+    assert "ann@example.com" not in line and "hunter2" not in line
+    assert entry["ts"].endswith("Z")

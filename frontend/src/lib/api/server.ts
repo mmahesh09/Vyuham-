@@ -5,7 +5,17 @@ import { cache } from "react";
 
 import type { User } from "@/lib/api/client";
 
-export const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
+export const BACKEND_URL = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+
+/** How long a server-side call to the API may take before the page shows "API unavailable" instead of hanging. */
+export const BACKEND_TIMEOUT_MS = 10_000;
+
+/** What the person sees when the API fails: the internal address only in development, where it helps. */
+function unavailable(problem: string): { status: "backend-unavailable"; detail: string } {
+  console.error(`[api] ${problem} (${BACKEND_URL}/me)`);
+  if (process.env.NODE_ENV === "production") return { status: "backend-unavailable", detail: `${problem}. Try again in a minute.` };
+  return { status: "backend-unavailable", detail: `${problem} at ${BACKEND_URL}. Is the backend running?` };
+}
 
 export type SessionResult =
   | { status: "signed-in"; user: User }
@@ -31,12 +41,13 @@ export const getSession = cache(async (): Promise<SessionResult> => {
   const cookieHeader = jar.toString();
   let res: Response;
   try {
-    res = await fetch(`${BACKEND_URL}/me`, { headers: { cookie: cookieHeader }, cache: "no-store" });
-  } catch {
-    return { status: "backend-unavailable", detail: `Couldn't connect to the API at ${BACKEND_URL}.` };
+    res = await fetch(`${BACKEND_URL}/me`, { headers: { cookie: cookieHeader }, cache: "no-store", signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS) });
+  } catch (e) {
+    const timedOut = e instanceof Error && e.name === "TimeoutError";
+    return unavailable(timedOut ? "The API didn't answer in time" : "Couldn't connect to the API");
   }
   if (res.status === 401) return { status: "signed-out" };
-  if (!res.ok) return { status: "backend-unavailable", detail: `The API at ${BACKEND_URL} answered ${res.status}.` };
+  if (!res.ok) return unavailable(`The API answered ${res.status}`);
   // No workspace means no organization yet. (The API's needs_onboarding flag stays true until the optional
   // setup steps finish, so it isn't the gate.)
   const body = (await res.json()) as Omit<User, "workspace"> & { workspace: User["workspace"] | null };

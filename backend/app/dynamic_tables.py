@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from collections import deque
 from datetime import datetime, timedelta, timezone
@@ -37,6 +38,9 @@ from app.query import QueryError, connect, duckdb_message, quote, validate_selec
 from app.sql_params import Param, bind
 
 MAX_RETRIES = 5
+# Shown for failures that aren't the customer's to fix (database, disk, a bug): the details go to the logs.
+INTERNAL_FAILURE = "The refresh failed on our side. It will be retried automatically; if it keeps failing, contact support."
+log = logging.getLogger("app.dynamic_tables")
 MIN_INTERVAL = 5  # minutes
 
 
@@ -234,7 +238,11 @@ def refresh(db: Session, t: DynamicTable, r: DynamicRefresh) -> DynamicRefresh:
         db.rollback()
         t = db.get(DynamicTable, t.id, populate_existing=True)
         r = db.get(DynamicRefresh, r.id, populate_existing=True)
-        message = str(e) if isinstance(e, (DynamicTableError, QueryError, ValueError)) else f"{type(e).__name__}: {e}"
+        if isinstance(e, (DynamicTableError, QueryError, ValueError)):
+            message = str(e)
+        else:  # never show driver or SQL internals to the customer
+            log.exception("dynamic table %s refresh %s failed unexpectedly", t.id, r.id)
+            message = INTERNAL_FAILURE
         r.status, r.error = "failed", message[:1000]
         t.status, t.last_error = "failed", message[:1000]
         t.failures += 1

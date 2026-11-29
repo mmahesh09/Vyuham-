@@ -10,6 +10,9 @@ name: vyuham
 
 x-backend-env: &backend-env
   ENVIRONMENT: production
+  # One JSON object per log line (app/telemetry.py), so `docker logs` output can be shipped and searched.
+  LOG_FORMAT: ${LOG_FORMAT:-json}
+  WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
   DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (managed Postgres) in .env.prod}
   DATA_DIR: /data
   REDIS_URL: redis://redis:6379/0
@@ -74,7 +77,8 @@ services:
   redis:
     image: redis:7-alpine
     # Job messages only; a lost queue is re-filled by the next tick, so no persistence needed.
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction"]
+    mem_limit: 256m
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -94,6 +98,11 @@ services:
       start_period: 30s
       retries: 6
     restart: unless-stopped
+    # uvicorn gets SIGTERM, finishes requests in flight (GRACEFUL_TIMEOUT, 25 s), then exits; Docker kills at 30 s.
+    stop_grace_period: 30s
+    # WEB_CONCURRENCY × MAX_CONCURRENT_QUERIES × 512 MB of DuckDB memory, plus the processes themselves.
+    # Defaults (2 × 4) fit in 3 GB in practice; raise it with the server (DEPLOY.md, "Sizing the API").
+    mem_limit: ${API_MEM_LIMIT:-3g}
 
   worker:
     build: { context: ./backend, target: worker }
@@ -102,6 +111,9 @@ services:
     depends_on:
       backend: { condition: service_healthy }
     restart: unless-stopped
+    # Celery finishes running jobs on SIGTERM. A job still running when Docker kills it is re-delivered.
+    stop_grace_period: 2m
+    mem_limit: ${WORKER_MEM_LIMIT:-2g}
 
   # Queues a scheduler tick every minute. Exactly one beat.
   beat:
@@ -111,6 +123,7 @@ services:
     depends_on:
       backend: { condition: service_healthy }
     restart: unless-stopped
+    mem_limit: 256m
 
   # ---------- observability (profile "observability") ----------
 

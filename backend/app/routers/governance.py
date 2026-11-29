@@ -6,6 +6,7 @@ scan. Every change here is written to the audit log in the same transaction.
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -26,6 +27,7 @@ from app.permissions import FULL_ACCESS
 from app.security import current_membership
 
 router = APIRouter(prefix="/governance", tags=["governance"])
+log = logging.getLogger("app.routers.governance")
 
 Label = Literal["public", "internal", "confidential", "restricted"]
 PiiType = Literal["email", "phone", "person_name", "address", "financial", "government_id", "sensitive"]
@@ -360,6 +362,7 @@ def preview_as(dataset_id: str, role: GrantRole = "viewer", member: WorkspaceMem
         cols = [d[0] for d in cur.description]
         rows = records(cols, cur.fetchall())
     except Exception:
+        log.exception("governance preview of dataset %s failed", ds.id)
         return {"hidden": False, "columns": [], "rows": [], "error": "This dataset couldn't be read."}
     finally:
         con.close()

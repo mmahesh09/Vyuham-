@@ -146,7 +146,22 @@ class Settings(BaseSettings):
                 raise ValueError("ENVIRONMENT=production needs CONNECTIONS_KEY (a Fernet key) to store database passwords")
             if self.connections_allow_private:
                 raise ValueError("CONNECTIONS_ALLOW_PRIVATE must stay off in production")
+            if not self.app_url.startswith("https://") or "localhost" in self.app_url or "127.0.0.1" in self.app_url:
+                raise ValueError("ENVIRONMENT=production needs APP_URL set to the web app's public https:// address (links in emails use it)")
         return self
+
+    def production_warnings(self) -> list[str]:
+        """Optional settings whose absence quietly degrades production. Logged at startup, not fatal."""
+        if self.environment != "production":
+            return []
+        warnings = []
+        if not self.resend_api_key:
+            warnings.append("RESEND_API_KEY is empty: invitation, alert and report emails are only logged, never sent.")
+        if not self.sentry_dsn:
+            warnings.append("SENTRY_DSN is empty: unhandled errors are only in the logs, nobody is notified.")
+        if not self.redis_url:
+            warnings.append("REDIS_URL is empty: background jobs run inside the API process. Run one API container only.")
+        return warnings
 
 
 @lru_cache
