@@ -334,6 +334,65 @@ def test_scheduled_pipeline_runs_from_the_job_tick(client, engine):
         assert row.last_status == "success"
 
 
+def test_failed_run_notifies_the_workspace_and_emails_the_creator(client, engine, monkeypatch):
+    from app.models import Notification
+
+    sent = []
+    monkeypatch.setattr("app.notify.send_email", lambda to, subject, body, link=None: sent.append((to, subject, body)) or len(to))
+    sign_in(client, engine)
+    people = upload(client, PEOPLE, "people.csv")
+    orders = upload(client, ORDERS, "orders.csv")
+    g = _graph(orders["id"], people["id"])
+    g["nodes"][5]["data"]["config"]["sql"] = "SELECT no_such_column FROM orders_valid"
+    p = client.post("/pipelines", json={"name": "Revenue", "graph": g}).json()
+    assert p["notify_on_failure"] is True
+    client.post(f"/pipelines/{p['id']}/runs", json={})
+    with Session(engine) as db:
+        notes = db.query(Notification).all()
+        assert notes and all(n.kind == "pipeline" and n.link == f"/pipelines/{p['id']}" for n in notes)
+        assert "Revenue" in notes[0].title and "no_such_column" in notes[0].body
+    assert len(sent) == 1 and sent[0][0] and "Revenue" in sent[0][1]
+    # Turned off: no notice, no email.
+    client.put(f"/pipelines/{p['id']}", json={"name": "Revenue", "graph": g, "notify_on_failure": False})
+    client.post(f"/pipelines/{p['id']}/runs", json={})
+    with Session(engine) as db:
+        assert db.query(Notification).count() == len(notes)
+    assert len(sent) == 1
+
+
+def test_weekly_and_time_zone_schedules():
+    from app.pipelines import schedule_slot
+
+    now = datetime(2026, 11, 29, 3, 0, tzinfo=timezone.utc)  # Sunday 08:30 in Kolkata
+    daily = Pipeline(schedule="daily", hour=8, timezone="Asia/Kolkata", enabled=True)
+    assert schedule_slot(daily, now) == datetime(2026, 11, 29, 2, 30, tzinfo=timezone.utc)
+    hourly = Pipeline(schedule="hourly", hour=0, timezone="Asia/Kolkata", enabled=True)
+    assert schedule_slot(hourly, now) == datetime(2026, 11, 29, 2, 30, tzinfo=timezone.utc)  # 08:00 local
+    weekly = Pipeline(schedule="weekly", hour=9, weekday=0, timezone="UTC", enabled=True)
+    assert schedule_slot(weekly, now) == datetime(2026, 11, 23, 9, tzinfo=timezone.utc)  # last Monday
+    assert schedule_slot(Pipeline(schedule="manual", hour=6, enabled=True), now) is None
+
+
+def test_schedule_fields_round_trip_and_bad_zones_are_refused(client, engine):
+    sign_in(client, engine)
+    body = {"name": "Weekly", "graph": {"nodes": [], "edges": []}, "schedule": "weekly", "hour": 9, "weekday": 4, "timezone": "Asia/Kolkata"}
+    p = client.post("/pipelines", json=body).json()
+    assert (p["schedule"], p["weekday"], p["timezone"]) == ("weekly", 4, "Asia/Kolkata")
+    assert client.post("/pipelines", json={**body, "timezone": "Mars/Olympus"}).status_code == 422
+
+
+def test_pipeline_outputs_say_where_they_came_from_and_refuse_uploads(client, engine):
+    sign_in(client, engine)
+    people = upload(client, PEOPLE, "people.csv")
+    orders = upload(client, ORDERS, "orders.csv")
+    p = client.post("/pipelines", json={"name": "Revenue", "graph": _graph(orders["id"], people["id"])}).json()
+    client.post(f"/pipelines/{p['id']}/runs", json={})
+    gold = next(d for d in client.get("/datasets").json() if d["name"] == "Revenue by region")
+    assert gold["origin"] == {"kind": "pipeline", "pipeline_id": p["id"]}
+    r = client.put(f"/datasets/{gold['id']}/file", files={"file": ("x.csv", b"region,revenue\nEast,1\n", "text/csv")})
+    assert r.status_code == 409 and "pipeline" in r.json()["detail"]
+
+
 # ---------- dynamic tables ----------
 
 

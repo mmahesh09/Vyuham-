@@ -956,9 +956,13 @@ class Pipeline(Base):
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text)
     graph: Mapped[dict] = mapped_column(JSON, default=dict)
-    schedule: Mapped[str] = mapped_column(String(8), default="manual")  # manual | hourly | daily
-    hour: Mapped[int] = mapped_column(Integer, default=6)  # UTC hour for daily runs
+    schedule: Mapped[str] = mapped_column(String(8), default="manual")  # manual | hourly | daily | weekly
+    hour: Mapped[int] = mapped_column(Integer, default=6)  # hour in `timezone` for daily and weekly runs
+    weekday: Mapped[int] = mapped_column(Integer, default=0)  # 0 = Monday, for weekly
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # A failed run tells the workspace in the app and emails the person who made the pipeline.
+    notify_on_failure: Mapped[bool] = mapped_column(Boolean, default=True)
     # AI-generated pipelines can't run until someone approves them (and again after an AI edit).
     generated_by_ai: Mapped[bool] = mapped_column(Boolean, default=False)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

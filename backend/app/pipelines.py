@@ -23,11 +23,12 @@ this pipeline didn't create needs explicit confirmation when the run is started.
 from __future__ import annotations
 
 
+import logging
 import re
 import shutil
 import time
 from collections import deque
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 import duckdb
@@ -43,6 +44,8 @@ from app.query import QueryError, connect, duckdb_message, quote, table_names, v
 STEP_TYPES = ("schedule", "source", "sql", "dedupe", "validate", "destination")
 KIND_FOR = {"schedule": "trigger", "source": "integration", "sql": "agent", "dedupe": "agent", "validate": "review", "destination": "delivery"}
 MAX_NODES = 20
+SCHEDULES = ("manual", "hourly", "daily", "weekly")
+logger = logging.getLogger("app.pipelines")
 NAME_RX = re.compile(r"^[a-z_][a-z0-9_]{0,39}$")
 CHECKS = ("not_null", "unique", "accepted_values", "references", "row_count_min", "expression")
 
@@ -409,7 +412,28 @@ def _finish(db: Session, run: PipelineRun, p: Pipeline, status: str, error: str 
     run.duration_ms = int((time.perf_counter() - started) * 1000)
     p.last_run_at, p.last_status = run.finished_at, status
     db.commit()
+    if status == "failed":
+        notify_failure(db, p, run)
     return run
+
+
+def notify_failure(db: Session, p: Pipeline, run: PipelineRun) -> None:
+    """In-app notice for the workspace and an email to the pipeline's creator. Never breaks the run."""
+    if not p.notify_on_failure:
+        return
+    from app.auth_tables import user_table
+    from app.notify import deliver
+
+    try:
+        email = db.scalar(select(user_table.c.email).where(user_table.c.id == p.created_by)) if p.created_by else None
+        how = {"schedule": "scheduled run", "retry": "retry"}.get(run.trigger, "run")
+        deliver(db, p.workspace_id, {"inapp": True, "emails": [email] if email else []},
+                f"Pipeline “{p.name}” failed", f"The {how} failed: {run.error or 'see the run for details.'}"[:500],
+                f"/pipelines/{p.id}", "pipeline")
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("couldn't send the failure notice for pipeline %s", p.id)
 
 
 def _save_table(con: duckdb.DuckDBPyConnection, name: str, path: Path) -> None:
@@ -675,13 +699,15 @@ def layout(graph: dict) -> dict:
 
 
 def schedule_slot(p: Pipeline, now: datetime) -> datetime | None:
-    """The most recent scheduled time at or before `now`, or None for manual pipelines."""
-    if not p.enabled or p.schedule == "manual":
+    """The most recent scheduled time at or before `now` (in the pipeline's time zone), or None for manual pipelines."""
+    from app.alerts import _zone, last_occurrence
+
+    if not p.enabled or p.schedule not in ("hourly", "daily", "weekly"):
         return None
-    if p.schedule == "hourly":
-        return now.replace(minute=0, second=0, microsecond=0)
-    slot = now.replace(hour=p.hour % 24, minute=0, second=0, microsecond=0)
-    return slot if slot <= now else slot - timedelta(days=1)
+    if p.schedule == "hourly":  # the top of the local hour (zones like UTC+5:30 aren't on UTC's hour)
+        local = now.astimezone(_zone(p.timezone or "UTC"))
+        return local.replace(minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    return last_occurrence(p, now)  # daily / weekly, same rules as scheduled reports
 
 
 def prune_run_dirs(workspace_root: str, keep_days: int = 7) -> int:

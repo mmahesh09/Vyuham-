@@ -13,6 +13,7 @@ import { errorText, planPipeline, useAiStatus, usePipelines, type PGraph, type P
 import { Chip, ErrorLine, SectionTitle, ago } from "@/features/platform/ui";
 
 import { PipelineEditor } from "./pipeline-editor";
+import { scheduleText } from "./schedule";
 
 const EXAMPLE =
   "Create a daily pipeline that reads orders, removes duplicates, validates customer IDs, joins customers, calculates revenue by region and writes the result to a Gold table.";
@@ -49,7 +50,7 @@ export function PipelinesList() {
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-sm font-medium text-text">{p.name}</span>
                   <span className="text-[12px] text-faint">
-                    {p.graph.nodes.length} steps · {p.schedule === "manual" ? "manual" : p.schedule === "hourly" ? "every hour" : `daily ${String(p.hour).padStart(2, "0")}:00 UTC`} · last run {ago(p.last_run_at)}
+                    {p.graph.nodes.length} steps · {scheduleText(p)} · last run {ago(p.last_run_at)}
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-1.5">

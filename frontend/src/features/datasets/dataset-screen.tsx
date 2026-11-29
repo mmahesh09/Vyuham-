@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRight, Check, Code2, Database, FileSpreadsheet, LayoutDashboard, Link2, ListTodo, Pencil, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, Code2, Database, FileSpreadsheet, LayoutDashboard, Link2, ListTodo, Pencil, RefreshCw, Sparkles, Trash2, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
@@ -84,6 +84,8 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
   const synced = isSynced(dataset);
   const rebuilt = isRebuilt(dataset);
   const refreshable = (synced && !!dataset.connection_id) || rebuilt;
+  // Written by a pipeline: it's updated by running the pipeline, so no file upload over it.
+  const madeBy = dataset.origin?.kind === "pipeline" ? dataset.origin.pipeline_id : null;
   const tabParam = useSearchParams().get("tab");
   const [tab, setTab] = useState(["rows", "columns", "profile", "quality"].includes(tabParam ?? "") ? tabParam! : "rows");
   const remove = useDeleteDataset();
@@ -154,7 +156,14 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
         description={
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
             <span className="flex items-center gap-1.5">
-              {dataset.origin?.kind === "sql" ? (
+              {madeBy ? (
+                <>
+                  <Workflow className="size-4 text-highlight" aria-hidden />
+                  <Link href={`/pipelines/${madeBy}`} className="underline-offset-4 hover:underline">
+                    Made by a pipeline
+                  </Link>
+                </>
+              ) : dataset.origin?.kind === "sql" ? (
                 <>
                   <Code2 className="size-4 text-highlight" aria-hidden />
                   Built from a SQL query
@@ -255,7 +264,7 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
                     </Button>
                   </>
                 )
-              ) : synced ? null : (
+              ) : synced || madeBy ? null : (
                 <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={replace.isPending}>
                   <RefreshCw className={replace.isPending ? "animate-spin" : ""} /> {replace.isPending ? "Replacing…" : "Replace file"}
                 </Button>

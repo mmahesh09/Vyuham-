@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -41,12 +41,26 @@ class PipelineIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=4000)
     graph: dict[str, Any] = Field(default_factory=lambda: {"nodes": [], "edges": []})
-    schedule: Literal["manual", "hourly", "daily"] = "manual"
+    schedule: Literal["manual", "hourly", "daily", "weekly"] = "manual"
     hour: int = Field(default=6, ge=0, le=23)
+    weekday: int = Field(default=0, ge=0, le=6)
+    timezone: str = Field(default="UTC", max_length=64)
     enabled: bool = True
+    notify_on_failure: bool = True
     project_id: str | None = None
     # Set when the graph came from the AI (a draft or a suggested fix): the pipeline then needs approval.
     ai_action_id: str | None = None
+
+    @field_validator("timezone")
+    @classmethod
+    def _tz(cls, v: str) -> str:
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        try:
+            ZoneInfo(v)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError("Unknown time zone") from None
+        return v
 
 
 class PipelineOut(BaseModel):
@@ -57,7 +71,10 @@ class PipelineOut(BaseModel):
     graph: dict
     schedule: str
     hour: int
+    weekday: int
+    timezone: str
     enabled: bool
+    notify_on_failure: bool
     project_id: str | None
     generated_by_ai: bool
     approved_at: UtcDatetime | None
@@ -136,7 +153,8 @@ def create_pipeline(body: PipelineIn, member: WorkspaceMember = Depends(current_
         plans.require_feature(db, member, "engineering.pipeline_scheduling")
     action = _ai_action(db, member, body.ai_action_id)
     p = Pipeline(workspace_id=member.workspace_id, name=body.name.strip(), description=body.description, graph=_clean_graph(body.graph),
-                 schedule=body.schedule, hour=body.hour, enabled=body.enabled, project_id=check_project(db, member, body.project_id),
+                 schedule=body.schedule, hour=body.hour, weekday=body.weekday, timezone=body.timezone, enabled=body.enabled,
+                 notify_on_failure=body.notify_on_failure, project_id=check_project(db, member, body.project_id),
                  generated_by_ai=action is not None, created_by=member.user_id)
     db.add(p)
     db.flush()
@@ -161,7 +179,8 @@ def update_pipeline(pid: str, body: PipelineIn, member: WorkspaceMember = Depend
     p = _pipeline(db, member, pid)
     action = _ai_action(db, member, body.ai_action_id)
     p.name, p.description, p.graph = body.name.strip(), body.description, _clean_graph(body.graph)
-    p.schedule, p.hour, p.enabled = body.schedule, body.hour, body.enabled
+    p.schedule, p.hour, p.weekday, p.timezone, p.enabled = body.schedule, body.hour, body.weekday, body.timezone, body.enabled
+    p.notify_on_failure = body.notify_on_failure
     p.project_id = check_project(db, member, body.project_id)
     if action is not None:  # an AI change needs a fresh approval
         p.generated_by_ai, p.approved_at, p.approved_by = True, None, None

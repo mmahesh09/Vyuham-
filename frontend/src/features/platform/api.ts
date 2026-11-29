@@ -83,9 +83,15 @@ export type Pipeline = {
   name: string;
   description: string | null;
   graph: PGraph;
-  schedule: "manual" | "hourly" | "daily";
+  schedule: "manual" | "hourly" | "daily" | "weekly";
+  /** For daily and weekly runs, in `timezone`. */
   hour: number;
+  /** 0 = Monday, for weekly runs. */
+  weekday: number;
+  timezone: string;
   enabled: boolean;
+  /** A failed run notifies the workspace in the app and emails the pipeline's creator. */
+  notify_on_failure: boolean;
   project_id: string | null;
   generated_by_ai: boolean;
   approved_at: string | null;

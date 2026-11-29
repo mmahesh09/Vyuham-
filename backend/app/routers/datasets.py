@@ -292,6 +292,8 @@ def replace_file(
     dataset = owned_dataset(db, member, dataset_id)
     if dataset.connection_id is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "This data comes from a connected database. Use Refresh now instead.")
+    if (dataset.origin or {}).get("kind") == "pipeline":
+        raise HTTPException(status.HTTP_409_CONFLICT, "A pipeline makes this dataset. Run the pipeline to update it; an upload would be overwritten on its next run.")
     s = get_settings()
     filename = Path(file.filename or "").name
     raw = _read_capped(file, s.max_upload_bytes)

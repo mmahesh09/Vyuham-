@@ -17,6 +17,8 @@ import {
 import { Chip, ErrorLine, RowsTable, SectionTitle, ago } from "@/features/platform/ui";
 import { cn } from "@/lib/utils";
 
+import { DAYS, localZone, scheduleText } from "./schedule";
+
 const TYPE_FOR_KIND: Record<WorkflowKind, StepType> = { trigger: "schedule", integration: "source", agent: "sql", review: "validate", delivery: "destination" };
 const KIND_FOR_TYPE: Record<StepType, WorkflowKind> = { schedule: "trigger", source: "integration", sql: "agent", dedupe: "agent", validate: "review", destination: "delivery" };
 const TYPE_LABEL: Record<StepType, string> = {
@@ -89,6 +91,9 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
   const [name, setName] = useState(draft?.name ?? "");
   const [schedule, setSchedule] = useState<Pipeline["schedule"]>(draft?.schedule ?? "manual");
   const [hour, setHour] = useState(draft?.hour ?? 6);
+  const [weekday, setWeekday] = useState(0);
+  const [timezone, setTimezone] = useState("UTC");
+  const [notify, setNotify] = useState(true);
   const [aiActionId, setAiActionId] = useState<string | null>(draft?.actionId ?? null);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [check, setCheck] = useState<{ problems: string[]; steps: Record<string, string> } | null>(null);
@@ -108,6 +113,11 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
       setName(p.name);
       setSchedule(p.schedule);
       setHour(p.hour);
+      setWeekday(p.weekday);
+      setTimezone(p.timezone);
+      setNotify(p.notify_on_failure);
+    } else {
+      setTimezone(localZone()); // a new pipeline runs on the creator's clock (set here, not on the server render)
     }
   }, [source, loadKey, loadedFor, p]);
 
@@ -131,7 +141,7 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
   const setCfg = (patch: Partial<StepConfig>) => sel && setConfigs((c) => ({ ...c, [sel.id]: { ...sel.data.config, ...patch } }));
   const upstreamNames = sel && merged ? merged.edges.filter((e) => e.target === sel.id).map((e) => merged.nodes.find((n) => n.id === e.source)?.data.config?.name).filter(Boolean) : [];
 
-  const body = () => ({ name: name.trim() || "Untitled pipeline", graph: merged!, schedule, hour, enabled: true, ai_action_id: aiActionId });
+  const body = () => ({ name: name.trim() || "Untitled pipeline", graph: merged!, schedule, hour, weekday, timezone, enabled: true, notify_on_failure: notify, ai_action_id: aiActionId });
   const doSave = () =>
     merged &&
     save.mutate(body(), {
@@ -178,16 +188,35 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
             <option value="manual">When I start it</option>
             <option value="hourly">Every hour</option>
             <option value="daily">Every day</option>
+            <option value="weekly">Every week</option>
           </NativeSelect>
         </label>
-        {schedule === "daily" && (
+        {schedule === "weekly" && (
           <label className="flex flex-col gap-1 text-[12px] text-faint">
-            At (UTC)
+            On
+            <NativeSelect value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
+              {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+            </NativeSelect>
+          </label>
+        )}
+        {(schedule === "daily" || schedule === "weekly") && (
+          <label className="flex flex-col gap-1 text-[12px] text-faint">
+            At
             <NativeSelect value={hour} onChange={(e) => setHour(Number(e.target.value))}>
               {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
             </NativeSelect>
           </label>
         )}
+        {schedule !== "manual" && (
+          <label className="flex w-[180px] flex-col gap-1 text-[12px] text-faint">
+            Time zone
+            <Input value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="Asia/Kolkata" maxLength={64} />
+          </label>
+        )}
+        <label className="flex items-center gap-2 self-center text-[12px] text-muted" title="Tells the workspace in the app and emails whoever made the pipeline.">
+          <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="size-4 accent-[var(--primary)]" />
+          Tell us if a run fails
+        </label>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={doCheck}><CheckCircle2 /> Check</Button>
           <Button size="sm" onClick={doSave} disabled={save.isPending}>{save.isPending ? <Loader2 className="animate-spin" /> : <Save />} {pipelineId ? "Save" : "Save draft"}</Button>
@@ -462,7 +491,7 @@ function RunsPanel({ pipeline, confirmOverwrite, setConfirmOverwrite, onApplyFix
       }>Runs</SectionTitle>
       <ErrorLine error={actions.run.error} />
       {!runs.data?.length ? (
-        <p className="text-[13px] text-faint">No runs yet. {pipeline.schedule !== "manual" && `It also runs ${pipeline.schedule === "hourly" ? "every hour" : `daily at ${String(pipeline.hour).padStart(2, "0")}:00 UTC`}.`}</p>
+        <p className="text-[13px] text-faint">No runs yet. {pipeline.schedule !== "manual" && `It also runs ${scheduleText(pipeline)}.`}</p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
           <ul className="flex max-h-[420px] flex-col gap-1 overflow-auto" aria-label="Run history">
