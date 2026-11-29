@@ -292,7 +292,8 @@ def _run_platform_job(db: Session, job: JobRun) -> tuple[str, str | None]:
         if run is None:
             return "done", "Skipped: run deleted."
         run = pipelines.execute(db, run)
-        return ("done", None) if run.status == "success" else ("failed", run.error)
+        pipelines.continue_backfill(db, run)  # the next window of a backfill, one at a time
+        return ("done", None) if run.status in ("success", "cancelled") else ("failed", run.error)
     if job.kind == DYNAMIC:
         t = db.get(DynamicTable, job.target_id)
         if t is None or t.paused:

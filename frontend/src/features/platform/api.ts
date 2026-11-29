@@ -43,7 +43,11 @@ export function formatBytes(b: number | null | undefined) {
 
 /* ---------------- pipelines ---------------- */
 
-export type StepType = "schedule" | "source" | "sql" | "dedupe" | "validate" | "destination";
+export type StepType =
+  | "schedule" | "source" | "sql" | "dedupe" | "validate" | "destination"
+  | "filter" | "join" | "union" | "aggregate" | "sort" | "rename" | "cast" | "calculated" | "branch";
+export type Aggregate = "sum" | "avg" | "min" | "max" | "count" | "count_distinct" | "median";
+export type CastType = "number" | "integer" | "text" | "date" | "timestamp" | "boolean";
 export type Check = {
   type: "not_null" | "unique" | "accepted_values" | "references" | "row_count_min" | "expression";
   column?: string;
@@ -57,7 +61,8 @@ export type StepConfig = {
   type?: StepType;
   name?: string;
   dataset_id?: string;
-  columns?: string[];
+  /** source: the columns to read; rename, cast and calculated: their column pairs (see ColumnPair). */
+  columns?: string[] | ColumnPair[];
   sql?: string;
   python?: string;
   keys?: string[];
@@ -68,14 +73,31 @@ export type StepConfig = {
   layer?: "bronze" | "silver" | "gold";
   mode?: "replace" | "append" | "incremental";
   watermark?: string;
+  /** filter, branch */
+  condition?: string;
+  /** join */
+  how?: "inner" | "left" | "right" | "full";
+  left?: string;
+  on?: { left: string; right: string }[];
+  /** union */
+  distinct?: boolean;
+  /** aggregate */
+  group_by?: string[];
+  measures?: { fn: Aggregate; column?: string; as?: string }[];
+  /** sort */
+  by?: { column: string; desc?: boolean }[];
+  limit?: number | null;
+  on_error?: "null" | "drop" | "fail";
 };
+/** rename: {from, to}; cast: {column, type}; calculated: {name, expression}. Stored under config.columns for those steps. */
+export type ColumnPair = { from?: string; to?: string; column?: string; type?: CastType; name?: string; expression?: string };
 export type PNode = {
   id: string;
   type?: string;
   position: { x: number; y: number };
   data: { label: string; detail: string; kind: "trigger" | "agent" | "integration" | "review" | "delivery"; tool?: string; config?: StepConfig; explanation?: string };
 };
-export type PEdge = { id: string; source: string; target: string; type?: string };
+export type PEdge = { id: string; source: string; target: string; type?: string; sourceHandle?: string | null };
 export type PGraph = { nodes: PNode[]; edges: PEdge[] };
 
 export type Pipeline = {
@@ -92,6 +114,11 @@ export type Pipeline = {
   enabled: boolean;
   /** A failed run notifies the workspace in the app and emails the pipeline's creator. */
   notify_on_failure: boolean;
+  notify_on_success: boolean;
+  published_version_id: string | null;
+  published_version: number | null;
+  /** The draft differs from the published version (runs use the published one). */
+  has_unpublished_changes: boolean;
   project_id: string | null;
   generated_by_ai: boolean;
   approved_at: string | null;
@@ -103,19 +130,25 @@ export type Pipeline = {
   needs_approval: boolean;
 };
 export type StepRun = {
-  status: "pending" | "running" | "success" | "failed" | "skipped";
+  status: "pending" | "running" | "success" | "failed" | "skipped" | "cancelled" | "not_run";
   rows?: number | null;
+  rows_in?: number | null;
+  rows_rejected?: number | null;
+  memory_bytes?: number | null;
   duration_ms?: number;
+  started_at?: string;
   error?: string;
+  error_category?: string;
   logs?: string[];
   reused?: boolean;
+  reused_from?: string;
   checks?: { check: string; failed_rows: number; passed: boolean }[];
 };
 export type PipelineRun = {
   id: string;
   pipeline_id: string;
   trigger: string;
-  status: "queued" | "running" | "success" | "failed";
+  status: "queued" | "running" | "success" | "failed" | "cancelled" | "skipped";
   steps: Record<string, StepRun>;
   only_steps: string[] | null;
   retry_of: string | null;
@@ -125,6 +158,55 @@ export type PipelineRun = {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+  options: { confirm_overwrite?: boolean; partition?: { column: string; from: string; to: string }; backfill?: { start: string; end: string; every: string } } | null;
+  version_id: string | null;
+  version_number: number | null;
+  mode: "all" | "node" | "from" | "retry" | "backfill";
+  target_node: string | null;
+  cancel_requested: boolean;
+  backfill_id: string | null;
+  rows_read: number | null;
+  rows_rejected: number | null;
+  bytes_read: number | null;
+  peak_memory_bytes: number | null;
+  attempt: number;
+  error_category: "definition" | "data" | "resource" | "dependency" | "cancelled" | "internal" | null;
+};
+export type PipelineVersion = {
+  id: string; number: number; summary: string; note: string | null; restored_from: number | null; created_by: string | null; created_at: string; published: boolean;
+};
+export type GraphDiff = {
+  added: { id: string; label: string; type: string }[];
+  removed: { id: string; label: string; type: string }[];
+  changed: { id: string; label: string; fields: string[]; renamed: boolean; before: Record<string, unknown>; after: Record<string, unknown> }[];
+  links_added: string[][];
+  links_removed: string[][];
+  summary: string;
+  empty: boolean;
+};
+type StepNumbers = { status?: string; rows?: number | null; duration_ms?: number | null; rows_rejected?: number | null };
+export type RunComparison = {
+  a: RunTotals; b: RunTotals;
+  steps: { id: string; label: string; in: [boolean, boolean]; a: StepNumbers; b: StepNumbers; rows_change: number | null; duration_change_ms: number | null }[];
+  definition: GraphDiff | null;
+};
+type RunTotals = Pick<PipelineRun, "id" | "status" | "version_id" | "duration_ms" | "rows_read" | "rows_written" | "rows_rejected" | "bytes_read" | "peak_memory_bytes" | "created_at">;
+export type Insights = {
+  runs: number;
+  trend: { id: string; created_at: string; status: string; duration_ms: number | null; rows_read: number | null; rows_written: number | null; rows_rejected: number | null }[];
+  steps: Record<string, { median_ms: number; max_ms: number; samples: number }>;
+  slow_steps: { id: string; label: string; duration_ms: number; median_ms: number; times_slower: number | null; samples: number }[];
+  bottleneck: { id: string; label: string; duration_ms: number; share: number } | null;
+  recommendation: { run_id: string; category: string; retry: boolean; failed_steps: string[]; text: string } | null;
+  failure_rate: number | null;
+  rules: { slow_factor: number; min_samples: number; slow_min_ms: number; bottleneck_share: number };
+};
+export type Backfill = {
+  id: string; windows: number; status_counts: Record<string, number>; settings: { start: string; end: string; every: string } | null; runs: PipelineRun[];
+};
+export type StartRun = {
+  only_steps?: string[]; retry_of?: string; confirm_overwrite?: boolean; mode?: "all" | "node" | "from"; node_id?: string; use_draft?: boolean;
+  backfill?: { column: string; start: string; end: string; every: "day" | "week" | "month" | "none" };
 };
 export type Suggestion = { kind: string; severity: "low" | "medium" | "high"; node_id: string | null; title: string; detail: string };
 export type Preview = { columns: string[]; rows: Record<string, unknown>[]; row_count: number; elapsed_ms?: number };
@@ -164,6 +246,13 @@ export type PipelineBody = {
   enabled: boolean;
   project_id?: string | null;
   ai_action_id?: string | null;
+  weekday?: number;
+  timezone?: string;
+  notify_on_failure?: boolean;
+  notify_on_success?: boolean;
+  /** Save and publish (default), or keep the change as a draft. */
+  publish?: boolean;
+  version_note?: string | null;
 };
 
 export const pipelineKeys = {
@@ -171,6 +260,8 @@ export const pipelineKeys = {
   one: (id: string) => ["pipelines", id] as const,
   runs: (id: string) => ["pipelines", id, "runs"] as const,
   run: (id: string, rid: string) => ["pipelines", id, "runs", rid] as const,
+  versions: (id: string) => ["pipelines", id, "versions"] as const,
+  insights: (id: string) => ["pipelines", id, "insights"] as const,
 };
 
 export const usePipelines = () => useQuery({ queryKey: pipelineKeys.all, queryFn: () => api<Pipeline[]>("/pipelines") });
@@ -208,14 +299,43 @@ export function usePipelineAction(id: string) {
   return {
     approve: useMutation({ mutationFn: () => api<Pipeline>(`/pipelines/${id}/approve`, { method: "POST" }), onSuccess: done }),
     run: useMutation({
-      mutationFn: (body: { only_steps?: string[]; retry_of?: string; confirm_overwrite?: boolean }) =>
-        api<PipelineRun>(`/pipelines/${id}/runs`, { method: "POST", body: JSON.stringify(body) }),
+      mutationFn: (body: StartRun) => api<PipelineRun>(`/pipelines/${id}/runs`, { method: "POST", body: JSON.stringify(body) }),
       onSuccess: done,
     }),
+    cancel: useMutation({ mutationFn: (rid: string) => api<PipelineRun>(`/pipelines/${id}/runs/${rid}/cancel`, { method: "POST" }), onSuccess: done }),
+    publish: useMutation({
+      mutationFn: (note?: string) => api<Pipeline>(`/pipelines/${id}/publish`, { method: "POST", body: JSON.stringify({ note: note || null }) }),
+      onSuccess: () => (done(), qc.invalidateQueries({ queryKey: pipelineKeys.versions(id) })),
+    }),
+    restore: useMutation({
+      mutationFn: ({ number, publish }: { number: number; publish: boolean }) =>
+        api<Pipeline>(`/pipelines/${id}/versions/${number}/restore?publish=${publish}`, { method: "POST" }),
+      onSuccess: () => (done(), qc.invalidateQueries({ queryKey: pipelineKeys.versions(id) })),
+    }),
+    rerunBackfill: useMutation({ mutationFn: (bid: string) => api<{ queued: number }>(`/pipelines/${id}/backfills/${bid}/rerun`, { method: "POST" }), onSuccess: done }),
+    cancelBackfill: useMutation({ mutationFn: (bid: string) => api<{ cancelled: number }>(`/pipelines/${id}/backfills/${bid}/cancel`, { method: "POST" }), onSuccess: done }),
     remove: useMutation({ mutationFn: () => api<void>(`/pipelines/${id}`, { method: "DELETE" }), onSuccess: done }),
     debug: useMutation({ mutationFn: (rid: string) => api<Debug>(`/pipelines/${id}/runs/${rid}/debug`, { method: "POST" }) }),
   };
 }
+
+export const useVersions = (id: string) =>
+  useQuery({ queryKey: pipelineKeys.versions(id), queryFn: () => api<PipelineVersion[]>(`/pipelines/${id}/versions`), enabled: !!id });
+export const useDiff = (id: string, a: string | null, b = "draft") =>
+  useQuery({ queryKey: ["pipelines", id, "diff", a, b], queryFn: () => api<GraphDiff>(`/pipelines/${id}/diff?a=${a}&b=${b}`), enabled: !!id && !!a });
+export const useInsights = (id: string) =>
+  useQuery({ queryKey: pipelineKeys.insights(id), queryFn: () => api<Insights>(`/pipelines/${id}/insights`), enabled: !!id });
+export const useCompare = (id: string, a: string | null, b: string | null) =>
+  useQuery({ queryKey: ["pipelines", id, "compare", a, b], queryFn: () => api<RunComparison>(`/pipelines/${id}/runs/compare?a=${a}&b=${b}`), enabled: !!a && !!b && a !== b });
+export const useBackfill = (id: string, bid: string | null) =>
+  useQuery({
+    queryKey: ["pipelines", id, "backfills", bid],
+    queryFn: () => api<Backfill>(`/pipelines/${id}/backfills/${bid}`),
+    enabled: !!bid,
+    refetchInterval: (q) => (q.state.data?.runs.some((r) => r.status === "queued" || r.status === "running") ? 2000 : false),
+  });
+export const useStepTypes = () =>
+  useQuery({ queryKey: ["pipelines", "step-types"], queryFn: () => api<Record<StepType, { label: string; inputs: [number, number | null]; outputs: string[] }>>("/pipelines/step-types"), staleTime: Infinity });
 
 export const previewStep = (graph: PGraph, node_id: string) =>
   api<Preview>("/pipelines/preview", { method: "POST", body: JSON.stringify({ graph, node_id }) });

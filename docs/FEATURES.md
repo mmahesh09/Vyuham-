@@ -20,11 +20,21 @@ and will work on the live site once the API is hosted.*
 ## Data engineering
 
 - **Pipelines on a visual canvas:**
-  - Steps: read data, remove duplicates, quality checks, SQL transforms, write a table.
+  - Steps: read data, filter, join, union, aggregate, sort, rename columns, change types, calculated columns, branch,
+    remove duplicates, quality checks, SQL transforms, write a table.
+  - Canvas: drag and drop, zoom and pan, minimap, box select, copy and paste, undo and redo, auto-layout, step search,
+    connection checks, problem badges on steps, keyboard shortcuts.
   - Writes can replace, append, or add only new rows (incremental).
   - Runs on demand, or hourly, daily or weekly in the pipeline's time zone.
-  - Each step keeps a log, you can retry only the failed steps, and a failed run notifies the workspace in the app and
-    emails the person who built it.
+  - Run the whole pipeline, one step, or a step and everything after it (unchanged inputs are reused); cancel a run;
+    retry failed steps; backfill a date range by day, week or month and rerun only the failed windows.
+  - Versions: drafts and published versions, change summaries, a diff between versions, restore. Each run records the
+    version it ran, so editing never changes a run in progress.
+  - Every run records rows read, written and rejected, data read, peak memory, time in the queue, per-step timing and an
+    error category; runs can be compared, and a performance view shows trends, slow steps, the bottleneck and retry
+    advice, all from recorded runs.
+  - Each step keeps a log, and a failed run notifies the workspace in the app and emails the person who built it
+    (success notices are optional).
 - **AI Data Engineer:** drafts a pipeline from one sentence using your real tables, checks every step against your data,
   and needs a person's approval before it runs. It also debugs failed runs.
 - **Pipeline optimiser:** points out repeated scans and steps that lead nowhere.
