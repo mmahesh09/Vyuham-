@@ -37,6 +37,7 @@ import { LayerBadge } from "./layer-badge";
 import { LAYERS, useLineage } from "./platform-api";
 import { ProfilePanel } from "./profile-panel";
 import { QualityPanel } from "./quality-panel";
+import { SyncPanel } from "./sync-panel";
 import { ACCEPTED, MAX_FILE_BYTES, type ColumnType } from "./types";
 
 const nf = new Intl.NumberFormat("en-US");
@@ -323,6 +324,7 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
           <TabsTrigger value="columns">Columns</TabsTrigger>
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="quality">Quality</TabsTrigger>
+          {synced && dataset.connection_id && <TabsTrigger value="sync">Sync</TabsTrigger>}
         </TabsList>
         <TabsContent value="rows" className="pt-4">
           <DatasetGrid dataset={dataset} />
@@ -336,6 +338,11 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
         <TabsContent value="quality" className="pt-4">
           {tab === "quality" && <QualityPanel dataset={dataset} canEdit={canEdit} />}
         </TabsContent>
+        {synced && dataset.connection_id && (
+          <TabsContent value="sync" className="pt-4">
+            {tab === "sync" && <SyncPanel dataset={dataset} canEdit={canEdit} />}
+          </TabsContent>
+        )}
       </Tabs>
     </PageContainer>
   );

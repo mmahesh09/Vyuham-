@@ -10,7 +10,7 @@ from app.db import get_db
 from app.errors import capture
 from app.ratelimit import RateLimitMiddleware
 from app.errors import setup_error_tracking
-from app.routers import account, ai, alerts, invitations, onboarding, organizations, pilots, ask, connections, dashboards, data_platform, datasets, dynamic_tables, governance, health, hooks, kb, me, metrics, pipelines, presence, profile, reports, sql_lab, status_page, support, team, templates, usage
+from app.routers import account, ai, alerts, invitations, onboarding, organizations, pilots, ask, connections, dashboards, data_platform, datasets, dynamic_tables, governance, health, hooks, kb, me, metrics, pipelines, presence, profile, reports, sql_lab, status_page, support, syncs, team, templates, usage
 from app.scheduler import Scheduler
 from app.telemetry import configure_logging, count, current_trace_id, record_error, scrub, setup_telemetry
 
@@ -60,6 +60,7 @@ app.include_router(organizations.router)
 app.include_router(invitations.router)
 app.include_router(data_platform.router)  # before datasets: /datasets/derived and /datasets/url aren't dataset ids
 app.include_router(datasets.router)
+app.include_router(syncs.router)
 app.include_router(connections.router)
 app.include_router(hooks.router)
 app.include_router(hooks.public)

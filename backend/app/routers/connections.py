@@ -16,7 +16,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -28,7 +28,7 @@ from app.connectors.extract import validate_query
 from app.connectors.introspect import list_tables, preview
 from app.crypto import SecretError, encrypt
 from app.db import get_db
-from app.models import Connection, Dataset, WorkspaceMember
+from app.models import Connection, Dataset, SyncRun, WorkspaceMember
 from app.routers.datasets import _unique_name, check_quota, parquet_path, require_editor, require_sources
 from app.schemas import (
     ConnectionIn,
@@ -118,7 +118,14 @@ def _spec(db: Session, member: WorkspaceMember, conn_id: str) -> tuple[Connectio
 @router.get("/settings")
 def connection_settings(member: WorkspaceMember = Depends(current_membership)):
     """What the connect dialog shows: the address customers should allowlist."""
-    return {"egress_ip": get_settings().public_egress_ip or None}
+    from app.connectors import registry
+    from app.incremental import LIMITATIONS
+
+    return {
+        "egress_ip": get_settings().public_egress_ip or None,
+        "databases": [c.describe() for c in registry.all_connectors() if c.listed],
+        "sync_strategies": LIMITATIONS,
+    }
 
 
 @router.post("/test", response_model=ConnectionTestOut, dependencies=[Depends(connector_slot)])
@@ -268,6 +275,7 @@ def _discard(db: Session, ds: Dataset) -> None:
     """Remove a dataset whose first sync failed."""
     db.rollback()
     parquet_path(ds.workspace_id, ds.id).unlink(missing_ok=True)
+    db.execute(delete(SyncRun).where(SyncRun.dataset_id == ds.id))  # SQLite doesn't cascade
     db.delete(ds)
     db.commit()
 
@@ -302,7 +310,7 @@ def create_synced_datasets(
         db.add(ds)
         db.commit()
         try:
-            created.append(sync_dataset(db, ds))
+            created.append(sync_dataset(db, ds, trigger="create"))
         except SyncError as e:
             errors[table or ds.name] = str(e)
             _discard(db, ds)

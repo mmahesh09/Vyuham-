@@ -74,13 +74,27 @@ class DatasetOut(BaseModel):
     sync_started_at: UtcDatetime | None = None
     sync_finished_at: UtcDatetime | None = None
     sync_error: str | None = None
+    # How syncs read the source (app/incremental.py); None = full refresh. The watermark is the checkpoint:
+    # the newest cursor value synced so far, which is also how fresh the source data is.
+    sync_strategy: str | None = None
+    sync_config: dict | None = None
+    sync_watermark: dict | None = None
     # Data platform: medallion layer, a description, and how a derived/linked dataset is rebuilt.
     layer: str | None = None
     description: str | None = None
     origin: dict | None = None
 
 
-ConnectionKind = Literal["postgres", "mysql"]
+def _known_kind(kind: str) -> str:
+    """Any database with a registered connector (app/connectors/registry.py)."""
+    from app.connectors import registry
+
+    if registry.find(kind) is None:
+        registry.get(kind)  # raises ConnectorError (a ValueError) naming the supported databases
+    return kind
+
+
+ConnectionKind = Annotated[str, StringConstraints(min_length=1, max_length=16), AfterValidator(_known_kind)]
 SslMode = Literal["require", "verify-full", "disable"]
 Refresh = Literal["manual", "hourly", "daily"]
 
@@ -187,6 +201,48 @@ class SyncDatasetsIn(BaseModel):
 class SyncCreatedOut(BaseModel):
     datasets: list[DatasetOut]
     errors: dict[str, str] = Field(default_factory=dict)  # table -> why it couldn't be synced
+
+
+SourceColumn = Annotated[str, StringConstraints(min_length=1, max_length=255)]
+
+
+class SyncSettingsIn(BaseModel):
+    """How a connected dataset syncs. Column names are the source's, as listed by /source-columns."""
+
+    strategy: Literal["full", "append", "upsert"] = "full"
+    cursor: SourceColumn | None = None
+    primary_key: list[SourceColumn] = Field(default_factory=list, max_length=8)
+    detect_deletes: bool = False
+    lookback_minutes: int = Field(default=0, ge=0, le=7 * 24 * 60)
+    columns: list[SourceColumn] = Field(default_factory=list, max_length=500)  # empty = every column
+
+
+class SyncRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    strategy: str
+    trigger: str
+    status: str
+    cancel_requested: bool = False
+    started_at: UtcDatetime
+    finished_at: UtcDatetime | None = None
+    duration_ms: int | None = None
+    rows_read: int = 0
+    rows_inserted: int = 0
+    rows_updated: int = 0
+    rows_deleted: int = 0
+    duplicates_skipped: int = 0
+    rows_with_errors: int = 0
+    error_samples: list[dict] | None = None
+    watermark_before: str | None = None
+    watermark_after: str | None = None
+    source_rows: int | None = None
+    target_rows: int | None = None
+    reconciliation: str | None = None
+    schema_change: dict | None = None
+    notes: list[str] | None = None
+    attempts: int = 1
+    error: str | None = None
 
 
 HHMM =r"^([01]\d|2[0-3]):[0-5]\d$"

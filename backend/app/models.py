@@ -191,6 +191,51 @@ class Dataset(Base):
     description: Mapped[str | None] = mapped_column(String(500))
     # How a derived dataset is rebuilt: {"kind": "sql", "sql": ..., "params": [...]} or {"kind": "url", "url": ...}.
     origin: Mapped[dict | None] = mapped_column(JSON)
+    # Connected datasets: how each sync reads the source (app/incremental.py). None = full refresh, as before.
+    sync_strategy: Mapped[str | None] = mapped_column(String(16))  # full | append | upsert
+    # {"cursor": col, "primary_key": [cols], "detect_deletes": bool, "lookback_minutes": int, "columns": [cols]}
+    sync_config: Mapped[dict | None] = mapped_column(JSON)
+    # The checkpoint: {"watermark": {"value", "type"}, "run_id"}. Also written into the Parquet file's metadata,
+    # so a crash between replacing the file and committing here can't lose or repeat rows.
+    sync_state: Mapped[dict | None] = mapped_column(JSON)
+
+    @property
+    def sync_watermark(self) -> dict | None:
+        return (self.sync_state or {}).get("watermark")
+
+
+class SyncRun(Base):
+    """One sync of a connected dataset: what it read and changed, how it checked out, and how it ended."""
+
+    __tablename__ = "sync_runs"
+    __table_args__ = (Index("ix_sync_runs_dataset_started", "dataset_id", "started_at"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    dataset_id: Mapped[str] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"))
+    strategy: Mapped[str] = mapped_column(String(16))  # full | append | upsert (what actually ran)
+    trigger: Mapped[str] = mapped_column(String(16), default="schedule")  # schedule | manual | backfill | create
+    status: Mapped[str] = mapped_column(String(16), default="running")  # running | success | failed | cancelled
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    rows_read: Mapped[int] = mapped_column(Integer, default=0)
+    rows_inserted: Mapped[int] = mapped_column(Integer, default=0)
+    rows_updated: Mapped[int] = mapped_column(Integer, default=0)
+    rows_deleted: Mapped[int] = mapped_column(Integer, default=0)
+    duplicates_skipped: Mapped[int] = mapped_column(Integer, default=0)
+    rows_with_errors: Mapped[int] = mapped_column(Integer, default=0)
+    error_samples: Mapped[list | None] = mapped_column(JSON)  # [{"column", "value", "problem"}], at most 20
+    watermark_before: Mapped[str | None] = mapped_column(String(64))
+    watermark_after: Mapped[str | None] = mapped_column(String(64))
+    source_rows: Mapped[int | None] = mapped_column(Integer)  # reconciliation: rows at the source
+    target_rows: Mapped[int | None] = mapped_column(Integer)  # rows in the dataset afterwards
+    reconciliation: Mapped[str | None] = mapped_column(String(16))  # match | mismatch | not_checked
+    schema_change: Mapped[dict | None] = mapped_column(JSON)  # {"added", "removed", "type_changed"}
+    notes: Mapped[list | None] = mapped_column(JSON)  # plain-language notes, e.g. why deletes were skipped
+    attempts: Mapped[int] = mapped_column(Integer, default=1)
+    error: Mapped[str | None] = mapped_column(String(500))
 
 
 class LineageEdge(Base):

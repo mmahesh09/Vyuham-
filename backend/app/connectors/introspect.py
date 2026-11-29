@@ -34,13 +34,7 @@ def _estimates(conn, spec: ConnSpec) -> dict[str, int]:
     """Row estimates. Zero usually means "not analysed yet", so it is left out rather than shown."""
     try:
         with conn.begin_nested():  # a failure here must not abort the surrounding transaction
-            if spec.kind == "postgres":
-                rows = conn.execute(text("SELECT schemaname, relname, n_live_tup FROM pg_stat_user_tables")).all()
-                return {f"{s}.{t}": int(n) for s, t, n in rows if n}
-            rows = conn.execute(
-                text("SELECT table_name, table_rows FROM information_schema.tables WHERE table_schema = DATABASE()")
-            ).all()
-            return {t: int(n) for t, n in rows if n}
+            return spec.connector.row_estimates(conn)
     except SQLAlchemyError:  # estimates are nice to have; a restricted user may not see the stats views
         return {}
 
@@ -49,10 +43,7 @@ def list_tables(spec: ConnSpec, limit: int | None = MAX_TABLES) -> list[TableInf
     """Tables and views this user can see, sorted; `limit=None` returns all of them."""
     with interactive_session(spec) as conn:
         insp = inspect(conn)
-        if spec.kind == "postgres":
-            schemas = [s for s in insp.get_schema_names() if s not in SYSTEM_SCHEMAS and not s.startswith("pg_")]
-        else:
-            schemas = [None]  # MySQL: the connection's database only
+        schemas = spec.connector.list_schemas(insp)
         est = _estimates(conn, spec)
         out: list[TableInfo] = []
         for schema in schemas:

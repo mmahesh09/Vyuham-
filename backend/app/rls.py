@@ -16,7 +16,10 @@ PROTECTED = (
     "semantic_dimensions", "calculated_columns", "quality_rules", "quality_runs", "lineage_edges",
     "query_executions", "ai_actions", "cost_settings", "column_classifications", "governance_policies",
     "access_grants", "refresh_hooks", "leave_records", "feedback",
+    "sync_runs",
 )
+# Protected tables added after c5e9a1f3b7d2, with the migration that creates their policy.
+ADDED_LATER = {"sync_runs": "b8d1f4a2c937_incremental_sync.py"}
 
 # Have a workspace_id but are filtered by the app instead, with the reason.
 NOT_PROTECTED = {

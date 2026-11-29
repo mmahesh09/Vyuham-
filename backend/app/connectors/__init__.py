@@ -1,1 +1,5 @@
-"""Customer database connections (PostgreSQL, MySQL): connect safely, list tables, extract rows."""
+"""Source database connectors. Importing the package registers every built-in connector (registry.py),
+in the order they're offered."""
+
+from app.connectors import postgres  # noqa: F401, I001  (registers it)
+from app.connectors import mysql  # noqa: F401
