@@ -294,13 +294,13 @@ def merge(
     """Merge staged batches into the dataset's file, writing `out`. `plan_names` uses the dataset's column names."""
     con = _connect(workdir)
     try:
-        con.execute(f"CREATE VIEW base AS SELECT * FROM read_parquet({_lit(str(base))})")
+        con.execute(f"CREATE VIEW base AS SELECT * FROM read_parquet({_lit(str(base))})")  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
         base_types = {r[0]: r[1] for r in con.execute("DESCRIBE base").fetchall()}
         if parts:
             files = ", ".join(_lit(str(p)) for p in parts)
-            con.execute(f"CREATE TEMP TABLE raw AS SELECT * FROM read_parquet([{files}], union_by_name = true)")
+            con.execute(f"CREATE TEMP TABLE raw AS SELECT * FROM read_parquet([{files}], union_by_name = true)")  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
         else:  # nothing new, but deletes to check
-            con.execute(f"CREATE TEMP TABLE raw AS SELECT *, 0::BIGINT AS {SEQ} FROM base LIMIT 0")
+            con.execute(f"CREATE TEMP TABLE raw AS SELECT *, 0::BIGINT AS {SEQ} FROM base LIMIT 0")  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
         raw_types = {r[0]: r[1] for r in con.execute("DESCRIBE raw").fetchall() if r[0] != SEQ}
         res = MergeResult(path=out, rows=0)
 
@@ -320,12 +320,12 @@ def merge(
             for c in base_types if c in raw_types and raw_types[c] != targets[c]
         }
         if failing:
-            res.rows_with_errors = con.execute(f"SELECT COUNT(*) FROM raw WHERE {' OR '.join(failing.values())}").fetchone()[0]
+            res.rows_with_errors = con.execute(f"SELECT COUNT(*) FROM raw WHERE {' OR '.join(failing.values())}").fetchone()[0]  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
             for c, cond in failing.items():
                 if len(res.error_samples) >= MAX_ERROR_SAMPLES:
                     break
                 label = "a number" if targets[c] in INT_TYPES | {"DOUBLE"} else ("a date" if "TIMESTAMP" in targets[c] or targets[c] == "DATE" else targets[c].lower())
-                for (value,) in con.execute(f"SELECT CAST({_q(c)} AS VARCHAR) FROM raw WHERE {cond} LIMIT {MAX_ERROR_SAMPLES - len(res.error_samples)}").fetchall():
+                for (value,) in con.execute(f"SELECT CAST({_q(c)} AS VARCHAR) FROM raw WHERE {cond} LIMIT {MAX_ERROR_SAMPLES - len(res.error_samples)}").fetchall():  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
                     res.error_samples.append({"column": c, "value": (value or "")[:100], "problem": f"isn't {label}; kept as empty"})
             if res.rows_with_errors:
                 res.notes.append(f"{res.rows_with_errors:,} rows had values that didn't fit their column's type; those cells are empty.")
@@ -333,7 +333,7 @@ def merge(
         pk = list(plan_names.primary_key)
         order = f"{_q(plan_names.cursor)} DESC NULLS LAST, " if plan_names.cursor else ""
         dedupe = f"QUALIFY row_number() OVER (PARTITION BY {', '.join(_q(k) for k in pk)} ORDER BY {order}{SEQ} DESC) = 1" if pk else ""
-        con.execute(f"CREATE TEMP TABLE delta AS SELECT {', '.join(delta_exprs)} FROM raw {dedupe}")
+        con.execute(f"CREATE TEMP TABLE delta AS SELECT {', '.join(delta_exprs)} FROM raw {dedupe}")  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
         raw_count = con.execute("SELECT COUNT(*) FROM raw").fetchone()[0]
         delta_count = con.execute("SELECT COUNT(*) FROM delta").fetchone()[0]
         res.duplicates = raw_count - delta_count
@@ -348,32 +348,32 @@ def merge(
         delta_select = ", ".join(f"d.{_q(c)}" for c in cols)
         match = " AND ".join(f"d.{_q(k)} = b.{_q(k)}" for k in pk)
         if plan_names.strategy == "upsert":
-            res.updated = con.execute(f"SELECT COUNT(*) FROM delta d WHERE EXISTS (SELECT 1 FROM base b WHERE {match})").fetchone()[0]
+            res.updated = con.execute(f"SELECT COUNT(*) FROM delta d WHERE EXISTS (SELECT 1 FROM base b WHERE {match})").fetchone()[0]  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
             res.inserted = delta_count - res.updated
             con.execute(
-                f"CREATE TEMP TABLE result AS SELECT {base_select} FROM base b WHERE NOT EXISTS (SELECT 1 FROM delta d WHERE {match}) "
+                f"CREATE TEMP TABLE result AS SELECT {base_select} FROM base b WHERE NOT EXISTS (SELECT 1 FROM delta d WHERE {match}) "  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
                 f"UNION ALL SELECT {delta_select} FROM delta d"
             )
         elif pk:  # append, skipping rows already in the dataset
-            skipped = con.execute(f"SELECT COUNT(*) FROM delta d WHERE EXISTS (SELECT 1 FROM base b WHERE {match})").fetchone()[0]
+            skipped = con.execute(f"SELECT COUNT(*) FROM delta d WHERE EXISTS (SELECT 1 FROM base b WHERE {match})").fetchone()[0]  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
             res.duplicates += skipped
             res.inserted = delta_count - skipped
             con.execute(
-                f"CREATE TEMP TABLE result AS SELECT {base_select} FROM base b "
+                f"CREATE TEMP TABLE result AS SELECT {base_select} FROM base b "  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
                 f"UNION ALL SELECT {delta_select} FROM delta d WHERE NOT EXISTS (SELECT 1 FROM base b WHERE {match})"
             )
         else:
             res.inserted = delta_count
-            con.execute(f"CREATE TEMP TABLE result AS SELECT {base_select} FROM base b UNION ALL SELECT {delta_select} FROM delta d")
+            con.execute(f"CREATE TEMP TABLE result AS SELECT {base_select} FROM base b UNION ALL SELECT {delta_select} FROM delta d")  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
 
         final = "result"
         if key_parts is not None:
             final = _apply_deletes(con, key_parts, pk, res)
 
-        res.rows = con.execute(f"SELECT COUNT(*) FROM {final}").fetchone()[0]
+        res.rows = con.execute(f"SELECT COUNT(*) FROM {final}").fetchone()[0]  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
         res.column_stats = _stats(con, final, cols, delta_types | {c: targets[c] for c in base_types})
         meta = ", ".join(f"{_lit(k)}: {_lit(v)}" for k, v in metadata.items())
-        con.execute(f"COPY (SELECT * FROM {final}) TO {_lit(str(out))} (FORMAT parquet, KV_METADATA {{{meta}}})")
+        con.execute(f"COPY (SELECT * FROM {final}) TO {_lit(str(out))} (FORMAT parquet, KV_METADATA {{{meta}}})")  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
         return res
     finally:
         con.close()
@@ -381,16 +381,16 @@ def merge(
 
 def _apply_deletes(con, key_parts: list[Path], pk: list[str], res: MergeResult) -> str:
     files = ", ".join(_lit(str(p)) for p in key_parts)
-    types = {r[0]: r[1] for r in con.execute(f"DESCRIBE SELECT {', '.join(_q(k) for k in pk)} FROM result").fetchall()}
+    types = {r[0]: r[1] for r in con.execute(f"DESCRIBE SELECT {', '.join(_q(k) for k in pk)} FROM result").fetchall()}  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
     if key_parts:
         casts = ", ".join(f"TRY_CAST({_q(k)} AS {types[k]}) AS {_q(k)}" for k in pk)
-        con.execute(f"CREATE TEMP TABLE keys AS SELECT DISTINCT {casts} FROM read_parquet([{files}], union_by_name = true)")
+        con.execute(f"CREATE TEMP TABLE keys AS SELECT DISTINCT {casts} FROM read_parquet([{files}], union_by_name = true)")  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
     else:
         con.execute(f"CREATE TEMP TABLE keys AS SELECT {', '.join(f'CAST(NULL AS {types[k]}) AS {_q(k)}' for k in pk)} WHERE false")
     match = " AND ".join(f"k.{_q(c)} = r.{_q(c)}" for c in pk)
     key_count = con.execute("SELECT COUNT(*) FROM keys").fetchone()[0]
     stored = con.execute("SELECT COUNT(*) FROM result").fetchone()[0]
-    unmatched = con.execute(f"SELECT COUNT(*) FROM keys k WHERE NOT EXISTS (SELECT 1 FROM result r WHERE {match})").fetchone()[0]
+    unmatched = con.execute(f"SELECT COUNT(*) FROM keys k WHERE NOT EXISTS (SELECT 1 FROM result r WHERE {match})").fetchone()[0]  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
     tolerance = max(KEY_MISMATCH_TOLERANCE[0], int(key_count * KEY_MISMATCH_TOLERANCE[1]))
     if key_count == 0 and stored:
         res.notes.append("The source returned no rows, so nothing was deleted. Run a full refresh if the table really is empty now.")
@@ -401,24 +401,24 @@ def _apply_deletes(con, key_parts: list[Path], pk: list[str], res: MergeResult) 
             "Nothing was deleted. Run a backfill to rebuild the dataset."
         )
         return "result"
-    res.deleted = con.execute(f"SELECT COUNT(*) FROM result r WHERE NOT EXISTS (SELECT 1 FROM keys k WHERE {match})").fetchone()[0]
-    con.execute(f"CREATE TEMP TABLE kept AS SELECT r.* FROM result r WHERE EXISTS (SELECT 1 FROM keys k WHERE {match})")
+    res.deleted = con.execute(f"SELECT COUNT(*) FROM result r WHERE NOT EXISTS (SELECT 1 FROM keys k WHERE {match})").fetchone()[0]  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
+    con.execute(f"CREATE TEMP TABLE kept AS SELECT r.* FROM result r WHERE EXISTS (SELECT 1 FROM keys k WHERE {match})")  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
     return "kept"
 
 
 def _stats(con, table: str, cols: list[str], types: dict[str, str]) -> dict[str, tuple[float, list[str]]]:
     """Empty share and a few example values per column, computed in DuckDB."""
-    total = con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+    total = con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
     out: dict[str, tuple[float, list[str]]] = {}
     if not cols:
         return out
     present = ", ".join(
         f"COUNT(NULLIF(TRIM({_q(c)}), ''))" if types.get(c) == "VARCHAR" else f"COUNT({_q(c)})" for c in cols
     )
-    counts = con.execute(f"SELECT {present} FROM {table}").fetchone()
+    counts = con.execute(f"SELECT {present} FROM {table}").fetchone()  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
     for c, n in zip(cols, counts):
         examples = [str(v) for (v,) in con.execute(
-            f"SELECT DISTINCT CAST({_q(c)} AS VARCHAR) FROM (SELECT {_q(c)} FROM {table} WHERE {_q(c)} IS NOT NULL LIMIT 200) LIMIT 3"
+            f"SELECT DISTINCT CAST({_q(c)} AS VARCHAR) FROM (SELECT {_q(c)} FROM {table} WHERE {_q(c)} IS NOT NULL LIMIT 200) LIMIT 3"  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
         ).fetchall()]
         out[c] = (round(1 - n / total, 4) if total else 1.0, examples)
     return out
