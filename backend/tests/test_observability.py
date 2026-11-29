@@ -141,6 +141,8 @@ def test_unhandled_error_is_recorded_with_a_trace_id(client, engine, spans):
     assert r.status_code == 500
     body = r.json()
     assert body["error_ref"] and len(body["trace_id"]) == 32
+    # The person sees a reference to quote, never the exception, its message or a stack trace.
+    assert "RuntimeError" not in r.text and "hunter2" not in r.text and "Traceback" not in r.text and "__boom" not in r.text
     server = [s for s in spans.get_finished_spans() if s.kind == trace.SpanKind.SERVER][-1]
     assert format(server.context.trace_id, "032x") == body["trace_id"]
     assert server.status.status_code == StatusCode.ERROR

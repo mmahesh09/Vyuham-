@@ -177,3 +177,24 @@ def test_health_live_and_ready(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "redis_url", "redis://127.0.0.1:1/0")  # nothing listens there
     r = client.get("/health/ready")
     assert r.status_code == 503 and r.json()["checks"]["redis"] == "fail"
+
+
+def test_health_ready_reports_database_outage_without_details(client):
+    from sqlalchemy.exc import OperationalError
+
+    from app.db import get_db
+    from app.main import app
+
+    class DownSession:
+        def execute(self, *_a, **_k):
+            raise OperationalError("SELECT 1", {}, Exception("could not connect to server at 10.0.0.5 as vyuham_api"))
+
+    previous = app.dependency_overrides[get_db]
+    app.dependency_overrides[get_db] = lambda: DownSession()
+    try:
+        r = client.get("/health/ready")
+    finally:
+        app.dependency_overrides[get_db] = previous
+    assert r.status_code == 503
+    assert r.json() == {"status": "unavailable", "checks": {"database": "fail", "data_dir": "ok"}}
+    assert "10.0.0.5" not in r.text and "vyuham_api" not in r.text

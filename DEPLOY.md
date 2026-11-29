@@ -116,8 +116,64 @@ they pick into its own storage and refreshes them hourly or daily (the worker's 
 - **`DB_POOL_SIZE`** / **`DB_MAX_OVERFLOW`** (defaults `5` / `10`): Postgres connections per process. Keep
   (API processes + Celery worker + beat) × (size + overflow) under your managed database's connection limit.
 
+## 10. Production requirements and checks
+The API refuses to start in production (`ENVIRONMENT=production`) until these are right, and names the
+setting that's wrong. Secrets are never echoed in the error.
+
+| Setting | Required value |
+|---|---|
+| `DATABASE_URL` | Postgres (not SQLite), connecting as a role without `SUPERUSER`/`BYPASSRLS` (section 8) |
+| `DATA_DIR` | a persistent volume path (Compose uses `/data`) |
+| `SIGNING_SECRET` | 32+ random characters |
+| `CONNECTIONS_KEY` | one or more Fernet keys |
+| `APP_URL` | the web app's public `https://` address, not localhost |
+| `CONNECTIONS_ALLOW_PRIVATE` | off |
+
+Missing but optional settings are logged as `config:` warnings at startup: `RESEND_API_KEY` (emails are
+only logged), `SENTRY_DSN` (no one is told about errors) and `REDIS_URL` (jobs run inside the API, so run
+one API container only). On Vercel, a production build without `BACKEND_URL` prints a warning: every
+`/api/*` call would fail.
+
+**Health.** `/health/live` answers while the process serves requests (restart it if not). `/health/ready`
+answers 200 only when the database, the data folder and Redis (when set) all work, and 503 naming the
+failed check otherwise; the reason is in the logs, never in the response. Point uptime monitors and load
+balancers at `/health/ready`.
+
+**Errors.** Unexpected errors return 500 with `error_ref` and `trace_id` to quote to support, never the
+exception or a stack trace. The details go to the logs and, with `SENTRY_DSN`, to GlitchTip. Failures of
+background refreshes the customer can't fix show "failed on our side" and are retried automatically.
+
+**Logs.** Compose sets `LOG_FORMAT=json`: one JSON object per line (`ts`, `level`, `logger`, `message`,
+`trace_id`, and `traceback` for errors), with emails and credentials scrubbed. Read them with
+`docker compose -f docker-compose.prod.yml logs -f backend worker`. Leave `LOG_FORMAT` unset for plain text.
+
+**Shutdown and limits.** On `docker compose stop` or a redeploy, the API stops taking connections and gives
+requests in flight 25 s (`GRACEFUL_TIMEOUT`) before Docker stops it at 30 s; the worker finishes running
+jobs for up to 2 minutes, and a job cut off after that is re-delivered. Memory caps: API `API_MEM_LIMIT`
+(default `3g`), worker `WORKER_MEM_LIMIT` (`2g`), beat and Redis `256m`. Raise `API_MEM_LIMIT` along with
+`WEB_CONCURRENCY` (section 9). Containers run as an unprivileged user (uid 10001).
+
+**Backup and restore.** `deploy/backup-data.sh` (section 2) checks every archive can be read back and
+otherwise deletes it, writes `ERROR` to `/var/log/vyuham-backup.log` and exits non-zero. Watch that log. To restore, first restore Postgres to the
+same time with your provider, then:
+```sh
+./deploy/restore-data.sh /var/backups/vyuham/data-2026-11-30T0215Z.tar.gz
+```
+It stops the API, worker and beat, saves the current data as `pre-restore-<time>.tar.gz`, unpacks the
+backup and starts them again. Test a restore on a spare server before you need one.
+
+**Known limit: rate limits by address.** Caddy replaces `X-Forwarded-For` with the connecting address, which
+for proxied calls is Vercel's. Signed-in calls are limited per account, so they're unaffected, but calls
+without a session (public dashboards, refresh hooks) share Vercel's addresses' limits.
+
 ## Updating
 ```sh
 cd /opt/vyuham && git pull && docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 With the observability stack on, add `--profile observability` to that command.
+
+Upgrading a server first deployed before the API ran as an unprivileged user: give it the data volume once,
+or `/health/ready` reports `data_dir: fail`:
+```sh
+docker run --rm -v vyuham_appdata:/data alpine:3.20 chown -R 10001 /data
+```

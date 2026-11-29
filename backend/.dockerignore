@@ -4,3 +4,8 @@ __pycache__
 data
 .env
 .pytest_cache
+*.db.*
+*.bak*
+tests
+.ruff_cache
+.mypy_cache

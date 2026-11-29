@@ -18,8 +18,9 @@ const BACKEND_URL = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace
 async function load<T>(path: string): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
   let res: Response;
   try {
-    res = await fetch(`${BACKEND_URL}${path}`, { cache: "no-store" });
-  } catch {
+    res = await fetch(`${BACKEND_URL}${path}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+  } catch (e) {
+    console.error(`[pdf] couldn't load ${path} from the API:`, e instanceof Error ? e.name : e);
     return { ok: false, status: 502, error: "The PDF renderer couldn't reach the API." };
   }
   if (res.ok) return { ok: true, data: (await res.json()) as T };

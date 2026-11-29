@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BACKEND_URL } from "@/lib/api/server";
+import { BACKEND_TIMEOUT_MS, BACKEND_URL } from "@/lib/api/server";
 
 /**
  * Server-side reads of the public API (help center, status page), cached for `revalidate` seconds.
@@ -8,10 +8,14 @@ import { BACKEND_URL } from "@/lib/api/server";
  */
 export async function publicGet<T>(path: string, revalidate = 60): Promise<T | null> {
   try {
-    const res = await fetch(`${BACKEND_URL}${path}`, { next: { revalidate } });
-    if (!res.ok) return null;
+    const res = await fetch(`${BACKEND_URL}${path}`, { next: { revalidate }, signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS) });
+    if (!res.ok) {
+      console.error(`[api] public read ${path} answered ${res.status}`);
+      return null;
+    }
     return (await res.json()) as T;
-  } catch {
+  } catch (e) {
+    console.error(`[api] public read ${path} failed:`, e instanceof Error ? e.name : e);
     return null;
   }
 }

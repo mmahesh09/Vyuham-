@@ -464,3 +464,26 @@ def test_dependency_aware_scheduler_refreshes_upstream_first(client, engine):
         db.commit()
         due = [t.id for t, _ in dt.find_due(db, datetime.now(timezone.utc))]
         assert due == [a["id"]]  # the downstream table waits for its upstream
+
+
+def test_dynamic_table_internal_failure_hides_details_and_is_logged(client, engine, monkeypatch, caplog):
+    """A database or disk error in a refresh must not show SQL or driver internals to the customer."""
+    from sqlalchemy.exc import OperationalError
+
+    sign_in(client, engine)
+    upload(client, ORDERS, "orders.csv")
+    t = client.post("/dynamic-tables", json={"name": "Totals", "sql": "SELECT customer_id, SUM(amount) AS total FROM orders GROUP BY 1"}).json()
+
+    def broken_build(*_a, **_k):
+        raise OperationalError("INSERT INTO internal_table", {}, Exception("FATAL: password authentication failed for user vyuham_api"))
+
+    monkeypatch.setattr("app.materialize.build", broken_build)
+    with caplog.at_level("ERROR", logger="app.dynamic_tables"):
+        client.post(f"/dynamic-tables/{t['id']}/refresh", json={})
+    shown = client.get(f"/dynamic-tables/{t['id']}").json()
+    latest = client.get(f"/dynamic-tables/{t['id']}/refreshes").json()[0]
+    for text in (shown["last_error"], latest["error"]):
+        assert "vyuham_api" not in text and "internal_table" not in text and "OperationalError" not in text
+        assert "on our side" in text
+    assert shown["status"] == "failed"
+    assert any("failed unexpectedly" in r.getMessage() and r.exc_info for r in caplog.records)

@@ -22,6 +22,7 @@ background threads with short timeouts.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -158,6 +159,26 @@ class _AccessLogFilter(logging.Filter):
         return True
 
 
+class JsonFormatter(logging.Formatter):
+    """One JSON object per line (LOG_FORMAT=json), for log platforms that index fields. Messages and
+    tracebacks are scrubbed of emails and credentials, like everything else that leaves the process."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        entry = {
+            "ts": self.formatTime(record, "%Y-%m-%dT%H:%M:%S") + f".{int(record.msecs):03d}Z",
+            "level": record.levelname,
+            "logger": record.name,
+            "message": scrub(record.getMessage()),
+            "trace_id": getattr(record, "trace_id", "-"),
+        }
+        if record.exc_info:
+            entry["error"] = type(record.exc_info[1]).__name__ if record.exc_info[1] else None
+            entry["traceback"] = scrub(self.formatException(record.exc_info))
+        return json.dumps(entry, default=str)
+
+    converter = time.gmtime
+
+
 def configure_logging(level: str | None = None) -> None:
     """Give the API process a log handler (uvicorn only configures its own loggers, so app INFO logs were
     dropped). Leaves logging alone when something (e.g. Celery) already configured the root logger."""
@@ -171,7 +192,10 @@ def configure_logging(level: str | None = None) -> None:
                 h.addFilter(_TraceIdFilter())
         return
     handler = logging.StreamHandler()
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s trace=%(trace_id)s %(message)s"))
+    if os.environ.get("LOG_FORMAT", "text").lower() == "json":
+        handler.setFormatter(JsonFormatter())
+    else:
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s trace=%(trace_id)s %(message)s"))
     handler.addFilter(_TraceIdFilter())
     root.addHandler(handler)
     logging.getLogger("app").setLevel((level or os.environ.get("LOG_LEVEL", "INFO")).upper())

@@ -25,6 +25,9 @@ async def lifespan(_: FastAPI):
     settings = get_settings()
     from app.db import check_rls_role, engine
 
+    for warning in settings.production_warnings():
+        log.warning("config: %s", warning)
+
     check_rls_role(engine)
     # With Redis, the Celery worker and beat run jobs; the thread is only for local dev without it.
     scheduler = Scheduler() if settings.scheduler_enabled and not settings.redis_url else None
@@ -33,6 +36,8 @@ async def lifespan(_: FastAPI):
     yield
     if scheduler:
         scheduler.stop()
+    engine.dispose()  # close pooled database connections on shutdown instead of letting them time out
+    log.info("shutdown complete")
 
 
 # The Next.js frontend proxies /api/* to this app, so the browser sees one

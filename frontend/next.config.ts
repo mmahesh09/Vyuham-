@@ -2,6 +2,15 @@ import type { NextConfig } from "next";
 
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 
+// Without BACKEND_URL, a production build sends every /api/* call to its own localhost and each one fails.
+// A warning, not a build error, so the public site can still ship before the API is deployed.
+if (process.env.VERCEL_ENV === "production" && !process.env.BACKEND_URL) {
+  console.warn(
+    "\n⚠ BACKEND_URL is not set for this production build: sign-in works, but every /api/* request will fail.\n" +
+      "  Set it in the Vercel project's Production environment variables (DEPLOY.md, step 3) and redeploy.\n",
+  );
+}
+
 const nextConfig: NextConfig = {
   // Forme (PDF reports, src/app/internal/pdf) loads a WebAssembly engine at runtime; let Node require it
   // instead of bundling it.

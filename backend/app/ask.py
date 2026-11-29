@@ -8,6 +8,7 @@ The AI round will replace `parse_question` and keep everything after it.
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -21,6 +22,7 @@ from app.models import Dataset
 from app.query import ROW_KEY, Filters, distinct_values
 from app.telemetry import count, span
 
+log = logging.getLogger("app.ask")
 WORD = re.compile(r"[a-z0-9]+")
 COUNT_WORDS = {"orders", "order", "transactions", "transaction", "rows", "records", "sales_count", "deals", "invoices", "count", "number"}
 AMOUNT_WORDS = {"revenue", "sales", "income", "amount", "money", "turnover", "value", "earnings", "spend", "spending", "cost", "costs"}
@@ -190,7 +192,8 @@ def _parse_one(question: str, ds: Dataset, con: duckdb.DuckDBPyConnection, today
             continue
         try:
             values = distinct_values(con, ds, c["name"], limit=200)
-        except Exception:
+        except Exception:  # one unreadable column must not stop the answer
+            log.warning("ask: couldn't read values of %s.%s", ds.id, c["name"], exc_info=True)
             continue
         q = f" {question.lower()} "
         hit = next((v for v in sorted(values, key=len, reverse=True) if len(v) >= 2 and f" {v.lower()} " in q), None)
