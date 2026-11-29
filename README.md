@@ -1,6 +1,6 @@
 # Vyuham — AI dashboards for small companies
 
-Upload a spreadsheet, ask in plain English, get the answer and a chart. See `plan.md` for the full v1 plan.
+Upload a spreadsheet, ask in plain English, get the answer and a chart.
 
 ## Structure
 - `frontend/` — Next.js 15 (App Router, TypeScript, Tailwind v4). `/api/auth/*` is Better Auth; every other `/api/*` is proxied to the backend.

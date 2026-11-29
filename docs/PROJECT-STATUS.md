@@ -132,7 +132,6 @@ Browser ──► Next.js 15 on Vercel (pages, Better Auth sign-in, /api proxy)
 | GitHub Actions `ZAP baseline` | OWASP ZAP scan of the site | `.github/workflows/zap.yml` |
 | Renovate | Dependency updates (replaced Dependabot), GitHub Actions pinned to digests | `renovate.json` |
 | Vercel CLI | Deploys, project settings | `frontend/.vercel/` (local link) |
-| Claude Code skills | Content strategy, stop-slop copy checks, design and others | `skills-lock.json`, `.claude/` |
 
 ---
 

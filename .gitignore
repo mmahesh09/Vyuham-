@@ -29,3 +29,10 @@ backend/*.db.bak*
 founder/
 video/
 /*.mp4
+
+# Local Claude Code / agent skills and planning notes (kept on disk, not in the repo)
+/.claude/
+/.agents/
+/skills-lock.json
+/plan.md
+/vyuham-positioning/
