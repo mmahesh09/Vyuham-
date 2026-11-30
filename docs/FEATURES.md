@@ -64,6 +64,16 @@ and will work on the live site once the API is hosted.*
   - Uses VS Code's editor (Monaco) on desktop.
 - **AI help for SQL:** write, explain, fix or optimise a query, or turn it into Python.
 - **Semantic layer:** metrics with versions and tests, dimensions and calculated columns.
+  - Metrics catalog: search by name, meaning, alternative name or tag; filter by status (draft, approved,
+    change pending, deprecated); personal favorites.
+  - Usage: how many recorded runs (dashboard views, chart queries) computed each metric in the last 30 days,
+    and when it was last used. Counted from real runs, cleared by the query-history retention policy.
+  - Lineage: the dataset, columns and metrics a metric is built from, and the charts (with dashboards),
+    alerts and metrics that use it.
+  - Deprecation with a reason and an optional replacement: existing charts and alerts keep working, Ask
+    stops answering with it, and pickers mark it.
+  - Duplicate guard: a new metric that computes the same as an existing one, or whose name is already
+    another metric's name or alternative name, is refused (a duplicate calculation can be saved on purpose).
 
 ## Analysis and sharing
 

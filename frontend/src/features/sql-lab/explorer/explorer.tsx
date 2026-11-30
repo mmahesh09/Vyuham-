@@ -131,7 +131,7 @@ export function Explorer(props: ExplorerProps) {
 function ApprovedMetrics({ filter, onOpenSql }: { filter: string; onOpenSql: ExplorerProps["onOpenSql"] }) {
   const { data } = useMetrics();
   const [failed, setFailed] = useState<string | null>(null);
-  const metrics = (data ?? []).filter((m) => isApproved(m) && m.name.toLowerCase().includes(filter));
+  const metrics = (data ?? []).filter((m) => isApproved(m) && !m.deprecated_at && m.name.toLowerCase().includes(filter));
   if (!metrics.length) return null;
   return (
     <section className="mt-3 border-t border-line pt-2" aria-label="Approved metrics">

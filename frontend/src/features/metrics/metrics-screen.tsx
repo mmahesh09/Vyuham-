@@ -1,7 +1,8 @@
 "use client";
 
 import { formatDistanceToNow } from "date-fns";
-import { CheckCircle2, Columns3, Play, Plus, Sigma, Tags, Trash2, XCircle } from "lucide-react";
+import { Archive, CheckCircle2, Columns3, GitBranch, Play, Plus, RotateCcw, Sigma, Star, Tags, Trash2, XCircle } from "lucide-react";
+import Link from "next/link";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useMemo, useState } from "react";
 
@@ -33,7 +34,10 @@ import {
   useDeleteDimension,
   useDeleteMetric,
   useDeleteMetricTest,
+  useDeprecateMetric,
   useDimensions,
+  useFavoriteMetric,
+  useMetricLineage,
   useMetrics,
   useMetricTests,
   useMetricVersions,
@@ -45,6 +49,7 @@ import {
   type Metric,
   type MetricDetails,
   type MetricFormat,
+  type MetricStatus,
   type MetricTestResult,
 } from "./api";
 import { FormulaEditor } from "./formula-editor";
@@ -95,13 +100,14 @@ function PreviewTable({ rows, loading, error }: { rows?: Record<string, string |
 
 // ---------- one metric ----------
 
-type Draft = MetricDetails & { dataset_id: string; formula: string; effective_from: string; synonymsText: string };
+type Draft = MetricDetails & { dataset_id: string; formula: string; effective_from: string; synonymsText: string; tagsText: string };
 
 function toDraft(m: Metric | null, datasetId: string): Draft {
   return {
     name: m?.name ?? "", dataset_id: m?.dataset_id ?? datasetId, formula: m?.formula ?? "", description: m?.description ?? null,
     format: m?.format ?? "number", currency: m?.currency ?? null, unit: m?.unit ?? null, default_date_column: m?.default_date_column ?? null,
     synonyms: m?.synonyms ?? [], synonymsText: (m?.synonyms ?? []).join(", "), effective_from: today(),
+    tags: m?.tags ?? [], tagsText: (m?.tags ?? []).join(", "),
   };
 }
 
@@ -134,11 +140,12 @@ function MetricEditor({ metric, datasets, canEdit, onSaved, onDeleted }: { metri
     name: draft.name.trim(), description: draft.description?.trim() || null, format: draft.format,
     currency: draft.format === "currency" ? draft.currency?.trim().toUpperCase() || null : null,
     unit: draft.unit?.trim() || null, default_date_column: draft.default_date_column || null, synonyms: list(draft.synonymsText),
+    tags: list(draft.tagsText),
   };
 
-  const save = async () => {
+  const save = async (allowDuplicate = false) => {
     if (!metric) {
-      onSaved(await create.mutateAsync({ ...details, dataset_id: draft.dataset_id, formula: draft.formula, effective_from: draft.effective_from }));
+      onSaved(await create.mutateAsync({ ...details, dataset_id: draft.dataset_id, formula: draft.formula, effective_from: draft.effective_from, allow_duplicate: allowDuplicate }));
       return;
     }
     let saved = await update.mutateAsync(details);
@@ -149,6 +156,8 @@ function MetricEditor({ metric, datasets, canEdit, onSaved, onDeleted }: { metri
   const dates = ds?.columns.filter((c) => c.type === "date") ?? [];
   const ready = !!draft.name.trim() && !!draft.dataset_id && check?.ok === true && !busy;
   const needsApproval = !!metric && !formulaChanged && metric.approved_version !== metric.version;
+  const duplicate = create.error instanceof Error && create.error.message.startsWith("Same calculation as");
+  const favorite = useFavoriteMetric();
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -156,7 +165,21 @@ function MetricEditor({ metric, datasets, canEdit, onSaved, onDeleted }: { metri
         <h2 className="font-display text-xl font-semibold">{metric?.name ?? "New metric"}</h2>
         {metric && (isApproved(metric) ? <Badge variant="success-light" size="sm">Approved v{metric.approved_version}</Badge> : <Badge variant="outline" size="sm">Draft</Badge>)}
         {needsApproval && isApproved(metric) && <Badge variant="outline" size="sm">v{metric.version} awaiting approval</Badge>}
+        {metric?.deprecated_at && <Badge variant="outline" size="sm">Deprecated</Badge>}
+        {metric && (
+          <Button variant="ghost" size="icon-sm" aria-pressed={metric.favorite} aria-label={metric.favorite ? "Remove from favorites" : "Add to favorites"} onClick={() => favorite.mutate(metric)}>
+            <Star className={cn(metric.favorite && "fill-current text-highlight")} />
+          </Button>
+        )}
       </div>
+      {metric && (
+        <p className="-mt-4 text-[13px] text-muted">
+          {metric.uses_30d
+            ? `Computed in ${metric.uses_30d.toLocaleString()} recorded run${metric.uses_30d === 1 ? "" : "s"} in the last 30 days`
+            : "No recorded runs in the last 30 days"}
+          {metric.last_used_at ? ` · last ${formatDistanceToNow(new Date(metric.last_used_at), { addSuffix: true })}` : ""}
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field>
@@ -204,6 +227,11 @@ function MetricEditor({ metric, datasets, canEdit, onSaved, onDeleted }: { metri
           <FieldDescription>Ask understands these once the metric is approved.</FieldDescription>
         </Field>
         <Field>
+          <FieldLabel htmlFor="m-tags">Tags</FieldLabel>
+          <Input id="m-tags" disabled={!canEdit} placeholder="finance, weekly" value={draft.tagsText} onChange={(e) => set({ tagsText: e.target.value })} />
+          <FieldDescription>Find metrics by tag in the catalog.</FieldDescription>
+        </Field>
+        <Field>
           <FieldLabel htmlFor="m-date">Default date column</FieldLabel>
           <NativeSelect id="m-date" className="w-full" disabled={!canEdit} value={draft.default_date_column ?? ""} onChange={(e) => set({ default_date_column: e.target.value || null })}>
             <option value="" className="bg-surface">None</option>
@@ -241,6 +269,7 @@ function MetricEditor({ metric, datasets, canEdit, onSaved, onDeleted }: { metri
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             <Button disabled={!ready} onClick={() => void save().catch(() => undefined)}>{!metric ? "Create metric" : formulaChanged ? "Save as new version" : "Save details"}</Button>
+            {duplicate && <Button variant="outline" disabled={busy} onClick={() => void save(true).catch(() => undefined)}>Save anyway</Button>}
             {needsApproval && <Button variant="outline" disabled={approve.isPending} onClick={() => approve.mutate()}>Approve v{metric.version}</Button>}
             {metric && (
               <Button variant="ghost" className="ml-auto" disabled={remove.isPending} onClick={() => window.confirm(`Delete “${metric.name}” and its history?`) && remove.mutate(metric.id, { onSuccess: onDeleted })}>
@@ -253,6 +282,8 @@ function MetricEditor({ metric, datasets, canEdit, onSaved, onDeleted }: { metri
       )}
 
       {metric && <MetricTests metric={metric} dataset={ds} canEdit={canEdit} />}
+      {metric && <Lineage metric={metric} />}
+      {metric && <Deprecation metric={metric} canEdit={canEdit} />}
       {metric && <VersionHistory metric={metric} />}
     </div>
   );
@@ -319,6 +350,92 @@ function MetricTests({ metric, dataset, canEdit }: { metric: Metric; dataset?: D
   );
 }
 
+function RefList({ label, items }: { label: string; items: { key: string; node: React.ReactNode }[] }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-[12px] font-medium text-muted">{label}</p>
+      {items.length ? (
+        <ul className="flex flex-col gap-0.5 text-[13px]">{items.map((i) => <li key={i.key}>{i.node}</li>)}</ul>
+      ) : (
+        <p className="text-[13px] text-faint">None</p>
+      )}
+    </div>
+  );
+}
+
+/** Where the metric's numbers come from, and what would change if it did. */
+function Lineage({ metric }: { metric: Metric }) {
+  const { data, isPending, error } = useMetricLineage(metric.id);
+  return (
+    <section className="flex flex-col gap-3 border-t border-line pt-5" aria-label="Lineage">
+      <h3 className="flex items-center gap-2 text-sm font-semibold"><GitBranch className="size-4" aria-hidden />Lineage</h3>
+      {isPending && <Skeleton className="h-16 w-full" />}
+      <Problem error={error} />
+      {data && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-3">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-faint">Built from</p>
+            <RefList label="Dataset" items={data.dataset ? [{ key: data.dataset.id, node: data.dataset.name }] : []} />
+            <RefList label="Columns" items={data.columns.map((c) => ({ key: c, node: <code className="font-mono">{c}</code> }))} />
+            <RefList label="Metrics" items={data.builds_on.map((m) => ({ key: m.id, node: m.name }))} />
+          </div>
+          <div className="flex flex-col gap-3">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-faint">Used by</p>
+            <RefList label="Charts" items={data.charts.map((c) => ({ key: c.id, node: <Link className="text-highlight hover:underline" href={`/dashboards/${c.dashboard_id}`}>{c.name} <span className="text-faint">on {c.dashboard_name}</span></Link> }))} />
+            <RefList label="Alerts" items={data.alerts.map((a) => ({ key: a.id, node: <Link className="text-highlight hover:underline" href="/alerts">{a.name}</Link> }))} />
+            <RefList label="Metrics" items={data.metrics.map((m) => ({ key: m.id, node: m.name }))} />
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Retire a metric without breaking what uses it. */
+function Deprecation({ metric, canEdit }: { metric: Metric; canEdit: boolean }) {
+  const { data: metrics } = useMetrics();
+  const action = useDeprecateMetric(metric.id);
+  const [note, setNote] = useState("");
+  const [replacement, setReplacement] = useState("");
+  const candidates = (metrics ?? []).filter((m) => m.id !== metric.id && isApproved(m) && !m.deprecated_at);
+  const replacedBy = metrics?.find((m) => m.id === metric.replaced_by_id);
+  if (!metric.deprecated_at && !canEdit) return null;
+  return (
+    <section className="flex flex-col gap-2 border-t border-line pt-5" aria-label="Deprecation">
+      <h3 className="flex items-center gap-2 text-sm font-semibold"><Archive className="size-4" aria-hidden />Deprecation</h3>
+      {metric.deprecated_at ? (
+        <>
+          <p className="text-[13px] text-muted">
+            Deprecated {formatDistanceToNow(new Date(metric.deprecated_at), { addSuffix: true })}: {metric.deprecation_note}
+            {replacedBy ? <> Use <b className="text-text">{replacedBy.name}</b> instead.</> : null}
+          </p>
+          <p className="text-[12px] text-faint">Charts and alerts that use it keep working. Ask no longer answers with it, and pickers mark it.</p>
+          {canEdit && (
+            <Button variant="outline" size="sm" className="self-start" disabled={action.isPending} onClick={() => action.mutate(null)}>
+              <RotateCcw data-icon="inline-start" />Restore
+            </Button>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="text-[12px] text-faint">Deprecating keeps existing charts and alerts working, removes it from Ask and marks it in pickers.</p>
+          <div className="flex flex-wrap gap-2">
+            <Input aria-label="Why it's deprecated" placeholder="Why, e.g. replaced by Net revenue" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className="min-w-56 flex-1" />
+            <NativeSelect aria-label="Replacement metric" value={replacement} onChange={(e) => setReplacement(e.target.value)} className="w-52">
+              <option value="" className="bg-surface">No replacement</option>
+              {candidates.map((m) => <option key={m.id} value={m.id} className="bg-surface">{m.name}</option>)}
+            </NativeSelect>
+            <Button variant="outline" disabled={!note.trim() || action.isPending} onClick={() => action.mutate({ note: note.trim(), replaced_by_id: replacement || null }, { onSuccess: () => setNote("") })}>
+              Deprecate
+            </Button>
+          </div>
+        </>
+      )}
+      <Problem error={action.error} />
+    </section>
+  );
+}
+
 function VersionHistory({ metric }: { metric: Metric }) {
   const { data } = useMetricVersions(metric.id);
   return (
@@ -338,23 +455,54 @@ function VersionHistory({ metric }: { metric: Metric }) {
   );
 }
 
+const STATUS_LABEL: Record<MetricStatus, string> = { draft: "Draft", approved: "Approved", changed: "Change pending", deprecated: "Deprecated" };
+
 function MetricsTab({ datasets, canEdit }: { datasets: Dataset[]; canEdit: boolean }) {
   const { data: metrics, isPending } = useMetrics();
   const [selected, setSelected] = useState<string | "new" | null>(null);
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<MetricStatus | "">("");
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
   const current = metrics?.find((m) => m.id === selected) ?? null;
   const open = selected === "new" || !!current;
+  const needle = q.trim().toLowerCase().replace(/^#/, "");
+  const shown = (metrics ?? [])
+    .filter((m) => (!status || m.status === status) && (!onlyFavorites || m.favorite))
+    .filter((m) => !needle || [m.name, m.description ?? "", ...m.synonyms, ...m.tags].join(" ").toLowerCase().includes(needle))
+    // Favorites first, deprecated last, then by name.
+    .sort((a, b) => Number(b.favorite) - Number(a.favorite) || Number(!!a.deprecated_at) - Number(!!b.deprecated_at) || a.name.localeCompare(b.name));
 
   if (isPending) return <Skeleton className="h-64 w-full" />;
   return (
     <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
       <aside className={cn("flex flex-col gap-2", open && "hidden lg:flex")}>
         {canEdit && <Button variant="outline" onClick={() => setSelected("new")}><Plus data-icon="inline-start" />New metric</Button>}
+        <Input aria-label="Search metrics" placeholder="Search name, meaning, #tag" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="flex items-center gap-2">
+          <NativeSelect aria-label="Status" className="flex-1" value={status} onChange={(e) => setStatus(e.target.value as MetricStatus | "")}>
+            <option value="" className="bg-surface">Any status</option>
+            {(Object.keys(STATUS_LABEL) as MetricStatus[]).map((k) => <option key={k} value={k} className="bg-surface">{STATUS_LABEL[k]}</option>)}
+          </NativeSelect>
+          <Button variant={onlyFavorites ? "secondary" : "ghost"} size="icon-sm" aria-pressed={onlyFavorites} aria-label="Favorites only" onClick={() => setOnlyFavorites((v) => !v)}>
+            <Star className={cn(onlyFavorites && "fill-current text-highlight")} />
+          </Button>
+        </div>
+        {metrics?.length ? !shown.length && <p className="px-1 text-[13px] text-faint">No metrics match.</p> : null}
         <ul className="flex flex-col gap-1">
-          {metrics?.map((m) => (
+          {shown.map((m) => (
             <li key={m.id}>
-              <button type="button" onClick={() => setSelected(m.id)} aria-current={selected === m.id} className={cn("flex w-full min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2", selected === m.id && "bg-surface-2")}>
-                <span className="min-w-0 truncate font-medium">{m.name}</span>
-                <span className="shrink-0 text-xs text-faint">{isApproved(m) ? `v${m.approved_version}` : "Draft"}</span>
+              <button type="button" onClick={() => setSelected(m.id)} aria-current={selected === m.id} className={cn("flex w-full min-h-11 flex-col gap-0.5 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2", selected === m.id && "bg-surface-2", m.deprecated_at && "opacity-60")}>
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                    {m.favorite && <Star className="size-3 shrink-0 fill-current text-highlight" aria-label="Favorite" />}
+                    <span className="truncate">{m.name}</span>
+                  </span>
+                  <span className="shrink-0 text-xs text-faint">{m.status === "draft" || m.status === "deprecated" ? STATUS_LABEL[m.status] : `v${m.approved_version}${m.status === "changed" ? " · change pending" : ""}`}</span>
+                </span>
+                <span className="flex flex-wrap gap-1 text-[11px] text-faint">
+                  <span>{m.uses_30d.toLocaleString()} runs / 30 days</span>
+                  {m.tags.map((t) => <span key={t} className="rounded bg-surface-2 px-1 text-muted">#{t}</span>)}
+                </span>
               </button>
             </li>
           ))}

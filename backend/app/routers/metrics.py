@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -36,7 +36,9 @@ from app.models import (
     Chart,
     Dashboard,
     Dataset,
+    MetricFavorite,
     MetricTest,
+    MetricUse,
     MetricVersion,
     QueryExecution,
     SemanticDimension,
@@ -152,6 +154,7 @@ class MetricFields(BaseModel):
     default_date_column: str | None = Field(default=None, max_length=255)
     synonyms: list[str] = Field(default_factory=list, max_length=20)
     owner_id: str | None = Field(default=None, max_length=64)
+    tags: list[str] = Field(default_factory=list, max_length=20)
 
     @field_validator("synonyms")
     @classmethod
@@ -160,12 +163,22 @@ class MetricFields(BaseModel):
             raise ValueError("Keep each alternative name under 80 characters")
         return _short_list(v)
 
+    @field_validator("tags")
+    @classmethod
+    def _tags(cls, v: list[str]) -> list[str]:
+        tags = _short_list([t.strip().lstrip("#").lower() for t in v])
+        if any(len(t) > 40 for t in tags):
+            raise ValueError("Keep each tag under 40 characters")
+        return tags
+
 
 class MetricIn(MetricFields):
     name: str = Field(min_length=1, max_length=120)
     dataset_id: str = Field(max_length=32)
     formula: str = Field(min_length=1, max_length=2_000)
     effective_from: date | None = None
+    # The duplicate guard refuses a formula that computes the same as another metric; true saves it anyway.
+    allow_duplicate: bool = False
 
 
 class MetricPatch(MetricFields):
@@ -204,17 +217,56 @@ class MetricOut(BaseModel):
     version: int
     approved_version: int | None
     approved_formula: str | None  # what charts use today
+    tags: list[str] = []
+    # draft: never approved; approved: the newest version is live; changed: a newer version awaits approval
+    status: Literal["draft", "approved", "changed", "deprecated"] = "draft"
+    deprecated_at: UtcDatetime | None = None
+    deprecation_note: str | None = None
+    replaced_by_id: str | None = None
+    favorite: bool = False
+    uses_30d: int = 0  # recorded runs that computed it in the last 30 days
+    last_used_at: UtcDatetime | None = None
     created_at: UtcDatetime
     updated_at: UtcDatetime
 
 
-def _metric_out(db: Session, m: SemanticMetric) -> MetricOut:
+USE_WINDOW_DAYS = 30
+
+
+def _stats(db: Session, member: WorkspaceMember, ids: list[str]) -> tuple[set[str], dict[str, tuple[int, datetime | None]]]:
+    """The person's favorites among `ids`, and each metric's recorded uses (last 30 days) and last use."""
+    if not ids:
+        return set(), {}
+    favs = set(db.scalars(select(MetricFavorite.metric_id).where(MetricFavorite.user_id == member.user_id, MetricFavorite.metric_id.in_(ids))))
+    since = datetime.now(timezone.utc) - timedelta(days=USE_WINDOW_DAYS)
+    recent = dict(db.execute(
+        select(MetricUse.metric_id, func.count()).where(MetricUse.metric_id.in_(ids), MetricUse.created_at >= since).group_by(MetricUse.metric_id)
+    ).all())
+    last = dict(db.execute(select(MetricUse.metric_id, func.max(MetricUse.created_at)).where(MetricUse.metric_id.in_(ids)).group_by(MetricUse.metric_id)).all())
+    return favs, {i: (recent.get(i, 0), last.get(i)) for i in ids}
+
+
+def _status(m: SemanticMetric, latest: int) -> str:
+    if m.deprecated_at:
+        return "deprecated"
+    if m.approved_version is None:
+        return "draft"
+    return "approved" if m.approved_version >= latest else "changed"
+
+
+def _metric_out(db: Session, m: SemanticMetric, member: WorkspaceMember | None = None, stats=None) -> MetricOut:
     latest, live = latest_version(db, m), approved_version(db, m)
+    if stats is None and member is not None:
+        stats = _stats(db, member, [m.id])
+    favs, uses = stats or (set(), {})
+    count, last = uses.get(m.id, (0, None))
     return MetricOut(
         id=m.id, name=m.name, dataset_id=m.dataset_id, description=m.description, format=m.format, currency=m.currency,
         unit=m.unit, default_date_column=m.default_date_column, synonyms=m.synonyms or [], owner_id=m.owner_id,
         formula=latest.formula, version=latest.version, approved_version=m.approved_version,
-        approved_formula=live.formula if live else None, created_at=m.created_at, updated_at=m.updated_at,
+        approved_formula=live.formula if live else None, tags=m.tags or [], status=_status(m, latest.version),
+        deprecated_at=m.deprecated_at, deprecation_note=m.deprecation_note, replaced_by_id=m.replaced_by_id,
+        favorite=m.id in favs, uses_30d=count, last_used_at=last, created_at=m.created_at, updated_at=m.updated_at,
     )
 
 
@@ -250,18 +302,63 @@ def _valid(db: Session, ds: Dataset, formula: str, name: str) -> None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, e.message) from e
 
 
-def _name_free(db: Session, workspace_id: str, name: str, skip: str | None = None) -> None:
+def _name_free(db: Session, workspace_id: str, name: str, skip: str | None = None, synonyms: list[str] | None = None) -> None:
     taken = db.scalar(select(SemanticMetric.id).where(SemanticMetric.workspace_id == workspace_id, func.lower(SemanticMetric.name) == name.lower()))
     if taken and taken != skip:
         raise HTTPException(status.HTTP_409_CONFLICT, "A metric with this name already exists.")
+    # Ask and search resolve names and alternative names to one metric, so they can't overlap across metrics.
+    mine = {w.lower() for w in (name, *(synonyms or []))}
+    for other in db.scalars(select(SemanticMetric).where(SemanticMetric.workspace_id == workspace_id)):
+        if other.id == skip:
+            continue
+        clash = mine & {w.lower() for w in (other.name, *(other.synonyms or []))}
+        if clash:
+            raise HTTPException(status.HTTP_409_CONFLICT, f"“{sorted(clash)[0]}” already names “{other.name}”. Pick another name.")
+
+
+def _normalised(sql: str) -> str:
+    return " ".join(sql.lower().split())
+
+
+def _same_calculation(db: Session, ds: Dataset, formula: str, name: str) -> SemanticMetric | None:
+    """Another metric on this dataset whose newest formula compiles to the same SQL."""
+    mine = _normalised(compile_measure(db, ds, formula, name).sql)
+    for other in db.scalars(select(SemanticMetric).where(SemanticMetric.dataset_id == ds.id)):
+        try:
+            if _normalised(compile_measure(db, ds, latest_version(db, other).formula, other.name).sql) == mine:
+                return other
+        except FormulaError:
+            continue
+    return None
 
 
 @router.get("/metrics", response_model=list[MetricOut])
-def list_metrics(dataset_id: str | None = Query(None, max_length=32), member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    q = select(SemanticMetric).where(SemanticMetric.workspace_id == member.workspace_id)
+def list_metrics(
+    dataset_id: str | None = Query(None, max_length=32),
+    q: str | None = Query(None, max_length=120),
+    tag: str | None = Query(None, max_length=40),
+    status_: Literal["draft", "approved", "changed", "deprecated"] | None = Query(None, alias="status"),
+    favorites: bool = False,
+    member: WorkspaceMember = Depends(current_membership),
+    db: Session = Depends(get_db),
+):
+    """The catalog. `q` matches name, description, alternative names and tags."""
+    stmt = select(SemanticMetric).where(SemanticMetric.workspace_id == member.workspace_id)
     if dataset_id:
-        q = q.where(SemanticMetric.dataset_id == dataset_id)
-    return [_metric_out(db, m) for m in db.scalars(q.order_by(SemanticMetric.name))]
+        stmt = stmt.where(SemanticMetric.dataset_id == dataset_id)
+    rows = list(db.scalars(stmt.order_by(SemanticMetric.name)))
+    stats = _stats(db, member, [m.id for m in rows])
+    out = [_metric_out(db, m, stats=stats) for m in rows]
+    needle = (q or "").strip().lower()
+    if needle:
+        out = [m for m in out if needle in " ".join([m.name, m.description or "", *m.synonyms, *m.tags]).lower()]
+    if tag:
+        out = [m for m in out if tag.strip().lstrip("#").lower() in m.tags]
+    if status_:
+        out = [m for m in out if m.status == status_]
+    if favorites:
+        out = [m for m in out if m.favorite]
+    return out
 
 
 @router.post("/metrics", response_model=MetricOut, status_code=status.HTTP_201_CREATED)
@@ -269,13 +366,15 @@ def create_metric(body: MetricIn, member: WorkspaceMember = Depends(current_memb
     require_editor(member)
     ds = owned_dataset(db, member, body.dataset_id)
     name = body.name.strip()
-    _name_free(db, member.workspace_id, name)
+    _name_free(db, member.workspace_id, name, synonyms=body.synonyms)
     _check_fields(db, member, ds, body)
     _valid(db, ds, body.formula, name)
+    if not body.allow_duplicate and (same := _same_calculation(db, ds, body.formula, name)):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Same calculation as “{same.name}”. Use that metric, or save anyway.")
     m = SemanticMetric(
         workspace_id=member.workspace_id, dataset_id=ds.id, name=name, description=body.description, format=body.format,
         currency=body.currency, unit=body.unit, default_date_column=body.default_date_column, synonyms=body.synonyms,
-        owner_id=body.owner_id or member.user_id, created_by=member.user_id,
+        tags=body.tags, owner_id=body.owner_id or member.user_id, created_by=member.user_id,
     )
     db.add(m)
     db.flush()
@@ -283,12 +382,12 @@ def create_metric(body: MetricIn, member: WorkspaceMember = Depends(current_memb
                          effective_from=body.effective_from or _today(), created_by=member.user_id))
     record_action(db, member, "metric.create", "metric", m.id, {"version": 1})
     db.commit()
-    return _metric_out(db, m)
+    return _metric_out(db, m, member)
 
 
 @router.get("/metrics/{metric_id}", response_model=MetricOut)
 def get_metric(metric_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    return _metric_out(db, _metric(db, member, metric_id))
+    return _metric_out(db, _metric(db, member, metric_id), member)
 
 
 @router.put("/metrics/{metric_id}", response_model=MetricOut)
@@ -297,16 +396,16 @@ def update_metric(metric_id: str, body: MetricPatch, member: WorkspaceMember = D
     require_editor(member)
     m = _metric(db, member, metric_id)
     name = body.name.strip()
-    _name_free(db, member.workspace_id, name, skip=m.id)
+    _name_free(db, member.workspace_id, name, skip=m.id, synonyms=body.synonyms)
     _check_fields(db, member, _dataset_of(db, m), body)
     if name.lower() != m.name.lower() and _used_by(db, m)["metrics"]:
         raise HTTPException(status.HTTP_409_CONFLICT, "Other metrics refer to this one by name. Update them first.")
     m.name, m.description, m.format, m.currency, m.unit = name, body.description, body.format, body.currency, body.unit
-    m.default_date_column, m.synonyms = body.default_date_column, body.synonyms
+    m.default_date_column, m.synonyms, m.tags = body.default_date_column, body.synonyms, body.tags
     m.owner_id = body.owner_id or m.owner_id
     record_action(db, member, "metric.update", "metric", m.id)
     db.commit()
-    return _metric_out(db, m)
+    return _metric_out(db, m, member)
 
 
 @router.get("/metrics/{metric_id}/versions", response_model=list[VersionOut])
@@ -332,7 +431,7 @@ def add_version(metric_id: str, body: VersionIn, member: WorkspaceMember = Depen
     except IntegrityError as e:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "Someone else just changed this metric. Try again.") from e
-    return _metric_out(db, m)
+    return _metric_out(db, m, member)
 
 
 @router.post("/metrics/{metric_id}/approve", response_model=MetricOut)
@@ -352,27 +451,129 @@ def approve_metric(metric_id: str, member: WorkspaceMember = Depends(current_mem
     m.approved_version = latest.version
     record_action(db, member, "metric.approve", "metric", m.id, {"version": latest.version})
     db.commit()
-    return _metric_out(db, m)
+    return _metric_out(db, m, member)
 
 
-def _used_by(db: Session, m: SemanticMetric) -> dict[str, list[str]]:
-    charts = db.scalars(select(Chart).join(Dashboard).where(Dashboard.workspace_id == m.workspace_id, Chart.dataset_id == m.dataset_id)).all()
+def _downstream(db: Session, m: SemanticMetric) -> dict[str, list[dict]]:
+    """What uses this metric today: charts (with their dashboard), alerts, and metrics whose newest formula names it."""
+    rows = db.execute(
+        select(Chart, Dashboard.name).join(Dashboard).where(Dashboard.workspace_id == m.workspace_id, Chart.dataset_id == m.dataset_id)
+    ).all()
     alerts = db.scalars(select(Alert).where(Alert.workspace_id == m.workspace_id, Alert.dataset_id == m.dataset_id)).all()
     ds = db.get(Dataset, m.dataset_id)
-    metrics: list[str] = []
+    metrics: list[dict] = []
     if ds is not None:
         others = db.scalars(select(SemanticMetric).where(SemanticMetric.dataset_id == m.dataset_id, SemanticMetric.id != m.id)).all()
         for other in others:
             try:
                 if m.name in compile_measure(db, ds, latest_version(db, other).formula, other.name).metrics:
-                    metrics.append(other.name)
+                    metrics.append({"id": other.id, "name": other.name})
             except FormulaError:
                 continue
     return {
-        "charts": [c.spec.get("title", "Chart") for c in charts if any(x.get("agg") == "metric" and x.get("field") == m.id for x in c.spec.get("metrics") or [])],
-        "alerts": [a.name for a in alerts if (a.metric or {}).get("agg") == "metric" and a.metric.get("field") == m.id],
+        "charts": [
+            {"id": c.id, "name": c.spec.get("title", "Chart"), "dashboard_id": c.dashboard_id, "dashboard_name": dash}
+            for c, dash in rows if any(x.get("agg") == "metric" and x.get("field") == m.id for x in c.spec.get("metrics") or [])
+        ],
+        "alerts": [{"id": a.id, "name": a.name} for a in alerts if (a.metric or {}).get("agg") == "metric" and a.metric.get("field") == m.id],
         "metrics": metrics,
     }
+
+
+def _used_by(db: Session, m: SemanticMetric) -> dict[str, list[str]]:
+    return {kind: [x["name"] for x in items] for kind, items in _downstream(db, m).items()}
+
+
+class Ref(BaseModel):
+    id: str
+    name: str
+
+
+class ChartRef(Ref):
+    dashboard_id: str
+    dashboard_name: str
+
+
+class LineageOut(BaseModel):
+    dataset: Ref | None
+    columns: list[str]  # the dataset columns the newest formula reads
+    builds_on: list[Ref]  # metrics the newest formula refers to
+    charts: list[ChartRef]
+    alerts: list[Ref]
+    metrics: list[Ref]  # metrics that refer to this one
+
+
+@router.get("/metrics/{metric_id}/lineage", response_model=LineageOut)
+def metric_lineage(metric_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    m = _metric(db, member, metric_id)
+    ds = db.get(Dataset, m.dataset_id)
+    columns: list[str] = []
+    builds_on: list[Ref] = []
+    if ds is not None:
+        try:
+            compiled = compile_measure(db, ds, latest_version(db, m).formula, m.name)
+        except FormulaError:
+            compiled = None
+        if compiled:
+            columns = sorted(compiled.columns)
+            names = {n.lower() for n in compiled.metrics}
+            builds_on = [Ref(id=o.id, name=o.name) for o in db.scalars(select(SemanticMetric).where(SemanticMetric.workspace_id == m.workspace_id))
+                         if o.name.lower() in names and o.id != m.id]
+    down = _downstream(db, m)
+    return LineageOut(dataset=Ref(id=ds.id, name=ds.name) if ds else None, columns=columns, builds_on=builds_on, **down)
+
+
+class DeprecateIn(BaseModel):
+    note: str = Field(min_length=1, max_length=300)
+    replaced_by_id: str | None = Field(default=None, max_length=32)
+
+
+@router.post("/metrics/{metric_id}/deprecate", response_model=MetricOut)
+def deprecate_metric(metric_id: str, body: DeprecateIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Retire a metric without breaking what uses it: it keeps computing, but leaves Ask and the pickers."""
+    require_editor(member)
+    m = _metric(db, member, metric_id)
+    if body.replaced_by_id:
+        r = db.get(SemanticMetric, body.replaced_by_id)
+        if r is None or r.workspace_id != member.workspace_id or r.id == m.id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick another metric in this workspace as the replacement.")
+        if r.deprecated_at is not None or r.approved_version is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"“{r.name}” isn't approved and current, so it can't replace this one.")
+    m.deprecated_at, m.deprecation_note, m.replaced_by_id = datetime.now(timezone.utc), body.note.strip(), body.replaced_by_id
+    record_action(db, member, "metric.deprecate", "metric", m.id, {"replaced_by": body.replaced_by_id})
+    db.commit()
+    return _metric_out(db, m, member)
+
+
+@router.delete("/metrics/{metric_id}/deprecate", response_model=MetricOut)
+def restore_metric(metric_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    require_editor(member)
+    m = _metric(db, member, metric_id)
+    m.deprecated_at = m.deprecation_note = m.replaced_by_id = None
+    record_action(db, member, "metric.restore", "metric", m.id)
+    db.commit()
+    return _metric_out(db, m, member)
+
+
+@router.put("/metrics/{metric_id}/favorite", status_code=status.HTTP_204_NO_CONTENT)
+def favorite_metric(metric_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    m = _metric(db, member, metric_id)
+    if db.scalar(select(MetricFavorite.id).where(MetricFavorite.metric_id == m.id, MetricFavorite.user_id == member.user_id)) is None:
+        db.add(MetricFavorite(workspace_id=member.workspace_id, metric_id=m.id, user_id=member.user_id))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()  # a double click: it's a favorite either way
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/metrics/{metric_id}/favorite", status_code=status.HTTP_204_NO_CONTENT)
+def unfavorite_metric(metric_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    m = _metric(db, member, metric_id)
+    for row in db.scalars(select(MetricFavorite).where(MetricFavorite.metric_id == m.id, MetricFavorite.user_id == member.user_id)):
+        db.delete(row)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/metrics/{metric_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -383,9 +584,11 @@ def delete_metric(metric_id: str, member: WorkspaceMember = Depends(current_memb
     for kind, names in used.items():
         if names:
             raise HTTPException(status.HTTP_409_CONFLICT, f"“{names[0]}” uses this metric. Remove it from {kind} first.")
-    for model in (MetricTest, MetricVersion):
+    for model in (MetricTest, MetricVersion, MetricFavorite, MetricUse):
         for row in db.scalars(select(model).where(model.metric_id == m.id)):
             db.delete(row)
+    for other in db.scalars(select(SemanticMetric).where(SemanticMetric.replaced_by_id == m.id)):
+        other.replaced_by_id = None
     record_action(db, member, "metric.delete", "metric", m.id)
     db.delete(m)
     db.commit()
