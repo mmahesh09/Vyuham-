@@ -9,7 +9,7 @@ Runs are queued for the background worker and polled; nothing executes inside th
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
@@ -24,7 +24,9 @@ from app.audit import record_action
 from app.db import get_db
 from app.governance import redact_error_values, redact_text
 from app.jobs import PIPELINE_RUN, Due, _second, dispatch
-from app.models import AiAction, Dataset, Pipeline, PipelineRun, WorkspaceMember
+from app import pipeline_history as history
+from app import pipeline_steps as steps
+from app.models import AiAction, Dataset, Pipeline, PipelineRun, PipelineVersion, WorkspaceMember
 from app.routers.datasets import require_editor
 from app.routers.sql_lab import check_project
 from app.schemas import UtcDatetime
@@ -47,9 +49,13 @@ class PipelineIn(BaseModel):
     timezone: str = Field(default="UTC", max_length=64)
     enabled: bool = True
     notify_on_failure: bool = True
+    notify_on_success: bool = False
     project_id: str | None = None
     # Set when the graph came from the AI (a draft or a suggested fix): the pipeline then needs approval.
     ai_action_id: str | None = None
+    # Save and publish (the default, so a save takes effect as before), or keep the change as a draft.
+    publish: bool = True
+    version_note: str | None = Field(default=None, max_length=500)
 
     @field_validator("timezone")
     @classmethod
@@ -75,7 +81,11 @@ class PipelineOut(BaseModel):
     timezone: str
     enabled: bool
     notify_on_failure: bool
+    notify_on_success: bool = False
     project_id: str | None
+    published_version_id: str | None = None
+    published_version: int | None = None
+    has_unpublished_changes: bool = False
     generated_by_ai: bool
     approved_at: UtcDatetime | None
     last_run_at: UtcDatetime | None
@@ -101,6 +111,19 @@ class RunOut(BaseModel):
     created_at: UtcDatetime
     started_at: UtcDatetime | None
     finished_at: UtcDatetime | None
+    options: dict | None = None
+    version_id: str | None = None
+    version_number: int | None = None
+    mode: str = "all"
+    target_node: str | None = None
+    cancel_requested: bool = False
+    backfill_id: str | None = None
+    rows_read: int | None = None
+    rows_rejected: int | None = None
+    bytes_read: int | None = None
+    peak_memory_bytes: int | None = None
+    attempt: int = 1
+    error_category: str | None = None
 
 
 def _datasets(db: Session, member: WorkspaceMember) -> list[Dataset]:
@@ -109,10 +132,25 @@ def _datasets(db: Session, member: WorkspaceMember) -> list[Dataset]:
     return visible_datasets(db, member, list(db.scalars(select(Dataset).where(Dataset.workspace_id == member.workspace_id))))
 
 
+def _version_numbers(db: Session, ids) -> dict[str, int]:
+    ids = [i for i in set(ids) if i]
+    if not ids:
+        return {}
+    return dict(db.execute(select(PipelineVersion.id, PipelineVersion.number).where(PipelineVersion.id.in_(ids))).all())
+
+
+def _runs_out(db: Session, runs) -> list[RunOut]:
+    numbers = _version_numbers(db, [r.version_id for r in runs])
+    return [RunOut.model_validate(r).model_copy(update={"version_number": numbers.get(r.version_id)}) for r in runs]
+
+
 def _out(db: Session, p: Pipeline, datasets: list[Dataset]) -> PipelineOut:
     out = PipelineOut.model_validate(p)
     out.problems = engine.validate_graph(p.graph, datasets)
     out.needs_approval = p.generated_by_ai and p.approved_at is None
+    published = db.get(PipelineVersion, p.published_version_id) if p.published_version_id else None
+    out.published_version = published.number if published else None
+    out.has_unpublished_changes = published is None or not history.same_graph(published.graph, p.graph)
     return out
 
 
@@ -139,6 +177,12 @@ def _ai_action(db: Session, member: WorkspaceMember, action_id: str | None) -> A
     return a
 
 
+@router.get("/step-types")
+def step_types(member: WorkspaceMember = Depends(current_membership)):
+    """Each step type's label and how many inputs and outputs it takes (the canvas checks connections with it)."""
+    return steps.catalog()
+
+
 @router.get("", response_model=list[PipelineOut])
 def list_pipelines(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     ds = _datasets(db, member)
@@ -154,10 +198,12 @@ def create_pipeline(body: PipelineIn, member: WorkspaceMember = Depends(current_
     action = _ai_action(db, member, body.ai_action_id)
     p = Pipeline(workspace_id=member.workspace_id, name=body.name.strip(), description=body.description, graph=_clean_graph(body.graph),
                  schedule=body.schedule, hour=body.hour, weekday=body.weekday, timezone=body.timezone, enabled=body.enabled,
-                 notify_on_failure=body.notify_on_failure, project_id=check_project(db, member, body.project_id),
-                 generated_by_ai=action is not None, created_by=member.user_id)
+                 notify_on_failure=body.notify_on_failure, notify_on_success=body.notify_on_success,
+                 project_id=check_project(db, member, body.project_id), generated_by_ai=action is not None, created_by=member.user_id)
     db.add(p)
     db.flush()
+    if body.publish:
+        engine.publish(db, p, member.user_id, body.version_note)
     if action is not None:
         action.ref_kind, action.ref_id, action.outcome = "pipeline", p.id, "applied"
     record_action(db, member, "pipeline.create", "pipeline", p.id, {"ai": action is not None})
@@ -180,11 +226,15 @@ def update_pipeline(pid: str, body: PipelineIn, member: WorkspaceMember = Depend
     action = _ai_action(db, member, body.ai_action_id)
     p.name, p.description, p.graph = body.name.strip(), body.description, _clean_graph(body.graph)
     p.schedule, p.hour, p.weekday, p.timezone, p.enabled = body.schedule, body.hour, body.weekday, body.timezone, body.enabled
-    p.notify_on_failure = body.notify_on_failure
+    p.notify_on_failure, p.notify_on_success = body.notify_on_failure, body.notify_on_success
     p.project_id = check_project(db, member, body.project_id)
     if action is not None:  # an AI change needs a fresh approval
         p.generated_by_ai, p.approved_at, p.approved_by = True, None, None
         action.ref_kind, action.ref_id, action.outcome = "pipeline", p.id, "applied"
+    if body.publish:
+        v = engine.publish(db, p, member.user_id, body.version_note)
+        if v is not None:
+            record_action(db, member, "pipeline.publish", "pipeline", p.id, {"version": v.number})
     db.commit()
     db.refresh(p)
     return _out(db, p, _datasets(db, member))
@@ -256,10 +306,30 @@ def check(body: CheckIn, member: WorkspaceMember = Depends(current_membership), 
 # ---------- runs ----------
 
 
+class BackfillIn(BaseModel):
+    column: str = Field(min_length=1, max_length=200)
+    start: date
+    end: date
+    every: Literal["day", "week", "month", "none"] = "day"
+
+
 class StartIn(BaseModel):
     only_steps: list[str] | None = Field(default=None, max_length=engine.MAX_NODES)
     retry_of: str | None = None
     confirm_overwrite: bool = False
+    # all = the whole pipeline; node = one step (inputs reused when unchanged); from = a step and everything after it.
+    mode: Literal["all", "node", "from"] = "all"
+    node_id: str | None = Field(default=None, max_length=64)
+    use_draft: bool = False  # run the unpublished draft instead of the published version
+    backfill: BackfillIn | None = None
+
+
+def _run_graph(db: Session, p: Pipeline, use_draft: bool) -> dict:
+    return (None if use_draft else engine.published_graph(db, p)) or p.graph
+
+
+def _busy(db: Session, p: Pipeline) -> bool:
+    return db.scalar(select(PipelineRun.id).where(PipelineRun.pipeline_id == p.id, PipelineRun.status.in_(("queued", "running"))).limit(1)) is not None
 
 
 @router.post("/{pid}/runs", response_model=RunOut, status_code=status.HTTP_202_ACCEPTED)
@@ -268,37 +338,268 @@ def start(pid: str, body: StartIn, background: BackgroundTasks, member: Workspac
     p = _pipeline(db, member, pid)
     if p.generated_by_ai and p.approved_at is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Review and approve the AI-generated steps before running this pipeline.")
-    problems = engine.validate_graph(p.graph, _datasets(db, member))
+    graph = _run_graph(db, p, body.use_draft)
+    datasets = _datasets(db, member)
+    problems = engine.validate_graph(graph, datasets)
     if problems:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, " ".join(problems[:3]))
-    running = db.scalar(select(PipelineRun.id).where(PipelineRun.pipeline_id == p.id, PipelineRun.status.in_(("queued", "running"))))
-    if running:
+    if _busy(db, p):
         raise HTTPException(status.HTTP_409_CONFLICT, "This pipeline is already running.")
+    if body.mode != "all" and body.node_id not in {n["id"] for n in engine.nodes_of(graph)}:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a step that is in the pipeline.")
     if body.retry_of:
         prev = db.get(PipelineRun, body.retry_of)
         if prev is None or prev.pipeline_id != p.id:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
-    run = engine.start_run(db, p, "retry" if body.retry_of else "manual", member.user_id, body.only_steps, body.retry_of,
-                           {"confirm_overwrite": True} if body.confirm_overwrite else None)
-    record_action(db, member, "pipeline.run", "pipeline", p.id, {"run": run.id, "retry": bool(body.retry_of), "confirm_overwrite": body.confirm_overwrite})
+    options = {"confirm_overwrite": True} if body.confirm_overwrite else {}
+    if body.backfill is not None:
+        return _start_backfill(db, member, p, graph, datasets, body, options, background)
+    mode = "retry" if body.retry_of else body.mode
+    run = engine.start_run(db, p, "retry" if body.retry_of else "manual", member.user_id, body.only_steps, body.retry_of, options or None,
+                           mode=mode, target_node=body.node_id if body.mode != "all" else None, use_draft=body.use_draft)
+    record_action(db, member, "pipeline.run", "pipeline", p.id, {"run": run.id, "retry": bool(body.retry_of), "mode": mode,
+                                                                  "draft": body.use_draft, "confirm_overwrite": body.confirm_overwrite})
     db.commit()
     dispatch(db, Due(PIPELINE_RUN, run.id, _second(_now())), background)
-    return run
+    return _runs_out(db, [run])[0]
+
+
+def _start_backfill(db, member, p, graph, datasets, body: StartIn, options: dict, background) -> RunOut:
+    """One run per window, run one after another; each window replaces only its own rows in the outputs."""
+    import uuid
+
+    b = body.backfill
+    by_id = {d.id: d for d in datasets}
+    sources = [by_id.get(engine.config(n).get("dataset_id")) for n in engine.nodes_of(graph) if engine.step_type(n) == "source"]
+    if not any(d is not None and b.column in {c["name"] for c in d.columns or []} for d in sources):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f'No source in this pipeline has a "{b.column}" column to backfill by.')
+    try:
+        windows = engine.partitions(b.start, b.end, b.every)
+    except engine.PipelineError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    plans.check_quota(db, plans.org_for_workspace(db, p.workspace_id), "pipeline_runs", adding=len(windows))
+    backfill_id = uuid.uuid4().hex
+    runs = [
+        engine.start_run(db, p, "backfill", member.user_id, None, None,
+                         {**options, "partition": {"column": b.column, "from": a, "to": z}, "backfill": {"start": b.start.isoformat(), "end": b.end.isoformat(), "every": b.every}},
+                         mode="backfill", use_draft=body.use_draft, backfill_id=backfill_id)
+        for a, z in windows
+    ]
+    record_action(db, member, "pipeline.backfill", "pipeline", p.id, {"backfill": backfill_id, "windows": len(runs), "column": b.column})
+    db.commit()
+    dispatch(db, Due(PIPELINE_RUN, runs[0].id, _second(_now())), background)
+    return _runs_out(db, [runs[0]])[0]
+
+
+def _run(db: Session, p: Pipeline, rid: str) -> PipelineRun:
+    r = db.get(PipelineRun, rid)
+    if r is None or r.pipeline_id != p.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
+    return r
 
 
 @router.get("/{pid}/runs", response_model=list[RunOut])
 def list_runs(pid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     p = _pipeline(db, member, pid)
-    return db.scalars(select(PipelineRun).where(PipelineRun.pipeline_id == p.id).order_by(PipelineRun.created_at.desc()).limit(50)).all()
+    return _runs_out(db, db.scalars(select(PipelineRun).where(PipelineRun.pipeline_id == p.id).order_by(PipelineRun.created_at.desc()).limit(50)).all())
+
+
+@router.get("/{pid}/runs/compare")
+def compare_runs(pid: str, a: str, b: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Two runs side by side, per step, with what changed in the definition between them."""
+    p = _pipeline(db, member, pid)
+    ra, rb = _run(db, p, a), _run(db, p, b)
+    return history.compare(ra, rb, ra.graph, rb.graph)
 
 
 @router.get("/{pid}/runs/{rid}", response_model=RunOut)
 def get_run(pid: str, rid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     p = _pipeline(db, member, pid)
-    r = db.get(PipelineRun, rid)
-    if r is None or r.pipeline_id != p.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
-    return r
+    return _runs_out(db, [_run(db, p, rid)])[0]
+
+
+@router.post("/{pid}/runs/{rid}/cancel", response_model=RunOut)
+def cancel_run(pid: str, rid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Stop a queued run at once, or a running one at its current step. Finished steps keep their results."""
+    require_editor(member)
+    p = _pipeline(db, member, pid)
+    r = _run(db, p, rid)
+    if r.status not in ("queued", "running"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This run has already finished.")
+    if r.status == "queued":
+        r.status, r.finished_at, r.error, r.error_category = "cancelled", _now(), "Cancelled before it started.", "cancelled"
+    r.cancel_requested = True
+    record_action(db, member, "pipeline.cancel", "pipeline", p.id, {"run": r.id})
+    db.commit()
+    return _runs_out(db, [r])[0]
+
+
+@router.get("/{pid}/insights")
+def insights(pid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Trends, slow steps, the bottleneck and retry advice, all from this pipeline's recorded runs."""
+    p = _pipeline(db, member, pid)
+    runs = db.scalars(select(PipelineRun).where(PipelineRun.pipeline_id == p.id).order_by(PipelineRun.created_at.desc()).limit(history.HISTORY_RUNS)).all()
+    return history.insights(list(runs), engine.published_graph(db, p) or p.graph)
+
+
+# ---------- backfills ----------
+
+
+def _backfill_runs(db: Session, p: Pipeline, bid: str) -> list[PipelineRun]:
+    runs = db.scalars(select(PipelineRun).where(PipelineRun.pipeline_id == p.id, PipelineRun.backfill_id == bid).order_by(PipelineRun.created_at, PipelineRun.id)).all()
+    if not runs:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Backfill not found")
+    return list(runs)
+
+
+@router.get("/{pid}/backfills/{bid}")
+def get_backfill(pid: str, bid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Every window of a backfill, latest attempt first per window."""
+    p = _pipeline(db, member, pid)
+    runs = _backfill_runs(db, p, bid)
+    latest: dict[tuple, PipelineRun] = {}
+    for r in runs:
+        part = (r.options or {}).get("partition") or {}
+        latest[(part.get("from"), part.get("to"))] = r
+    counts: dict[str, int] = {}
+    for r in latest.values():
+        counts[r.status] = counts.get(r.status, 0) + 1
+    return {"id": bid, "windows": len(latest), "status_counts": counts, "settings": (runs[0].options or {}).get("backfill"),
+            "runs": _runs_out(db, list(latest.values()))}
+
+
+@router.post("/{pid}/backfills/{bid}/rerun", status_code=status.HTTP_202_ACCEPTED)
+def rerun_backfill(pid: str, bid: str, background: BackgroundTasks, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Run again only the windows whose latest attempt failed or was cancelled."""
+    require_editor(member)
+    p = _pipeline(db, member, pid)
+    if _busy(db, p):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This pipeline is already running.")
+    latest: dict[tuple, PipelineRun] = {}
+    for r in _backfill_runs(db, p, bid):
+        part = (r.options or {}).get("partition") or {}
+        latest[(part.get("from"), part.get("to"))] = r
+    redo = [r for r in latest.values() if r.status in ("failed", "cancelled")]
+    if not redo:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Every window of this backfill succeeded. Nothing to rerun.")
+    plans.check_quota(db, plans.org_for_workspace(db, p.workspace_id), "pipeline_runs", adding=len(redo))
+    new = []
+    for r in redo:  # the same definition that window ran with: a rerun repeats it, not today's draft
+        run = engine.start_run(db, p, "backfill", member.user_id, None, r.id, {k: v for k, v in (r.options or {}).items()},
+                               mode="backfill", backfill_id=bid)
+        run.graph, run.version_id, run.mode, run.steps = r.graph, r.version_id, "backfill", {n["id"]: {"status": "pending", "logs": []} for n in engine.nodes_of(r.graph or {})}
+        new.append(run)
+    record_action(db, member, "pipeline.backfill_rerun", "pipeline", p.id, {"backfill": bid, "windows": len(new)})
+    db.commit()
+    dispatch(db, Due(PIPELINE_RUN, new[0].id, _second(_now())), background)
+    return {"queued": len(new)}
+
+
+@router.post("/{pid}/backfills/{bid}/cancel")
+def cancel_backfill(pid: str, bid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Cancel the windows that haven't run and stop the one that is running."""
+    require_editor(member)
+    p = _pipeline(db, member, pid)
+    n = 0
+    for r in _backfill_runs(db, p, bid):
+        if r.status == "queued":
+            r.status, r.finished_at, r.error, r.error_category, r.cancel_requested = "cancelled", _now(), "Cancelled before it started.", "cancelled", True
+            n += 1
+        elif r.status == "running":
+            r.cancel_requested = True
+            n += 1
+    record_action(db, member, "pipeline.backfill_cancel", "pipeline", p.id, {"backfill": bid})
+    db.commit()
+    return {"cancelled": n}
+
+
+# ---------- versions ----------
+
+
+class VersionOut(BaseModel):
+    model_config = {"from_attributes": True}
+    id: str
+    number: int
+    summary: str
+    note: str | None
+    restored_from: int | None
+    created_by: str | None
+    created_at: UtcDatetime
+    published: bool = False
+
+
+class PublishIn(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
+
+
+def _version(db: Session, p: Pipeline, number: int) -> PipelineVersion:
+    v = db.scalar(select(PipelineVersion).where(PipelineVersion.pipeline_id == p.id, PipelineVersion.number == number))
+    if v is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Version not found")
+    return v
+
+
+@router.get("/{pid}/versions", response_model=list[VersionOut])
+def list_versions(pid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    p = _pipeline(db, member, pid)
+    versions = db.scalars(select(PipelineVersion).where(PipelineVersion.pipeline_id == p.id).order_by(PipelineVersion.number.desc())).all()
+    return [VersionOut.model_validate(v).model_copy(update={"published": v.id == p.published_version_id}) for v in versions]
+
+
+@router.get("/{pid}/versions/{number}")
+def get_version(pid: str, number: int, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    p = _pipeline(db, member, pid)
+    v = _version(db, p, number)
+    return {**VersionOut.model_validate(v).model_dump(), "published": v.id == p.published_version_id, "graph": v.graph}
+
+
+@router.get("/{pid}/diff")
+def version_diff(pid: str, a: str, b: str = "draft", member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """What changed between two versions (numbers), or between a version and the draft ("draft")."""
+    p = _pipeline(db, member, pid)
+
+    def graph_of(ref: str) -> dict:
+        if ref == "draft":
+            return p.graph
+        if not ref.isdigit():
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, 'Compare version numbers, or "draft".')
+        return _version(db, p, int(ref)).graph
+
+    d = history.diff(graph_of(a), graph_of(b))
+    return {**d, "summary": history.summarize(d), "empty": history.is_empty(d)}
+
+
+@router.post("/{pid}/publish", response_model=PipelineOut)
+def publish_draft(pid: str, body: PublishIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Make the draft the version that schedules and runs use."""
+    require_editor(member)
+    p = _pipeline(db, member, pid)
+    problems = engine.validate_graph(p.graph, _datasets(db, member))
+    if problems:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Fix the draft before publishing: " + " ".join(problems[:3]))
+    v = engine.publish(db, p, member.user_id, body.note)
+    if v is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Nothing changed since the published version.")
+    record_action(db, member, "pipeline.publish", "pipeline", p.id, {"version": v.number})
+    db.commit()
+    db.refresh(p)
+    return _out(db, p, _datasets(db, member))
+
+
+@router.post("/{pid}/versions/{number}/restore", response_model=PipelineOut)
+def restore_version(pid: str, number: int, publish: bool = False, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Copy an earlier version into the draft (and publish it, when asked). Versions themselves never change."""
+    import copy
+
+    require_editor(member)
+    p = _pipeline(db, member, pid)
+    v = _version(db, p, number)
+    p.graph = copy.deepcopy(v.graph)
+    published = engine.publish(db, p, member.user_id, restored_from=number) if publish else None
+    record_action(db, member, "pipeline.restore", "pipeline", p.id, {"version": number, "published": published.number if published else None})
+    db.commit()
+    db.refresh(p)
+    return _out(db, p, _datasets(db, member))
 
 
 @router.get("/{pid}/optimize")

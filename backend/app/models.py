@@ -8,7 +8,7 @@ reads them, so they have no ORM models here — see app/security.py.
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
+from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app import auth_tables  # noqa: F401  (Better Auth tables referenced below)
@@ -1008,6 +1008,9 @@ class Pipeline(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     # A failed run tells the workspace in the app and emails the person who made the pipeline.
     notify_on_failure: Mapped[bool] = mapped_column(Boolean, default=True)
+    notify_on_success: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The definition schedules and normal runs use. `graph` is the draft being edited.
+    published_version_id: Mapped[str | None] = mapped_column(String(32))
     # AI-generated pipelines can't run until someone approves them (and again after an AI edit).
     generated_by_ai: Mapped[bool] = mapped_column(Boolean, default=False)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1042,6 +1045,38 @@ class PipelineRun(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The version that ran (None = an unsaved draft, or a run from before versions existed).
+    version_id: Mapped[str | None] = mapped_column(String(32))
+    # all | node (one step) | from (a step and what's downstream) | retry | backfill
+    mode: Mapped[str] = mapped_column(String(10), default="all")
+    target_node: Mapped[str | None] = mapped_column(String(64))
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    backfill_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    # Measured while running (app/pipelines.py): nothing here is estimated.
+    rows_read: Mapped[int | None] = mapped_column(Integer)
+    rows_rejected: Mapped[int | None] = mapped_column(Integer)
+    bytes_read: Mapped[int | None] = mapped_column(BigInteger)  # Parquet bytes of the datasets the sources read
+    peak_memory_bytes: Mapped[int | None] = mapped_column(BigInteger)  # DuckDB's own accounting, sampled after each step
+    attempt: Mapped[int] = mapped_column(Integer, default=1)  # 1 + how many runs this one retries in a chain
+    error_category: Mapped[str | None] = mapped_column(String(16))  # definition | data | resource | dependency | cancelled | internal
+
+
+class PipelineVersion(Base):
+    """A published pipeline definition. Never changed once written; runs link to the version they ran."""
+
+    __tablename__ = "pipeline_versions"
+    __table_args__ = (UniqueConstraint("pipeline_id", "number"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    pipeline_id: Mapped[str] = mapped_column(ForeignKey("pipelines.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    graph: Mapped[dict] = mapped_column(JSON)
+    summary: Mapped[str] = mapped_column(String(300))  # what changed, generated from the diff
+    note: Mapped[str | None] = mapped_column(String(500))  # the person's own description
+    restored_from: Mapped[int | None] = mapped_column(Integer)
+    created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 # ---------- dynamic tables ----------

@@ -15,6 +15,8 @@ const TONES: Record<string, string> = {
   queued: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400",
   pending: "border-line bg-surface-2 text-muted",
   skipped: "border-line bg-surface-2 text-faint",
+  cancelled: "border-line bg-surface-2 text-faint",
+  not_run: "border-line bg-surface-2 text-faint",
   paused: "border-yellow-500/30 bg-yellow-500/10 text-yellow-700 dark:text-yellow-400",
   warn: "border-yellow-500/30 bg-yellow-500/10 text-yellow-700 dark:text-yellow-400",
   restricted: "border-destructive/30 bg-destructive/10 text-destructive",
@@ -25,7 +27,7 @@ const TONES: Record<string, string> = {
 
 const WORDS: Record<string, string> = {
   success: "Succeeded", ok: "Up to date", failed: "Failed", running: "Running", refreshing: "Refreshing", queued: "Queued",
-  pending: "Waiting", skipped: "Skipped", paused: "Paused", warn: "Near budget", over: "Over budget", error: "Error",
+  pending: "Waiting", skipped: "Skipped", cancelled: "Cancelled", not_run: "Not run", paused: "Paused", warn: "Near budget", over: "Over budget", error: "Error",
 };
 
 /** A small status label. Colour is never the only signal: the word is always there. */

@@ -26,6 +26,7 @@ from __future__ import annotations
 import logging
 import re
 import shutil
+import threading
 import time
 from collections import deque
 from datetime import datetime, timezone
@@ -38,11 +39,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import Dataset, Pipeline, PipelineRun
+from app import pipeline_steps as ps
+from app.models import Dataset, Pipeline, PipelineRun, PipelineVersion
+from app.pipeline_history import diff, fingerprint, is_empty, summarize
 from app.query import QueryError, connect, duckdb_message, quote, table_names, validate_select, view_name, workspace_dir
 
-STEP_TYPES = ("schedule", "source", "sql", "dedupe", "validate", "destination")
-KIND_FOR = {"schedule": "trigger", "source": "integration", "sql": "agent", "dedupe": "agent", "validate": "review", "destination": "delivery"}
+STEP_TYPES = tuple(ps.ARITY)
+KIND_FOR = {
+    "schedule": "trigger", "source": "integration", "sql": "agent", "dedupe": "agent", "validate": "review", "destination": "delivery",
+    **{t: "transform" for t in ps.TRANSFORMS},
+}
 MAX_NODES = 20
 SCHEDULES = ("manual", "hourly", "daily", "weekly")
 logger = logging.getLogger("app.pipelines")
@@ -125,6 +131,36 @@ def downstream_closure(graph: dict, ids: list[str]) -> set[str]:
     return seen
 
 
+def data_inputs(graph: dict, nodes: dict[str, dict], node_id: str) -> list[tuple[str, str]]:
+    """(input node id, output handle) for each data connection into a step, in edge order. Schedule links aren't data."""
+    out = []
+    for e in edges_of(graph):
+        if e["target"] == node_id and e["source"] in nodes and step_type(nodes[e["source"]]) != "schedule":
+            out.append((e["source"], e.get("sourceHandle") or "main"))
+    return out
+
+
+def output_table(nodes: dict[str, dict], node_id: str, handle: str = "main") -> str:
+    """The temp table a step's output (main, or a branch's else) lives in."""
+    name = step_name(nodes[node_id])
+    return name + ps.ELSE_SUFFIX if handle == "else" and step_type(nodes[node_id]) == "branch" else name
+
+
+def input_refs(graph: dict, nodes: dict[str, dict], node_id: str) -> list[str]:
+    return [quote(output_table(nodes, src, handle)) for src, handle in data_inputs(graph, nodes, node_id)]
+
+
+def ancestors(graph: dict, ids) -> set[str]:
+    seen: set[str] = set()
+    q = deque(ids)
+    while q:
+        for u in upstream(graph, q.popleft()):
+            if u not in seen:
+                seen.add(u)
+                q.append(u)
+    return seen
+
+
 def validate_graph(graph: dict, datasets: list[Dataset]) -> list[str]:
     """Problems that stop a pipeline from running, in plain words (empty = runnable)."""
     problems: list[str] = []
@@ -140,6 +176,7 @@ def validate_graph(graph: dict, datasets: list[Dataset]) -> list[str]:
     by_id = {d.id: d for d in datasets}
     aliases = set(table_names(datasets).values())
     names: dict[str, str] = {}
+    by_node = {x["id"]: x for x in nodes}
     for n in nodes:
         t, c, label = step_type(n), config(n), (n.get("data") or {}).get("label") or n["id"]
         if t not in STEP_TYPES:
@@ -153,8 +190,19 @@ def validate_graph(graph: dict, datasets: list[Dataset]) -> list[str]:
                 problems.append(f'Two steps are called "{name}". Give each its own name.')
             elif name in aliases:
                 problems.append(f'"{label}": the name "{name}" is already a dataset table. Choose another name.')
+            elif name.endswith(ps.ELSE_SUFFIX):
+                problems.append(f'"{label}": names can\'t end in "{ps.ELSE_SUFFIX}" (that is the second output of a branch).')
             names[name] = n["id"]
-        ups = upstream(graph, n["id"])
+        ups = data_inputs(graph, by_node, n["id"])
+        low, high = ps.ARITY[t]
+        if t in ps.TRANSFORMS and (len(ups) < low or (high is not None and len(ups) > high)):
+            need = {(2, 2): "exactly two inputs", (2, None): "at least two inputs"}.get((low, high), "exactly one incoming connection")
+            problems.append(f'"{label}" needs {need}.')
+        if t in ps.TRANSFORMS:
+            try:
+                ps.check_config(t, c)
+            except ps.StepConfigError as e:
+                problems.append(f'"{label}": {e}')
         if t == "source":
             if c.get("dataset_id") not in by_id:
                 problems.append(f'"{label}": choose a dataset that exists.')
@@ -195,8 +243,15 @@ def validate_graph(graph: dict, datasets: list[Dataset]) -> list[str]:
 def step_select(node: dict, graph: dict, nodes: dict[str, dict]) -> str | None:
     """The SELECT that produces this step's rows (None for steps that produce nothing)."""
     t, c = step_type(node), config(node)
-    ups = [nodes[u] for u in upstream(graph, node["id"]) if u in nodes]
-    src = quote(step_name(ups[0])) if ups else None
+    refs = input_refs(graph, nodes, node["id"])
+    src = refs[0] if refs else None
+    if t in ps.TRANSFORMS:
+        inputs = [i for i, _ in data_inputs(graph, nodes, node["id"])]
+        left = inputs.index(c["left"]) if t == "join" and c.get("left") in inputs else 0
+        try:
+            return ps.compile_transform(t, c, refs, left)
+        except ps.StepConfigError as e:
+            raise PipelineError(str(e)) from e
     if t == "source":
         cols = c.get("columns")
         sel = ", ".join(quote(x) for x in cols) if cols else "*"
@@ -277,9 +332,17 @@ class _Log:
         self.put(node_id, e)
 
 
-def start_run(db: Session, p: Pipeline, trigger: str, user_id: str | None, only_steps: list[str] | None = None, retry_of: str | None = None, options: dict | None = None) -> PipelineRun:
+def start_run(
+    db: Session, p: Pipeline, trigger: str, user_id: str | None, only_steps: list[str] | None = None, retry_of: str | None = None,
+    options: dict | None = None, *, mode: str | None = None, target_node: str | None = None, use_draft: bool = False,
+    backfill_id: str | None = None,
+) -> PipelineRun:
     """Queue a run. Over the plan's daily run allowance, a person gets 402; a scheduled run is recorded as
-    skipped with the reason (and never executed), so the schedule's history shows what happened."""
+    skipped with the reason (and never executed), so the schedule's history shows what happened.
+
+    It runs the published version (frozen here, so later edits never change a run in progress), or the draft
+    when `use_draft` (testing an edit before publishing).
+    """
     from fastapi import HTTPException
 
     from app import plans
@@ -291,13 +354,178 @@ def start_run(db: Session, p: Pipeline, trigger: str, user_id: str | None, only_
         if trigger != "schedule":
             raise
         status, error = "skipped", e.detail["message"][:500]
-    run = PipelineRun(workspace_id=p.workspace_id, pipeline_id=p.id, trigger=trigger, status=status, created_by=user_id,
-                      only_steps=only_steps, retry_of=retry_of, graph=p.graph, options=options or None, error=error,
-                      steps={n["id"]: {"status": "pending", "logs": []} for n in nodes_of(p.graph)})
+    version = None if use_draft or not p.published_version_id else db.get(PipelineVersion, p.published_version_id)
+    graph = version.graph if version is not None else p.graph
+    prev = db.get(PipelineRun, retry_of) if retry_of else None
+    run = PipelineRun(
+        workspace_id=p.workspace_id, pipeline_id=p.id, trigger=trigger, status=status, created_by=user_id,
+        only_steps=only_steps, retry_of=retry_of, graph=graph, options=options or None, error=error,
+        version_id=version.id if version is not None else None,
+        mode=mode or ("retry" if retry_of else "all"), target_node=target_node, backfill_id=backfill_id,
+        attempt=(prev.attempt or 1) + 1 if prev is not None else 1,
+        steps={n["id"]: {"status": "pending", "logs": []} for n in nodes_of(graph)},
+    )
     db.add(run)
     db.commit()
     db.refresh(run)
     return run
+
+
+CANCEL_POLL_SECONDS = 1.0
+REUSE_LOOKBACK_RUNS = 20
+
+
+class _CancelWatch:
+    """Watches the run's cancel flag from its own database session and interrupts DuckDB when it's set,
+    so a long step stops mid-way. Between steps the executor also checks the flag itself.
+
+    Not started for a single shared test connection (StaticPool): a second session on it would end the
+    run's own transaction. Production pools give each session its own connection.
+    """
+
+    def __init__(self, db: Session, run_id: str, con) -> None:
+        from sqlalchemy.pool import StaticPool
+
+        self.bind, self.run_id, self.con = db.get_bind(), run_id, con
+        self.requested = False
+        self._stop = threading.Event()
+        self._thread = None if isinstance(getattr(self.bind, "pool", None), StaticPool) else threading.Thread(target=self._loop, daemon=True)
+
+    def start(self) -> "_CancelWatch":
+        if self._thread is not None:
+            self._thread.start()
+        return self
+
+    def _loop(self) -> None:
+        while not self._stop.wait(CANCEL_POLL_SECONDS):
+            try:
+                with Session(self.bind) as s:
+                    s.info["rls_bypass"] = True  # trusted background code, like the worker
+                    flag = s.scalar(select(PipelineRun.cancel_requested).where(PipelineRun.id == self.run_id))
+            except Exception:  # a missed poll is retried; the between-steps check still applies
+                logger.warning("couldn't check whether run %s was cancelled", self.run_id, exc_info=True)
+                continue
+            if flag:
+                self.requested = True
+                try:
+                    self.con.interrupt()
+                except Exception:
+                    logger.warning("couldn't interrupt run %s", self.run_id, exc_info=True)
+                return
+
+    def check(self, db: Session) -> bool:
+        if not self.requested:
+            self.requested = bool(db.scalar(select(PipelineRun.cancel_requested).where(PipelineRun.id == self.run_id)))
+        return self.requested
+
+    def stop(self) -> None:
+        self._stop.set()
+
+
+def error_category(err: BaseException) -> str:
+    """What kind of failure a step had, for recommendations: definition | data | resource | dependency | internal."""
+    if isinstance(err, duckdb.OutOfMemoryException):
+        return "resource"
+    if isinstance(err, (duckdb.ConversionException, duckdb.InvalidInputException, duckdb.ConstraintException)):
+        return "data"
+    if isinstance(err, (duckdb.CatalogException, duckdb.BinderException, duckdb.ParserException, QueryError)):
+        return "definition"
+    if isinstance(err, duckdb.IOException) or isinstance(err, OSError):
+        return "dependency"
+    if isinstance(err, PipelineError):
+        text = str(err).lower()
+        if "rows, more than" in text or "limit" in text:
+            return "resource"
+        if "checks failed" in text or "didn't convert" in text:
+            return "data"
+        return "definition"
+    if isinstance(err, duckdb.Error):
+        return "data"
+    return "internal"
+
+
+def _memory_bytes(con) -> int | None:
+    try:
+        return int(con.execute("SELECT COALESCE(SUM(memory_usage_bytes), 0) FROM duckdb_memory()").fetchone()[0])
+    except duckdb.Error:  # older DuckDB without duckdb_memory(): not reported rather than guessed
+        return None
+
+
+def _partition_filter(con, sql: str, partition: dict) -> tuple[str, bool]:
+    """Limit a source to one backfill window [from, to) on `column`, when the source has that column."""
+    from datetime import date
+
+    col, start, end = partition["column"], date.fromisoformat(partition["from"]), date.fromisoformat(partition["to"])
+    cols = [r[0] for r in con.execute(f"DESCRIBE SELECT * FROM ({sql})").fetchall()]  # nosec B608
+    if col not in cols:
+        return sql, False
+    cond = f"TRY_CAST({quote(col)} AS TIMESTAMP) >= TIMESTAMP '{start.isoformat()}' AND TRY_CAST({quote(col)} AS TIMESTAMP) < TIMESTAMP '{end.isoformat()}'"
+    return f"SELECT * FROM ({sql}) WHERE {cond}", True  # nosec B608 - validated dates, quoted column
+
+
+def build_step(con, node: dict, graph: dict, nodes: dict[str, dict], *, probe: bool = False, partition: dict | None = None) -> dict:
+    """Create the temp table(s) for one step (a branch makes two). With `probe`, only the shape (no rows).
+
+    Shared by runs, previews and dry runs, so every path computes a step the same way. Returns measurements.
+    """
+    t, c, name = step_type(node), config(node), step_name(node)
+    sql = step_select(node, graph, nodes)
+    if t == "sql":
+        validate_select(sql)
+    info: dict = {}
+    if t == "source" and partition:
+        sql, info["partitioned"] = _partition_filter(con, sql, partition)
+    def shape(q: str) -> str:
+        return f"SELECT * FROM ({q}) LIMIT 0" if probe else q  # nosec B608
+    con.execute(f"CREATE OR REPLACE TEMP TABLE {quote(name)} AS {shape(sql)}")  # nosec B608 - validated SELECT / server-built SQL
+    if t == "branch":
+        src = input_refs(graph, nodes, node["id"])[0]
+        con.execute(f"CREATE OR REPLACE TEMP TABLE {quote(name + ps.ELSE_SUFFIX)} AS {shape(ps.else_select(c, src))}")  # nosec B608
+    if t == "cast" and not probe:
+        src = input_refs(graph, nodes, node["id"])[0]
+        rejected = int(con.execute(ps.cast_rejects_sql(c, src)).fetchone()[0])
+        info["rows_rejected"] = rejected
+        if rejected and (c.get("on_error") or "null") == "fail":
+            raise PipelineError(f"{rejected} rows have values that didn't convert to their new type.")
+    return info
+
+
+def _count(con, table: str) -> int:
+    return int(con.execute(f"SELECT COUNT(*) FROM {quote(table)}").fetchone()[0])  # nosec B608
+
+
+def _targets(run: PipelineRun, graph: dict, order: list[str], nodes: dict[str, dict]) -> tuple[set[str], set[str]]:
+    """(steps this run must compute, steps needed as their inputs). Everything else is not part of the run."""
+    if run.mode == "node" and run.target_node in nodes:
+        targets = {run.target_node}
+    elif run.mode == "from" and run.target_node in nodes:
+        targets = downstream_closure(graph, [run.target_node])
+    elif run.only_steps:  # a retry of selected steps: they and everything downstream; the rest is reused
+        targets = downstream_closure(graph, [s for s in run.only_steps if s in nodes])
+        return targets, set(order) - targets
+    else:
+        targets = set(order)
+    return targets, ancestors(graph, targets) - targets
+
+
+def _reusable(db: Session, run: PipelineRun, graph: dict, node_id: str) -> PipelineRun | None:
+    """An earlier run whose result for this step is still on disk and was made by the same definition."""
+    want = fingerprint(graph, node_id)
+    if run.retry_of:
+        candidates = [db.get(PipelineRun, run.retry_of)]
+    else:
+        candidates = list(db.scalars(
+            select(PipelineRun).where(PipelineRun.pipeline_id == run.pipeline_id, PipelineRun.id != run.id)
+            .order_by(PipelineRun.created_at.desc()).limit(REUSE_LOOKBACK_RUNS)
+        ))
+    for prev in candidates:
+        if prev is None or (prev.steps or {}).get(node_id, {}).get("status") != "success":
+            continue
+        if not (run_dir(run.workspace_id, prev.id) / f"{node_id}.parquet").exists():
+            continue
+        if prev.graph and node_id in {n["id"] for n in nodes_of(prev.graph)} and fingerprint(prev.graph, node_id) == want:
+            return prev
+    return None
 
 
 def execute(db: Session, run: PipelineRun) -> PipelineRun:
@@ -322,88 +550,141 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
     datasets = list(db.scalars(select(Dataset).where(Dataset.workspace_id == run.workspace_id)))
     problems = validate_graph(graph, datasets)
     if problems:
+        run.error_category = "definition"
         return _finish(db, run, p, "failed", " ".join(problems[:3]), started)
 
     nodes = {n["id"]: n for n in nodes_of(graph)}
     order = topo_order(graph)
-    reuse: set[str] = set()
-    prev: PipelineRun | None = None
-    if run.only_steps and run.retry_of:
-        prev = db.get(PipelineRun, run.retry_of)
-        rerun = downstream_closure(graph, [s for s in run.only_steps if s in nodes])
-        reuse = {i for i in order if i not in rerun and prev and (prev.steps or {}).get(i, {}).get("status") == "success"}
+    targets, inputs_needed = _targets(run, graph, order, nodes)
+    partition = (run.options or {}).get("partition")
+    by_id = {d.id: d for d in datasets}
     # The person who started it (or created the pipeline) decides what the steps may read.
     role = role_for_user(db, run.workspace_id, run.created_by or p.created_by)
     con = connect(run.workspace_id, datasets, access=access_for(db, run.workspace_id, role))
+    watch = _CancelWatch(db, run.id, con).start()
     out_dir = run_dir(run.workspace_id, run.id)
     out_dir.mkdir(parents=True, exist_ok=True)
-    total_written = 0
+    total_written = rows_read = rows_rejected = bytes_read = 0
+    peak_memory: int | None = None
     failed: str | None = None
+    category: str | None = None
+    cancelled = False
+    partitioned_any = False
     try:
         for node_id in order:
             node = nodes[node_id]
             t, name = step_type(node), step_name(node)
             label = (node.get("data") or {}).get("label") or name
-            entry = {"status": "running", "logs": [], "started_at": _now().isoformat()}
+            if not cancelled and watch.check(db):
+                cancelled = True
+            if cancelled:
+                log.put(node_id, {"status": "cancelled", "logs": ["Not run: the run was cancelled."]})
+                continue
             if failed:
                 log.put(node_id, {"status": "skipped", "logs": [f"Skipped: an earlier step failed ({failed})."]})
+                continue
+            if node_id not in targets and node_id not in inputs_needed:
+                log.put(node_id, {"status": "not_run", "logs": ["Not part of this run."]})
                 continue
             if t == "schedule":
                 log.put(node_id, {"status": "success", "logs": [f"Run started ({run.trigger})."], "rows": None, "duration_ms": 0})
                 continue
-            log.put(node_id, entry)
+            log.put(node_id, {"status": "running", "logs": [], "started_at": _now().isoformat()})
             t0 = time.perf_counter()
             try:
-                if node_id in reuse and prev is not None:
-                    path = run_dir(run.workspace_id, prev.id) / f"{node_id}.parquet"
-                    if not path.exists():
-                        raise PipelineError("The earlier result of this step is gone; run the whole pipeline instead.")
-                    _load_table(con, name, path)
-                    shutil.copyfile(path, out_dir / f"{node_id}.parquet")
-                    rows = con.execute(f"SELECT COUNT(*) FROM {quote(name)}").fetchone()[0]  # nosec B608
-                    log.line(node_id, f"Reused the result of the earlier run ({rows} rows).")
+                prev = _reusable(db, run, graph, node_id) if node_id in inputs_needed else None
+                if prev is not None:
+                    for suffix in ("", ps.ELSE_SUFFIX):
+                        path = run_dir(run.workspace_id, prev.id) / f"{node_id}{suffix}.parquet"
+                        if path.exists():
+                            _load_table(con, name + suffix, path)
+                            shutil.copyfile(path, out_dir / f"{node_id}{suffix}.parquet")
+                    rows = _count(con, name)
+                    log.line(node_id, f"Reused the result of an earlier run ({rows} rows).")
                     e = log.step(node_id)
-                    log.put(node_id, {**e, "status": "success", "rows": rows, "reused": True, "duration_ms": int((time.perf_counter() - t0) * 1000)})
+                    log.put(node_id, {**e, "status": "success", "rows": rows, "reused": True, "reused_from": prev.id,
+                                      "duration_ms": int((time.perf_counter() - t0) * 1000)})
                     continue
+                if node_id in inputs_needed and run.mode in ("node", "from"):
+                    log.line(node_id, "Computed as an input for this run (no matching earlier result to reuse).")
+                ins = [output_table(nodes, s, h) for s, h in data_inputs(graph, nodes, node_id)]
+                rows_in = sum(_count(con, x) for x in ins) if ins else None
                 if t == "destination":
-                    src = step_name(nodes[upstream(graph, node_id)[0]])
+                    src = ins[0]
                     written, note = write_destination(db, run, p, node, src, con, datasets)
                     total_written += written
                     log.line(node_id, note)
                     e = log.step(node_id)
-                    log.put(node_id, {**e, "status": "success", "rows": written, "duration_ms": int((time.perf_counter() - t0) * 1000)})
+                    log.put(node_id, {**e, "status": "success", "rows": written, "rows_in": rows_in,
+                                      "duration_ms": int((time.perf_counter() - t0) * 1000)})
                     continue
-                sql = step_select(node, graph, nodes)
-                if t == "sql":
-                    validate_select(sql)
-                    if config(node).get("python"):
-                        log.line(node_id, "Ran the SQL version of this step (the Python version is for export).")
-                con.execute(f"CREATE OR REPLACE TEMP TABLE {quote(name)} AS {sql}")  # nosec B608 - validated SELECT / server-built SQL
-                rows = con.execute(f"SELECT COUNT(*) FROM {quote(name)}").fetchone()[0]  # nosec B608
+                if t == "sql" and config(node).get("python"):
+                    log.line(node_id, "Ran the SQL version of this step (the Python version is for export).")
+                info = build_step(con, node, graph, nodes, partition=partition)
+                rows = _count(con, name)
                 if rows > get_settings().report_max_rows:
                     raise PipelineError(f"This step produced {rows} rows, more than the {get_settings().report_max_rows} allowed.")
+                rejected = info.get("rows_rejected") or 0
+                if t == "source":
+                    rows_read += rows
+                    ds = by_id.get(config(node).get("dataset_id"))
+                    bytes_read += (ds.file_size or 0) if ds else 0
+                    if partition:
+                        partitioned_any = partitioned_any or bool(info.get("partitioned"))
+                        log.line(node_id, f"Backfill window {partition['from']} to {partition['to']} on {partition['column']}."
+                                 if info.get("partitioned") else f"Not filtered: this source has no {partition['column']} column.")
                 if t == "validate":
+                    before = rows
                     rows = run_checks_step(con, node, name, log)
+                    rejected = before - rows
                 if t == "dedupe":
-                    src = step_name(nodes[upstream(graph, node_id)[0]])
-                    before = con.execute(f"SELECT COUNT(*) FROM {quote(src)}").fetchone()[0]  # nosec B608
-                    log.line(node_id, f"Removed {before - rows} duplicate rows ({before} → {rows}).")
+                    log.line(node_id, f"Removed {rows_in - rows} duplicate rows ({rows_in} → {rows}).")
+                if t == "cast" and rejected:
+                    action = {"drop": "dropped", "fail": "failed"}.get(config(node).get("on_error") or "null", "kept with empty values")
+                    log.line(node_id, f"{rejected} rows had values that didn't convert ({action}).")
+                if t == "branch":
+                    other = _count(con, name + ps.ELSE_SUFFIX)
+                    _save_table(con, name + ps.ELSE_SUFFIX, out_dir / f"{node_id}{ps.ELSE_SUFFIX}.parquet")
+                    log.line(node_id, f"{rows} rows matched (main), {other} didn't (else).")
+                rows_rejected += rejected
                 _save_table(con, name, out_dir / f"{node_id}.parquet")
+                memory = _memory_bytes(con)
+                if memory is not None:
+                    peak_memory = max(peak_memory or 0, memory)
                 log.line(node_id, f"{label}: {rows} rows.")
                 e = log.step(node_id)
-                log.put(node_id, {**e, "status": "success", "rows": rows, "duration_ms": int((time.perf_counter() - t0) * 1000)})
-            except (PipelineError, QueryError, duckdb.Error, ValueError) as err:
+                log.put(node_id, {**e, "status": "success", "rows": rows, "rows_in": rows_in, "rows_rejected": rejected or None,
+                                  "memory_bytes": memory, "duration_ms": int((time.perf_counter() - t0) * 1000)})
+            except (PipelineError, QueryError, duckdb.Error, ValueError, OSError) as err:
+                if watch.requested or isinstance(err, duckdb.InterruptException):
+                    cancelled = True
+                    e = log.step(node_id)
+                    log.put(node_id, {**e, "status": "cancelled", "logs": [*(e.get("logs") or []), "Stopped: the run was cancelled."],
+                                      "duration_ms": int((time.perf_counter() - t0) * 1000)})
+                    continue
                 msg = duckdb_message(err) if isinstance(err, duckdb.Error) else str(err)
+                category = error_category(err)
                 e = log.step(node_id)
                 e["logs"] = [*(e.get("logs") or []), f"Error: {msg}"]
-                log.put(node_id, {**e, "status": "failed", "error": msg[:1000], "duration_ms": int((time.perf_counter() - t0) * 1000)})
+                log.put(node_id, {**e, "status": "failed", "error": msg[:1000], "error_category": category,
+                                  "duration_ms": int((time.perf_counter() - t0) * 1000)})
                 failed = f'"{label}": {msg}'[:900]
     finally:
+        watch.stop()
         con.close()
-    run.rows_written = total_written
+    if partition and not partitioned_any and not failed and not cancelled:
+        failed, category = f"No source has a {partition['column']} column, so the backfill window couldn't be applied.", "definition"
+    run.rows_written, run.rows_read, run.rows_rejected = total_written, rows_read, rows_rejected
+    run.bytes_read, run.peak_memory_bytes = bytes_read, peak_memory
+    if cancelled:
+        run.error_category = "cancelled"
+        status, error = "cancelled", "Cancelled. Steps that finished before it was cancelled kept their results."
+    else:
+        run.error_category = category if failed else None
+        status, error = ("failed" if failed else "success"), failed
     log_query(db, run.workspace_id, run.created_by, "pipeline", started, "error" if failed else "ok", total_written,
               ref_kind="pipeline", ref_id=p.id)
-    return _finish(db, run, p, "failed" if failed else "success", failed, started)
+    return _finish(db, run, p, status, error, started)
 
 
 def _finish(db: Session, run: PipelineRun, p: Pipeline, status: str, error: str | None, started: float) -> PipelineRun:
@@ -414,7 +695,22 @@ def _finish(db: Session, run: PipelineRun, p: Pipeline, status: str, error: str 
     db.commit()
     if status == "failed":
         notify_failure(db, p, run)
+    elif status == "success" and p.notify_on_success:
+        notify_success(db, p, run)
     return run
+
+
+def notify_success(db: Session, p: Pipeline, run: PipelineRun) -> None:
+    """In-app notice that a run finished, for pipelines that ask for it. Never breaks the run."""
+    from app.notify import deliver
+
+    try:
+        deliver(db, p.workspace_id, {"inapp": True, "emails": []}, f"Pipeline “{p.name}” succeeded",
+                f"{run.rows_written or 0} rows written in {round((run.duration_ms or 0) / 1000, 1)} s.", f"/pipelines/{p.id}", "pipeline")
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("couldn't send the success notice for pipeline %s", p.id)
 
 
 def notify_failure(db: Session, p: Pipeline, run: PipelineRun) -> None:
@@ -509,7 +805,21 @@ def write_destination(db: Session, run: PipelineRun, p: Pipeline, node: dict, sr
         raise PipelineError(f'This would replace the dataset “{target.name}”, which this pipeline didn\'t create. Start the run with “Confirm overwrite” to allow it.')
     path = parquet_path(run.workspace_id, target.id)
     added = len(frame)
-    if mode in ("append", "incremental") and path.exists() and not created:
+    partition = (run.options or {}).get("partition")
+    if partition and path.exists() and not created:
+        # A backfill window replaces exactly its own rows in the target and leaves every other row alone.
+        col = partition["column"]
+        existing = pd.read_parquet(path)
+        if col not in frame.columns or col not in existing.columns:
+            raise PipelineError(f'The backfill column "{col}" must be in both the rows written and the target table.')
+        if set(existing.columns) != set(frame.columns):
+            raise PipelineError("The new rows have different columns from the target. Run the whole pipeline once to change its shape.")
+        when = pd.to_datetime(existing[col], errors="coerce")
+        inside = (when >= pd.Timestamp(partition["from"])) & (when < pd.Timestamp(partition["to"]))
+        replaced = int(inside.sum())
+        frame = pd.concat([existing.loc[~inside, list(existing.columns)], frame[list(existing.columns)]], ignore_index=True)
+        mode = "partition"
+    elif mode in ("append", "incremental") and path.exists() and not created:
         existing = pd.read_parquet(path)
         if mode == "incremental":
             wm = c["watermark"]
@@ -543,6 +853,9 @@ def write_destination(db: Session, run: PipelineRun, p: Pipeline, node: dict, sr
             n.setdefault("data", {}).setdefault("config", {})["dataset_id"] = target.id
     p.graph = {**graph}
     db.commit()
+    if mode == "partition":
+        return added, (f"Backfilled {partition['from']} to {partition['to']}: replaced {replaced} rows with {added} in “{target.name}”; "
+                       f"it now has {target.row_count} rows.")
     verb = {"replace": "Replaced", "append": "Appended", "incremental": "Incrementally appended"}.get(mode, "Wrote")
     full = " (full refresh)" if mode == "replace" else ""
     return added, f"{verb} {added} rows into “{target.name}”{full}; it now has {target.row_count} rows."
@@ -601,12 +914,10 @@ def preview_step(db: Session, member, p_graph: dict, node_id: str, limit: int = 
             if t in ("schedule",):
                 continue
             if t == "destination":
-                name = step_name(nodes[upstream(graph, i)[0]])
+                ins = data_inputs(graph, nodes, i)
+                name = output_table(nodes, *ins[0]) if ins else None
                 continue
-            sql = step_select(n, graph, nodes)
-            if t == "sql":
-                validate_select(sql)
-            con.execute(f"CREATE OR REPLACE TEMP TABLE {quote(step_name(n))} AS {sql}")  # nosec B608
+            build_step(con, n, graph, nodes)
             name = step_name(n)
         if name is None:
             return {"columns": [], "rows": [], "row_count": 0, "elapsed_ms": 0}
@@ -614,9 +925,12 @@ def preview_step(db: Session, member, p_graph: dict, node_id: str, limit: int = 
         cur = con.execute(f"SELECT * FROM {quote(name)} LIMIT {int(limit)}")  # nosec B608
         cols = [d[0] for d in cur.description]
         rows = records(cols, cur.fetchall())
-        return {"columns": cols, "rows": rows, "row_count": int(total), "elapsed_ms": int((time.perf_counter() - started) * 1000)}
-    except duckdb.Error as e:
-        raise PipelineError(duckdb_message(e)) from e
+        out = {"columns": cols, "rows": rows, "row_count": int(total), "elapsed_ms": int((time.perf_counter() - started) * 1000)}
+        if step_type(nodes[node_id]) == "branch":
+            out["else_row_count"] = _count(con, name + ps.ELSE_SUFFIX)
+        return out
+    except (duckdb.Error, QueryError) as e:
+        raise PipelineError(duckdb_message(e) if isinstance(e, duckdb.Error) else str(e)) from e
     finally:
         con.close()
 
@@ -646,10 +960,13 @@ def dry_run(db: Session, member, graph: dict) -> dict[str, str]:
                 problems[i] = "An earlier step has a problem."
                 continue
             try:
+                ins = data_inputs(graph, nodes, i)
+                low, high = ps.ARITY.get(t, (0, None))
+                if len(ins) < low or (high is not None and len(ins) > high):
+                    need = {(2, 2): "exactly two inputs", (2, None): "at least two inputs"}.get((low, high), "exactly one incoming connection")
+                    raise PipelineError(f"needs {need}.")
                 if t == "destination":
-                    if len(upstream(graph, i)) != 1:
-                        raise PipelineError("needs exactly one incoming connection.")
-                    src = step_name(nodes[upstream(graph, i)[0]])
+                    src = output_table(nodes, *ins[0])
                     wm = config(n).get("watermark")
                     if wm:
                         cols = [r[0] for r in con.execute(f"DESCRIBE {quote(src)}").fetchall()]
@@ -658,12 +975,7 @@ def dry_run(db: Session, member, graph: dict) -> dict[str, str]:
                     continue
                 if t == "source" and config(n).get("dataset_id") not in {d.id for d in datasets}:
                     raise PipelineError("its dataset doesn't exist.")
-                if t in ("dedupe", "validate") and len(upstream(graph, i)) != 1:
-                    raise PipelineError("needs exactly one incoming connection.")
-                sql = step_select(n, graph, nodes)
-                if t == "sql":
-                    validate_select(sql)
-                con.execute(f"CREATE OR REPLACE TEMP TABLE {quote(step_name(n))} AS SELECT * FROM ({sql}) LIMIT 0")  # nosec B608
+                build_step(con, n, graph, nodes, probe=True)
                 if t == "validate":
                     for chk in config(n).get("checks") or []:
                         count_sql, _ = check_sql(chk, quote(step_name(n)))
@@ -807,3 +1119,85 @@ def cleanup_run_files(workspace_id: str, run_ids: list[str]) -> None:
 
 
 
+
+
+# ---------- versions ----------
+
+
+def published_graph(db: Session, p: Pipeline) -> dict | None:
+    v = db.get(PipelineVersion, p.published_version_id) if p.published_version_id else None
+    return v.graph if v is not None else None
+
+
+def publish(db: Session, p: Pipeline, user_id: str | None, note: str | None = None, restored_from: int | None = None) -> PipelineVersion | None:
+    """Freeze the draft as the next version and make it the one that runs. None when nothing changed."""
+    current = published_graph(db, p)
+    d = diff(current, p.graph)
+    if current is not None and is_empty(d):
+        return None
+    number = (db.scalar(select(PipelineVersion.number).where(PipelineVersion.pipeline_id == p.id).order_by(PipelineVersion.number.desc()).limit(1)) or 0) + 1
+    summary = summarize(d) if current is not None else "First version"
+    if restored_from is not None:
+        summary = f"Restored version {restored_from}. {summary}"[:300]
+    import copy
+
+    v = PipelineVersion(workspace_id=p.workspace_id, pipeline_id=p.id, number=number, graph=copy.deepcopy(p.graph), summary=summary,
+                        note=(note or None) and note[:500], restored_from=restored_from, created_by=user_id)
+    db.add(v)
+    db.flush()
+    p.published_version_id = v.id
+    return v
+
+
+# ---------- backfills ----------
+
+MAX_PARTITIONS = 92
+
+
+def partitions(start, end, every: str) -> list[tuple[str, str]]:
+    """Half-open [from, to) windows covering start..end inclusive, by day, week or month (or one window)."""
+    from datetime import date, timedelta
+
+    if end < start:
+        raise PipelineError("The backfill ends before it starts.")
+    stop = end + timedelta(days=1)
+    out, cur = [], start
+    while cur < stop:
+        if every == "day":
+            nxt = cur + timedelta(days=1)
+        elif every == "week":
+            nxt = cur + timedelta(days=7)
+        elif every == "month":
+            nxt = date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1)
+        else:
+            nxt = stop
+        nxt = min(nxt, stop)
+        out.append((cur.isoformat(), nxt.isoformat()))
+        cur = nxt
+        if len(out) > MAX_PARTITIONS:
+            raise PipelineError(f"A backfill can have up to {MAX_PARTITIONS} windows. Use a longer window or a shorter range.")
+    return out
+
+
+def next_in_backfill(db: Session, backfill_id: str) -> PipelineRun | None:
+    return db.scalar(
+        select(PipelineRun).where(PipelineRun.backfill_id == backfill_id, PipelineRun.status == "queued").order_by(PipelineRun.created_at, PipelineRun.id)
+    )
+
+
+def continue_backfill(db: Session, run: PipelineRun) -> None:
+    """After one window finishes, start the next. One at a time, so two windows never write the same table at once.
+
+    With a worker (Redis) each window is its own job, inside the job time limit; without one, this process runs them in turn.
+    """
+    from app.jobs import PIPELINE_RUN, Due, _second, dispatch
+
+    if not run.backfill_id:
+        return
+    if get_settings().redis_url:
+        nxt = next_in_backfill(db, run.backfill_id)
+        if nxt is not None:
+            dispatch(db, Due(PIPELINE_RUN, nxt.id, _second(_now())))
+        return
+    while (nxt := next_in_backfill(db, run.backfill_id)) is not None:
+        execute(db, nxt)
