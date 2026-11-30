@@ -51,9 +51,28 @@ function delimited(columns: string[], rows: Record<string, Cell>[], sep: "," | "
   return [columns.map(esc).join(sep), ...rows.map((r) => columns.map((c) => esc(r[c])).join(sep))].join("\n");
 }
 
-/** Sortable, resizable, virtualized result grid with a per-column stats view and copy/download. */
+/** One column filter: "> 100", "<= 5", "= 3" for numbers; otherwise a case-insensitive "contains". */
+export function matchesFilter(value: unknown, filter: string): boolean {
+  const f = filter.trim();
+  if (!f) return true;
+  const m = f.match(/^(>=|<=|>|<|=)\s*(-?\d+(?:\.\d+)?)$/);
+  if (m && typeof value === "number") {
+    const n = Number(m[2]);
+    return m[1] === ">" ? value > n : m[1] === "<" ? value < n : m[1] === ">=" ? value >= n : m[1] === "<=" ? value <= n : value === n;
+  }
+  return (value === null || value === undefined ? "null" : String(value)).toLowerCase().includes(f.toLowerCase());
+}
+
+/** Sortable, filterable, resizable, virtualized result grid with a per-column stats view and copy/download. */
 export function ResultsGrid({ result, view }: { result: RunResult; view: "rows" | "stats" }) {
-  const { columns, rows } = result;
+  const { columns } = result;
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const active = Object.entries(filters).filter(([, f]) => f.trim());
+  const rows = useMemo(
+    () => (active.length ? result.rows.filter((r) => active.every(([c, f]) => matchesFilter(r[c], f))) : result.rows),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [result.rows, JSON.stringify(active)],
+  );
   const [sort, setSort] = useState<Sort>(null);
   const [widths, setWidths] = useState<Record<string, number>>({});
   const kinds = useMemo(() => Object.fromEntries(columns.map((c) => [c, kindOf(rows.map((r) => r[c]))])) as Record<string, Kind>, [columns, rows]);
@@ -101,6 +120,13 @@ export function ResultsGrid({ result, view }: { result: RunResult; view: "rows" 
   if (view === "stats") return <ColumnStats columns={columns} rows={rows} kinds={kinds} />;
 
   return (
+    <>
+    {active.length > 0 && (
+      <p className="mb-1.5 flex items-center gap-2 text-[12px] text-muted" role="status">
+        Showing {rows.length.toLocaleString()} of {result.rows.length.toLocaleString()} rows
+        <button type="button" onClick={() => setFilters({})} className="text-highlight hover:underline">Clear filters</button>
+      </p>
+    )}
     <div
       ref={scroller}
       className="relative h-[min(520px,60vh)] overflow-auto rounded-[16px] border border-line"
@@ -148,6 +174,20 @@ export function ResultsGrid({ result, view }: { result: RunResult; view: "rows" 
             );
           })}
         </div>
+        <div role="row" className="sticky top-[33px] z-10 grid border-b border-line bg-surface text-[12px]" style={{ gridTemplateColumns: template }}>
+          <span role="columnheader" className="px-3 py-1 text-right text-faint" aria-label="Filters">⌕</span>
+          {columns.map((c) => (
+            <span key={c} role="columnheader" className="px-1.5 py-1">
+              <input
+                value={filters[c] ?? ""}
+                onChange={(e) => setFilters((f) => ({ ...f, [c]: e.target.value }))}
+                placeholder={kinds[c] === "number" ? "> 100" : "contains"}
+                aria-label={`Filter ${c}`}
+                className="h-6 w-full rounded border border-line bg-bg px-1.5 text-[12px] text-text outline-none placeholder:text-faint focus:border-highlight"
+              />
+            </span>
+          ))}
+        </div>
 
         <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
           {virtual.getVirtualItems().map((vr) => {
@@ -180,9 +220,10 @@ export function ResultsGrid({ result, view }: { result: RunResult; view: "rows" 
             );
           })}
         </div>
-        {!sorted.length && <p className="px-3 py-8 text-center text-sm text-faint">No rows.</p>}
+        {!sorted.length && <p className="px-3 py-8 text-center text-sm text-faint">{active.length ? "No rows match the filters." : "No rows."}</p>}
       </div>
     </div>
+    </>
   );
 }
 
@@ -199,15 +240,17 @@ export function ResultActions({ result, name, query }: { result: RunResult; name
     }
   };
   const [exporting, setExporting] = useState(false);
-  const download = async () => {
+  const [exportError, setExportError] = useState<string | null>(null);
+  const download = async (format: "csv" | "xlsx") => {
     // Re-run on the server so the export is recorded in the audit log and follows the same access rules.
     let blob: Blob | null = null;
+    setExportError(null);
     if (query) {
       setExporting(true);
       try {
         const res = await fetch("/api/sql/export", {
           method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
-          body: JSON.stringify({ sql: query.sql, params: query.params, format: "csv" }),
+          body: JSON.stringify({ sql: query.sql, params: query.params, format }),
         });
         if (res.ok) blob = await res.blob();
       } catch {
@@ -216,9 +259,10 @@ export function ResultActions({ result, name, query }: { result: RunResult; name
         setExporting(false);
       }
     }
-    blob ??= new Blob(["﻿" + delimited(result.columns, result.rows, ",")], { type: "text/csv;charset=utf-8" });
+    if (!blob && format === "xlsx") return setExportError("The Excel export didn't work. Try again, or download CSV.");
+    blob ??= new Blob(["\uFEFF" + delimited(result.columns, result.rows, ",")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const a = Object.assign(document.createElement("a"), { href: url, download: `${name.replace(/[^\w.-]+/g, "_") || "query"}.csv` });
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${name.replace(/[^\w.-]+/g, "_") || "query"}.${format}` });
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -230,9 +274,15 @@ export function ResultActions({ result, name, query }: { result: RunResult; name
       <Button variant="ghost" size="sm" onClick={() => copy(",")} title="Copy as CSV">
         {copied === "csv" ? <Check /> : <ClipboardCopy />} CSV
       </Button>
-      <Button variant="ghost" size="sm" onClick={() => void download()} disabled={exporting} title="Download the result as CSV (recorded in the audit log)">
-        <Download /> Download
+      <Button variant="ghost" size="sm" onClick={() => void download("csv")} disabled={exporting} title="Download the result as CSV (recorded in the audit log)">
+        <Download /> CSV file
       </Button>
+      {query && (
+        <Button variant="ghost" size="sm" onClick={() => void download("xlsx")} disabled={exporting} title="Download the result as an Excel file (recorded in the audit log)">
+          <Download /> Excel
+        </Button>
+      )}
+      {exportError && <span className="text-[12px] text-accent">{exportError}</span>}
     </div>
   );
 }

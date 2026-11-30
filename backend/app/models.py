@@ -488,8 +488,55 @@ class SavedQuery(Base):
     updated_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     # workspace = everyone in the workspace can find it; private = only its creator (and owners/admins).
     visibility: Mapped[str] = mapped_column(String(10), default="workspace", server_default="workspace")
+    tags: Mapped[list | None] = mapped_column(JSON)  # free-form labels, lowercase, for finding queries
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class SavedQueryStar(Base):
+    """A person's bookmark on a saved query (their own list; nobody else sees it)."""
+
+    __tablename__ = "saved_query_stars"
+    __table_args__ = (UniqueConstraint("query_id", "user_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    query_id: Mapped[str] = mapped_column(ForeignKey("saved_queries.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class SavedQueryComment(Base):
+    """A comment on a saved query, visible to whoever can see the query."""
+
+    __tablename__ = "saved_query_comments"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    query_id: Mapped[str] = mapped_column(ForeignKey("saved_queries.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class SqlHistory(Base):
+    """A SQL Workbench run, with its text, for the person who ran it only. Deleted by the workspace's
+    query-history retention policy (QueryExecution, by design, never stores text)."""
+
+    __tablename__ = "sql_history"
+    __table_args__ = (Index("ix_sql_history_user_created", "user_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("user.id", ondelete="CASCADE"))
+    sql: Mapped[str] = mapped_column(Text)
+    params: Mapped[list | None] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(10))  # ok | error | cancelled
+    rows: Mapped[int | None] = mapped_column(Integer)
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(String(500))
+    saved_id: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class Alert(Base):

@@ -38,7 +38,7 @@ def test_error_messages_carry_line_numbers(client, engine):
     sign_in(client, engine)
     upload(client)
     r = client.post("/sql/run", json={"sql": "SELECT\n  nope\nFROM sales"})
-    assert r.status_code == 422 and "(line 2)" in r.json()["detail"], r.json()
+    assert r.status_code == 422 and "(line 2, column 3)" in r.json()["detail"], r.json()  # the caret: "  nope" starts at column 3
 
 
 def test_explain_returns_a_plan_without_running(client, engine):

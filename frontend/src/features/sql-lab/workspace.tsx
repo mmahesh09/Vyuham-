@@ -46,9 +46,14 @@ const useMounted = () =>
     () => false,
   );
 
+/** "(line 3)" or "(line 3, column 7)" in a DuckDB error, as editor positions (the column only on the run's first line). */
 const errorLineOf = (out?: Output) => {
-  const m = out?.error?.match(/\(line (\d+)\)/);
+  const m = out?.error?.match(/\(line (\d+)(?:, column \d+)?\)/);
   return m ? Number(m[1]) + ((out!.errorFirstLine ?? 1) - 1) : null;
+};
+const errorColumnOf = (out?: Output) => {
+  const m = out?.error?.match(/\(line (\d+), column (\d+)\)/);
+  return m ? Number(m[2]) : null;
 };
 
 /** md and up: the three-pane desktop layout. Server render assumes desktop; phones switch after mount. */
@@ -126,6 +131,7 @@ export function SqlWorkspace() {
   const [aiOpen, setAiOpen] = useState(false);
   const [projectId, setProjectId] = useState("");
   const [folder, setFolder] = useState("");
+  const [tags, setTags] = useState("");
   const projects = useProjects();
   // The running query, so Cancel can abort the request and stop it on the server.
   const running = useRef<{ runId: string; controller: AbortController } | null>(null);
@@ -142,7 +148,9 @@ export function SqlWorkspace() {
   useEffect(() => {
     setProjectId(savedRow?.project_id ?? "");
     setFolder(savedRow?.folder ?? "");
-  }, [active?.id, savedRow?.project_id, savedRow?.folder]);
+    setTags((savedRow?.tags ?? []).join(", "));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.id, savedRow?.project_id, savedRow?.folder, (savedRow?.tags ?? []).join(",")]);
 
   const completion: SQLNamespace = useMemo(
     () =>
@@ -199,6 +207,7 @@ export function SqlWorkspace() {
     onMutate: () => setNotice(null),
     onSuccess: (result, v) => {
       setOut(v.tabId, { sql: v.sql, params: v.params, result });
+      void qc.invalidateQueries({ queryKey: ["sql", "history"] });
       lab.addHistory({ sql: v.sql, params: v.params, ok: true, rows: result.row_count, ms: result.elapsed_ms });
       setPane((p) => (p === "plan" ? "rows" : p));
       if (resultsPanel.current?.isCollapsed()) resultsPanel.current.expand();
@@ -215,7 +224,21 @@ export function SqlWorkspace() {
         return { ...all, [v.tabId]: { ...(prev?.result ? prev : { sql: v.sql, params: v.params }), error: e.message, errorFirstLine: v.firstLine } };
       });
       lab.addHistory({ sql: v.sql, params: v.params, ok: false, error: e.message });
+      void qc.invalidateQueries({ queryKey: ["sql", "history"] });
     },
+  });
+
+  // The next page of a truncated result, appended to what's on screen.
+  const more = useMutation({
+    mutationFn: (v: { tabId: string; output: Output }) =>
+      api<RunResult & { offset: number }>("/sql/run", {
+        method: "POST", body: JSON.stringify({ sql: v.output.sql, params: v.output.params, offset: v.output.result!.rows.length }),
+      }),
+    onSuccess: (page, v) => {
+      const prev = v.output.result!;
+      setOut(v.tabId, { ...v.output, result: { ...prev, rows: [...prev.rows, ...page.rows], row_count: prev.row_count + page.row_count, truncated: page.truncated } });
+    },
+    onError: (e) => setNotice(e.message),
   });
 
   const doRun = useCallback(() => {
@@ -252,7 +275,7 @@ export function SqlWorkspace() {
 
   const explain = useQuery({
     queryKey: ["sql", "explain", out?.sql, out?.params],
-    queryFn: () => api<{ plan: string }>("/sql/explain", { method: "POST", body: JSON.stringify({ sql: out!.sql, params: out!.params }) }),
+    queryFn: () => api<{ plan: string; tree?: import("./advisor").PlanNode[] | null }>("/sql/explain", { method: "POST", body: JSON.stringify({ sql: out!.sql, params: out!.params }) }),
     enabled: pane === "plan" && !!out?.sql,
     retry: false,
     staleTime: Infinity,
@@ -267,6 +290,7 @@ export function SqlWorkspace() {
         builder_state: tab.mode === "builder" ? tab.builder ?? null : null,
         project_id: projectId || null,
         folder: folder.trim() || null,
+        tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
       });
       return tab.savedId ? api<Saved>(`/sql/saved/${tab.savedId}`, { method: "PUT", body }) : api<Saved>("/sql/saved", { method: "POST", body });
     },
@@ -356,6 +380,7 @@ export function SqlWorkspace() {
   const pending = run.isPending && run.variables?.tabId === active?.id;
   const savedSchedule = saved.data?.find((q) => q.id === active?.savedId)?.schedule ?? null;
   const errorLine = errorLineOf(out);
+  const errorColumn = errorColumnOf(out);
   const dirty = active ? isDirty(active) : false;
 
   const explorer = (
@@ -468,6 +493,7 @@ export function SqlWorkspace() {
           {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </NativeSelect>
         <Input aria-label="Folder" placeholder="Folder" value={folder} onChange={(e) => setFolder(e.target.value)} className="h-8 w-24 text-[13px] sm:w-28" title="Folder inside the project, e.g. Monthly/Revenue" />
+        <Input aria-label="Tags" placeholder="Tags" value={tags} onChange={(e) => setTags(e.target.value)} className="h-8 w-24 text-[13px] sm:w-28" title="Comma-separated tags, e.g. finance, monthly" />
         <Button variant="outline" size="sm" onClick={doSave} disabled={save.isPending || !active.sql.trim()} title="Save (Ctrl/⌘+S)">
           <Save /> {active.savedId ? "Update" : "Save"}
         </Button>
@@ -519,6 +545,7 @@ export function SqlWorkspace() {
                   onSave={doSave}
                   onSelectionChange={setHasSelection}
                   errorLine={errorLine}
+                  errorColumn={errorColumn}
                   errorMessage={out?.error}
                 />
               </Suspense>
@@ -594,6 +621,9 @@ export function SqlWorkspace() {
           name={active?.title ?? "query"}
           datasetId={schema.data?.[0]?.dataset_id}
           stale={!!out.error}
+          onOpenSql={(sql) => openTab({ title: "Advisor rewrite", sql })}
+          onLoadMore={active ? () => more.mutate({ tabId: active.id, output: out }) : undefined}
+          loadingMore={more.isPending}
         />
       ) : pending ? (
         <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted">

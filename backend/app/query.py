@@ -559,9 +559,12 @@ def distinct_values(con: duckdb.DuckDBPyConnection, dataset: Dataset, column: st
 
 
 def duckdb_message(e: duckdb.Error) -> str:
-    """First line of a DuckDB error, plus the line number DuckDB points at ("... (line 3)")."""
+    """First line of a DuckDB error, plus where DuckDB points ("... (line 3, column 7)", or just the line)."""
     text = str(e)
     first = text.splitlines()[0][:200] if text else "unknown error"
+    m = re.search(r"^(LINE (\d+): ).*\n( *)\^", text, re.M)
+    if m:  # the caret under the echoed line marks the column
+        return f"{first} (line {m.group(2)}, column {len(m.group(3)) - len(m.group(1)) + 1})"
     m = re.search(r"^LINE (\d+):", text, re.M)
     return f"{first} (line {m.group(1)})" if m else first
 

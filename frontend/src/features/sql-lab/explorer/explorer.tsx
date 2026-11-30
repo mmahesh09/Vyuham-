@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Blocks,
   Calendar,
@@ -22,6 +22,7 @@ import {
   type LucideIcon,
   Folder,
 } from "lucide-react";
+import { MessageSquare, Star } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -344,10 +345,14 @@ function Relationships({ onOpenSql }: { onOpenSql: ExplorerProps["onOpenSql"] })
 function SavedList(props: ExplorerProps & { filter: string }) {
   const { saved, filter } = props;
   const projects = useProjects();
+  const [onlyStarred, setOnlyStarred] = useState(false);
   if (!saved?.length)
     return <p className="px-1 text-[13px] leading-relaxed text-faint">Save a query (Ctrl/⌘+S) to reuse it, export it, or share it with your team.</p>;
   const names = new Map((projects.data ?? []).map((p) => [p.id, p.name]));
-  const shown = saved.filter((q) => !filter || q.name.toLowerCase().includes(filter) || q.sql.toLowerCase().includes(filter) || (q.folder ?? "").toLowerCase().includes(filter));
+  const shown = saved.filter((q) =>
+    (!onlyStarred || q.starred) &&
+    (!filter || q.name.toLowerCase().includes(filter) || q.sql.toLowerCase().includes(filter) || (q.folder ?? "").toLowerCase().includes(filter) ||
+      (q.tags ?? []).some((t) => t.includes(filter.replace(/^#/, "")))));
   // Group by project, then folder ("Finance › Monthly"); ungrouped queries come last.
   const groups = new Map<string, Saved[]>();
   for (const q of shown) {
@@ -358,6 +363,11 @@ function SavedList(props: ExplorerProps & { filter: string }) {
   const keys = [...groups.keys()].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
   return (
     <div className="flex flex-col gap-2">
+      <label className="flex items-center gap-1.5 px-1 text-[12px] text-muted">
+        <input type="checkbox" checked={onlyStarred} onChange={(e) => setOnlyStarred(e.target.checked)} className="size-3.5 accent-[var(--primary)]" />
+        Bookmarked only
+      </label>
+      {!shown.length && <p className="px-1 text-[12px] text-faint">Nothing matches. Search by name, SQL, folder or #tag.</p>}
       {keys.map((k) => (
         <div key={k || "none"}>
           {keys.length > 1 && <p className="flex items-center gap-1 px-1.5 pb-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-faint"><Folder className="size-3" aria-hidden />{k || "Not in a folder"}</p>}
@@ -369,15 +379,30 @@ function SavedList(props: ExplorerProps & { filter: string }) {
 }
 
 function SavedItems({ saved, activeSavedId, onOpenSaved, onDeleteSaved }: ExplorerProps & { filter: string }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState<string | null>(null);
+  const star = useMutation({
+    mutationFn: (q: Saved) => api<void>(`/sql/saved/${q.id}/star`, { method: q.starred ? "DELETE" : "PUT" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sql", "saved"] }),
+  });
   return (
     <ul className="flex flex-col gap-0.5">
       {saved!
         .map((q) => (
-          <li key={q.id} className={cn("group flex items-center gap-1 rounded-md px-1.5 py-1.5 hover:bg-surface-2", activeSavedId === q.id && "bg-surface-2")}>
+          <li key={q.id} className={cn("group flex flex-wrap items-center gap-1 rounded-md px-1.5 py-1.5 hover:bg-surface-2", activeSavedId === q.id && "bg-surface-2")}>
+            <Button variant="ghost" size="icon-xs" aria-label={q.starred ? `Remove bookmark from ${q.name}` : `Bookmark ${q.name}`} aria-pressed={!!q.starred} onClick={() => star.mutate(q)}>
+              <Star className={cn("size-3.5", q.starred ? "fill-current text-highlight" : "text-faint")} />
+            </Button>
             <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpenSaved(q)}>
               <span className="block truncate text-[13px] text-text">{q.name}</span>
               <span className="block truncate font-mono text-[11px] text-faint">{q.sql.replace(/\s+/g, " ")}</span>
+              {(q.tags?.length ?? 0) > 0 && (
+                <span className="mt-0.5 flex flex-wrap gap-1">{q.tags!.map((t) => <span key={t} className="rounded bg-surface-2 px-1 text-[10px] text-muted">#{t}</span>)}</span>
+              )}
             </button>
+            <Button variant="ghost" size="icon-xs" aria-label={`Comments on ${q.name}`} aria-expanded={open === q.id} onClick={() => setOpen(open === q.id ? null : q.id)}>
+              <MessageSquare className="size-3.5" />{q.comment_count ? <span className="text-[10px]">{q.comment_count}</span> : null}
+            </Button>
             {q.schedule && (
               <span className="shrink-0 text-highlight" title={`Scheduled: ${q.schedule}`} aria-label={`Scheduled: ${q.schedule}`}>
                 <CalendarClock className="size-3.5" />
@@ -392,31 +417,88 @@ function SavedItems({ saved, activeSavedId, onOpenSaved, onDeleteSaved }: Explor
             <Button variant="ghost" size="icon-xs" aria-label={`Delete ${q.name}`} className="opacity-60 group-hover:opacity-100" onClick={() => onDeleteSaved(q.id)}>
               <Trash2 />
             </Button>
+            {open === q.id && <Comments queryId={q.id} />}
           </li>
         ))}
     </ul>
   );
 }
 
-function HistoryList({ history, onOpenHistory, onClearHistory }: ExplorerProps) {
-  if (!history.length) return <p className="px-1 text-[13px] leading-relaxed text-faint">Queries you run show up here, in this browser.</p>;
+type Comment = { id: string; user_id: string | null; author: string | null; body: string; created_at: string };
+
+function Comments({ queryId }: { queryId: string }) {
+  const qc = useQueryClient();
+  const key = ["sql", "saved", queryId, "comments"];
+  const list = useQuery({ queryKey: key, queryFn: () => api<Comment[]>(`/sql/saved/${queryId}/comments`) });
+  const [text, setText] = useState("");
+  const done = () => (qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: ["sql", "saved"] }));
+  const add = useMutation({
+    mutationFn: () => api<Comment>(`/sql/saved/${queryId}/comments`, { method: "POST", body: JSON.stringify({ body: text }) }),
+    onSuccess: () => (setText(""), done()),
+  });
+  const remove = useMutation({ mutationFn: (id: string) => api<void>(`/sql/saved/${queryId}/comments/${id}`, { method: "DELETE" }), onSuccess: done });
+  return (
+    <div className="flex w-full flex-col gap-1.5 rounded-md border border-line bg-bg/60 p-2">
+      {list.data?.length === 0 && <p className="text-[11.5px] text-faint">No comments yet.</p>}
+      {list.data?.map((c) => (
+        <div key={c.id} className="group/c flex items-start gap-1.5 text-[12px]">
+          <p className="min-w-0 flex-1"><span className="font-medium text-text">{c.author ?? "Someone"}</span> <span className="text-muted">{c.body}</span></p>
+          <button type="button" onClick={() => remove.mutate(c.id)} aria-label="Delete comment" className="text-faint opacity-0 hover:text-accent group-hover/c:opacity-100"><Trash2 className="size-3" /></button>
+        </div>
+      ))}
+      {remove.error && <p className="text-[11.5px] text-accent">{remove.error.message}</p>}
+      <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); if (text.trim()) add.mutate(); }}>
+        <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment" aria-label="Add a comment" className="h-7 text-[12px]" maxLength={4000} />
+        <Button type="submit" size="sm" disabled={add.isPending || !text.trim()}>Post</Button>
+      </form>
+    </div>
+  );
+}
+
+type ServerHistory = { id: string; sql: string; params: Param[] | null; status: "ok" | "error" | "cancelled"; rows: number | null; duration_ms: number | null; error: string | null; created_at: string };
+
+/** Your runs, kept on the server (only you see them; the workspace's retention policy deletes old ones). */
+function HistoryList({ onOpenHistory, onClearHistory }: ExplorerProps) {
+  const qc = useQueryClient();
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("");
+  const history = useQuery({
+    queryKey: ["sql", "history", q, status],
+    queryFn: () => api<ServerHistory[]>(`/sql/history?q=${encodeURIComponent(q)}${status ? `&status_=${status}` : ""}`),
+    staleTime: 5_000,
+  });
+  const clear = useMutation({
+    mutationFn: () => api<void>("/sql/history", { method: "DELETE" }),
+    onSuccess: () => (onClearHistory(), qc.invalidateQueries({ queryKey: ["sql", "history"] })),
+  });
   return (
     <div className="flex flex-col gap-2">
+      <div className="flex gap-1">
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your query history" aria-label="Search your query history" className="h-8 text-[12.5px]" />
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status" className="h-8 rounded-md border border-line bg-bg px-1 text-[12px] text-text">
+          <option value="">All</option><option value="ok">Succeeded</option><option value="error">Failed</option><option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      {history.isPending && <p className="px-1 text-[12px] text-faint">Loading…</p>}
+      {history.error && <p className="px-1 text-[12px] text-accent">{history.error.message}</p>}
+      {history.data?.length === 0 && <p className="px-1 text-[13px] leading-relaxed text-faint">{q || status ? "No runs match." : "Queries you run show up here. Only you can see them."}</p>}
       <ul className="flex flex-col gap-0.5">
-        {history.map((h) => (
+        {history.data?.map((h) => (
           <li key={h.id}>
-            <button type="button" onClick={() => onOpenHistory(h)} className="flex w-full flex-col gap-0.5 rounded-md px-1.5 py-1.5 text-left hover:bg-surface-2" title="Open in a new tab">
+            <button type="button" onClick={() => onOpenHistory({ sql: h.sql, params: h.params ?? [] })} className="flex w-full flex-col gap-0.5 rounded-md px-1.5 py-1.5 text-left hover:bg-surface-2" title="Open in a new tab">
               <span className="line-clamp-2 font-mono text-[11.5px] text-text">{h.sql.replace(/\s+/g, " ")}</span>
-              <span className={cn("text-[11px]", h.ok ? "text-faint" : "text-accent")}>
-                {ago(h.at)} · {h.ok ? `${h.rows?.toLocaleString()} rows · ${h.ms} ms` : "failed"}
+              <span className={cn("text-[11px]", h.status === "ok" ? "text-faint" : "text-accent")}>
+                {ago(new Date(h.created_at).getTime())} · {h.status === "ok" ? `${(h.rows ?? 0).toLocaleString()} rows · ${h.duration_ms ?? 0} ms` : h.status === "cancelled" ? "cancelled" : "failed"}
               </span>
             </button>
           </li>
         ))}
       </ul>
-      <Button variant="ghost" size="sm" className="self-start" onClick={onClearHistory}>
-        <Trash2 /> Clear history
-      </Button>
+      {(history.data?.length ?? 0) > 0 && (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => clear.mutate()} disabled={clear.isPending}>
+          <Trash2 /> Clear my history
+        </Button>
+      )}
     </div>
   );
 }

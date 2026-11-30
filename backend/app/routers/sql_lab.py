@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 from app.governance import connect_as
 from app.audit import log_query
 from app.db import get_db
-from app.models import Automation, Dataset, Project, SavedQuery, WorkspaceMember
-from app.query import MAX_ROWS, QueryError, connect, explain_sql, run_sql, table_names
+from app.models import Automation, Dataset, Project, SavedQuery, SavedQueryComment, SavedQueryStar, SqlHistory, WorkspaceMember
+from app.query import MAX_ROWS, QueryError, connect, explain_sql, run_sql, table_names, validate_select
 from app.routers.datasets import CAN_UPLOAD
 from app.schemas import ColumnOut, SqlParam, UtcDatetime
 from app.sharing import ensure_visible, set_visibility, touched, visible_clause
@@ -50,6 +50,9 @@ class RunIn(BaseModel):
     # Set by the browser so the run can be cancelled with POST /sql/cancel/{run_id}.
     run_id: str | None = Field(default=None, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
     saved_id: str | None = Field(default=None, max_length=32)
+    # The next page of a large result: the query is re-run as SELECT * FROM (query) LIMIT n OFFSET offset.
+    # Without an ORDER BY the rows on each page aren't guaranteed to follow on; the UI says so.
+    offset: int = Field(default=0, ge=0, le=10_000_000)
 
 
 class RunOut(BaseModel):
@@ -58,10 +61,12 @@ class RunOut(BaseModel):
     row_count: int
     truncated: bool
     elapsed_ms: int
+    offset: int = 0
 
 
 class ExplainOut(BaseModel):
     plan: str
+    tree: list[dict] | None = None  # the same plan as a tree, for drawing
 
 
 class JoinHintOut(BaseModel):
@@ -84,6 +89,17 @@ class SavedIn(BaseModel):
     project_id: str | None = Field(default=None, max_length=32)
     folder: str | None = Field(default=None, max_length=200)
     visibility: Literal["workspace", "private"] | None = None
+    tags: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("tags")
+    @classmethod
+    def _tags(cls, v: list[str]) -> list[str]:
+        out = []
+        for t in v:
+            t = " ".join(t.strip().lower().split())[:40]
+            if t and t not in out:
+                out.append(t)
+        return out
 
     @field_validator("builder_state")
     @classmethod
@@ -107,6 +123,14 @@ class SavedOut(BaseModel):
     # "Daily at 09:00 (UTC)" when the query is scheduled; None otherwise.
     schedule: str | None = None
     visibility: str = "workspace"
+    tags: list[str] = []
+    starred: bool = False
+
+    @field_validator("tags", mode="before")
+    @classmethod
+    def _no_tags(cls, v):
+        return v or []  # bookmarked by the person asking
+    comment_count: int = 0
     created_by: str | None = None
     updated_by: str | None = None
     created_at: UtcDatetime
@@ -231,10 +255,15 @@ def run(body: RunIn, member: WorkspaceMember = Depends(current_membership), db: 
     started = time.perf_counter()
     ref = {"ref_kind": "saved_query", "ref_id": body.saved_id} if body.saved_id else {}
     try:
-        rows = run_sql(con, *bind(body.sql, body.params))
+        sql, params = bind(body.sql, body.params)
+        if body.offset:
+            validate_select(sql)
+            sql = f"SELECT * FROM ({sql}) AS vyuham_page LIMIT {MAX_ROWS} OFFSET {int(body.offset)}"  # nosec B608 - validated SELECT, integer offset
+        rows = run_sql(con, sql, params)
     except QueryError as e:
         cancelled = key is not None and key in _CANCELLED
         log_query(db, member.workspace_id, member.user_id, "sql", started, "error", sql=body.sql, datasets=datasets, **ref)
+        _history(db, member, body, "cancelled" if cancelled else "error", None, started, str(e))
         if cancelled:
             raise HTTPException(status.HTTP_409_CONFLICT, "Query cancelled.") from e
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
@@ -245,9 +274,25 @@ def run(body: RunIn, member: WorkspaceMember = Depends(current_membership), db: 
                 _CANCELLED.discard(key)
         con.close()
     log_query(db, member.workspace_id, member.user_id, "sql", started, rows=len(rows), sql=body.sql, datasets=datasets, **ref)
+    if not body.offset:  # one history entry per query, not per page
+        _history(db, member, body, "ok", len(rows), started, None)
     columns = list(rows[0].keys()) if rows else []
     return RunOut(columns=columns, rows=rows, row_count=len(rows), truncated=len(rows) >= MAX_ROWS,
-                  elapsed_ms=int((time.perf_counter() - started) * 1000))
+                  elapsed_ms=int((time.perf_counter() - started) * 1000), offset=body.offset)
+
+
+def _history(db: Session, member: WorkspaceMember, body: RunIn, status_: str, rows: int | None, started: float, error: str | None) -> None:
+    """The person's own query history, with text (never shared). Recording it must never break the run."""
+    import logging
+
+    try:
+        db.add(SqlHistory(workspace_id=member.workspace_id, user_id=member.user_id, sql=body.sql,
+                          params=[p.model_dump() for p in body.params] or None, status=status_, rows=rows,
+                          duration_ms=int((time.perf_counter() - started) * 1000), error=(error or "")[:500] or None, saved_id=body.saved_id))
+        db.commit()
+    except Exception:
+        db.rollback()
+        logging.getLogger("app.sql_lab").warning("couldn't record SQL history", exc_info=True)
 
 
 _CANCELLED: set[str] = set()
@@ -267,7 +312,7 @@ def cancel(run_id: str, member: WorkspaceMember = Depends(current_membership)):
 
 
 class ExportIn(RunIn):
-    format: Literal["csv"] = "csv"
+    format: Literal["csv", "xlsx"] = "csv"
 
 
 @router.post("/export")
@@ -292,8 +337,22 @@ def export(body: ExportIn, member: WorkspaceMember = Depends(current_membership)
 
     read = referenced(bind(body.sql, body.params)[0], datasets)
     log_query(db, member.workspace_id, member.user_id, "sql", started, rows=len(rows), sql=body.sql, datasets=datasets)
-    record_action(db, member, "data.export", "query", body.saved_id, {"rows": len(rows), "format": "csv", "datasets": [d.id for d in read]})
+    record_action(db, member, "data.export", "query", body.saved_id, {"rows": len(rows), "format": body.format, "datasets": [d.id for d in read]})
     db.commit()
+    if body.format == "xlsx":
+        from openpyxl import Workbook
+
+        wb = Workbook(write_only=True)
+        ws = wb.create_sheet("Results")
+        if rows:
+            cols = list(rows[0].keys())
+            ws.append(cols)
+            for r in rows:
+                ws.append([r[c] if isinstance(r[c], (int, float, str, bool)) or r[c] is None else str(r[c]) for c in cols])
+        out = io.BytesIO()
+        wb.save(out)
+        return Response(out.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": 'attachment; filename="query.xlsx"'})
     buf = io.StringIO()
     if rows:
         w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
@@ -364,7 +423,10 @@ def explain(body: RunIn, member: WorkspaceMember = Depends(current_membership), 
     _editor(member)
     con = connect_as(db, member, _datasets(db, member))
     try:
-        return ExplainOut(plan=explain_sql(con, *bind(body.sql, body.params)))
+        from app.sql_advisor import plan_tree
+
+        sql, params = bind(body.sql, body.params)
+        return ExplainOut(plan=explain_sql(con, sql, params), tree=plan_tree(con, sql, params))
     except QueryError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     finally:
@@ -376,8 +438,20 @@ def _schedules(db: Session, workspace_id: str) -> dict[str, Automation]:
     return {a.saved_query_id: a for a in rows if a.saved_query_id}
 
 
-def _saved_out(q: SavedQuery, schedule: Automation | None) -> SavedOut:
-    return SavedOut.model_validate(q).model_copy(update={"schedule": schedule_label(schedule) if schedule else None})
+def _saved_out(q: SavedQuery, schedule: Automation | None, starred: bool = False, comments: int = 0) -> SavedOut:
+    out = SavedOut.model_validate(q)
+    return out.model_copy(update={"schedule": schedule_label(schedule) if schedule else None, "tags": q.tags or [],
+                                  "starred": starred, "comment_count": comments})
+
+
+def _meta(db: Session, member: WorkspaceMember) -> tuple[set[str], dict[str, int]]:
+    """The asker's bookmarks and comment counts per query."""
+    from sqlalchemy import func
+
+    stars = set(db.scalars(select(SavedQueryStar.query_id).where(SavedQueryStar.user_id == member.user_id, SavedQueryStar.workspace_id == member.workspace_id)))
+    counts = dict(db.execute(select(SavedQueryComment.query_id, func.count()).where(SavedQueryComment.workspace_id == member.workspace_id)
+                             .group_by(SavedQueryComment.query_id)).all())
+    return stars, counts
 
 
 @router.get("/saved", response_model=list[SavedOut])
@@ -388,7 +462,8 @@ def list_saved(member: WorkspaceMember = Depends(current_membership), db: Sessio
         select(SavedQuery).where(SavedQuery.workspace_id == member.workspace_id, visible_clause(SavedQuery, member))
         .order_by(SavedQuery.updated_at.desc())
     ).all()
-    return [_saved_out(q, schedules.get(q.id)) for q in queries]
+    stars, counts = _meta(db, member)
+    return [_saved_out(q, schedules.get(q.id), q.id in stars, counts.get(q.id, 0)) for q in queries]
 
 
 @router.post("/saved", response_model=SavedOut, status_code=status.HTTP_201_CREATED)
@@ -397,13 +472,13 @@ def save(body: SavedIn, member: WorkspaceMember = Depends(current_membership), d
     q = SavedQuery(
         workspace_id=member.workspace_id, name=body.name.strip(), sql=body.sql, params=_params(body),
         builder_state=body.builder_state, created_by=member.user_id, updated_by=member.user_id,
-        visibility=body.visibility or "workspace",
+        visibility=body.visibility or "workspace", tags=body.tags or None,
         project_id=check_project(db, member, body.project_id), folder=_folder(body.folder),
     )
     db.add(q)
     db.commit()
     db.refresh(q)
-    return q
+    return _saved_out(q, None)
 
 
 def _folder(folder: str | None) -> str | None:
@@ -436,11 +511,169 @@ def update_saved(qid: str, body: SavedIn, member: WorkspaceMember = Depends(curr
     q = _saved(db, member, qid)
     q.name, q.sql, q.params, q.builder_state = body.name.strip(), body.sql, _params(body), body.builder_state
     q.project_id, q.folder = check_project(db, member, body.project_id), _folder(body.folder)
+    q.tags = body.tags or None
     set_visibility(q, member, body.visibility)
     touched(q, member)
     db.commit()
     db.refresh(q)
-    return _saved_out(q, _schedules(db, member.workspace_id).get(q.id))
+    stars, counts = _meta(db, member)
+    return _saved_out(q, _schedules(db, member.workspace_id).get(q.id), q.id in stars, counts.get(q.id, 0))
+
+
+@router.put("/saved/{qid}/star", status_code=status.HTTP_204_NO_CONTENT)
+def star(qid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Bookmark a saved query (your own list)."""
+    _editor(member)
+    q = _saved(db, member, qid)
+    exists = db.scalar(select(SavedQueryStar.id).where(SavedQueryStar.query_id == q.id, SavedQueryStar.user_id == member.user_id))
+    if exists is None:
+        db.add(SavedQueryStar(workspace_id=member.workspace_id, query_id=q.id, user_id=member.user_id))
+        db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/saved/{qid}/star", status_code=status.HTTP_204_NO_CONTENT)
+def unstar(qid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    from sqlalchemy import delete
+
+    _editor(member)
+    q = _saved(db, member, qid)
+    db.execute(delete(SavedQueryStar).where(SavedQueryStar.query_id == q.id, SavedQueryStar.user_id == member.user_id))
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class CommentIn(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class CommentOut(BaseModel):
+    model_config = {"from_attributes": True}
+    id: str
+    user_id: str | None
+    author: str | None = None
+    body: str
+    created_at: UtcDatetime
+
+
+@router.get("/saved/{qid}/comments", response_model=list[CommentOut])
+def list_comments(qid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    from app.auth_tables import user_table
+
+    _editor(member)
+    q = _saved(db, member, qid)
+    rows = db.scalars(select(SavedQueryComment).where(SavedQueryComment.query_id == q.id).order_by(SavedQueryComment.created_at)).all()
+    ids = {r.user_id for r in rows if r.user_id}
+    names = dict(db.execute(select(user_table.c.id, user_table.c.name).where(user_table.c.id.in_(ids))).all()) if ids else {}
+    return [CommentOut.model_validate(r).model_copy(update={"author": names.get(r.user_id)}) for r in rows]
+
+
+@router.post("/saved/{qid}/comments", response_model=CommentOut, status_code=status.HTTP_201_CREATED)
+def add_comment(qid: str, body: CommentIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    _editor(member)
+    q = _saved(db, member, qid)
+    c = SavedQueryComment(workspace_id=member.workspace_id, query_id=q.id, user_id=member.user_id, body=body.body.strip())
+    db.add(c)
+    db.commit()
+    db.refresh(c)
+    return CommentOut.model_validate(c)
+
+
+@router.delete("/saved/{qid}/comments/{cid}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_comment(qid: str, cid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    _editor(member)
+    q = _saved(db, member, qid)
+    c = db.get(SavedQueryComment, cid)
+    if c is None or c.query_id != q.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Comment not found")
+    if c.user_id != member.user_id and member.role not in ("owner", "admin"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only its author (or an owner or admin) can delete a comment.")
+    db.delete(c)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- history ----------
+
+
+class HistoryOut(BaseModel):
+    model_config = {"from_attributes": True}
+    id: str
+    sql: str
+    params: list | None = None
+    status: str
+    rows: int | None = None
+    duration_ms: int | None = None
+    error: str | None = None
+    saved_id: str | None = None
+    created_at: UtcDatetime
+
+
+@router.get("/history", response_model=list[HistoryOut])
+def history(q: str = "", status_: str | None = None, limit: int = 100, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Your own SQL Workbench runs, newest first; `q` searches the SQL text."""
+    _editor(member)
+    stmt = select(SqlHistory).where(SqlHistory.workspace_id == member.workspace_id, SqlHistory.user_id == member.user_id)
+    if q.strip():
+        stmt = stmt.where(SqlHistory.sql.ilike(f"%{q.strip()[:200]}%"))
+    if status_ in ("ok", "error", "cancelled"):
+        stmt = stmt.where(SqlHistory.status == status_)
+    return db.scalars(stmt.order_by(SqlHistory.created_at.desc()).limit(max(1, min(limit, 500)))).all()
+
+
+@router.delete("/history", status_code=status.HTTP_204_NO_CONTENT)
+def clear_history(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Delete your own history."""
+    from sqlalchemy import delete
+
+    _editor(member)
+    db.execute(delete(SqlHistory).where(SqlHistory.workspace_id == member.workspace_id, SqlHistory.user_id == member.user_id))
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- performance advisor ----------
+
+
+@router.post("/advise")
+def advise(body: RunIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Findings for a query: what to change, why, and the rewrite where it's mechanical. Doesn't run the query."""
+    from app import sql_advisor
+
+    _editor(member)
+    datasets = _datasets(db, member)
+    con = connect_as(db, member, datasets)
+    try:
+        sql, params = bind(body.sql, body.params)
+        return sql_advisor.analyze(sql, con, params, sql_advisor.table_stats(datasets), sql_advisor.history_for(db, member.workspace_id, body.sql))
+    except QueryError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    finally:
+        con.close()
+
+
+class CompareIn(BaseModel):
+    original: str = Field(min_length=1, max_length=10_000)
+    improved: str = Field(min_length=1, max_length=10_000)
+    params: list[SqlParam] = Field(default_factory=list, max_length=20)
+
+
+@router.post("/advise/compare")
+def compare(body: CompareIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Run the original and the rewrite on the current data and report measured times, and whether the rows match."""
+    from app import sql_advisor
+
+    _editor(member)
+    datasets = _datasets(db, member)
+    con = connect_as(db, member, datasets)
+    try:
+        a, params = bind(body.original, body.params)
+        b, _ = bind(body.improved, body.params)
+        return sql_advisor.compare(con, a, b, params)
+    except QueryError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    finally:
+        con.close()
 
 
 @router.delete("/saved/{qid}", status_code=status.HTTP_204_NO_CONTENT)
