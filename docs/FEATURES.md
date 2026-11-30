@@ -16,6 +16,12 @@ and will work on the live site once the API is hosted.*
   errors, schema changes and a source-to-dataset row-count check. The Sync tab explains what each strategy can't see.
 - **Refresh hooks:** secret URLs that Airflow, Airbyte or cron call to refresh connected datasets.
 - **Dataset tools:** profiling, quality checks, lineage, and Bronze/Silver/Gold layer labels.
+- **Data quality:** checks for blanks, uniqueness, duplicate rows, valid data types (number, date, yes/no, email),
+  allowed values, ranges, patterns, references to another dataset, freshness, row counts, distribution drift (PSI
+  against a recorded baseline) and custom SQL. A rule wizard tests a check before saving it. Each run gets a quality
+  score (errors weigh 3, warnings 1, only checks that ran count) for the dataset and each column, with a trend over
+  time, failed-row samples, a CSV report and notifications. A check marked *blocking* stops pipelines, derived
+  datasets and dynamic tables that read the dataset until it passes again.
 
 ## Data engineering
 

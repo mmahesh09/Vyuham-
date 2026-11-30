@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDistanceToNow } from "date-fns";
-import { CheckCircle2, ChevronDown, CircleAlert, CircleX, LoaderCircle, Play, Plus, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { CheckCircle2, ChevronDown, CircleAlert, CircleX, Download, FlaskConical, LoaderCircle, Lock, Play, Plus, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/app/empty-state";
@@ -12,8 +12,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-import type { Dataset } from "./api";
-import { useQuality, useQualityMutations, type QualityRun, type Rule, type RuleInput, type RuleKind, type RuleResult } from "./platform-api";
+import { useDatasets, type Dataset } from "./api";
+import { qualityExportUrl, useQuality, useQualityHistory, useQualityMutations, type QualityRun, type Rule, type RuleInput, type RuleKind, type RuleResult } from "./platform-api";
 
 const KINDS: { value: RuleKind; label: string; hint: string; column: boolean; types?: string[] }[] = [
   { value: "not_null", label: "No blanks", hint: "Every row has a value", column: true },
@@ -24,7 +24,12 @@ const KINDS: { value: RuleKind; label: string; hint: string; column: boolean; ty
   { value: "freshness", label: "Fresh data", hint: "The newest date isn't too old", column: true, types: ["date"] },
   { value: "row_count", label: "Row count", hint: "The table isn't unexpectedly small or big", column: false },
   { value: "sql", label: "Custom SQL", hint: "A SELECT that returns the bad rows", column: false },
+  { value: "type_valid", label: "Valid data type", hint: "Values read as numbers, dates, yes/no or emails", column: true },
+  { value: "references", label: "Exists in another dataset", hint: "Ids match a column elsewhere (referential integrity)", column: true },
+  { value: "duplicate_rows", label: "No duplicate rows", hint: "Whole rows, or chosen columns, aren't repeated", column: false },
+  { value: "distribution", label: "Distribution drift", hint: "The mix of values doesn't shift suddenly (PSI)", column: true },
 ];
+const TYPES = ["number", "integer", "date", "timestamp", "boolean", "email"] as const;
 
 const STATUS = {
   pass: { icon: CheckCircle2, tone: "text-success", label: "Passed" },
@@ -43,8 +48,16 @@ function StatusIcon({ status, className }: { status: keyof typeof STATUS; classN
   );
 }
 
-function AddRule({ dataset, onAdd, pending, error }: { dataset: Dataset; onAdd: (r: RuleInput) => void; pending: boolean; error?: string }) {
+function AddRule({ dataset, onAdd, pending, error, onTest, testing, tested, testError }: {
+  dataset: Dataset; onAdd: (r: RuleInput) => void; pending: boolean; error?: string;
+  onTest: (r: RuleInput) => void; testing: boolean; tested?: RuleResult; testError?: string;
+}) {
   const [kind, setKind] = useState<RuleKind>("not_null");
+  const [blocking, setBlocking] = useState(false);
+  const [refDs, setRefDs] = useState("");
+  const [refCol, setRefCol] = useState("");
+  const others = (useDatasets().data ?? []).filter((d) => d.id !== dataset.id);
+  const target = others.find((d) => d.id === refDs);
   const [column, setColumn] = useState(dataset.columns[0]?.name ?? "");
   const [a, setA] = useState("");
   const [b, setB] = useState("");
@@ -54,9 +67,17 @@ function AddRule({ dataset, onAdd, pending, error }: { dataset: Dataset; onAdd: 
   const col = columns.some((c) => c.name === column) ? column : (columns[0]?.name ?? "");
   const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
-  const submit = () => {
+  const build = (): RuleInput => {
     const params: Record<string, unknown> =
-      kind === "accepted_values"
+      kind === "type_valid"
+        ? { type: a || "number" }
+        : kind === "references"
+          ? { dataset_id: refDs, column: refCol || target?.columns[0]?.name || "" }
+          : kind === "duplicate_rows"
+            ? { columns: a.split(",").map((v) => v.trim()).filter(Boolean) }
+            : kind === "distribution"
+              ? { max_psi: Number(a || 0.2) }
+              : kind === "accepted_values"
         ? { values: a.split(",").map((v) => v.trim()).filter(Boolean) }
         : kind === "range" || kind === "row_count"
           ? { min: num(a), max: num(b) }
@@ -67,8 +88,9 @@ function AddRule({ dataset, onAdd, pending, error }: { dataset: Dataset; onAdd: 
               : kind === "sql"
                 ? { sql: a }
                 : {};
-    onAdd({ kind, column: meta.column ? col : null, params, severity });
+    return { kind, column: meta.column ? col : null, params, severity, blocking };
   };
+  const submit = () => onAdd(build());
 
   return (
     <form
@@ -126,10 +148,50 @@ function AddRule({ dataset, onAdd, pending, error }: { dataset: Dataset; onAdd: 
           className="rounded-[6px] border border-line bg-bg px-3 py-2 font-mono text-[13px] text-text outline-none focus:border-highlight"
         />
       )}
+      {kind === "type_valid" && (
+        <NativeSelect value={a || "number"} onChange={(e) => setA(e.target.value)} aria-label="Type every value should have">
+          {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        </NativeSelect>
+      )}
+      {kind === "references" && (
+        <div className="grid grid-cols-2 gap-3">
+          <NativeSelect value={refDs} onChange={(e) => (setRefDs(e.target.value), setRefCol(""))} aria-label="Dataset the values must exist in">
+            <option value="">Choose a dataset</option>
+            {others.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </NativeSelect>
+          <NativeSelect value={refCol} onChange={(e) => setRefCol(e.target.value)} aria-label="Column in that dataset" disabled={!target}>
+            {(target?.columns ?? []).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+          </NativeSelect>
+        </div>
+      )}
+      {kind === "duplicate_rows" && <Input value={a} onChange={(e) => setA(e.target.value)} placeholder="Columns to compare, comma separated (empty = whole rows)" aria-label="Columns to compare" />}
+      {kind === "distribution" && (
+        <label className="flex flex-col gap-1.5 text-[12.5px] text-muted">
+          Largest shift allowed (PSI)
+          <Input inputMode="decimal" value={a} onChange={(e) => setA(e.target.value)} placeholder="0.2" aria-label="Maximum PSI" />
+          <span className="text-faint">The first run records the baseline. Under 0.1 is usually stable, 0.1–0.25 a moderate shift, over 0.25 a large one.</span>
+        </label>
+      )}
+      <label className="flex items-start gap-2 text-[13px] text-muted">
+        <input type="checkbox" checked={blocking} onChange={(e) => setBlocking(e.target.checked)} className="mt-0.5 size-4 accent-[var(--primary)]" />
+        <span><span className="text-text">Block downstream when it fails</span> — pipelines, derived datasets and dynamic tables that read this dataset stop until the checks pass.</span>
+      </label>
       {error && <p className="text-[13px] text-accent">{error}</p>}
-      <Button type="submit" size="sm" className="self-start" disabled={pending}>
-        <Plus /> {pending ? "Adding…" : "Add check"}
-      </Button>
+      {testError && <p className="text-[13px] text-accent">{testError}</p>}
+      {tested && (
+        <p className="rounded-[6px] bg-surface-2/60 px-3 py-2 text-[13px] text-muted">
+          <StatusIcon status={tested.status === "fail" && severity === "warn" ? "warn" : tested.status} className="mr-1 inline" />
+          Test on the current data: {tested.message || (tested.failed ? `${tested.failed.toLocaleString()} rows fail` : "every row passes")}. Nothing was saved.
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={testing} onClick={() => onTest(build())}>
+          {testing ? <LoaderCircle className="animate-spin" /> : <FlaskConical />} Test
+        </Button>
+        <Button type="submit" size="sm" disabled={pending}>
+          <Plus /> {pending ? "Adding…" : "Add check"}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -181,7 +243,7 @@ function ResultRow({ r }: { r: RuleResult }) {
   );
 }
 
-function LastRun({ run }: { run: QualityRun }) {
+function LastRun({ run, datasetId }: { run: QualityRun; datasetId: string }) {
   const failed = run.results.filter((r) => r.status === "fail").length;
   return (
     <section aria-labelledby="last-run" className="overflow-hidden rounded-[8px] border border-line bg-surface">
@@ -194,6 +256,9 @@ function LastRun({ run }: { run: QualityRun }) {
           {run.trigger === "manual" ? "Run by hand" : run.trigger === "refresh" ? "After a refresh" : "Daily check"} ·{" "}
           {formatDistanceToNow(new Date(run.created_at), { addSuffix: true })}
         </span>
+        <a href={qualityExportUrl(datasetId, run.id)} download className="ml-auto flex items-center gap-1 text-[12.5px] text-highlight hover:underline">
+          <Download className="size-3.5" aria-hidden /> Export report
+        </a>
       </header>
       <ul className="divide-y divide-line">
         {run.results.map((r, i) => (
@@ -214,6 +279,8 @@ export function QualityPanel({ dataset, canEdit }: { dataset: Dataset; canEdit: 
   const last = data.runs[0];
 
   return (
+    <div className="flex flex-col gap-6">
+      <ScoreCard dataset={dataset} score={data.score} columns={data.column_scores} scoring={data.scoring} blocked={data.blocked} />
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -238,7 +305,11 @@ export function QualityPanel({ dataset, canEdit }: { dataset: Dataset; canEdit: 
             dataset={dataset}
             pending={m.add.isPending}
             error={m.add.error?.message}
-            onAdd={(r) => m.add.mutate(r, { onSuccess: () => setAdding(false) })}
+            onAdd={(r) => m.add.mutate(r, { onSuccess: () => (setAdding(false), m.test.reset()) })}
+            onTest={(r) => m.test.mutate(r)}
+            testing={m.test.isPending}
+            tested={m.test.data}
+            testError={m.test.error?.message}
           />
         )}
         {data.rules.length === 0 ? (
@@ -259,8 +330,16 @@ export function QualityPanel({ dataset, canEdit }: { dataset: Dataset; canEdit: 
                   <span className={cn("rounded-[4px] px-1.5 py-0.5 text-[11px]", r.severity === "error" ? "bg-accent/10 text-accent" : "bg-warning/10 text-warning")}>
                     {r.severity === "error" ? "Fails" : "Warns"}
                   </span>
+                  {r.blocking && (
+                    <span className="flex items-center gap-1 rounded-[4px] bg-accent/10 px-1.5 py-0.5 text-[11px] text-accent" title="A failure stops downstream pipelines and refreshes">
+                      <Lock className="size-3" aria-hidden /> Blocks
+                    </span>
+                  )}
                   {canEdit && (
                     <>
+                      <button type="button" onClick={() => m.update.mutate({ ruleId: r.id, blocking: !r.blocking })} className="text-[12.5px] text-muted hover:text-text">
+                        {r.blocking ? "Don't block" : "Block downstream"}
+                      </button>
                       <button type="button" onClick={() => m.update.mutate({ ruleId: r.id, enabled: !r.enabled })} className="text-[12.5px] text-muted hover:text-text">
                         {r.enabled ? "Pause" : "Resume"}
                       </button>
@@ -274,7 +353,7 @@ export function QualityPanel({ dataset, canEdit }: { dataset: Dataset; canEdit: 
             })}
           </ul>
         )}
-        {last && <LastRun run={last} />}
+        {last && <LastRun run={last} datasetId={dataset.id} />}
       </div>
 
       <aside className="flex min-w-0 flex-col gap-4">
@@ -298,6 +377,7 @@ export function QualityPanel({ dataset, canEdit }: { dataset: Dataset; canEdit: 
             </ul>
           </section>
         )}
+        <Trend datasetId={dataset.id} />
         {data.runs.length > 1 && (
           <section className="flex flex-col gap-2 rounded-[8px] border border-line bg-surface p-4" aria-labelledby="history">
             <h3 id="history" className="text-[14px] font-semibold text-text">
@@ -316,5 +396,55 @@ export function QualityPanel({ dataset, canEdit }: { dataset: Dataset; canEdit: 
         )}
       </aside>
     </div>
+    </div>
+  );
+}
+
+function ScoreCard({ dataset, score, columns, scoring, blocked }: { dataset: Dataset; score: number | null; columns: Record<string, number>; scoring: string; blocked: boolean }) {
+  const tone = score == null ? "text-faint" : score >= 90 ? "text-success" : score >= 70 ? "text-warning" : "text-accent";
+  const cols = Object.entries(columns).sort((a, b) => a[1] - b[1]);
+  return (
+    <section aria-label="Quality score" className="flex flex-col gap-3 rounded-[8px] border border-line bg-surface p-4">
+      {blocked && (
+        <p role="alert" className="flex items-start gap-2 rounded-[6px] bg-accent/10 px-3 py-2 text-[13px] text-text">
+          <Lock className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+          A blocking check failed. Pipelines, derived datasets and dynamic tables that read “{dataset.name}” are paused until the checks pass again.
+        </p>
+      )}
+      <div className="flex flex-wrap items-end gap-6">
+        <div>
+          <p className="text-[12px] text-faint">Quality score</p>
+          <p className={cn("text-3xl font-semibold tabular-nums", tone)}>{score == null ? "—" : score}<span className="text-base text-faint">{score == null ? "" : " / 100"}</span></p>
+        </div>
+        {cols.length > 0 && (
+          <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+            {cols.map(([c, v]) => (
+              <span key={c} className="rounded-[4px] border border-line px-2 py-1 text-[12px]">
+                <span className="text-muted">{c}</span> <span className={cn("tabular-nums", v >= 90 ? "text-success" : v >= 70 ? "text-warning" : "text-accent")}>{v}</span>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      <p className="text-[12px] text-faint">{score == null ? "No score yet: run the checks. " : ""}How it&apos;s calculated: {scoring}</p>
+    </section>
+  );
+}
+
+function Trend({ datasetId }: { datasetId: string }) {
+  const q = useQualityHistory(datasetId);
+  const points = (q.data ?? []).filter((p) => p.score != null);
+  if (points.length < 2) return null;
+  return (
+    <section className="flex flex-col gap-2 rounded-[8px] border border-line bg-surface p-4" aria-labelledby="trend">
+      <h3 id="trend" className="text-[14px] font-semibold text-text">Score over time</h3>
+      <div className="flex h-20 items-end gap-1" aria-label="Quality score of each run, oldest first">
+        {points.map((p) => (
+          <div key={p.id} title={`${formatDistanceToNow(new Date(p.created_at), { addSuffix: true })}: ${p.score}${p.blocked ? " (blocked)" : ""}`}
+            className={cn("min-w-1.5 flex-1 rounded-t", p.blocked ? "bg-accent" : (p.score ?? 0) >= 90 ? "bg-success/70" : (p.score ?? 0) >= 70 ? "bg-warning/70" : "bg-accent/70")}
+            style={{ height: `${Math.max(p.score ?? 0, 4)}%` }} />
+        ))}
+      </div>
+    </section>
   );
 }

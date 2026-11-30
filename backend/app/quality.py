@@ -9,8 +9,17 @@ Rule kinds (params in brackets):
   freshness        the newest date is at most [max_age_days] old
   row_count        the table has between [min] and [max] rows
   sql              a SELECT that returns the bad rows; passes when it returns none
+  type_valid       every value reads as [type]: number, integer, date, timestamp, boolean or email
+  references       every value exists in another dataset's column [dataset_id, column] (referential integrity)
+  duplicate_rows   no row repeats another on [columns] (all columns when empty)
+  distribution     the column's distribution stays close to its baseline: PSI at most [max_psi] (default 0.2)
 
-A rule with severity "error" fails the run; "warn" only flags it.
+A rule with severity "error" fails the run; "warn" only flags it. A *blocking* rule that fails also stops
+pipelines, derived datasets and dynamic tables that read this dataset, until the checks pass again.
+
+Quality score (SCORE_DOC): 100 x the weight of rules that passed / the weight of rules that ran, with
+error rules weighing 3 and warnings 1. Rules that couldn't run are left out of both and listed. A column's
+score uses only the rules on that column. No rules run = no score (never 100 by default).
 """
 
 from __future__ import annotations
@@ -27,9 +36,19 @@ from sqlalchemy.orm import Session
 from app.models import Dataset, QualityRule, QualityRun
 from app.query import QueryError, _run, connect, quote, records, validate_select, view_name
 
-Kind = Literal["not_null", "unique", "accepted_values", "range", "regex", "freshness", "row_count", "sql"]
-KINDS: tuple[str, ...] = ("not_null", "unique", "accepted_values", "range", "regex", "freshness", "row_count", "sql")
-NEEDS_COLUMN = {"not_null", "unique", "accepted_values", "range", "regex", "freshness"}
+Kind = Literal["not_null", "unique", "accepted_values", "range", "regex", "freshness", "row_count", "sql",
+               "type_valid", "references", "duplicate_rows", "distribution"]
+KINDS: tuple[str, ...] = ("not_null", "unique", "accepted_values", "range", "regex", "freshness", "row_count", "sql",
+                          "type_valid", "references", "duplicate_rows", "distribution")
+NEEDS_COLUMN = {"not_null", "unique", "accepted_values", "range", "regex", "freshness", "type_valid", "references", "distribution"}
+TYPE_CHECKS = {"number": "DOUBLE", "integer": "BIGINT", "date": "DATE", "timestamp": "TIMESTAMP", "boolean": "BOOLEAN", "email": None}
+EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
+WEIGHT = {"error": 3, "warn": 1}
+DEFAULT_MAX_PSI = 0.2
+BINS = 10
+TOP_CATEGORIES = 20
+SCORE_DOC = ("100 × weight of rules that passed ÷ weight of rules that ran (errors weigh 3, warnings 1). "
+             "Rules that couldn't run are left out and listed. A column's score uses only its own rules.")
 SAMPLE = 5
 MAX_RULES = 50
 
@@ -42,7 +61,28 @@ LABEL = {
     "freshness": "Fresh data",
     "row_count": "Row count",
     "sql": "Custom SQL check",
+    "type_valid": "Valid data type",
+    "references": "Exists in another dataset",
+    "duplicate_rows": "No duplicate rows",
+    "distribution": "Distribution drift",
 }
+
+# The rule library: what each check is for, shown in the rule wizard.
+LIBRARY = [
+    {"kind": "not_null", "group": "Completeness", "column": True, "help": "Required fields such as ids, dates and amounts."},
+    {"kind": "unique", "group": "Uniqueness", "column": True, "help": "Keys that must identify one row, such as order or customer ids."},
+    {"kind": "duplicate_rows", "group": "Uniqueness", "column": False, "help": "Whole rows (or chosen columns) loaded twice."},
+    {"kind": "type_valid", "group": "Validity", "column": True, "help": "Text columns that should hold numbers, dates, yes/no or emails."},
+    {"kind": "accepted_values", "group": "Validity", "column": True, "help": "Status or category columns with a fixed list of values."},
+    {"kind": "range", "group": "Validity", "column": True, "help": "Numbers that must stay within limits, such as non-negative amounts."},
+    {"kind": "regex", "group": "Validity", "column": True, "help": "Codes with a format, such as PIN codes or SKUs."},
+    {"kind": "references", "group": "Consistency", "column": True, "help": "Ids that must exist in another dataset, such as customer ids on orders."},
+    {"kind": "freshness", "group": "Timeliness", "column": True, "help": "Data that should keep getting new rows, by its newest date."},
+    {"kind": "row_count", "group": "Volume", "column": False, "help": "Loads that bring in far fewer (or more) rows than expected."},
+    {"kind": "distribution", "group": "Drift", "column": True,
+     "help": "Values whose mix shouldn't shift suddenly. Uses PSI against a baseline: under 0.1 is usually stable, 0.1 to 0.25 a moderate shift, over 0.25 a large one."},
+    {"kind": "sql", "group": "Custom", "column": False, "help": "Any rule you can write as a SELECT returning the bad rows."},
+]
 
 
 class RuleIn(BaseModel):
@@ -51,6 +91,7 @@ class RuleIn(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
     severity: Literal["error", "warn"] = "error"
     enabled: bool = True
+    blocking: bool = False
 
     @model_validator(mode="after")
     def _check(self) -> "RuleIn":
@@ -95,6 +136,26 @@ class RuleIn(BaseModel):
             except QueryError as e:
                 raise ValueError(str(e)) from e
             self.params = {"sql": sql.strip()}
+        elif self.kind == "type_valid":
+            t = p.get("type")
+            if t not in TYPE_CHECKS:
+                raise ValueError("Choose the type every value should have: number, integer, date, timestamp, boolean or email.")
+            self.params = {"type": t}
+        elif self.kind == "references":
+            ds_id, col = p.get("dataset_id"), p.get("column")
+            if not isinstance(ds_id, str) or not ds_id or not isinstance(col, str) or not col:
+                raise ValueError("Choose the dataset and column the values must exist in.")
+            self.params = {"dataset_id": ds_id, "column": col}
+        elif self.kind == "duplicate_rows":
+            cols = p.get("columns") or []
+            if not isinstance(cols, list) or len(cols) > 50 or not all(isinstance(c, str) and c for c in cols):
+                raise ValueError("List up to 50 columns, or none to compare whole rows.")
+            self.params = {"columns": list(dict.fromkeys(cols))}
+        elif self.kind == "distribution":
+            m = p.get("max_psi", DEFAULT_MAX_PSI)
+            if not isinstance(m, (int, float)) or not 0 < m <= 5:
+                raise ValueError("The drift limit (PSI) must be between 0 and 5; 0.2 is a common choice.")
+            self.params = {"max_psi": float(m)}
         else:
             self.params = {}
         if self.kind not in NEEDS_COLUMN:
@@ -128,6 +189,15 @@ def describe(rule: QualityRule | RuleIn) -> str:
             if lo is not None and hi is not None:
                 return f"between {lo:,.0f} and {hi:,.0f} rows"
             return f"at least {lo:,.0f} rows" if lo is not None else f"at most {hi:,.0f} rows"
+        case "type_valid":
+            return f"every {col} is a valid {p.get('type')}"
+        case "references":
+            return f"every {col} exists in another dataset's {p.get('column')}"
+        case "duplicate_rows":
+            cols = p.get("columns") or []
+            return f"no duplicate rows on {', '.join(cols)}" if cols else "no duplicate rows"
+        case "distribution":
+            return f"{col} stays close to its baseline (PSI ≤ {p.get('max_psi', DEFAULT_MAX_PSI):g})"
         case _:
             return "custom SQL returns no rows"
 
@@ -142,6 +212,21 @@ def check_columns(rule: RuleIn, ds: Dataset) -> None:
         raise ValueError(f'"{rule.column}" isn\'t a number column.')
     if rule.kind == "freshness" and col.get("type") != "date":
         raise ValueError(f'"{rule.column}" isn\'t a date column.')
+
+
+def check_reference(rule: RuleIn, ds: Dataset, others: list[Dataset]) -> None:
+    """A references rule must point at a column of another dataset in the same workspace."""
+    if rule.kind == "duplicate_rows":
+        for extra in rule.params.get("columns") or []:
+            if not any(c["name"] == extra for c in ds.columns):
+                raise ValueError(f'"{extra}" isn\'t a column in {ds.name}.')
+    if rule.kind != "references":
+        return
+    target = next((d for d in others if d.id == rule.params["dataset_id"]), None)
+    if target is None:
+        raise ValueError("The dataset to check against doesn't exist in this workspace.")
+    if not any(c["name"] == rule.params["column"] for c in target.columns or []):
+        raise ValueError(f'"{rule.params["column"]}" isn\'t a column in {target.name}.')
 
 
 def _failing(rule: QualityRule, view: str) -> tuple[str, list[Any]] | None:
@@ -167,6 +252,16 @@ def _failing(rule: QualityRule, view: str) -> tuple[str, list[Any]] | None:
             return f"{c} IS NOT NULL AND ({' OR '.join(parts)})", params
         case "regex":
             return f"{c} IS NOT NULL AND NOT regexp_full_match(CAST({c} AS VARCHAR), ?)", [p.get("pattern", "")]
+        case "type_valid":
+            present = f"{c} IS NOT NULL AND TRIM(CAST({c} AS VARCHAR)) <> ''"
+            target = TYPE_CHECKS.get(p.get("type"))
+            if target is None:  # email
+                return f"{present} AND NOT regexp_full_match(TRIM(CAST({c} AS VARCHAR)), ?)", [EMAIL_PATTERN]
+            return f"{present} AND TRY_CAST(TRIM(CAST({c} AS VARCHAR)) AS {target}) IS NULL", []
+        case "references":
+            ref, ref_col = view_name(p["dataset_id"]), quote(p["column"])
+            return (f"{c} IS NOT NULL AND CAST({c} AS VARCHAR) NOT IN "
+                    f"(SELECT CAST({ref_col} AS VARCHAR) FROM {ref} WHERE {ref_col} IS NOT NULL)", [])  # nosec B608 - server-built view names, quoted columns
     return None
 
 
@@ -176,14 +271,25 @@ def _as_date(v: Any) -> date | None:
     return v if isinstance(v, date) else None
 
 
-def run_rule(con: duckdb.DuckDBPyConnection, rule: QualityRule, ds: Dataset, rows: int, today: date) -> dict:
+def run_rule(con: duckdb.DuckDBPyConnection, rule: QualityRule, ds: Dataset, rows: int, today: date, baseline: dict | None = None) -> dict:
     view = view_name(ds.id)
     out: dict[str, Any] = {
-        "rule_id": rule.id, "kind": rule.kind, "column": rule.column, "severity": rule.severity,
+        "rule_id": rule.id, "kind": rule.kind, "column": rule.column, "severity": rule.severity, "blocking": bool(getattr(rule, "blocking", False)),
         "description": describe(rule), "status": "pass", "failed": 0, "message": "", "sample": [],
     }
     try:
-        if rule.kind == "row_count":
+        if rule.kind == "distribution":
+            out.update(_distribution(con, rule, ds, view, baseline, today))
+        elif rule.kind == "duplicate_rows":
+            cols = rule.params.get("columns") or [c["name"] for c in ds.columns]
+            keys = ", ".join(quote(x) for x in cols)
+            distinct = int(_run(con, f"SELECT COUNT(*) FROM (SELECT DISTINCT {keys} FROM {view})", [], op="quality")[1][0][0])  # nosec B608
+            n = rows - distinct
+            out["failed"] = n
+            if n:
+                out["sample"] = records(*_run(con, f"SELECT * FROM {view} WHERE ({keys}) IN (SELECT {keys} FROM {view} GROUP BY ALL HAVING COUNT(*) > 1) LIMIT {SAMPLE}", [], op="quality"))  # nosec B608
+            out["message"] = f"{n:,} extra copies of rows already present" if n else "No duplicate rows"
+        elif rule.kind == "row_count":
             lo, hi = rule.params.get("min"), rule.params.get("max")
             bad = (lo is not None and rows < lo) or (hi is not None and rows > hi)
             out.update(failed=1 if bad else 0, message=f"{rows:,} rows")
@@ -213,16 +319,100 @@ def run_rule(con: duckdb.DuckDBPyConnection, rule: QualityRule, ds: Dataset, row
     return out
 
 
+def _psi(expected: list[float], actual: list[float]) -> float:
+    """Population stability index between two share vectors (a small floor keeps empty bins finite)."""
+    import math
+
+    eps = 1e-4
+    return sum((max(a, eps) - max(e, eps)) * math.log(max(a, eps) / max(e, eps)) for e, a in zip(expected, actual))
+
+
+def _distribution(con, rule: QualityRule, ds: Dataset, view: str, baseline: dict | None, today: date) -> dict:
+    """Shares per bin (numbers) or per value (others), compared with the baseline the first run recorded."""
+    c = quote(rule.column or "")
+    numeric = next((x.get("type") for x in ds.columns if x["name"] == rule.column), None) == "number"
+    total = int(_run(con, f"SELECT COUNT({c}) FROM {view}", [], op="quality")[1][0][0])  # nosec B608
+    if total == 0:
+        return {"status": "error", "message": "The column has no values to compare."}
+    if numeric:
+        edges = (baseline or {}).get("edges")
+        if not edges:
+            qs = ", ".join(str(i / BINS) for i in range(1, BINS))
+            row = _run(con, f"SELECT quantile_cont({c}, [{qs}]) FROM {view} WHERE {c} IS NOT NULL", [], op="quality")[1][0][0]  # nosec B608
+            edges = sorted({float(v) for v in row if v is not None})
+        case = " ".join(f"WHEN {c} < {float(e)!r} THEN {i}" for i, e in enumerate(edges))
+        counts = dict(_run(con, f"SELECT CASE {case} ELSE {len(edges)} END AS b, COUNT(*) FROM {view} WHERE {c} IS NOT NULL GROUP BY 1", [], op="quality")[1])  # nosec B608 - numeric literals
+        shares = [counts.get(i, 0) / total for i in range(len(edges) + 1)]
+        current = {"kind": "numeric", "edges": edges, "shares": shares}
+    else:
+        cats = (baseline or {}).get("categories")
+        top = _run(con, f"SELECT CAST({c} AS VARCHAR) AS v, COUNT(*) FROM {view} WHERE {c} IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT {TOP_CATEGORIES}", [], op="quality")[1]  # nosec B608
+        counts = {str(v): n for v, n in top}
+        if cats is None:
+            cats = list(counts)
+        else:  # values outside the top list need their own counts
+            missing = [x for x in cats if x not in counts]
+            if missing:
+                more = _run(con, f"SELECT CAST({c} AS VARCHAR), COUNT(*) FROM {view} WHERE CAST({c} AS VARCHAR) IN ({', '.join('?' for _ in missing)}) GROUP BY 1", list(missing), op="quality")[1]  # nosec B608
+                counts.update({str(v): n for v, n in more})
+        shares = [counts.get(x, 0) / total for x in cats]
+        shares.append(max(0.0, 1 - sum(shares)))  # everything else
+        current = {"kind": "categorical", "categories": cats, "shares": shares}
+    if not baseline:
+        return {"status": "pass", "message": f"Baseline recorded from {total:,} values; later runs compare against it.",
+                "baseline": {**current, "recorded": today.isoformat()}}
+    psi = round(_psi(baseline["shares"], current["shares"]), 4)
+    limit = rule.params.get("max_psi", DEFAULT_MAX_PSI)
+    return {
+        "status": "fail" if psi > limit else "pass", "failed": 1 if psi > limit else 0, "psi": psi, "baseline": baseline,
+        "current": current,
+        "message": f"PSI {psi:.3f} against the baseline from {baseline.get('recorded')} (limit {limit:g}). "
+                   "Under 0.1 is usually stable, 0.1 to 0.25 a moderate shift, over 0.25 a large one.",
+    }
+
+
+def score(results: list[dict]) -> tuple[float | None, dict[str, float]]:
+    """The run's quality score and per-column scores (see SCORE_DOC). None when no rule ran."""
+    def of(rs: list[dict]) -> float | None:
+        ran = [r for r in rs if r.get("status") in ("pass", "fail")]
+        total = sum(WEIGHT.get(r.get("severity"), 1) for r in ran)
+        if not total:
+            return None
+        return round(100 * sum(WEIGHT.get(r.get("severity"), 1) for r in ran if r["status"] == "pass") / total, 1)
+
+    columns: dict[str, float] = {}
+    for col in sorted({r["column"] for r in results if r.get("column")}):
+        v = of([r for r in results if r.get("column") == col])
+        if v is not None:
+            columns[col] = v
+    return of(results), columns
+
+
+def blocked_datasets(db: Session, dataset_ids) -> dict[str, str]:
+    """Datasets whose latest quality run failed a blocking rule: {dataset_id: why}, for downstream steps to stop on."""
+    out: dict[str, str] = {}
+    for ds_id in dict.fromkeys(i for i in dataset_ids if i):
+        run = db.scalar(select(QualityRun).where(QualityRun.dataset_id == ds_id).order_by(QualityRun.created_at.desc()).limit(1))
+        if run is None or not run.blocked:
+            continue
+        ds = db.get(Dataset, ds_id)
+        failed = [r["description"] for r in run.results or [] if r.get("blocking") and r.get("status") == "fail"]
+        out[ds_id] = (f"Quality gate: “{ds.name if ds else ds_id}” failed a blocking check ({'; '.join(failed[:3])}). "
+                      "Fix the data or the check, then run its quality checks again.")
+    return out
+
+
 def run_checks(db: Session, ds: Dataset, trigger: str = "manual", now: datetime | None = None) -> QualityRun | None:
     """Run every enabled rule on the dataset and store the run. None when it has no rules."""
     rules = db.scalars(select(QualityRule).where(QualityRule.dataset_id == ds.id, QualityRule.enabled.is_(True))).all()
     if not rules:
         return None
     now = now or datetime.now(timezone.utc)
+    baselines = _baselines(db, ds.id)
     con = connect(ds.workspace_id, _readable(db, ds, rules))
     try:
         rows = int(_run(con, f"SELECT COUNT(*) FROM {view_name(ds.id)}", [], op="quality")[1][0][0])  # nosec B608
-        results = [run_rule(con, r, ds, rows, now.date()) for r in rules]
+        results = [run_rule(con, r, ds, rows, now.date(), baselines.get(r.id)) for r in rules]
     except (QueryError, duckdb.Error) as e:
         run = QualityRun(workspace_id=ds.workspace_id, dataset_id=ds.id, trigger=trigger, status="error",
                          results=[{"status": "error", "message": str(e)[:200]}], row_count=None, created_at=now)
@@ -238,20 +428,34 @@ def run_checks(db: Session, ds: Dataset, trigger: str = "manual", now: datetime 
         status = "warn"
     else:
         status = "pass"
-    run = QualityRun(workspace_id=ds.workspace_id, dataset_id=ds.id, trigger=trigger, status=status, results=results, row_count=rows, created_at=now)
+    total, columns = score(results)
+    blocked = any(r.get("blocking") and r["status"] == "fail" for r in results)
+    run = QualityRun(workspace_id=ds.workspace_id, dataset_id=ds.id, trigger=trigger, status=status, results=results, row_count=rows,
+                     score=total, column_scores=columns or None, blocked=blocked, created_at=now)
     db.add(run)
-    if status == "fail" and trigger != "manual":
+    if (status == "fail" and trigger != "manual") or blocked:
         from app.notify import deliver
 
         names = ", ".join(r["description"] for r in failed[:3])
-        deliver(db, ds.workspace_id, {"inapp": True}, f"Quality check failed: {ds.name}", f"{len(failed)} check(s) failed: {names}.", f"/data/{ds.id}?tab=quality", "alert")
+        gate = " Pipelines and refreshes that read it are paused until the checks pass." if blocked else ""
+        deliver(db, ds.workspace_id, {"inapp": True}, f"Quality check failed: {ds.name}", f"{len(failed)} check(s) failed: {names}.{gate}", f"/data/{ds.id}?tab=quality", "alert")
     db.commit()
     return run
 
 
+def _baselines(db: Session, dataset_id: str) -> dict[str, dict]:
+    """The distribution baseline each rule recorded, carried from run to run until the rule is replaced."""
+    out: dict[str, dict] = {}
+    for run in db.scalars(select(QualityRun).where(QualityRun.dataset_id == dataset_id).order_by(QualityRun.created_at.desc()).limit(20)):
+        for r in run.results or []:
+            if r.get("kind") == "distribution" and r.get("baseline") and r.get("rule_id") not in out:
+                out[r["rule_id"]] = r["baseline"]
+    return out
+
+
 def _readable(db: Session, ds: Dataset, rules: list[QualityRule]) -> list[Dataset]:
-    """The dataset itself, plus every workspace dataset when a custom SQL rule may read other tables."""
-    if any(r.kind == "sql" for r in rules):
+    """The dataset itself, plus every workspace dataset when a rule may read other tables (custom SQL, references)."""
+    if any(r.kind in ("sql", "references") for r in rules):
         return list(db.scalars(select(Dataset).where(Dataset.workspace_id == ds.workspace_id)))
     return [ds]
 

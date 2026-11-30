@@ -31,7 +31,9 @@ export type ColumnStats = {
 };
 export type Profile = { rows: number; columns: ColumnStats[]; duplicate_rows: number; completeness: number };
 
-export type RuleKind = "not_null" | "unique" | "accepted_values" | "range" | "regex" | "freshness" | "row_count" | "sql";
+export type RuleKind =
+  | "not_null" | "unique" | "accepted_values" | "range" | "regex" | "freshness" | "row_count" | "sql"
+  | "type_valid" | "references" | "duplicate_rows" | "distribution";
 export type Rule = {
   id: string;
   kind: RuleKind;
@@ -39,6 +41,8 @@ export type Rule = {
   params: Record<string, unknown>;
   severity: "error" | "warn";
   enabled: boolean;
+  /** A failure stops pipelines, derived datasets and dynamic tables that read this dataset. */
+  blocking: boolean;
   description: string;
   created_at: string;
 };
@@ -52,6 +56,9 @@ export type RuleResult = {
   failed: number;
   message: string;
   sample: Record<string, unknown>[];
+  blocking?: boolean;
+  /** distribution checks: the population stability index against the baseline. */
+  psi?: number;
 };
 export type QualityRun = {
   id: string;
@@ -59,11 +66,19 @@ export type QualityRun = {
   status: "pass" | "warn" | "fail" | "error";
   results: RuleResult[];
   row_count: number | null;
+  /** 0-100 from the checks that ran (see QualityOverview.scoring); null when none ran. */
+  score: number | null;
+  column_scores: Record<string, number> | null;
+  blocked: boolean;
   created_at: string;
 };
 export type Suggestion = { kind: RuleKind; column: string | null; params: Record<string, unknown>; severity: "error" | "warn"; why: string; description: string };
-export type QualityOverview = { rules: Rule[]; runs: QualityRun[]; suggestions: Suggestion[] };
-export type RuleInput = { kind: RuleKind; column?: string | null; params?: Record<string, unknown>; severity?: "error" | "warn" };
+export type QualityOverview = {
+  rules: Rule[]; runs: QualityRun[]; suggestions: Suggestion[];
+  score: number | null; column_scores: Record<string, number>; blocked: boolean; scoring: string;
+};
+export type RuleInput = { kind: RuleKind; column?: string | null; params?: Record<string, unknown>; severity?: "error" | "warn"; blocking?: boolean };
+export type QualityPoint = { id: string; created_at: string; status: QualityRun["status"]; score: number | null; blocked: boolean; trigger: string; failed: number; rules: number };
 
 export type LineageRef = { id: string; name: string; layer: Layer | null; source_kind: string };
 export type Lineage = { upstream: LineageRef[]; downstream: LineageRef[] };
@@ -95,7 +110,7 @@ export function useQualityMutations(id: string) {
       onSuccess: refresh,
     }),
     update: useMutation({
-      mutationFn: ({ ruleId, ...body }: { ruleId: string; severity?: "error" | "warn"; enabled?: boolean }) =>
+      mutationFn: ({ ruleId, ...body }: { ruleId: string; severity?: "error" | "warn"; enabled?: boolean; blocking?: boolean }) =>
         api<Rule>(`/datasets/${id}/quality/rules/${ruleId}`, { method: "PATCH", body: JSON.stringify(body) }),
       onSuccess: refresh,
     }),
@@ -105,10 +120,21 @@ export function useQualityMutations(id: string) {
     }),
     run: useMutation({
       mutationFn: () => api<QualityRun>(`/datasets/${id}/quality/run`, { method: "POST" }),
-      onSuccess: refresh,
+      onSuccess: () => (refresh(), qc.invalidateQueries({ queryKey: [...keys.quality(id), "history"] })),
+    }),
+    /** Runs a check once without saving it. */
+    test: useMutation({
+      mutationFn: (rule: RuleInput) => api<RuleResult>(`/datasets/${id}/quality/test`, { method: "POST", body: JSON.stringify(rule) }),
     }),
   };
 }
+
+export function useQualityHistory(id: string) {
+  return useQuery({ queryKey: [...keys.quality(id), "history"], queryFn: () => api<QualityPoint[]>(`/datasets/${id}/quality/history`) });
+}
+
+/** Download link for one run's quality report (same-origin, so the session cookie goes along). */
+export const qualityExportUrl = (datasetId: string, runId: string) => `/api/datasets/${datasetId}/quality/runs/${runId}/export`;
 
 function useAddToList() {
   const qc = useQueryClient();

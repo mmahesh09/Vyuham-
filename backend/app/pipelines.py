@@ -422,6 +422,23 @@ class _CancelWatch:
         self._stop.set()
 
 
+def _quality_gate(db: Session, node: dict, datasets: list[Dataset]) -> None:
+    """Stop a step that reads a dataset whose latest quality checks failed a blocking rule."""
+    from app.materialize import referenced
+    from app.quality import blocked_datasets
+
+    t = step_type(node)
+    if t == "source":
+        ids = [config(node).get("dataset_id")]
+    elif t == "sql":
+        ids = [d.id for d in referenced(config(node).get("sql") or "", datasets)]
+    else:
+        return
+    gate = blocked_datasets(db, ids)
+    if gate:
+        raise PipelineError(next(iter(gate.values())))
+
+
 def error_category(err: BaseException) -> str:
     """What kind of failure a step had, for recommendations: definition | data | resource | dependency | internal."""
     if isinstance(err, duckdb.OutOfMemoryException):
@@ -436,7 +453,7 @@ def error_category(err: BaseException) -> str:
         text = str(err).lower()
         if "rows, more than" in text or "limit" in text:
             return "resource"
-        if "checks failed" in text or "didn't convert" in text:
+        if "checks failed" in text or "didn't convert" in text or "quality gate" in text:
             return "data"
         return "definition"
     if isinstance(err, duckdb.Error):
@@ -620,6 +637,7 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
                     continue
                 if t == "sql" and config(node).get("python"):
                     log.line(node_id, "Ran the SQL version of this step (the Python version is for export).")
+                _quality_gate(db, node, datasets)
                 info = build_step(con, node, graph, nodes, partition=partition)
                 rows = _count(con, name)
                 if rows > get_settings().report_max_rows:

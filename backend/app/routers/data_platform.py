@@ -20,7 +20,7 @@ from app.ingest import IngestError, ingest, write_parquet
 from app.materialize import MaterializeError, build, lineage_for
 from app.models import Dataset, QualityRule, QualityRun, WorkspaceMember
 from app.profile import profile_dataset
-from app.quality import MAX_RULES, RuleIn, check_columns, describe, run_checks, suggest
+from app.quality import LABEL, LIBRARY, MAX_RULES, SCORE_DOC, RuleIn, check_columns, check_reference, describe, run_checks, run_rule, suggest
 from app.query import QueryError, connect
 from app.routers.datasets import _unique_name, check_quota, owned_dataset, parquet_path, queue_sync, require_editor
 from app.schemas import DatasetOut, SqlParam, UtcDatetime
@@ -66,6 +66,7 @@ class RuleOut(BaseModel):
     params: dict
     severity: str
     enabled: bool
+    blocking: bool = False
     description: str
     created_at: UtcDatetime
 
@@ -76,16 +77,34 @@ class RunOut(BaseModel):
     status: str
     results: list
     row_count: int | None
+    score: float | None = None
+    column_scores: dict | None = None
+    blocked: bool = False
     created_at: UtcDatetime
 
 
 class RulePatch(BaseModel):
     severity: Literal["error", "warn"] | None = None
     enabled: bool | None = None
+    blocking: bool | None = None
 
 
 def _rule_out(r: QualityRule) -> RuleOut:
-    return RuleOut(id=r.id, kind=r.kind, column=r.column, params=r.params or {}, severity=r.severity, enabled=r.enabled, description=describe(r), created_at=r.created_at)
+    return RuleOut(id=r.id, kind=r.kind, column=r.column, params=r.params or {}, severity=r.severity, enabled=r.enabled,
+                   blocking=bool(r.blocking), description=describe(r), created_at=r.created_at)
+
+
+def _validated_rule(db: Session, ds: Dataset, body: dict) -> RuleIn:
+    try:
+        rule = RuleIn.model_validate(body)
+        check_columns(rule, ds)
+        if rule.kind in ("references", "duplicate_rows"):
+            check_reference(rule, ds, list(db.scalars(select(Dataset).where(Dataset.workspace_id == ds.workspace_id))))
+    except ValidationError as e:
+        raise _unprocessable(str(e.errors()[0].get("msg", "That check isn't valid.")).removeprefix("Value error, ")) from e
+    except ValueError as e:
+        raise _unprocessable(str(e)) from e
+    return rule
 
 
 def _rule(db: Session, ds: Dataset, rule_id: str) -> QualityRule:
@@ -109,9 +128,14 @@ def quality_overview(dataset_id: str, member: WorkspaceMember = Depends(current_
         suggestions = []
     finally:
         con.close()
+    latest = runs[0] if runs else None
     return {
         "rules": [_rule_out(r).model_dump(mode="json") for r in rules],
         "runs": [RunOut.model_validate(r, from_attributes=True).model_dump(mode="json") for r in runs],
+        "score": latest.score if latest else None,
+        "column_scores": (latest.column_scores or {}) if latest else {},
+        "blocked": bool(latest and latest.blocked),
+        "scoring": SCORE_DOC,
         "suggestions": [{**s, "description": describe(RuleIn.model_construct(**{k: s[k] for k in ("kind", "column", "params")}))} for s in suggestions],
     }
 
@@ -121,18 +145,12 @@ def add_rule(dataset_id: str, body: dict, member: WorkspaceMember = Depends(curr
     require_editor(member)
     plans.require_feature(db, member, "engineering.data_quality_rules")
     ds = owned_dataset(db, member, dataset_id)
-    try:
-        rule = RuleIn.model_validate(body)
-        check_columns(rule, ds)
-    except ValidationError as e:
-        raise _unprocessable(str(e.errors()[0].get("msg", "That check isn't valid.")).removeprefix("Value error, ")) from e
-    except ValueError as e:
-        raise _unprocessable(str(e)) from e
+    rule = _validated_rule(db, ds, body)
     count = len(db.scalars(select(QualityRule.id).where(QualityRule.dataset_id == ds.id)).all())
     if count >= MAX_RULES:
         raise _unprocessable(f"A dataset can have up to {MAX_RULES} checks.")
     r = QualityRule(workspace_id=ds.workspace_id, dataset_id=ds.id, kind=rule.kind, column=rule.column, params=rule.params,
-                    severity=rule.severity, enabled=rule.enabled, created_by=member.user_id)
+                    severity=rule.severity, enabled=rule.enabled, blocking=rule.blocking, created_by=member.user_id)
     db.add(r)
     record_action(db, member, "quality_rule.create", "dataset", ds.id, {"kind": rule.kind, "column": rule.column})
     db.commit()
@@ -148,6 +166,9 @@ def update_rule(dataset_id: str, rule_id: str, body: RulePatch, member: Workspac
         r.severity = body.severity
     if body.enabled is not None:
         r.enabled = body.enabled
+    if body.blocking is not None:
+        r.blocking = body.blocking
+        record_action(db, member, "quality_rule.blocking", "dataset", r.dataset_id, {"rule": r.id, "blocking": body.blocking})
     db.commit()
     return _rule_out(r)
 
@@ -169,6 +190,75 @@ def run_quality(dataset_id: str, member: WorkspaceMember = Depends(current_membe
     if run is None:
         raise _unprocessable("Add a check first.")
     return RunOut.model_validate(run, from_attributes=True)
+
+
+@router.post("/datasets/{dataset_id}/quality/test")
+def test_rule(dataset_id: str, body: dict, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Run a check once against the current data without saving it (the wizard's preview)."""
+    from datetime import date as _date
+
+    from app.models import QualityRule as _Rule
+    from app.query import _run, view_name
+
+    ds = owned_dataset(db, member, dataset_id)
+    rule = _validated_rule(db, ds, body)
+    probe = _Rule(id="preview", workspace_id=ds.workspace_id, dataset_id=ds.id, kind=rule.kind, column=rule.column,
+                  params=rule.params, severity=rule.severity, blocking=rule.blocking)
+    readable = list(db.scalars(select(Dataset).where(Dataset.workspace_id == ds.workspace_id))) if rule.kind in ("references", "sql") else [ds]
+    con = connect_as(db, member, readable)
+    try:
+        rows = int(_run(con, f"SELECT COUNT(*) FROM {view_name(ds.id)}", [], op="quality")[1][0][0])  # nosec B608 - server-built view name
+        return run_rule(con, probe, ds, rows, _date.today())
+    except QueryError as e:
+        raise _unprocessable(str(e)) from e
+    finally:
+        con.close()
+
+
+@router.get("/datasets/{dataset_id}/quality/history")
+def quality_history(dataset_id: str, limit: int = 90, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Score and status of past runs, oldest first, for the trend chart."""
+    ds = owned_dataset(db, member, dataset_id)
+    runs = db.scalars(select(QualityRun).where(QualityRun.dataset_id == ds.id).order_by(QualityRun.created_at.desc()).limit(max(1, min(limit, 365)))).all()
+    return [
+        {"id": r.id, "created_at": r.created_at, "status": r.status, "score": r.score, "blocked": bool(r.blocked), "trigger": r.trigger,
+         "failed": sum(1 for x in r.results or [] if x.get("status") == "fail"), "rules": len(r.results or [])}
+        for r in reversed(runs)
+    ]
+
+
+@router.get("/datasets/{dataset_id}/quality/runs/{run_id}/export")
+def export_quality_run(dataset_id: str, run_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """One run's results as CSV: a quality report to share."""
+    import csv
+    import io
+
+    from fastapi.responses import Response
+
+    ds = owned_dataset(db, member, dataset_id)
+    run = db.get(QualityRun, run_id)
+    if run is None or run.dataset_id != ds.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["dataset", ds.name])
+    w.writerow(["run", run.created_at.isoformat(), "status", run.status, "score", "" if run.score is None else run.score, "rows", run.row_count or ""])
+    w.writerow(["score method", SCORE_DOC])
+    w.writerow([])
+    w.writerow(["check", "kind", "column", "severity", "blocking", "status", "failed rows", "message"])
+    for r in run.results or []:
+        w.writerow([r.get("description", ""), LABEL.get(r.get("kind"), r.get("kind", "")), r.get("column") or "", r.get("severity", ""),
+                    "yes" if r.get("blocking") else "no", r.get("status", ""), r.get("failed", ""), r.get("message", "")])
+    record_action(db, member, "data.export", "dataset", ds.id, {"what": "quality report", "run": run.id})
+    db.commit()
+    name = "".join(ch if ch.isalnum() else "-" for ch in ds.name)[:60] or "dataset"
+    return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="quality-{name}.csv"'})
+
+
+@router.get("/quality/library")
+def quality_library(member: WorkspaceMember = Depends(current_membership)):
+    """Every kind of check, what it's for, and how the score is calculated."""
+    return {"rules": [{**x, "label": LABEL[x["kind"]]} for x in LIBRARY], "scoring": SCORE_DOC}
 
 
 # ---------- datasets built from a query ----------
