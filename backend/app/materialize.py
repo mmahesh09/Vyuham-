@@ -129,6 +129,12 @@ def rebuild(db: Session, ds: Dataset, trigger: str = "manual") -> Dataset:
     started = datetime.now(timezone.utc)
     try:
         if origin["kind"] == "sql":
+            from app.quality import blocked_datasets
+
+            others = list(db.scalars(select(Dataset).where(Dataset.workspace_id == ds.workspace_id, Dataset.id != ds.id)))
+            gate = blocked_datasets(db, [d.id for d in referenced(origin["sql"], others)])
+            if gate:
+                raise MaterializeError(next(iter(gate.values())))
             build(db, ds, origin["sql"], origin.get("params") or [])
         else:
             from app.routers.data_platform import download_into  # late: the router imports this module

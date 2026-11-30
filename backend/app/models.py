@@ -270,6 +270,8 @@ class QualityRule(Base):
     params: Mapped[dict] = mapped_column(JSON, default=dict)
     severity: Mapped[str] = mapped_column(String(8), default="error")  # error | warn
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # A failing blocking rule stops pipelines, derived datasets and dynamic tables that read this dataset.
+    blocking: Mapped[bool] = mapped_column(Boolean, default=False)
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -287,6 +289,9 @@ class QualityRun(Base):
     # [{rule_id, kind, column, severity, status: pass|fail|error, failed: int, message, sample: [rows]}]
     results: Mapped[list] = mapped_column(JSON, default=list)
     row_count: Mapped[int | None] = mapped_column(Integer)
+    score: Mapped[float | None] = mapped_column(Float)  # app/quality.py SCORE_DOC; None when no rule ran
+    column_scores: Mapped[dict | None] = mapped_column(JSON)
+    blocked: Mapped[bool] = mapped_column(Boolean, default=False)  # a blocking rule failed in this run
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
 

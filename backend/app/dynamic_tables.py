@@ -214,6 +214,11 @@ def refresh(db: Session, t: DynamicTable, r: DynamicRefresh) -> DynamicRefresh:
     try:
         if ds is None:
             raise DynamicTableError("The table's data was deleted.")
+        from app.quality import blocked_datasets
+
+        gate = blocked_datasets(db, [d.id for d in dependencies(db, t.workspace_id, t.sql, t.params or [], exclude=t.dataset_id)])
+        if gate:
+            raise DynamicTableError(next(iter(gate.values())))
         if r.mode == "incremental":
             added, note = _incremental(db, t, ds)
             r.rows_added = added
