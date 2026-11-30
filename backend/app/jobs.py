@@ -354,7 +354,10 @@ def apply_retention(db: Session, now: datetime) -> int:
             if key == "audit_days":
                 stmts = [delete(AuditLog).where(AuditLog.workspace_id == ws, AuditLog.created_at < cutoff)]
             elif key == "query_history_days":
-                stmts = [delete(QueryExecution).where(QueryExecution.workspace_id == ws, QueryExecution.created_at < cutoff)]
+                from app.models import SqlHistory
+
+                stmts = [delete(QueryExecution).where(QueryExecution.workspace_id == ws, QueryExecution.created_at < cutoff),
+                         delete(SqlHistory).where(SqlHistory.workspace_id == ws, SqlHistory.created_at < cutoff)]
             elif key == "run_history_days":
                 stmts = [delete(PipelineRun).where(PipelineRun.workspace_id == ws, PipelineRun.created_at < cutoff),
                          delete(DynamicRefresh).where(DynamicRefresh.workspace_id == ws, DynamicRefresh.created_at < cutoff)]

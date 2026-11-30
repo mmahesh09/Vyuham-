@@ -47,9 +47,19 @@ and will work on the live site once the API is hosted.*
 - **Dynamic tables:** saved queries that refresh themselves, upstream tables first, with retries, schema-change detection
   and refresh history.
 - **SQL Workbench:**
-  - Read-only queries with a time limit and a cancel button.
-  - Tabs, autocomplete, parameters and query plans.
-  - Saved queries, projects and scheduled SQL reports.
+  - Read-only queries with a time limit and a cancel button; errors point at the exact line and column.
+  - Tabs, autocomplete, parameters, and query plans drawn as a tree with DuckDB's row estimates.
+  - Results: sort and filter each column, load the next 5,000 rows, download CSV or Excel (exports are audited).
+  - Saved queries with projects, folders, tags, comments, personal bookmarks, owner and last change, and
+    scheduled SQL reports.
+  - Query history kept on the server, searchable, visible only to you and deleted by the workspace's
+    retention policy.
+  - Performance advisor: explains issues in the query and its plan (SELECT *, repeated subqueries, needless
+    sorts, functions on filtered columns, joins without conditions, UNION vs UNION ALL, exact distinct counts on
+    large tables, queries run often enough to materialise), proposes the rewrite where it's mechanical, and can
+    run the original and the rewrite on your data to compare measured times and check they return the same
+    rows. It doesn't promise speed-ups it hasn't measured, and gives no index advice (DuckDB over Parquet has
+    no indexes).
   - Can join an uploaded file to a database table.
   - Uses VS Code's editor (Monaco) on desktop.
 - **AI help for SQL:** write, explain, fix or optimise a query, or turn it into Python.

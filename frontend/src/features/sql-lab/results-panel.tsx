@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Inbox, Loader2 } from "lucide-react";
+import { BarChart3, Inbox, Lightbulb, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -10,10 +10,11 @@ import { SaveToDashboard } from "@/features/command/save-to-dashboard";
 import { ChartBody } from "@/features/dashboards/insight-card";
 import { cn } from "@/lib/utils";
 
+import { AdvisorPane, PlanTree, type PlanNode } from "./advisor";
 import type { Param, RunResult } from "./params";
 import { ResultActions, ResultsGrid } from "./results-grid";
 
-export type Pane = "rows" | "stats" | "plan" | "chart";
+export type Pane = "rows" | "stats" | "plan" | "advice" | "chart";
 
 /**
  * A tab's last successful run (what the results, plan and chart describe) and, if the latest run
@@ -49,22 +50,33 @@ export function ResultsPanel({
   name,
   datasetId,
   stale,
+  onOpenSql,
+  onLoadMore,
+  loadingMore,
 }: {
   output: Output;
   result: RunResult;
   pane: Pane;
   setPane: (p: Pane) => void;
-  plan: { isPending: boolean; isFetching: boolean; data?: { plan: string }; error: Error | null };
+  plan: { isPending: boolean; isFetching: boolean; data?: { plan: string; tree?: PlanNode[] | null }; error: Error | null };
   name: string;
   datasetId?: string;
   stale: boolean;
+  /** Open SQL (an advisor rewrite) in a new tab. */
+  onOpenSql: (sql: string) => void;
+  /** Fetch the next page of a truncated result and append it. */
+  onLoadMore?: () => void;
+  loadingMore?: boolean;
 }) {
+  const [rawPlan, setRawPlan] = useState(false);
+  const ordered = /\border\s+by\b/i.test(output.sql);
   const numeric = result.columns.filter((c) => result.rows.some((r) => typeof r[c] === "number"));
   const canChart = result.columns.length >= 2 && numeric.length > 0;
   const panes: { id: Pane; label: string; show: boolean }[] = [
     { id: "rows", label: "Results", show: true },
     { id: "stats", label: "Column stats", show: true },
     { id: "plan", label: "Query plan", show: true },
+    { id: "advice", label: "Advice", show: true },
     { id: "chart", label: "Chart", show: canChart },
   ];
 
@@ -87,6 +99,7 @@ export function ResultsPanel({
                 )}
               >
                 {p.id === "chart" && <BarChart3 className="size-3.5" aria-hidden />}
+                {p.id === "advice" && <Lightbulb className="size-3.5" aria-hidden />}
                 {p.label}
               </button>
             ))}
@@ -106,6 +119,16 @@ export function ResultsPanel({
         ) : (
           <>
             {(pane === "rows" || pane === "stats") && <ResultsGrid result={result} view={pane} />}
+            {pane === "rows" && result.truncated && onLoadMore && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-muted">
+                <span>Showing the first {result.row_count.toLocaleString()} rows.</span>
+                <button type="button" onClick={onLoadMore} disabled={loadingMore} className="flex items-center gap-1 text-highlight hover:underline disabled:opacity-60">
+                  {loadingMore && <Loader2 className="size-3 animate-spin" />} Load the next {(5000).toLocaleString()}
+                </button>
+                {!ordered && <span className="text-faint">Add an ORDER BY so the next rows reliably follow on from these.</span>}
+              </div>
+            )}
+            {pane === "advice" && <AdvisorPane sql={output.sql} params={output.params} onOpenSql={onOpenSql} />}
             {pane === "plan" && (
               <div className="rounded-[12px] border border-line bg-bg/40 p-4">
                 {plan.isFetching && !plan.data ? (
@@ -116,10 +139,17 @@ export function ResultsPanel({
                   <p className="font-mono text-[13px] text-accent">{plan.error.message}</p>
                 ) : (
                   <>
-                    <p className="mb-3 text-xs text-faint">
-                      How DuckDB will run this query, read from the bottom up. Wide scans and big hash joins are the slow parts.
-                    </p>
-                    <pre className="font-mono text-[12px] leading-[1.35] text-muted">{plan.data?.plan}</pre>
+                    <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-faint">
+                      <span>How DuckDB will run this query: the top step runs last. Wide scans, cross products and big joins are the slow parts.</span>
+                      {plan.data?.tree?.length ? (
+                        <button type="button" onClick={() => setRawPlan((v) => !v)} className="text-highlight hover:underline">{rawPlan ? "Show as a tree" : "Show DuckDB's text"}</button>
+                      ) : null}
+                    </div>
+                    {plan.data?.tree?.length && !rawPlan ? (
+                      <PlanTree nodes={plan.data.tree} />
+                    ) : (
+                      <pre className="font-mono text-[12px] leading-[1.35] text-muted">{plan.data?.plan}</pre>
+                    )}
                   </>
                 )}
               </div>

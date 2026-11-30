@@ -34,7 +34,8 @@ def test_migration_protects_the_same_tables():
     assert list(mod.RLS_TABLES) == [t for t in rls.PROTECTED if t not in rls.ADDED_LATER]
     for table, migration in rls.ADDED_LATER.items():  # each later table gets the same policy in its own migration
         text = (MIGRATION.parent / migration).read_text(encoding="utf-8")
-        assert f'CREATE POLICY {{POLICY}} ON "{table}"' in text and "FORCE ROW LEVEL SECURITY" in text
+        looped = 'ON "{table}"' in text and f'"{table}"' in text  # a loop over a TABLES tuple naming it
+        assert (f'CREATE POLICY {{POLICY}} ON "{table}"' in text or looped) and "FORCE ROW LEVEL SECURITY" in text
 
 
 def _pg(engine):

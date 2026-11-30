@@ -33,6 +33,13 @@ export type Saved = {
   folder?: string | null;
   /** "Daily at 09:00 (UTC)" when the query runs on a schedule. */
   schedule?: string | null;
+  tags?: string[];
+  /** Bookmarked by the person viewing. */
+  starred?: boolean;
+  comment_count?: number;
+  created_by?: string | null;
+  updated_by?: string | null;
+  visibility?: "workspace" | "private";
 };
 
 const PARAM_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_]{0,39})\s*\}\}/g;

@@ -31,6 +31,8 @@ type Props = {
   onSelectionChange?: (hasSelection: boolean) => void;
   /** 1-based line to mark as the error, or null. */
   errorLine: number | null;
+  /** Where DuckDB's caret pointed on that line, when it said; the marker then starts there. */
+  errorColumn?: number | null;
   errorMessage?: string | null;
 };
 
@@ -179,7 +181,7 @@ const formatProvider = () =>
 
 /* ---------- component ---------- */
 
-export default function MonacoSqlEditor({ handleRef, tabId, tabIds, value, onChange, tables, onRun, onSave, onSelectionChange, errorLine, errorMessage }: Props) {
+export default function MonacoSqlEditor({ handleRef, tabId, tabIds, value, onChange, tables, onRun, onSave, onSelectionChange, errorLine, errorColumn = null, errorMessage }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const models = useRef(new Map<string, monaco.editor.ITextModel>());
@@ -326,7 +328,10 @@ export default function MonacoSqlEditor({ handleRef, tabId, tabIds, value, onCha
     if (errorLine === null || errorLine < 1 || errorLine > model.getLineCount()) return;
     decorations.current?.error.set([{ range: new monaco.Range(errorLine, 1, errorLine, 1), options: { isWholeLine: true, className: "monaco-error-line" } }]);
     const line = model.getLineContent(errorLine);
-    const first = line.length - line.trimStart().length + 1;
+    const indent = line.length - line.trimStart().length + 1;
+    const first = errorColumn && errorColumn <= line.length ? errorColumn : indent;
+    // From the caret to the end of the word it points at; the whole line when DuckDB gave no column.
+    const word = errorColumn ? model.getWordAtPosition({ lineNumber: errorLine, column: first }) : null;
     monaco.editor.setModelMarkers(model, "sql-lab", [
       {
         severity: monaco.MarkerSeverity.Error,
@@ -334,10 +339,10 @@ export default function MonacoSqlEditor({ handleRef, tabId, tabIds, value, onCha
         startLineNumber: errorLine,
         startColumn: first,
         endLineNumber: errorLine,
-        endColumn: model.getLineMaxColumn(errorLine),
+        endColumn: word ? word.endColumn : model.getLineMaxColumn(errorLine),
       },
     ]);
-  }, [errorLine, errorMessage, tabId]);
+  }, [errorLine, errorColumn, errorMessage, tabId]);
 
   useImperativeHandle(handleRef, () => ({
     insert(text) {
