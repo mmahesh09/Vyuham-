@@ -15,7 +15,7 @@ export function Hero() {
       <div className="mx-auto w-full max-w-[1240px] px-[clamp(20px,5vw,48px)] pb-[clamp(64px,8vw,112px)] pt-[clamp(32px,4vw,48px)]">
         <h1
           id="hero-title"
-          className="mt-[clamp(32px,5vw,72px)] text-[clamp(44px,7vw,112px)] font-semibold leading-[0.94] tracking-[-0.055em] text-text"
+          className="mt-[clamp(32px,5vw,72px)] text-[clamp(40px,6vw,88px)] font-semibold leading-[0.94] tracking-[-0.055em] text-text"
         >
           <span className="block overflow-hidden pb-[0.08em]">
             <span data-hero="line" className="block">Analytics and data pipelines</span>
