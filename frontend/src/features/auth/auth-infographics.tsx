@@ -148,7 +148,7 @@ export function AuthInfographics() {
       {/* Floating AI answer */}
       <div className={`${card} float-slow absolute -left-2 -top-12 z-20 flex max-w-[230px] gap-2.5 p-3 [--float-delay:-2s]`}>
         <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary">
-          <Sparkle className="size-3.5 text-white" strokeWidth={2} aria-hidden />
+          <Sparkle className="size-3.5 text-primary-foreground" strokeWidth={2} aria-hidden />
         </span>
         <div className="flex flex-col gap-1">
           <span className="text-[11px] text-faint">Revenue by region</span>

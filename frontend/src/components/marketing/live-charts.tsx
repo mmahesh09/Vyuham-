@@ -21,7 +21,7 @@ import {
 
 /* Sample data that moves like a live business. All figures are illustrative. */
 
-const C = { line: "#ffb37a", bar: "#f07a2b", hot: "#f2545b", grid: "rgba(255,255,255,0.06)", axis: "#a8978a" };
+const C = { line: "#ff9a3d", bar: "#f76b15", hot: "#f0646d", grid: "rgba(255,255,255,0.06)", axis: "#a8978a" };
 
 // Seeded random so server and first client render match.
 function seeded(seed: number) {

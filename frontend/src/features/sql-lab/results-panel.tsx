@@ -109,7 +109,7 @@ export function ResultsPanel({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto" data-lenis-prevent>
+      <div className="min-h-0 flex-1 overflow-auto">
         {result.row_count === 0 && (pane === "rows" || pane === "stats") ? (
           <div className="flex h-full min-h-32 flex-col items-center justify-center gap-2 text-center">
             <Inbox className="size-5 text-faint" aria-hidden />

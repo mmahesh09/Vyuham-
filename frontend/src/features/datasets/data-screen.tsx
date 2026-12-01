@@ -1,42 +1,42 @@
 "use client";
 
-import { Database, LoaderCircle, X } from "lucide-react";
-import { useState } from "react";
+import { Cable, LoaderCircle, Plus, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 
-import { PageContainer } from "@/components/app/page-container";
 import { InlineAlert } from "@/components/app/inline-alert";
+import { PageContainer } from "@/components/app/page-container";
 import { PageHeader } from "@/components/app/page-header";
-import { Button } from "@/components/ui/core";
+import { Panel, PanelHeader } from "@/components/app/panel";
+import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useMe } from "@/features/auth/hooks";
-import { ConnectDatabaseDialog } from "@/features/connections/connect-database-dialog";
-import { ConnectionList } from "@/features/connections/connection-list";
-import { RefreshHooks } from "@/features/connections/refresh-hooks";
 
 import { AddDataOptions } from "./add-data-options";
+import { useDatasets, useUploadDataset, type Dataset } from "./api";
 import { ColumnSummary } from "./column-summary";
-import { useUploadDataset, type Dataset } from "./api";
 import { DataPreviewTable } from "./data-preview-table";
-import { SavedDatasets } from "./saved-datasets";
+import { DatasetsTable } from "./datasets-table";
 import { UploadDropzone } from "./upload-dropzone";
 import { useParsedFile } from "./use-parsed-file";
 
 const nf = new Intl.NumberFormat("en-US");
 
+/** Datasets: the workspace's tables first; adding data (files, links, SQL) opens in place above them. */
 export function DataScreen() {
   const { state, parse, selectSheet, reset } = useParsedFile();
   const upload = useUploadDataset();
   const { data: me } = useMe();
+  const { data: datasets } = useDatasets();
   const [saved, setSaved] = useState<Dataset | null>(null);
-  const [connectOpen, setConnectOpen] = useState(false);
-  const [connectionId, setConnectionId] = useState<string | null>(null);
   const [otherError, setOtherError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const canSave = me?.role !== "viewer";
 
-  function openConnect(id: string | null = null) {
-    setConnectionId(id);
-    setConnectOpen(true);
-  }
+  // An empty workspace starts with the add-data panel open: there is nothing else to look at.
+  useEffect(() => {
+    if (datasets && datasets.length === 0 && canSave) setAdding(true);
+  }, [datasets, canSave]);
 
   function save() {
     if (state.status !== "done") return;
@@ -46,6 +46,7 @@ export function DataScreen() {
         onSuccess: (dataset) => {
           setSaved(dataset);
           reset();
+          setAdding(false);
         },
       },
     );
@@ -57,116 +58,123 @@ export function DataScreen() {
     parse(file);
   }
 
+  const reviewing = state.status === "done";
+
   return (
     <PageContainer>
       <PageHeader
-        title="Data"
-        description="Bring data in from files, links and databases, or build new datasets from the ones you have."
+        title="Datasets"
+        description="Every table in the workspace: uploaded files, synced database tables and datasets built with SQL or pipelines."
         actions={
-          <>
-            {canSave && state.status !== "done" && (
-              <Button variant="ghost" onClick={() => openConnect()}>
-                <Database className="size-4" aria-hidden /> Connect a database
+          canSave && (
+            <>
+              <Button variant="outline" nativeButton={false} render={<Link href="/connections" />}>
+                <Cable aria-hidden /> Connections
               </Button>
-            )}
-            {state.status === "done" && canSave && (
-              <Button onClick={save} disabled={upload.isPending}>
-                {upload.isPending ? (
-                  <>
-                    <LoaderCircle className="size-4 animate-spin" aria-hidden /> Saving…
-                  </>
-                ) : (
-                  "Save dataset"
-                )}
-              </Button>
-            )}
-          </>
+              {reviewing ? (
+                <Button onClick={save} disabled={upload.isPending}>
+                  {upload.isPending ? (
+                    <>
+                      <LoaderCircle className="animate-spin" aria-hidden /> Saving…
+                    </>
+                  ) : (
+                    "Save dataset"
+                  )}
+                </Button>
+              ) : (
+                <Button onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
+                  <Plus aria-hidden /> Add data
+                </Button>
+              )}
+            </>
+          )
         }
       />
 
-      <UploadDropzone onFile={pick} compact={state.status === "done"} />
-      {canSave && state.status !== "done" && (
-        <AddDataOptions onSaved={(d) => (setOtherError(null), setSaved(d))} onError={setOtherError} />
-      )}
-
-      <div aria-live="polite" className="empty:hidden">
+      <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
         {state.status === "parsing" && (
-          <p className="flex items-center gap-2 text-[15px] text-muted">
-            <LoaderCircle className="size-4 animate-spin text-highlight" aria-hidden />
+          <p className="flex items-center gap-2 text-[13px] text-muted">
+            <LoaderCircle className="size-3.5 animate-spin text-faint" aria-hidden />
             Reading {state.fileName}…
           </p>
         )}
         {otherError && <InlineAlert>{otherError}</InlineAlert>}
-        {upload.isError && (
-          <InlineAlert>{upload.error.message}</InlineAlert>
-        )}
+        {upload.isError && <InlineAlert>{upload.error.message}</InlineAlert>}
         {saved && (
-          <InlineAlert tone="info">
+          <InlineAlert
+            tone="info"
+            action={
+              <Link href={`/data/${saved.id}`} className="shrink-0 text-[12.5px] font-medium text-highlight hover:underline">
+                Open
+              </Link>
+            }
+          >
             Saved “{saved.name}”: {nf.format(saved.row_count)} rows, {saved.columns.length} columns.
           </InlineAlert>
         )}
-        {state.status === "error" && (
-          <InlineAlert>{state.error}</InlineAlert>
-        )}
+        {state.status === "error" && <InlineAlert>{state.error}</InlineAlert>}
       </div>
 
-      {state.status === "done" && (
-        <>
-          <section aria-labelledby="file-heading" className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-5">
-            <div className="flex flex-col gap-1">
-              <h2 id="file-heading" className="type-section">
-                {state.result.fileName}
-              </h2>
-              <p className="text-sm text-muted">
-                {nf.format(state.result.totalRows)} rows · {state.result.columns.length} columns
-                {state.result.totalRows > state.result.rows.length && ` · previewing the first ${nf.format(state.result.rows.length)}`}
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              {state.result.sheets.length > 1 && (
-                <label className="flex items-center gap-2 text-sm text-muted">
-                  Sheet
-                  <NativeSelect value={state.result.activeSheet ?? ""} onChange={(e) => selectSheet(e.target.value)}>
-                    {state.result.sheets.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </NativeSelect>
-                </label>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  upload.reset();
-                  reset();
-                }}
-                aria-label="Remove file"
-                className="flex size-10 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:border-line-strong hover:text-text"
-              >
-                <X className="size-4" aria-hidden />
-              </button>
-            </div>
-          </section>
-
-          <section aria-labelledby="columns-heading" className="flex flex-col gap-4">
-            <h2 id="columns-heading" className="type-section">
-              What we found in each column
-            </h2>
-            <ColumnSummary columns={state.result.columns} />
-          </section>
-
-          <section aria-labelledby="preview-heading" className="flex flex-col gap-4">
-            <h2 id="preview-heading" className="type-section">
-              Preview
-            </h2>
-            <DataPreviewTable columns={state.result.columns} rows={state.result.rows} />
-          </section>
-        </>
+      {(adding || reviewing) && canSave && (
+        <Panel variant="flush">
+          <PanelHeader
+            title={reviewing ? state.result.fileName : "Add data"}
+            description={
+              reviewing
+                ? `${nf.format(state.result.totalRows)} rows · ${state.result.columns.length} columns${
+                    state.result.totalRows > state.result.rows.length ? ` · previewing the first ${nf.format(state.result.rows.length)}` : ""
+                  }`
+                : "Upload a file, import from a link or build from SQL"
+            }
+            actions={
+              <>
+                {reviewing && state.result.sheets.length > 1 && (
+                  <label className="flex items-center gap-2 text-[12.5px] text-faint">
+                    Sheet
+                    <NativeSelect size="sm" value={state.result.activeSheet ?? ""} onChange={(e) => selectSheet(e.target.value)}>
+                      {state.result.sheets.map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </NativeSelect>
+                  </label>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (reviewing) {
+                      upload.reset();
+                      reset();
+                    } else setAdding(false);
+                  }}
+                  aria-label={reviewing ? "Discard file" : "Close"}
+                  className="flex size-7 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-2 hover:text-text"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              </>
+            }
+          />
+          <div className="flex flex-col gap-4 p-4">
+            <UploadDropzone onFile={pick} compact={reviewing} />
+            {reviewing ? (
+              <>
+                <section aria-label="Columns" className="flex flex-col gap-2">
+                  <h3 className="text-[12.5px] font-medium text-faint">Columns we found</h3>
+                  <ColumnSummary columns={state.result.columns} />
+                </section>
+                <section aria-label="Preview" className="flex flex-col gap-2">
+                  <h3 className="text-[12.5px] font-medium text-faint">Preview</h3>
+                  <DataPreviewTable columns={state.result.columns} rows={state.result.rows} />
+                </section>
+              </>
+            ) : (
+              <AddDataOptions onSaved={(d) => (setOtherError(null), setSaved(d), setAdding(false))} onError={setOtherError} />
+            )}
+          </div>
+        </Panel>
       )}
 
-      <ConnectionList canEdit={canSave} onAddTables={(id) => openConnect(id)} />
-      <RefreshHooks canEdit={canSave} />
-      <SavedDatasets highlightId={saved?.id} />
-      {canSave && <ConnectDatabaseDialog open={connectOpen} onOpenChange={setConnectOpen} connectionId={connectionId} />}
+      <DatasetsTable />
     </PageContainer>
   );
 }

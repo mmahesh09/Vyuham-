@@ -86,7 +86,7 @@ export function SubmitButton({ ready, pending, children }: { ready: boolean; pen
       className={cn(
         "mt-2 h-11 w-full rounded-[10px] text-[15px] font-semibold transition-[background-color,color,box-shadow] duration-200 disabled:cursor-not-allowed",
         ready
-          ? "bg-primary text-primary-foreground hover:shadow-[0_8px_24px_rgba(240,122,43,0.35)] disabled:opacity-70"
+          ? "bg-primary text-primary-foreground hover:shadow-[0_8px_24px_color-mix(in_srgb,var(--primary)_35%,transparent)] disabled:opacity-70"
           : "bg-surface text-faint hover:bg-surface-2 hover:text-muted",
       )}
     >

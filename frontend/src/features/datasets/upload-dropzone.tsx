@@ -25,21 +25,21 @@ export function UploadDropzone({ onFile, compact = false }: { onFile: (file: Fil
         if (file) onFile(file);
       }}
       className={cn(
-        "flex cursor-pointer items-center justify-center gap-4 rounded-xl border border-dashed text-center transition-colors focus-within:border-highlight",
-        compact ? "min-h-16 flex-row px-6" : "min-h-44 flex-col px-6 py-8",
-        dragging ? "border-highlight bg-highlight/10" : "border-line-strong bg-surface/50 hover:border-primary hover:bg-surface",
+        "flex cursor-pointer items-center justify-center gap-3 rounded-lg border border-dashed text-center transition-colors focus-within:border-ring",
+        compact ? "min-h-11 flex-row px-4" : "min-h-32 flex-col px-6 py-6",
+        dragging ? "border-primary bg-primary/[0.04]" : "border-line-strong bg-surface hover:border-faint",
       )}
     >
       {compact ? (
-        <FileSpreadsheet className="size-5 text-highlight" strokeWidth={1.8} aria-hidden />
+        <FileSpreadsheet className="size-4 text-faint" strokeWidth={1.75} aria-hidden />
       ) : (
-        <span className="flex size-12 items-center justify-center rounded-xl bg-line">
-          <Upload className="size-6 text-highlight" strokeWidth={1.8} aria-hidden />
+        <span className="flex size-8 items-center justify-center rounded-md border border-line bg-surface-2">
+          <Upload className="size-4 text-faint" strokeWidth={1.75} aria-hidden />
         </span>
       )}
-      <span className="flex flex-col gap-1">
-        <span className="text-[16px] font-semibold text-text">{compact ? "Choose another file" : "Drop an Excel or CSV file here"}</span>
-        {!compact && <span className="text-sm text-muted">or click to choose one. Up to 10 MB; nothing is saved until you press Save.</span>}
+      <span className="flex flex-col gap-0.5">
+        <span className="text-[13.5px] font-medium text-text">{compact ? "Choose another file" : "Drop an Excel or CSV file here"}</span>
+        {!compact && <span className="text-[12.5px] text-faint">CSV or Excel up to 10 MB, or click to browse. Nothing is saved until you press Save.</span>}
       </span>
       <input
         id="dataset-file"

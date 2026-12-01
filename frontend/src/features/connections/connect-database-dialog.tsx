@@ -382,7 +382,7 @@ export function ConnectDatabaseDialog({
                   {preview.isPending && <p className="text-[13px] text-faint">Loading…</p>}
                   {preview.isError && <InlineAlert>{preview.error.message}</InlineAlert>}
                   {preview.data && (
-                    <div className="max-h-56 overflow-auto rounded-lg border border-line" data-lenis-prevent>
+                    <div className="max-h-56 overflow-auto rounded-lg border border-line">
                       <table className="w-full text-left text-[12.5px]">
                         <thead className="sticky top-0 bg-surface-2">
                           <tr>

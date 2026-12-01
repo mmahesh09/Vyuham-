@@ -85,7 +85,6 @@ export default async function SupportCenterPage() {
       <main id="main" className="flex-1">
         {/* 1. Hero: search first, live status, and your open requests if you're signed in */}
         <section aria-labelledby="hero-title" className="relative isolate pb-[clamp(40px,6vw,72px)] pt-[clamp(48px,8vw,96px)]">
-          <div className="glow glow--violet left-1/2 top-[25%] h-[380px] w-[min(720px,95vw)] -translate-x-1/2" />
           <div className={`${container} flex flex-col items-center text-center`}>
             <Announcement>Support center</Announcement>
             <h1

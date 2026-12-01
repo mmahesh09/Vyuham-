@@ -5,6 +5,7 @@ import Link from "next/link";
 import { NotFoundScene } from "@/components/marketing/not-found-scene";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
+import { SiteProviders } from "@/providers/site-providers";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
+    <SiteProviders>
     <div className="theme-dark dark flex min-h-screen flex-col overflow-x-clip bg-bg">
       <section className="relative isolate flex min-h-[max(700px,100svh)] flex-col">
         <NotFoundScene />
@@ -47,5 +49,6 @@ export default function NotFound() {
       </section>
       <SiteFooter />
     </div>
+    </SiteProviders>
   );
 }

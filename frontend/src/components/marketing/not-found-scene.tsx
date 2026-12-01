@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 /* The 404 backdrop: an arch of warm particles over dunes, with one small figure at the horizon. */
 
 const BACKGROUND = "#070504";
-const SPARK_COLOURS = ["255,236,218", "255,214,176", "255,179,122", "240,122,43"];
+const SPARK_COLOURS = ["255,236,218", "255,214,176", "255,154,61", "247,107,21"];
 const FRAME_MS = 1000 / 24;
 
 type Star = { x: number; y: number; size: number; colour: string; phase: number; speed: number };
@@ -120,8 +120,8 @@ function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, unit: nu
   const glowRadius = Math.max(w * 0.2, h * 0.36);
   const glow = ctx.createRadialGradient(cx, groundY, 0, cx, groundY, glowRadius);
   glow.addColorStop(0, "rgba(255,164,96,0.5)");
-  glow.addColorStop(0.42, "rgba(240,122,43,0.15)");
-  glow.addColorStop(1, "rgba(240,122,43,0)");
+  glow.addColorStop(0.42, "rgba(247,107,21,0.15)");
+  glow.addColorStop(1, "rgba(247,107,21,0)");
   ctx.fillStyle = glow;
   ctx.fillRect(cx - glowRadius, groundY - glowRadius, glowRadius * 2, glowRadius * 2);
 

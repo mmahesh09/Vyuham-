@@ -39,14 +39,14 @@ export function AskBox() {
   const answer = ask.data;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-2.5">
       <form
         data-tour="ask"
         onSubmit={(e) => {
           e.preventDefault();
           submit(q);
         }}
-        className="flex flex-wrap gap-2 rounded-2xl border border-line-strong bg-surface p-2 shadow-[0_24px_60px_-32px_rgba(240,122,43,0.55)] transition-colors focus-within:border-highlight/70"
+        className="flex flex-wrap items-center gap-1.5 rounded-lg border border-line-strong bg-surface p-1 pl-1 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20"
       >
         <label htmlFor="ask" className="sr-only">
           Ask a question about your data
@@ -58,26 +58,26 @@ export function AskBox() {
           maxLength={300}
           onChange={(e) => setQ(e.target.value)}
           placeholder="e.g. Top 5 clients by revenue this year"
-          className="min-h-12 min-w-0 flex-[1_1_260px] bg-transparent px-4 text-[17px] text-text placeholder:text-faint focus:outline-none"
+          className="h-8 min-w-0 flex-[1_1_260px] bg-transparent px-2.5 text-[13.5px] text-text placeholder:text-faint focus:outline-none"
         />
         <button
           type="submit"
           disabled={ask.isPending}
-          className="flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 font-semibold text-primary-foreground transition-colors hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight disabled:opacity-70"
+          className="flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-[color-mix(in_oklch,var(--primary),black_10%)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight disabled:opacity-70"
         >
-          {ask.isPending ? <Loader2 className="size-[18px] animate-spin" aria-hidden /> : <Sparkle className="size-[18px]" strokeWidth={2} aria-hidden />}
+          {ask.isPending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Sparkle className="size-3.5" strokeWidth={2} aria-hidden />}
           Ask
         </button>
       </form>
 
       {!!suggestions.data?.length && (
-        <ul className="flex flex-wrap gap-2.5" aria-label="Example questions">
+        <ul className="flex flex-wrap gap-1.5" aria-label="Example questions">
           {suggestions.data.map((s) => (
             <li key={s}>
               <button
                 type="button"
                 onClick={() => submit(s)}
-                className="flex min-h-9 items-center rounded-full border border-line px-3.5 text-[13.5px] text-muted transition-colors hover:border-line-strong hover:bg-surface hover:text-text"
+                className="flex h-6 items-center rounded border border-line bg-surface px-2 text-[12px] text-muted transition-colors hover:border-line-strong hover:text-text"
               >
                 {s}
               </button>
@@ -97,7 +97,7 @@ export function AskBox() {
                 <button
                   type="button"
                   onClick={() => submit(r)}
-                  className="flex min-h-8 max-w-[280px] items-center rounded-full bg-surface-2/70 px-3 text-[13px] text-muted transition-colors hover:bg-surface-2 hover:text-text"
+                  className="flex h-6 max-w-[280px] items-center rounded bg-surface-2 px-2 text-[12px] text-muted transition-colors hover:bg-line hover:text-text"
                   title={r}
                 >
                   <span className="truncate">{r}</span>
@@ -105,7 +105,7 @@ export function AskBox() {
               </li>
             ))}
           </ul>
-          <button type="button" onClick={clearQuestions} className="min-h-8 px-1 text-[12.5px] text-faint hover:text-text hover:underline">
+          <button type="button" onClick={clearQuestions} className="h-6 px-1 text-[12px] text-faint hover:text-text hover:underline">
             Clear
           </button>
         </div>
@@ -114,12 +114,12 @@ export function AskBox() {
       <div aria-live="polite">
         {ask.isError && <p className="text-sm text-accent">{ask.error.message}</p>}
         {answer && !answer.answered && (
-          <div className="flex flex-col gap-3 rounded-xl border border-dashed border-line-strong p-5">
-            <p className="text-[15px] text-muted">{answer.message}</p>
+          <div className="flex flex-col gap-3 rounded-lg border border-dashed border-line-strong p-4">
+            <p className="text-[13.5px] text-muted">{answer.message}</p>
             {!!answer.suggestions.length && (
               <div className="flex flex-wrap gap-2">
                 {answer.suggestions.map((s) => (
-                  <button key={s} type="button" onClick={() => submit(s)} className="rounded-full border border-line px-3 py-1.5 text-sm text-highlight hover:bg-surface">
+                  <button key={s} type="button" onClick={() => submit(s)} className="rounded border border-line px-2 py-1 text-[12.5px] text-highlight hover:bg-surface-2">
                     {s}
                   </button>
                 ))}
@@ -128,7 +128,7 @@ export function AskBox() {
           </div>
         )}
         {answer?.answered && answer.spec && (
-          <article className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-5 sm:p-6" aria-label="Answer">
+          <article className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface p-4" aria-label="Answer">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-1.5">
                 <InsightHeadline insight={answer.insight} fallback={answer.spec.title} />

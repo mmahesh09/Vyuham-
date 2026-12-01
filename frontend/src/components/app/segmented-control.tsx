@@ -31,7 +31,7 @@ export function SegmentedControl<T extends string>({
       value={[value]}
       onValueChange={(v) => v[0] && onChange(v[0] as T)}
       spacing={0}
-      className={cn("rounded-lg border border-line bg-surface p-0.5", className)}
+      className={cn("rounded-md border border-line bg-surface-2 p-0.5", className)}
     >
       {options.map((o) => (
         <ToggleGroupItem
@@ -39,8 +39,8 @@ export function SegmentedControl<T extends string>({
           value={o.value}
           title={o.title}
           className={cn(
-            "gap-1.5 rounded-md! border-0 px-3 font-medium text-muted hover:bg-transparent hover:text-text data-[pressed]:bg-line data-[pressed]:text-text",
-            size === "sm" ? "h-7 text-[12.5px]" : "h-8 text-[13px]",
+            "gap-1.5 rounded-[4px]! border-0 px-2.5 font-medium text-muted hover:bg-transparent hover:text-text data-[pressed]:bg-surface data-[pressed]:text-text data-[pressed]:shadow-[0_0_0_1px_var(--line)]",
+            size === "sm" ? "h-6 text-[12px]" : "h-7 text-[12.5px]",
           )}
         >
           {o.icon}

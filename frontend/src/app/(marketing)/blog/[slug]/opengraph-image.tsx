@@ -60,7 +60,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         <div style={{ display: "flex", fontSize: title.length > 60 ? 54 : 64, fontWeight: 700, lineHeight: 1.1, letterSpacing: -1.5 }}>
           {title}
         </div>
-        <div style={{ display: "flex", fontSize: 26, color: "#ffb37a" }}>
+        <div style={{ display: "flex", fontSize: 26, color: "#ff9a3d" }}>
           {post ? `${formatDate(post.date)} · ${post.readingMinutes} min read` : "Dashboards for small teams"}
         </div>
       </div>

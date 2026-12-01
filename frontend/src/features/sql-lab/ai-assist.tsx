@@ -60,7 +60,7 @@ export function AiAssist({ sql, params, error, onReplace, onNewTab, onClose }: {
   const disabled = status.data?.enabled === false;
 
   return (
-    <section className="flex max-h-[50%] flex-col gap-2 overflow-y-auto border-t border-line bg-surface-2/40 px-3 py-2.5" aria-label="AI assistant" data-lenis-prevent>
+    <section className="flex max-h-[50%] flex-col gap-2 overflow-y-auto border-t border-line bg-surface-2/40 px-3 py-2.5" aria-label="AI assistant">
       <div className="flex items-center gap-2">
         <Sparkles className="size-4 text-highlight" aria-hidden />
         <span className="text-[13px] font-medium text-text">AI assistant</span>

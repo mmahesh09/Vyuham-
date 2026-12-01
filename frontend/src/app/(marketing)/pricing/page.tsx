@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
-import { PricingSection, type PricingPlan } from "@/components/ui/pricing-section";
-import { annualPrice, formatBytes, PLAN_CONFIG, PLANS, type PlanConfig } from "@/features/billing/plans";
+import { PricingSection } from "@/components/ui/pricing-section";
+import { PLAN_CONFIG, PLANS } from "@/features/billing/plans";
+import { PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -12,35 +13,6 @@ export const metadata: Metadata = {
     "Vyuham plans for analytics, data engineering and AI in one workspace. Start free; see what each plan includes in users, storage, AI credits and pipeline runs.",
   alternates: { canonical: "/pricing" },
 };
-
-const n = (v: number) => v.toLocaleString("en-IN");
-
-function highlights(p: PlanConfig): string[] {
-  if (p.monthly_price === null) {
-    return ["Custom users, storage and usage", "Every feature on Business", "Custom support agreement", "Invoice billing"];
-  }
-  const perWs = p.ai_credit_scope === "workspace" ? " per workspace" : "";
-  return [
-    `${p.seats} ${p.seats === 1 ? "user" : "users"} · ${p.workspaces} ${p.workspaces === 1 ? "workspace" : "workspaces"}`,
-    `${formatBytes(p.storage_bytes!)} storage`,
-    `${n(p.ai_credits_per_month!)} AI credits a month${perWs}`,
-    `${n(p.pipeline_runs_per_day!)} pipeline runs a day`,
-    `${p.datasets} datasets · ${p.dashboards === null ? "dashboards without a set cap" : `${p.dashboards} dashboards`}`,
-    ...p.features.filter((f) => f !== "analytics.ai_analyst").map((f) => PLAN_CONFIG.features[f as keyof typeof PLAN_CONFIG.features]),
-    `${p.support} support`,
-  ];
-}
-
-const plans: PricingPlan[] = PLANS.map((p) => ({
-  id: p.id,
-  name: p.name,
-  description: p.description,
-  monthlyPrice: p.monthly_price,
-  annualPrice: annualPrice(p.monthly_price),
-  highlights: highlights(p),
-  cta: p.cta,
-  recommended: p.highlight,
-}));
 
 const TONE: Record<string, string> = {
   Included: "text-text",
@@ -57,15 +29,10 @@ export default function PricingPage() {
         <PricingSection
           title="Power your data. Not your overhead."
           subtitle="Analytics, data engineering and AI in one platform. Start free and scale when your team is ready."
-          plans={plans}
+          plans={PRICING_PLANS}
           annualDiscountPercent={PLAN_CONFIG.annual_discount_percent}
-          paidNote="Paid plans open soon. You start on Free."
-          footnote={
-            <>
-              Prices in Indian rupees, before applicable taxes. Vyuham is free during the beta: no card is taken and nothing
-              is charged until paid plans open.
-            </>
-          }
+          paidNote={PAID_NOTE}
+          footnote={PRICE_FOOTNOTE}
         />
 
         <section aria-labelledby="compare" className="mx-auto w-full max-w-[1200px] px-[clamp(16px,4vw,48px)] pb-20">

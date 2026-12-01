@@ -115,7 +115,7 @@ export function Explorer(props: ExplorerProps) {
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto pr-0.5" data-lenis-prevent>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
           {side === "schema" && <SchemaTree {...props} filter={filter.trim().toLowerCase()} />}
           {side === "schema" && <ApprovedMetrics filter={filter.trim().toLowerCase()} onOpenSql={props.onOpenSql} />}
           {side === "saved" && <SavedList {...props} filter={filter.trim().toLowerCase()} />}

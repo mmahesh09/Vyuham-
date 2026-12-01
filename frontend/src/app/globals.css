@@ -6,22 +6,22 @@
 @custom-variant data-horizontal (&[data-orientation="horizontal"]);
 @custom-variant data-vertical (&[data-orientation="vertical"]);
 
-/* Brand palette: warm near-black ground, amber-orange accents. Dark is the default theme;
- * .theme-dark re-applies it to an island (product art, the hero) inside a light page. */
+/* Site palette: cool graphite ground (never flat #000), near-white ink, one restrained blue.
+ * Dark is the marketing default; .theme-dark re-applies it to an island inside a light page. */
 :root,
 .theme-dark {
-  --bg: #070504; /* near-black with a warm cast; never flat #000 */
-  --bg-alt: #0d0907; /* alternating section tone, warm-tinted */
-  --surface: #15100c;
-  --surface-2: #1c1510;
-  --line: #2a1e16; /* borders, selected states, AI panels */
-  --line-strong: #3a2a1e; /* hover borders and dividers that must read */
-  --primary: #f07a2b; /* main buttons, chart bars */
-  --accent: #f2545b; /* attention: values going down, highlights */
-  --highlight: #ffb37a; /* values going up, chart lines, links */
-  --text: #fbf6f1;
-  --muted: #d1c2b4;
-  --faint: #a8978a;
+  --bg: #0c0a09; /* warm stone, so the neutrals sit with the orange */
+  --bg-alt: #13110f;
+  --surface: #181513;
+  --surface-2: #1f1b18;
+  --line: #2a2522;
+  --line-strong: #3a3430;
+  --primary: #f76b15; /* the logo's orange; primary buttons carry dark ink (--primary-foreground), 7:1 */
+  --accent: #f0646d; /* attention, values going down */
+  --highlight: #ff9a3d; /* links, focus, values going up, chart lines */
+  --text: #f4f1ee;
+  --muted: #aaa29b;
+  --faint: #8a827b; /* 4.8:1 on bg, 4.5:1 on surface */
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
@@ -36,49 +36,51 @@
   --invert-foreground: var(--color-zinc-50);
 
   /* Marketing surfaces (glass cards, tinted bands, glows, date picker). */
-  --glass-bg: rgba(255, 255, 255, 0.035);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-strong-from: rgba(255, 255, 255, 0.07);
-  --glass-strong-to: rgba(255, 255, 255, 0.025);
-  --glass-strong-border: rgba(255, 255, 255, 0.1);
-  --glass-strong-inset: rgba(255, 255, 255, 0.08);
-  --glass-strong-glow: rgba(0, 0, 0, 0.7);
-  --band-bg: rgba(25, 18, 13, 0.72);
-  --band-border: rgba(255, 255, 255, 0.05);
-  --glow-strength: 1;
+  /* Raised surfaces: a lighter layer plus a hairline (shadows don't read on dark). */
+  --glass-bg: var(--surface);
+  --glass-border: var(--line);
+  --glass-strong-from: var(--surface);
+  --glass-strong-to: var(--surface);
+  --glass-strong-border: var(--line);
+  --glass-strong-inset: rgba(255, 255, 255, 0.04);
+  --glass-strong-glow: rgba(0, 0, 0, 0.5);
+  --band-bg: var(--bg-alt);
+  --band-border: var(--line);
+  --glow-strength: 0;
   color-scheme: dark;
 }
 
 /* Light theme (next-themes puts .light on <html>): warm paper ground, deeper orange for text and
  * lines so every text colour passes WCAG AA on bg, surface and surface-2. */
 :root.light {
-  --bg: #faf6f1;
-  --bg-alt: #f3ece4;
+  --bg: #faf8f5;
+  --bg-alt: #f3f0eb;
   --surface: #ffffff;
-  --surface-2: #f5eee7;
-  --line: #e7dbcf;
-  --line-strong: #d3c2b1;
-  --primary: #e8691c; /* buttons keep dark text: 5.8:1 */
-  --accent: #c2303c; /* down / attention: 5.2:1 on bg */
-  --highlight: #b14e0c; /* up, links, focus: 4.9:1 on bg */
-  --text: #1e150f;
-  --muted: #5b4b3f;
-  --faint: #6f5f53;
-  --input: #d3c2b1;
-  --destructive: #c2303c;
-  --chart-4: #8a7768;
-  --chart-5: #a5531f;
+  --surface-2: #f3f0eb;
+  --line: #e7e2db;
+  --line-strong: #d6cfc6;
+  --primary: #c2410c; /* white text at 5.2:1 */
+  --primary-foreground: #ffffff;
+  --accent: #c8323c;
+  --highlight: #b4400a; /* 5:1 on bg */
+  --text: #1c1917;
+  --muted: #57514b;
+  --faint: #6b645d;
+  --input: #d6cfc6;
+  --destructive: #c8323c;
+  --chart-4: #6b7a8f;
+  --chart-5: #0f8f84;
 
-  --glass-bg: rgba(255, 255, 255, 0.72);
-  --glass-border: rgba(30, 21, 15, 0.08);
-  --glass-strong-from: rgba(255, 255, 255, 0.92);
-  --glass-strong-to: rgba(255, 255, 255, 0.74);
-  --glass-strong-border: rgba(30, 21, 15, 0.1);
+  --glass-bg: var(--surface);
+  --glass-border: var(--line);
+  --glass-strong-from: var(--surface);
+  --glass-strong-to: var(--surface);
+  --glass-strong-border: var(--line);
   --glass-strong-inset: rgba(255, 255, 255, 0.7);
-  --glass-strong-glow: rgba(30, 21, 15, 0.14);
-  --band-bg: rgba(243, 236, 228, 0.78);
-  --band-border: rgba(30, 21, 15, 0.06);
-  --glow-strength: 0.5;
+  --glass-strong-glow: rgba(22, 24, 29, 0.12);
+  --band-bg: var(--bg-alt);
+  --band-border: var(--line);
+  --glow-strength: 0;
   color-scheme: light;
 }
 
@@ -101,25 +103,25 @@
   --card-foreground: var(--text);
   --popover: var(--surface);
   --popover-foreground: var(--text);
-  --primary-foreground: #1a0e05; /* dark text on orange (7.6:1); light text would fail contrast */
+  --primary-foreground: #1a0c03; /* dark ink on the bright orange */
   --secondary: var(--surface-2);
   --secondary-foreground: var(--text);
   --muted-foreground: var(--muted);
   --accent-foreground: var(--text);
   --destructive: #f0597a;
   --border: var(--line);
-  --input: #3a2a1e;
+  --input: var(--line-strong);
   --ring: var(--highlight);
   /* Same order as the ECharts "brand" theme (features/charts/echarts-setup.ts). */
   --chart-1: var(--highlight);
   --chart-2: var(--primary);
   --chart-3: var(--accent);
-  --chart-4: #a8978a;
-  --chart-5: #8a4a24;
+  --chart-4: #8b97a8;
+  --chart-5: #2bb3a3;
   --sidebar: var(--bg);
   --sidebar-foreground: var(--text);
   --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: #1a0e05;
+  --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: var(--surface-2);
   --sidebar-accent-foreground: var(--text);
   --sidebar-border: var(--line);
@@ -127,12 +129,12 @@
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  /* App scale: sm 6 badges · lg 10 controls · xl 14 panels · 2xl 20 dialogs and heroes. */
-  --radius-2xl: 20px;
+  /* Site scale: sm 6 · lg 10 · xl 14 · 2xl 20. The app overrides the --r-* values (see .app-shell tokens). */
+  --radius-sm: var(--r-sm, calc(var(--radius) - 4px));
+  --radius-md: var(--r-md, calc(var(--radius) - 2px));
+  --radius-lg: var(--r-lg, var(--radius));
+  --radius-xl: var(--r-xl, calc(var(--radius) + 4px));
+  --radius-2xl: var(--r-2xl, 20px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -203,13 +205,13 @@
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
-  /* One typeface everywhere: Outfit. "serif" is kept as an alias so older classes still resolve. */
-  --font-sans: var(--font-outfit), system-ui, sans-serif;
-  --font-display: var(--font-outfit), system-ui, sans-serif;
-  --font-serif: var(--font-outfit), system-ui, sans-serif;
+  /* One typeface everywhere: Inter. "display" and "serif" are kept as aliases so older classes resolve. */
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-geist-sans), var(--font-inter), system-ui, sans-serif;
+  --font-serif: var(--font-geist-sans), var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  /* No pure white anywhere: "white" is the brand's warm off-white. */
-  --color-white: var(--text);
+  /* Site: no pure white anywhere, "white" is the brand's warm off-white. The app sets --white to #fff. */
+  --color-white: var(--white, var(--text));
   --color-invert-foreground: var(--invert-foreground);
   --color-invert: var(--invert);
   --color-warning-foreground: var(--warning-foreground);
@@ -221,17 +223,29 @@
   --color-destructive-foreground: var(--destructive-foreground);
 }
 
+/* The website sets in Geist; the signed-in app switches back to Inter (see `:root:has(.app-shell) body`). */
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-family: var(--font-geist-sans), var(--font-inter), system-ui, sans-serif;
+  font-feature-settings: "ss01";
 }
 
-/* Every heading uses Outfit. The vendored Finance Bento sets its own (also Outfit). */
+/* Every heading uses the site face (Geist). The vendored Finance Bento sets its own. */
 @layer base {
   /* Reference the next/font variable directly: it is defined on <body>, not :root. */
   :where(h1, h2, h3, h4, h5, h6):not(.fpb *) {
-    font-family: var(--font-outfit), system-ui, sans-serif;
+    font-family: var(--font-geist-sans), var(--font-inter), system-ui, sans-serif;
+  }
+}
+
+/* In-page links glide to their target and stop below the sticky navbar. */
+html {
+  scroll-padding-top: 72px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
   }
 }
 
@@ -248,28 +262,29 @@ body {
     background-color 200ms var(--ease-out-quart);
 }
 .btn-lift:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 8px 24px rgba(240, 122, 43, 0.35),
-    0 2px 6px rgba(240, 122, 43, 0.25);
+  transform: translateY(-1px);
 }
 .btn-lift:active {
   transform: translateY(0) scale(0.98);
   transition-duration: 100ms;
 }
 
-/* Scroll reveal: only hides content once JS has marked the page ready. */
+/* Scroll reveal (anime.js, see marketing/reveal.tsx): only hides content once JS has marked the page ready. */
 .reveal-ready [data-animate] {
   opacity: 0;
-  transform: translateY(28px);
-  transition:
-    opacity 600ms var(--ease-out-expo),
-    transform 600ms var(--ease-out-expo);
-  transition-delay: var(--delay, 0ms);
 }
 .reveal-ready [data-animate].is-visible {
   opacity: 1;
-  transform: none;
+}
+
+/* Hero entrance (anime.js, see marketing/hero-motion.tsx). Hidden before first paint by the layout's
+ * `motion-ok` flag; if the script never runs, the fallback shows everything after 2.5 s. */
+.motion-ok [data-hero] {
+  opacity: 0;
+  animation: hero-fallback 0s 2.5s forwards;
+}
+@keyframes hero-fallback {
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -285,93 +300,6 @@ body {
   }
 }
 
-/* ---------- Hero: glowing panel, rays, arch ---------- */
-.hero-panel {
-  background:
-    radial-gradient(55% 50% at 34% 0%, rgba(255, 179, 122, 0.34), transparent 72%),
-    radial-gradient(70% 55% at 50% 100%, rgba(242, 84, 91, 0.2), transparent 70%),
-    radial-gradient(95% 85% at 50% 38%, #2d1f15 0%, #16100b 58%, #090705 100%);
-}
-
-.ray {
-  position: absolute;
-  top: -25%;
-  height: 100%;
-  transform: rotate(25deg);
-  transform-origin: top center;
-  background: linear-gradient(to bottom, rgba(252, 220, 215, 0.8), rgba(220, 150, 140, 0.28) 50%, transparent 82%);
-  filter: blur(16px);
-  mix-blend-mode: screen;
-  animation: ray-pulse 7s ease-in-out infinite alternate;
-}
-@keyframes ray-pulse {
-  from { opacity: 0.6; }
-  to { opacity: 1; }
-}
-
-.arch-wrap {
-  aspect-ratio: 1180 / 500;
-}
-/* Fades the arch into the dark at the bottom of the panel, without clipping its glow. */
-.hero-fade {
-  background: linear-gradient(to bottom, transparent, rgba(9, 7, 5, 0.85) 75%, #090705);
-}
-.arch-ring {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 9999px;
-}
-.arch-ring--main {
-  background: radial-gradient(
-    circle closest-side,
-    transparent 0 73.5%,
-    #3a291c 74%,
-    #7e342a 78%,
-    #c66d61 83%,
-    #f4c5bf 86.5%,
-    #dc877b 88.5%,
-    #904035 93.5%,
-    #501c15 97.5%,
-    transparent 99.5%
-  );
-  filter: drop-shadow(0 -10px 60px rgba(242, 84, 91, 0.45));
-}
-.arch-ring--inner {
-  background: radial-gradient(
-    circle closest-side,
-    transparent 0 60%,
-    #2c1f15 60.5%,
-    #62271f 64%,
-    #a25247 67.5%,
-    #501d16 71%,
-    transparent 72.5%
-  );
-  opacity: 0.85;
-}
-.arch-ring--outer {
-  left: -6%;
-  top: -6%;
-  width: 112%;
-  border: 1px solid rgba(255, 179, 122, 0.22);
-}
-.arch-glow {
-  position: absolute;
-  inset: -25% 5% 30%;
-  background: radial-gradient(50% 60% at 50% 30%, rgba(242, 84, 91, 0.4), transparent 70%);
-  filter: blur(40px);
-}
-
-.float {
-  animation: float 7s ease-in-out infinite alternate;
-}
-@keyframes float {
-  from { transform: translateY(0); }
-  to { transform: translateY(-12px); }
-}
-
 .caret {
   animation: caret 1s steps(1) infinite;
 }
@@ -380,42 +308,24 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ray,
-  .float,
   .caret {
     animation: none;
   }
 }
 
 /* ---------- Glass surfaces & section glows ---------- */
+/* Raised product surfaces (the class names predate the flat style). */
 .glass {
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
 }
 .glass-strong {
-  background: linear-gradient(180deg, var(--glass-strong-from), var(--glass-strong-to));
+  background: var(--glass-strong-from);
   border: 1px solid var(--glass-strong-border);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
   box-shadow:
     inset 0 1px 0 var(--glass-strong-inset),
-    0 40px 120px -40px var(--glass-strong-glow);
+    0 24px 48px -24px var(--glass-strong-glow);
 }
-
-/* A soft colored light source behind a section's content. */
-.glow {
-  position: absolute;
-  z-index: -1;
-  border-radius: 9999px;
-  filter: blur(90px);
-  pointer-events: none;
-  opacity: var(--glow-strength);
-}
-.glow--pink { background: rgba(242, 84, 91, 0.28); }
-.glow--violet { background: rgba(240, 122, 43, 0.32); }
-.glow--lilac { background: rgba(255, 179, 122, 0.18); }
 
 .live-ping {
   animation: live-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
@@ -451,14 +361,14 @@ body {
 
 /* ---------- react-day-picker, brand colours (follows the theme) ---------- */
 .rdp-brand .rdp-root {
-  --rdp-accent-color: #f2545b;
-  --rdp-accent-background-color: rgba(242, 84, 91, 0.16);
-  --rdp-range_middle-background-color: rgba(240, 122, 43, 0.28);
+  --rdp-accent-color: var(--primary);
+  --rdp-accent-background-color: color-mix(in srgb, var(--primary) 16%, transparent);
+  --rdp-range_middle-background-color: color-mix(in srgb, var(--primary) 22%, transparent);
   --rdp-range_middle-color: var(--text);
-  --rdp-range_start-date-background-color: #f2545b;
-  --rdp-range_end-date-background-color: #f2545b;
-  --rdp-range_start-color: #160f0a;
-  --rdp-range_end-color: #160f0a;
+  --rdp-range_start-date-background-color: var(--primary);
+  --rdp-range_end-date-background-color: var(--primary);
+  --rdp-range_start-color: #ffffff;
+  --rdp-range_end-color: #ffffff;
   --rdp-today-color: var(--highlight);
   --rdp-day-height: 40px;
   --rdp-day-width: 40px;
@@ -511,25 +421,22 @@ body {
 
 /* Headline lit from above: off-white fading into the brand lilac. */
 .text-lit {
-  background: linear-gradient(180deg, var(--text) 30%, var(--highlight) 130%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--text);
 }
 
-/* The one primary action: flat brand orange, dark text, a soft top highlight instead of a glow. */
+/* The one primary action: flat blue, white text, a soft top highlight instead of a glow. */
 .btn-primary {
   background: var(--primary);
   color: var(--primary-foreground);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 1px 2px rgba(22, 15, 10, 0.4);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 1px 2px rgba(0, 0, 0, 0.3);
   transition:
     background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .btn-primary:hover {
-  background: #f48a42;
+  background: color-mix(in oklch, var(--primary), white 10%);
 }
 .btn-primary:active {
   transform: scale(0.98);
@@ -554,10 +461,101 @@ body {
   }
 }
 
+/* ---------- Editorial layer (landing) ----------
+ * Flat surfaces, hairline rules, mono labels. No glows, gradient type or background textures:
+ * the type and the grid carry the page. */
+@layer components {
+/* Chapter label: mono, uppercase, the number in the brand colour. */
+.chapter {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.chapter-n {
+  color: var(--highlight);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Product picture: a plain hairline frame on a raised surface. */
+.figure-frame {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg-alt);
+}
+
+/* Flat panel: a hairline that darkens on hover. Small radius; editorial blocks stay sharp. */
+.card-hover {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-alt);
+  transition: border-color 200ms var(--ease-out-quart);
+}
+.card-hover:hover {
+  border-color: var(--line-strong);
+}
+
+/* Logo strip that drifts sideways; the duplicated track makes it seamless. */
+.marquee {
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 48s linear infinite;
+}
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee { mask-image: none; }
+  .marquee-track { animation: none; flex-wrap: wrap; justify-content: center; width: auto; }
+  .marquee-dup { display: none; }
+  .card-hover { transition: none; }
+}
+}
+
+/* ---------- Stat card (components/ui/stat-card.tsx, from chatcn) ---------- */
+/* Its --chatcn-* variables, mapped to the brand. Set on the component itself so they resolve against
+ * whichever theme (site or app shell) it sits in. */
+[data-slot="stat-card-group"],
+[data-slot="stat-card"] {
+  --chatcn-border: var(--line);
+  --chatcn-card: var(--surface);
+  --chatcn-chart-1: var(--highlight);
+  --chatcn-fg: var(--text);
+  --chatcn-fg-faint: var(--faint);
+  --chatcn-fg-muted: var(--muted);
+  --chatcn-fg-subtle: var(--muted);
+  --chatcn-fill: var(--surface-2);
+  --chatcn-green: #34b37a;
+  --chatcn-red: var(--accent);
+  --chatcn-radius-lg: 18px;
+  --chatcn-radius-xs: 4px;
+  --chatcn-shadow-sm: 0 0 0 1px var(--line), inset 0 1px 0 rgb(255 255 255 / 0.03);
+}
+:root.light :is([data-slot="stat-card-group"], [data-slot="stat-card"]) {
+  --chatcn-green: #15803d;
+  --chatcn-shadow-sm: 0 0 0 1px var(--line), 0 1px 2px rgb(28 25 23 / 0.06);
+}
+
 /* ---------- Blog article ---------- */
 /* An opening paragraph with presence, and numbered sections like the landing page's. */
 .post-body { counter-reset: post-section; }
-.post-body > p:first-child { color: var(--text); font-size: clamp(20px, 2.2vw, 24px); font-weight: 300; line-height: 1.45; letter-spacing: -0.01em; }
+.post-body > p:first-child { color: var(--text); font-size: clamp(20px, 2.2vw, 24px); font-weight: 400; line-height: 1.5; letter-spacing: -0.015em; }
 .post-body > h2 { counter-increment: post-section; margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--line); font-size: clamp(28px, 3.4vw, 38px); letter-spacing: -0.025em; }
 .post-body > h2::before { content: counter(post-section, decimal-leading-zero); display: block; margin-bottom: 12px; font-family: var(--font-mono); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; color: var(--highlight); }
 
@@ -565,8 +563,8 @@ body {
 /* A translucent orange band behind the lower part of a key phrase, slightly slanted
    with soft ends. It sweeps in left to right when its [data-animate] ancestor is revealed. */
 mark.mark {
-  --mark-a: rgba(240, 122, 43, 0.3);
-  --mark-b: rgba(240, 122, 43, 0.3);
+  --mark-a: color-mix(in srgb, var(--primary) 26%, transparent);
+  --mark-b: color-mix(in srgb, var(--primary) 20%, transparent);
   color: inherit;
   background-color: transparent;
   background-image: linear-gradient(100deg, transparent 0.3em, var(--mark-a) 0.45em, var(--mark-b) calc(100% - 0.45em), transparent calc(100% - 0.3em));
@@ -580,8 +578,8 @@ mark.mark {
   box-decoration-break: clone;
 }
 mark.mark[data-tone="violet"] {
-  --mark-a: rgba(240, 122, 43, 0.62);
-  --mark-b: rgba(224, 161, 120, 0.45);
+  --mark-a: color-mix(in srgb, var(--primary) 36%, transparent);
+  --mark-b: color-mix(in srgb, var(--primary) 28%, transparent);
 }
 /* With JS on, marks inside an animated block start empty and sweep in once it is visible. */
 .reveal-ready [data-animate] mark.mark {
@@ -636,28 +634,28 @@ details[open] mark.mark {
  * for text colours. Layers: topbar z-30, mobile drawer z-40, popovers and dialogs z-50.
  */
 @utility type-page-title {
-  font-size: 28px;
-  line-height: 1.15;
+  font-size: var(--type-title, 28px);
+  line-height: 1.25;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--type-title-tracking, -0.02em);
 }
 @utility type-section {
-  font-size: 17px;
-  line-height: 1.3;
+  font-size: var(--type-section, 17px);
+  line-height: 1.35;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 @utility type-insight {
-  font-size: 21px;
-  line-height: 1.3;
+  font-size: var(--type-insight, 21px);
+  line-height: 1.35;
   font-weight: 600;
   letter-spacing: -0.015em;
 }
 @utility type-kpi {
-  font-size: 40px;
-  line-height: 1;
-  font-weight: 300;
-  letter-spacing: -0.03em;
+  font-size: var(--type-kpi, 40px);
+  line-height: 1.1;
+  font-weight: var(--type-kpi-weight, 300);
+  letter-spacing: var(--type-kpi-tracking, -0.03em);
   font-variant-numeric: tabular-nums;
 }
 
@@ -678,4 +676,151 @@ details[open] mark.mark {
 .monaco-editor .monaco-error-line {
   background-color: color-mix(in oklab, var(--accent) 16%, transparent);
   box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* =====================================================================================
+ * The Vyuham product palette, shared by the signed-in app and the light marketing surfaces.
+ * - The app: `.app-shell` is on the app layout's root; the tokens sit on :root via :has() so
+ *   portalled menus, dialogs and tooltips get them too. Light by default (AppTheme), neutral
+ *   graphite when the app's own theme is dark.
+ * - Marketing: `.theme-light` marks a light island (the hero) inside the site.
+ * Placed last so they win ties with :root.light / .dark above.
+ * ===================================================================================== */
+:root:has(.app-shell),
+.theme-light {
+  --bg: #fafafa;
+  --bg-alt: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;
+  --line: #e6e8ec;
+  --line-strong: #d3d6dc;
+  --primary: #3459d1; /* the one accent: primary actions, selection, focus */
+  --accent: #c8323c; /* attention, failures, values going down */
+  --highlight: #2848b5; /* links, focus ring, accent hover */
+  --text: #16181d;
+  --muted: #565b65;
+  --faint: #6b707a;
+  --white: #ffffff;
+
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary-foreground: #ffffff;
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--text);
+  --muted-foreground: var(--muted);
+  --accent-foreground: var(--text);
+  --destructive: #c8323c;
+  --destructive-foreground: #a3232c;
+  --success: #1e8e5a;
+  --success-foreground: #166c44;
+  --warning: #c98a1a;
+  --warning-foreground: #8a5a0b;
+  --info: #3459d1;
+  --info-foreground: #2848b5;
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--primary);
+  --chart-1: #3459d1;
+  --chart-2: #0f8f84;
+  --chart-3: #c98a1a;
+  --chart-4: #6b7a8f;
+  --chart-5: #c84b6e;
+  --sidebar: #fcfcfd;
+  --sidebar-foreground: var(--text);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eff1f4;
+  --sidebar-accent-foreground: var(--text);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--primary);
+
+  /* Shape: 6px controls and panels, 8px dialogs. */
+  --radius: 6px;
+  --r-sm: 4px;
+  --r-md: 5px;
+  --r-lg: 6px;
+  --r-xl: 6px;
+  --r-2xl: 8px;
+
+  /* Type: compact titles, numbers that read as data rather than display. */
+  --type-title: 18px;
+  --type-title-tracking: -0.011em;
+  --type-section: 14px;
+  --type-insight: 16px;
+  --type-kpi: 22px;
+  --type-kpi-weight: 500;
+  --type-kpi-tracking: -0.015em;
+
+  --glow-strength: 0;
+  color-scheme: light;
+}
+
+:root.dark:has(.app-shell) {
+  --bg: #0f1115;
+  --bg-alt: #13161b;
+  --surface: #16191e;
+  --surface-2: #1c2026;
+  --line: #262a31;
+  --line-strong: #353a44;
+  --primary: #2f66d8;
+  --primary-foreground: #ffffff;
+  --accent: #f0646d;
+  --highlight: #6d9cf2;
+  --text: #e6e8eb;
+  --muted: #a9afb9;
+  --faint: #878e99;
+
+  --destructive: #f0646d;
+  --destructive-foreground: #f58a91;
+  --success: #34b37a;
+  --success-foreground: #5fcb98;
+  --warning: #e0a43a;
+  --warning-foreground: #ecbf6c;
+  --info: #6d9cf2;
+  --info-foreground: #8fb3f5;
+  --input: var(--line-strong);
+  --ring: var(--highlight);
+  --chart-1: #5b8def;
+  --chart-2: #2bb3a3;
+  --chart-3: #e0a43a;
+  --chart-4: #8b97a8;
+  --chart-5: #e6729a;
+  --sidebar: #121418;
+  --sidebar-accent: #1c2026;
+  color-scheme: dark;
+}
+
+/* An island keeps its own ink and type (the page around it may be dark). */
+.theme-light {
+  color: var(--text);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+}
+.theme-light :where(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+:root:has(.app-shell) body {
+  background: var(--bg);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  font-size: 14px;
+}
+:root:has(.app-shell) :where(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+:root:has(.app-shell) :focus-visible {
+  outline-offset: 2px;
+}
+:root:has(.app-shell) ::selection {
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+/* Thin, quiet scrollbars for dense panes (tables, editors, trees). */
+.app-shell * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
