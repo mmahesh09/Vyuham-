@@ -382,6 +382,12 @@ class Dashboard(Base):
     updated_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     # workspace = everyone in the workspace can find it; private = only its creator (and owners/admins).
     visibility: Mapped[str] = mapped_column(String(10), default="workspace", server_default="workspace")
+    # Values people pick that fill the SQL charts' {{name}} placeholders: [{name, label, type, default, options}]
+    variables: Mapped[list | None] = mapped_column(JSON, default=list)
+    # Re-run the view every N seconds while it's open (0/None: off).
+    refresh_seconds: Mapped[int | None] = mapped_column(Integer)
+    # auto (follow the app), light or dark: how the charts are drawn on this dashboard.
+    theme: Mapped[str | None] = mapped_column(String(8))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
@@ -408,6 +414,20 @@ class Chart(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     dashboard: Mapped[Dashboard] = relationship(back_populates="charts")
+
+
+class ChartAnnotation(Base):
+    """A note pinned to one point of a chart: a date bucket or category label ("2025-03", "North")."""
+
+    __tablename__ = "chart_annotations"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    chart_id: Mapped[str] = mapped_column(ForeignKey("charts.id", ondelete="CASCADE"), index=True)
+    x: Mapped[str] = mapped_column(String(64))
+    text: Mapped[str] = mapped_column(String(300))
+    created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class Invitation(Base):

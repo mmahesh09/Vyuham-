@@ -1,27 +1,32 @@
 """Dashboards (an ordered feed of charts), charts, live previews, starter dashboards and share links."""
 
 import json
+import queue
 import secrets
 import time
-from datetime import date
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import plans
 from app.db import get_db
-from app.insights import chart_insight, previous_period, starter_specs
+from app.config import get_settings
+from app.insights import chart_insight, finish_insight, plan_insight, previous_period, starter_specs
 from app.analytics.semantic import require_approved
 from app.audit import log_query, record_action
-from app.models import Chart, Dashboard, Dataset, UserProfile, WorkspaceMember
+from app.models import Chart, ChartAnnotation, Dashboard, Dataset, UserProfile, WorkspaceMember
 from app.governance import access_for, connect_as
-from app.query import Filters, QueryError, connect, distinct_values, validate_select
+from app.query import Filters, Plan, QueryError, connect, distinct_values, run_plan, validate_select, view_signature
 from app.permissions import Perm, require
 from app.sharing import ensure_visible, set_visibility, touched, visible_clause
 from app.routers.datasets import CAN_UPLOAD, owned_dataset
 from app.sql_params import Param, bind
 from app.schemas import (
+    AnnotationIn,
+    AnnotationOut,
     ChartIn,
     ChartOut,
     ChartPatch,
@@ -32,6 +37,8 @@ from app.schemas import (
     DashboardSummary,
     DashboardViewOut,
     DatasetRef,
+    DrillIn,
+    DrillOut,
     InsightOut,
     OrderIn,
     PeriodOut,
@@ -127,6 +134,7 @@ def _out(db: Session, d: Dashboard, member: WorkspaceMember | None) -> Dashboard
         pages=pages, share_token=d.share_token if member else None, created_at=d.created_at, updated_at=d.updated_at,
         visibility=d.visibility or "workspace", created_by=d.created_by if member else None, updated_by=d.updated_by if member else None,
         charts=charts, datasets=refs, can_edit=bool(member and member.role in CAN_UPLOAD),
+        variables=d.variables or [], refresh_seconds=d.refresh_seconds or 0, theme=d.theme or "auto",
     )
 
 
@@ -156,6 +164,69 @@ def _all_datasets(db: Session, workspace_id: str) -> dict[str, Dataset]:
     return {ds.id: ds for ds in db.scalars(select(Dataset).where(Dataset.workspace_id == workspace_id))}
 
 
+def _parse_variables(d: Dashboard, v: str | dict | None) -> dict[str, str]:
+    """Picked values for the dashboard's variables; names it doesn't declare are ignored."""
+    picked = _parse_filters(v) if isinstance(v, str) or v is None else {str(k): str(val) for k, val in v.items()}
+    out = {var["name"]: var.get("default") or "" for var in (d.variables or [])}
+    out.update({k: val for k, val in picked.items() if k in out})
+    return out
+
+
+def _with_variables(spec: dict, variables: dict[str, str]) -> dict:
+    """A SQL chart with its {{name}} values replaced by the dashboard's picked ones (types stay the chart's,
+    so app/sql_params.bind still checks and binds each value)."""
+    if not spec.get("sql") or not variables or not spec.get("params"):
+        return spec
+    return {**spec, "params": [{**prm, "value": variables[prm["name"]]} if prm["name"] in variables else prm for prm in spec["params"]]}
+
+
+def _chart_filters(
+    d: Dashboard, ds: Dataset, date_from: date | None, date_to: date | None, equals: dict[str, str], cross: dict[str, str] | None = None
+) -> Filters:
+    cols = {col["name"] for col in ds.columns}
+    allowed = set(d.filter_columns or [])
+    return Filters(
+        date_field=(d.date_fields or {}).get(ds.id),
+        date_from=date_from,
+        date_to=date_to,
+        equals={**{k: v for k, v in equals.items() if k in allowed and k in cols}, **{k: v for k, v in (cross or {}).items() if k in cols}},
+    )
+
+
+def _run_parallel(con, plans: list[Plan]) -> list[tuple[list[dict] | QueryError, float | None, float]]:
+    """Run chart queries side by side, each on its own cursor of the one DuckDB connection (so they share
+    its views and memory limit). At most `max_concurrent_queries` at once; every query still takes a
+    QUERY_SLOTS slot, so a dashboard can't crowd out other people's queries. Returns, per plan,
+    (rows or the error, cached-at epoch, milliseconds)."""
+    if not plans:
+        return []
+    workers = max(1, min(len(plans), get_settings().max_concurrent_queries))
+    cursors: queue.SimpleQueue = queue.SimpleQueue()
+    opened = [con.cursor() for _ in range(workers)]  # cursors are made here: a connection isn't thread-safe
+    for cur in opened:
+        cursors.put(cur)
+
+    def work(plan: Plan):
+        cur = cursors.get()
+        started = time.perf_counter()
+        try:
+            rows, at = run_plan(cur, plan)
+            return rows, at, (time.perf_counter() - started) * 1000
+        except QueryError as e:
+            return e, None, (time.perf_counter() - started) * 1000
+        finally:
+            cursors.put(cur)
+
+    try:
+        if workers == 1:
+            return [work(plan) for plan in plans]
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="chart") as pool:
+            return list(pool.map(work, plans))
+    finally:
+        for cur in opened:
+            cur.close()
+
+
 def _view(
     db: Session,
     d: Dashboard,
@@ -166,12 +237,14 @@ def _view(
     cross: dict[str, str] | None = None,
     cross_source: str | None = None,
     role: str = "owner",
+    variables: dict[str, str] | None = None,
 ) -> DashboardViewOut:
     """Every chart's rows and insight (or one page's). Traced as `vyuham.dashboard.view` (counts only, no data)."""
     with span("vyuham.dashboard.view", **{"vyuham.workspace_id": d.workspace_id, "vyuham.dashboard.charts": len(d.charts)}) as s:
         started = time.perf_counter()
         workspace_id = d.workspace_id
-        view = _view_impl(db, d, date_from, date_to, equals, page, cross or {}, cross_source, role)
+        view = _view_impl(db, d, date_from, date_to, equals, page, cross or {}, cross_source, role, variables or {})
+        view.ms = round((time.perf_counter() - started) * 1000, 1)
         failed = sum(1 for c in view.charts if c.error)
         log_query(db, workspace_id, None, "dashboard", started, "partial" if failed else "ok", len(view.charts))
         s.set_attribute("vyuham.dashboard.failed_charts", failed)
@@ -189,6 +262,7 @@ def _view_impl(
     cross: dict[str, str] | None = None,
     cross_source: str | None = None,
     role: str = "owner",
+    variables: dict[str, str] | None = None,
 ) -> DashboardViewOut:
     if date_from and date_to and date_from > date_to:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The start date is after the end date")
@@ -198,38 +272,116 @@ def _view_impl(
         charts = [c for c in charts if _page_of(page_ids, c) == page]
     datasets = _all_datasets(db, d.workspace_id) if any(c.spec.get("sql") for c in charts) else _datasets(db, d)
     con = connect(d.workspace_id, list(datasets.values()), access=access_for(db, d.workspace_id, role))
-    allowed = set(d.filter_columns or [])
     cross = cross or {}
-    out: list[ChartViewOut] = []
+    results: dict[str, ChartViewOut] = {}
+    planned = []  # (chart, InsightPlan) in chart order
     try:
+        # Compile on this thread (approved metric formulas come from the database session), then run.
+        signatures: dict[str, str] = {}
         for c in charts:
             ds = datasets.get(c.dataset_id or "")
             if ds is None:
-                out.append(ChartViewOut(id=c.id, error="The dataset behind this chart was deleted."))
+                results[c.id] = ChartViewOut(id=c.id, error="The dataset behind this chart was deleted.")
                 continue
-            cols = {col["name"] for col in ds.columns}
-            filters = Filters(
-                date_field=(d.date_fields or {}).get(ds.id),
-                date_from=date_from,
-                date_to=date_to,
-                equals={
-                    **{k: v for k, v in equals.items() if k in allowed and k in cols},
-                    # The clicked visual keeps showing everything; the others narrow to the pick.
-                    **({k: v for k, v in cross.items() if k in cols} if c.id != cross_source else {}),
-                },
-            )
+            # The clicked visual keeps showing everything; the others narrow to the pick.
+            filters = _chart_filters(d, ds, date_from, date_to, equals, cross if c.id != cross_source else None)
             try:
-                rows, insight = chart_insight(con, c.spec, ds, filters)
-                out.append(ChartViewOut(id=c.id, rows=rows, insight=InsightOut(**insight.__dict__)))
+                if ds.id not in signatures:
+                    signatures[ds.id] = view_signature(con, ds)
+                planned.append((c, plan_insight(con, _with_variables(c.spec, variables or {}), ds, filters, signatures[ds.id])))
             except QueryError as e:
-                out.append(ChartViewOut(id=c.id, error=str(e)))
+                results[c.id] = ChartViewOut(id=c.id, error=str(e))
+        flat = [p for _, ip in planned for p in ip.plans]
+        ran = iter(_run_parallel(con, flat))
+        for c, ip in planned:
+            outcomes = [next(ran) for _ in ip.plans]
+            ms = round(sum(o[2] for o in outcomes), 1)
+            error = next((o[0] for o in outcomes if isinstance(o[0], QueryError)), None)
+            if error is not None:
+                results[c.id] = ChartViewOut(id=c.id, error=str(error), ms=ms)
+                continue
+            rows, insight = finish_insight(ip, [o[0] for o in outcomes])
+            stamps = [o[1] for o in outcomes if o[1] is not None]
+            cached_at = datetime.fromtimestamp(min(stamps), tz=timezone.utc) if len(stamps) == len(outcomes) else None
+            results[c.id] = ChartViewOut(id=c.id, rows=rows, insight=InsightOut(**insight.__dict__), ms=ms, cached_at=cached_at)
     finally:
         con.close()
+    out = [results[c.id] for c in charts]
     period = None
     prev = previous_period(Filters("x", date_from, date_to))
     if prev:
         period = PeriodOut(date_from=date_from, date_to=date_to, prev_from=prev.date_from, prev_to=prev.date_to)
-    return DashboardViewOut(charts=out, period=period)
+    now = datetime.now(timezone.utc)
+    as_of = min([c.cached_at for c in out if c.cached_at] or [now])
+    return DashboardViewOut(charts=out, period=period, as_of=as_of)
+
+
+# ---------- drill-down ----------
+
+DATE_LEVELS = ["year", "quarter", "month", "day"]
+# Drilling into these swaps to a bar chart: the next level isn't a map, a grid or a cumulative walk.
+REDRAWN_AS_BAR = ("map", "heatmap", "waterfall", "bubble", "scatter")
+
+
+def _bucket_range(label: str, level: str) -> tuple[str, str]:
+    """[start, end) of one date bucket label as written by query._bucket_label."""
+    try:
+        if level == "year":
+            y = int(label)
+            return f"{y}-01-01", f"{y + 1}-01-01"
+        if level == "quarter":
+            y, q = label.split("-Q")
+            start = date(int(y), (int(q) - 1) * 3 + 1, 1)
+            end = date(int(y) + (start.month == 10), 1 if start.month == 10 else start.month + 3, 1)
+            return start.isoformat(), end.isoformat()
+        if level == "month":
+            start = date.fromisoformat(f"{label}-01")
+            end = date(start.year + (start.month == 12), 1 if start.month == 12 else start.month + 1, 1)
+            return start.isoformat(), end.isoformat()
+        day = date.fromisoformat(label)
+        return day.isoformat(), (day + timedelta(days=1)).isoformat()
+    except ValueError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f'"{label}" isn\'t a {level} on this chart') from None
+
+
+def drill_spec(spec: dict, ds: Dataset, path: list[str]) -> tuple[dict, list[dict], str, bool]:
+    """The chart one level down: (spec, the filters the path adds, the level shown, whether it goes deeper).
+
+    A date column drills year, quarter, month, day from the chart's own bucket; a category drills through
+    `spec.drill`, one dimension per click."""
+    types = {col["name"]: col["type"] for col in ds.columns}
+    group = spec.get("groupBy")
+    if spec.get("sql") or not group or spec.get("chartType") == "pivot":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This chart has no categories to drill into.")
+    if types.get(group) == "date":
+        bucket = spec.get("dateBucket") or "month"
+        levels = DATE_LEVELS[DATE_LEVELS.index(bucket):] if bucket in DATE_LEVELS else [bucket]
+        if len(path) >= len(levels):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This is already the most detailed level.")
+        added = []
+        if path:
+            lo, hi = _bucket_range(path[-1], levels[len(path) - 1])
+            added = [{"field": group, "op": "gte", "value": lo}, {"field": group, "op": "lt", "value": hi}]
+        new = {**spec, "dateBucket": levels[len(path)], "filters": [*(spec.get("filters") or []), *added]}
+        new.pop("limit", None)
+        return new, added, levels[len(path)], len(path) + 1 < len(levels)
+    levels = [group, *(spec.get("drill") or [])]
+    if len(path) >= len(levels):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This is already the most detailed level.")
+    missing = [col for col in levels if col not in types]
+    if missing:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f'The column "{missing[0]}" isn\'t in this dataset any more.')
+    added = [{"field": levels[i], "op": "eq", "value": v} for i, v in enumerate(path)]
+    nxt = levels[len(path)]
+    new = {**spec, "groupBy": nxt, "filters": [*(spec.get("filters") or []), *added]}
+    if path:
+        if new.get("seriesBy") == nxt:
+            new.pop("seriesBy")
+        if new.get("chartType") in REDRAWN_AS_BAR:
+            new["chartType"] = "bar"
+        if types.get(nxt) == "date":
+            new["dateBucket"] = "month"
+    return new, added, nxt, len(path) + 1 < len(levels)
 
 
 def _check_spec_dataset(db: Session, member: WorkspaceMember, spec: dict) -> Dataset:
@@ -251,6 +403,7 @@ def _check_spec_dataset(db: Session, member: WorkspaceMember, spec: dict) -> Dat
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     missing = [m["field"] for m in spec["metrics"] if m["agg"] != "metric" and m["field"] != "*" and m["field"] not in cols]
     missing += [spec[k] for k in ("groupBy", "seriesBy") if spec.get(k) and spec[k] not in cols]
+    missing += [col for col in spec.get("drill") or [] if col not in cols]
     if missing:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f'"{missing[0]}" isn\'t a column in {ds.name}')
     return ds
@@ -337,6 +490,15 @@ def update_dashboard(
         d.pages = [{"id": p["id"], "name": p["name"].strip()} for p in data["pages"]]
     if "visibility" in data:
         set_visibility(d, member, data["visibility"])
+    if "variables" in data:
+        names = [v["name"] for v in data["variables"]]
+        if len(set(names)) != len(names):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Two variables share the same name")
+        d.variables = data["variables"]
+    if "refresh_seconds" in data:
+        d.refresh_seconds = data["refresh_seconds"] or None
+    if "theme" in data:
+        d.theme = None if data["theme"] in (None, "auto") else data["theme"]
     touched(d, member)
     record_action(db, member, "dashboard.update", "dashboard", d.id, {"fields": sorted(data)})
     db.commit()
@@ -349,6 +511,9 @@ def delete_dashboard(dashboard_id: str, member: WorkspaceMember = Depends(curren
     _editor(member)
     d = _dashboard(db, member, dashboard_id)
     record_action(db, member, "dashboard.delete", "dashboard", d.id, {"name": d.name})
+    chart_ids = [c.id for c in d.charts]
+    if chart_ids:
+        db.execute(delete(ChartAnnotation).where(ChartAnnotation.chart_id.in_(chart_ids)))
     db.delete(d)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -362,7 +527,8 @@ def duplicate_dashboard(dashboard_id: str, member: WorkspaceMember = Depends(cur
     copy = Dashboard(
         workspace_id=src.workspace_id, name=f"{src.name} (copy)"[:200], description=src.description,
         date_fields=dict(src.date_fields or {}), filter_columns=list(src.filter_columns or []), created_by=member.user_id,
-        pages=[dict(p) for p in (src.pages or [])],
+        pages=[dict(p) for p in (src.pages or [])], variables=[dict(v) for v in (src.variables or [])],
+        refresh_seconds=src.refresh_seconds, theme=src.theme,
     )
     db.add(copy)
     db.flush()
@@ -390,12 +556,37 @@ def dashboard_view(
     page: str | None = Query(None, max_length=32, description="Only this report page's charts"),
     x: str | None = Query(None, description="Cross-filter: JSON object {column: value} picked on one chart"),
     xs: str | None = Query(None, max_length=32, description="The chart the cross-filter was picked on"),
+    v: str | None = Query(None, description="Variables: JSON object {name: value}"),
     member: WorkspaceMember = Depends(current_membership),
     db: Session = Depends(get_db),
 ):
     d = _dashboard(db, member, dashboard_id)
     cross, source = _cross_filter(d, x, xs)
-    return _view(db, d, date_from, date_to, _parse_filters(f), page, cross, source, member.role)
+    return _view(db, d, date_from, date_to, _parse_filters(f), page, cross, source, member.role, _parse_variables(d, v))
+
+
+@router.post("/charts/{chart_id}/drill", response_model=DrillOut)
+def drill(chart_id: str, body: DrillIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """One chart, one level down the path clicked so far, with the dashboard's filters applied."""
+    chart = _chart(db, member, chart_id)
+    d = chart.dashboard
+    ds = db.get(Dataset, chart.dataset_id) if chart.dataset_id else None
+    if ds is None or ds.workspace_id != d.workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The dataset behind this chart was deleted.")
+    if body.date_from and body.date_to and body.date_from > body.date_to:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The start date is after the end date")
+    spec, added, level, deeper = drill_spec(chart.spec, ds, body.path)
+    filters = _chart_filters(d, ds, body.date_from, body.date_to, body.filters)
+    started = time.perf_counter()
+    con = connect(d.workspace_id, [ds], access=access_for(db, d.workspace_id, member.role))
+    try:
+        rows, insight = chart_insight(con, spec, ds, filters)
+    except QueryError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    finally:
+        con.close()
+    log_query(db, d.workspace_id, member.user_id, "dashboard", started, "ok", len(rows))
+    return DrillOut(spec=spec, rows=rows, insight=InsightOut(**insight.__dict__), level=level, can_drill=deeper, filters=added)
 
 
 @router.get("/dashboards/{dashboard_id}/filter-values/{column}", response_model=list[str])
@@ -484,6 +675,7 @@ def delete_chart(chart_id: str, member: WorkspaceMember = Depends(current_member
     d = chart.dashboard
     d.kpi_layout = [i for i in (d.kpi_layout or []) if i.get("i") != chart.id]
     d.canvas_layout = [i for i in (d.canvas_layout or []) if i.get("i") != chart.id]
+    db.execute(delete(ChartAnnotation).where(ChartAnnotation.chart_id == chart.id))
     db.delete(chart)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -546,6 +738,47 @@ def starter_dashboard(dataset_id: str, member: WorkspaceMember = Depends(current
     db.commit()
     db.refresh(d)
     return _out(db, d, member)
+
+
+# ---------- annotations ----------
+
+MAX_ANNOTATIONS = 50
+
+
+@router.get("/dashboards/{dashboard_id}/annotations", response_model=list[AnnotationOut])
+def list_annotations(dashboard_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    d = _dashboard(db, member, dashboard_id)
+    ids = [c.id for c in d.charts]
+    if not ids:
+        return []
+    return db.scalars(select(ChartAnnotation).where(ChartAnnotation.chart_id.in_(ids)).order_by(ChartAnnotation.created_at)).all()
+
+
+@router.post("/charts/{chart_id}/annotations", response_model=AnnotationOut, status_code=status.HTTP_201_CREATED)
+def add_annotation(chart_id: str, body: AnnotationIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    _editor(member)
+    chart = _chart(db, member, chart_id)
+    n = db.scalar(select(func.count()).select_from(ChartAnnotation).where(ChartAnnotation.chart_id == chart.id)) or 0
+    if n >= MAX_ANNOTATIONS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"A chart can hold up to {MAX_ANNOTATIONS} notes.")
+    a = ChartAnnotation(workspace_id=member.workspace_id, chart_id=chart.id, x=body.x.strip(), text=body.text.strip(), created_by=member.user_id)
+    db.add(a)
+    record_action(db, member, "chart.annotate", "chart", chart.id)
+    db.commit()
+    db.refresh(a)
+    return a
+
+
+@router.delete("/annotations/{annotation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_annotation(annotation_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    _editor(member)
+    a = db.get(ChartAnnotation, annotation_id)
+    if a is None or a.workspace_id != member.workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Note not found")
+    _chart(db, member, a.chart_id)  # the dashboard must be visible to you
+    db.delete(a)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # ---------- sharing ----------
@@ -612,11 +845,12 @@ def public_view(
     page: str | None = Query(None, max_length=32),
     x: str | None = None,
     xs: str | None = Query(None, max_length=32),
+    v: str | None = None,
     db: Session = Depends(get_db),
 ):
     d = _shared(db, token)
     cross, source = _cross_filter(d, x, xs)
-    return _view(db, d, date_from, date_to, _parse_filters(f), page, cross, source, "public")
+    return _view(db, d, date_from, date_to, _parse_filters(f), page, cross, source, "public", _parse_variables(d, v))
 
 
 @public.get("/dashboards/{token}/filter-values/{column}", response_model=list[str])

@@ -400,9 +400,17 @@ class RowsOut(BaseModel):
 # ---------- charts & dashboards ----------
 
 Agg = Literal["sum", "count", "avg", "min", "max", "count_distinct", "metric"]  # "metric": `field` is an approved metric's id
-ChartType = Literal["line", "bar", "pie", "kpi", "table", "area", "hbar", "combo", "scatter", "funnel", "treemap", "gauge"]
+ChartType = Literal[
+    "line", "bar", "pie", "donut", "kpi", "table", "area", "hbar", "combo", "scatter", "bubble", "funnel", "treemap", "gauge",
+    "heatmap", "waterfall", "pivot", "map",
+]
 # Chart types that can show one series per value of a second dimension (the Colour shelf).
-SPLITTABLE = ("line", "area", "bar", "hbar", "table")
+SPLITTABLE = ("line", "area", "bar", "hbar", "table", "heatmap", "pivot")
+# Need a second dimension to mean anything.
+NEEDS_SERIES = ("heatmap",)
+# Need a dimension on Columns.
+NEEDS_GROUP = ("heatmap", "waterfall", "pivot", "map", "bubble")
+Palette = Literal["brand", "cool", "warm", "mono", "vivid"]
 HEX = r"^#[0-9a-fA-F]{6}$"
 
 
@@ -424,6 +432,13 @@ class SpecFilter(BaseModel):
     field: str = Field(min_length=1, max_length=255)
     op: Literal["eq", "neq", "gt", "gte", "lt", "lte", "between", "in", "contains", "empty", "not_empty"]
     value: object | None = None
+
+
+class NumberFormat(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    style: Literal["auto", "number", "compact", "percent", "currency"] = "auto"
+    decimals: int | None = Field(default=None, ge=0, le=4)
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
 
 
 class ChartSpecIn(BaseModel):
@@ -449,6 +464,12 @@ class ChartSpecIn(BaseModel):
     sql: str | None = Field(default=None, max_length=10_000)
     # Values for the query's {{name}} placeholders, fixed when the chart was saved.
     params: list[SqlParam] | None = Field(default=None, max_length=20)
+    # Bar and area charts split by colour: stack the series instead of drawing them side by side.
+    stack: bool | None = None
+    # Drill-down: the dimensions a click on a category opens next (date columns drill year to day by themselves).
+    drill: list[Annotated[str, StringConstraints(min_length=1, max_length=255)]] | None = Field(default=None, max_length=3)
+    format: NumberFormat | None = None
+    palette: Palette | None = None
 
     @model_validator(mode="after")
     def _series_fits(self):
@@ -456,7 +477,17 @@ class ChartSpecIn(BaseModel):
             if self.sql is not None:
                 raise ValueError("Charts from SQL Lab can't be split by colour.")
             if self.chartType not in SPLITTABLE:
-                raise ValueError("Only line, area, bar and table charts can be split by colour.")
+                raise ValueError("Only line, area, bar, table, heatmap and pivot charts can be split by colour.")
+        if self.chartType in NEEDS_SERIES and not self.seriesBy:
+            raise ValueError("A heatmap needs a second field on Colour (its rows).")
+        if self.chartType in NEEDS_GROUP and not self.groupBy:
+            raise ValueError("This chart type needs a field on Columns.")
+        if self.sql is not None and self.chartType in ("pivot", "heatmap"):
+            raise ValueError("Pivot tables and heatmaps are built from a dataset, not from SQL Lab.")
+        if self.sql is not None and self.drill:
+            raise ValueError("Charts from SQL Lab can't drill down.")
+        if self.chartType == "bubble" and len(self.metrics) < 2:
+            raise ValueError("A bubble chart needs at least two measures (x and y; a third sets the size).")
         return self
 
 
@@ -508,6 +539,16 @@ class DashboardIn(BaseModel):
     visibility: Literal["workspace", "private"] = "workspace"
 
 
+class DashboardVariable(BaseModel):
+    """A value people pick on the dashboard that fills the {{name}} placeholder of its SQL charts."""
+
+    name: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,39}$")
+    label: str = Field(min_length=1, max_length=60)
+    type: Literal["text", "number", "date"] = "text"
+    default: str = Field(default="", max_length=1_000)
+    options: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default_factory=list, max_length=50)
+
+
 class DashboardPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=500)
@@ -517,6 +558,9 @@ class DashboardPatch(BaseModel):
     canvas_layout: list[KpiLayoutItem] | None = Field(default=None, max_length=60)
     pages: list[PageItem] | None = Field(default=None, min_length=1, max_length=20)
     visibility: Literal["workspace", "private"] | None = None
+    variables: list[DashboardVariable] | None = Field(default=None, max_length=10)
+    refresh_seconds: Literal[0, 60, 300, 900, 3600] | None = None
+    theme: Literal["auto", "light", "dark"] | None = None
 
 
 class DatasetRef(BaseModel):
@@ -543,6 +587,9 @@ class DashboardOut(BaseModel):
     charts: list[ChartOut]
     datasets: list[DatasetRef]
     can_edit: bool
+    variables: list[DashboardVariable] = Field(default_factory=list)
+    refresh_seconds: int = 0
+    theme: str = "auto"
 
 
 class DashboardSummary(BaseModel):
@@ -573,6 +620,10 @@ class ChartViewOut(BaseModel):
     rows: list[dict] = Field(default_factory=list)
     insight: InsightOut | None = None
     error: str | None = None
+    # How long this chart's queries took in this view, and when its rows were computed if they came
+    # from the result cache (None: computed now).
+    ms: float | None = None
+    cached_at: UtcDatetime | None = None
 
 
 class PeriodOut(BaseModel):
@@ -585,6 +636,43 @@ class PeriodOut(BaseModel):
 class DashboardViewOut(BaseModel):
     charts: list[ChartViewOut]
     period: PeriodOut | None
+    # The oldest result on the page: every number shown is at least this fresh.
+    as_of: UtcDatetime | None = None
+    ms: float | None = None
+
+
+class DrillIn(BaseModel):
+    # The values clicked so far, one per level ("2025", then "2025-Q2"; or "North", then "Product 3").
+    path: list[Annotated[str, StringConstraints(max_length=255)]] = Field(default_factory=list, max_length=4)
+    date_from: date | None = None
+    date_to: date | None = None
+    filters: dict[str, str] = Field(default_factory=dict)
+    variables: dict[str, str] = Field(default_factory=dict)
+
+
+class DrillOut(BaseModel):
+    spec: dict
+    rows: list[dict]
+    insight: InsightOut
+    level: str
+    can_drill: bool
+    # The filters the path adds, for drill-through to the rows.
+    filters: list[dict]
+
+
+class AnnotationIn(BaseModel):
+    x: str = Field(min_length=1, max_length=64)
+    text: str = Field(min_length=1, max_length=300)
+
+
+class AnnotationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    chart_id: str
+    x: str
+    text: str
+    created_by: str | None
+    created_at: UtcDatetime
 
 
 class PreviewIn(BaseModel):
