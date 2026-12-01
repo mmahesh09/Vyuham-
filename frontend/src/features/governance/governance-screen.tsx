@@ -180,7 +180,7 @@ function describePolicy(p: Policy) {
   if (p.kind === "masking") {
     const what = [...((r.labels as string[]) ?? []).map(cap), ...((r.pii_types as PiiType[]) ?? []).map((t) => TYPE_LABEL[t])].join(", ");
     const exempt = (r.exempt_roles as string[]) ?? [];
-    return `${what}: ${METHOD_LABEL[(r.method as MaskMethod) ?? "full"]} for ${["editor", "viewer", "shared links"].filter((x) => !exempt.includes(x)).join(", ")}. Owners always see full values.`;
+    return `${what}: ${METHOD_LABEL[(r.method as MaskMethod) ?? "full"]} for ${["analyst", "viewer", "shared links"].filter((x) => !exempt.includes(x)).join(", ")}. Owners always see full values.`;
   }
   if (p.kind === "classification") return ((r.patterns as Draft["patterns"]) ?? []).map((x) => `columns matching /${x.pattern}/ → ${cap(x.label)}`).join("; ");
   return Object.entries(r).map(([k, v]) => `${k.replace(/_days$/, "").replace(/_/g, " ")}: ${v} days`).join(" · ");
@@ -225,7 +225,7 @@ function Policies({ owner }: { owner: boolean }) {
                 </NativeSelect>
               </label>
               <fieldset className="flex flex-wrap gap-3 text-[13px] text-muted"><legend className="mb-1 text-[12px] text-faint">Roles that see full values (owners always do)</legend>
-                {["editor", "viewer"].map((r) => <label key={r} className="flex items-center gap-1.5"><input type="checkbox" checked={draft.exempt_roles.includes(r)} onChange={() => setDraft({ ...draft, exempt_roles: toggle(draft.exempt_roles, r) })} />{cap(r)}s</label>)}
+                {["analyst", "viewer"].map((r) => <label key={r} className="flex items-center gap-1.5"><input type="checkbox" checked={draft.exempt_roles.includes(r)} onChange={() => setDraft({ ...draft, exempt_roles: toggle(draft.exempt_roles, r) })} />{cap(r)}s</label>)}
               </fieldset>
             </>
           )}
@@ -285,7 +285,7 @@ function Access({ owner }: { owner: boolean }) {
   const datasets = useDatasets();
   const m = useGovMutations();
   const [ds, setDs] = useState("");
-  const [role, setRole] = useState<"editor" | "viewer" | "public">("viewer");
+  const [role, setRole] = useState<"analyst" | "viewer" | "public">("viewer");
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof previewAs>> | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const dataset = datasets.data?.find((d) => d.id === ds);
@@ -303,12 +303,12 @@ function Access({ owner }: { owner: boolean }) {
         <SectionTitle>Permission review</SectionTitle>
         <div className="overflow-x-auto rounded-xl border border-line">
           <table className="w-full text-left text-[12px]">
-            <thead className="bg-surface text-muted"><tr><th className="px-3 py-2 font-medium">Dataset</th>{["owner", "editor", "viewer", "public"].map((r) => <th key={r} className="px-3 py-2 font-medium" title={q.data!.roles[r]}>{r === "public" ? "Shared links" : cap(r) + "s"}</th>)}</tr></thead>
+            <thead className="bg-surface text-muted"><tr><th className="px-3 py-2 font-medium">Dataset</th>{["owner", "admin", "analyst", "viewer", "public"].map((r) => <th key={r} className="px-3 py-2 font-medium" title={q.data!.roles[r]}>{r === "public" ? "Shared links" : cap(r) + "s"}</th>)}</tr></thead>
             <tbody className="divide-y divide-line">
               {q.data.matrix.map((row) => (
                 <tr key={row.dataset_id}>
                   <td className="px-3 py-2 text-text">{row.dataset}</td>
-                  {["owner", "editor", "viewer", "public"].map((r) => {
+                  {["owner", "admin", "analyst", "viewer", "public"].map((r) => {
                     const a = row.roles[r];
                     return <td key={r} className="px-3 py-2">{a.access === "none" ? <Chip tone="failed">No access</Chip> : a.access === "partial" ? <Chip tone="warn">{[a.masked_columns && `${a.masked_columns} masked`, a.hidden_columns && `${a.hidden_columns} hidden`].filter(Boolean).join(", ")}</Chip> : <Chip tone="success">Full</Chip>}</td>;
                   })}
@@ -326,7 +326,7 @@ function Access({ owner }: { owner: boolean }) {
             <option value="">Choose a dataset</option>{datasets.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </NativeSelect>
           <NativeSelect value={role} onChange={(e) => { setRole(e.target.value as typeof role); setPreview(null); }} aria-label="Role">
-            <option value="editor">Editors</option><option value="viewer">Viewers</option><option value="public">Shared links</option>
+            <option value="analyst">Analysts</option><option value="viewer">Viewers</option><option value="public">Shared links</option>
           </NativeSelect>
           {owner && ds && <Button variant="outline" size="sm" onClick={runPreview}><Eye /> Preview as {role === "public" ? "a shared link" : `a ${role}`}</Button>}
         </div>

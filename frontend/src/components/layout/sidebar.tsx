@@ -33,6 +33,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { LogoMark } from "@/components/layout/logo";
+import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useLogout } from "@/features/auth/hooks";
 import { StatusMenu } from "@/features/presence/status-menu";
@@ -245,13 +246,15 @@ export function SidebarNav({
   );
 }
 
-/** The workspace name next to the mark, at the top of the sidebar and the mobile drawer. */
+/** The mark (links to the overview) and the workspace switcher, at the top of the sidebar and the mobile drawer. */
 export function WorkspaceBadge({ workspaceName, collapsed = false }: { workspaceName: string; collapsed?: boolean }) {
   return (
-    <Link href="/home" aria-label={`${workspaceName}, overview`} className="flex min-w-0 items-center gap-2 rounded-md">
-      <LogoMark className="size-6 shrink-0" />
-      {!collapsed && <span className="truncate text-[13.5px] font-semibold tracking-[-0.005em] text-text">{workspaceName}</span>}
-    </Link>
+    <div className="flex min-w-0 items-center gap-2">
+      <Link href="/home" aria-label={`${workspaceName}, overview`} className="shrink-0 rounded-md">
+        <LogoMark className="size-6" />
+      </Link>
+      {!collapsed && <WorkspaceSwitcher workspaceName={workspaceName} />}
+    </div>
   );
 }
 

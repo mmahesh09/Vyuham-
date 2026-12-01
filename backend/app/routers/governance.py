@@ -304,7 +304,7 @@ def access(member: WorkspaceMember = Depends(current_membership), db: Session = 
     eff = {r: gov.access_for(db, ws, r) for r in ("analyst", "viewer", "public")}
     matrix = []
     for d in ds.values():
-        row = {"dataset_id": d.id, "dataset": d.name, "layer": d.layer, "roles": {"owner": {"access": "full", "masked_columns": 0, "hidden_columns": 0}}}
+        row = {"dataset_id": d.id, "dataset": d.name, "layer": d.layer, "roles": {r: {"access": "full", "masked_columns": 0, "hidden_columns": 0} for r in ("owner", "admin")}}  # never masked
         for r, a in eff.items():
             acc = a.get(d.id)
             if acc is not None and acc.hidden:

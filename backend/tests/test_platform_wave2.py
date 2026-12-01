@@ -80,6 +80,12 @@ def test_restricted_columns_and_hidden_datasets(client, engine):
     other = upload(client, ORDERS, "orders.csv")
     assert client.put("/governance/access", json={"dataset_id": ds["id"], "column": "phone", "role": "analyst", "access": "none"}).status_code == 200
     assert client.put("/governance/access", json={"dataset_id": other["id"], "role": "analyst", "access": "none"}).status_code == 200
+    # The permission review has an entry for every role the UI shows (it used to omit admin and say "editor").
+    review = client.get("/governance/access").json()
+    rows = {r["dataset_id"]: r["roles"] for r in review["matrix"]}
+    assert set(rows[ds["id"]]) == {"owner", "admin", "analyst", "viewer", "public"}
+    assert rows[ds["id"]]["admin"]["access"] == "full" and rows[ds["id"]]["analyst"] == {"access": "partial", "masked_columns": 0, "hidden_columns": 1}
+    assert rows[other["id"]]["analyst"]["access"] == "none"
 
     join_as(client, engine, ws, "e1", "analyst")
     r = client.post("/sql/run", json={"sql": "SELECT * FROM people"})
