@@ -166,6 +166,40 @@ backup and starts them again. Test a restore on a spare server before you need o
 for proxied calls is Vercel's. Signed-in calls are limited per account, so they're unaffected, but calls
 without a session (public dashboards, refresh hooks) share Vercel's addresses' limits.
 
+## Render (no server of your own)
+One web service from `render.yaml`, in the same region as the Neon database. No Redis: the API runs the
+scheduled jobs itself, so keep one instance with one process (`WEB_CONCURRENCY=1`).
+
+1. **Back up Neon.** In the Neon console, create a branch of the production branch (a restore point).
+2. **A role for the API.** Row-level security only applies to a role without `BYPASSRLS`, and the API refuses to
+   start in production as one that has it. In the Neon SQL editor, as the owner (replace the password):
+   ```sql
+   CREATE ROLE vyuham_api LOGIN PASSWORD 'change-me' NOBYPASSRLS;
+   GRANT USAGE ON SCHEMA public TO vyuham_api;
+   GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO vyuham_api;
+   GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO vyuham_api;
+   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vyuham_api;
+   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO vyuham_api;
+   ```
+   Run the `ALTER DEFAULT PRIVILEGES` lines as the role that runs migrations, so new tables are granted too.
+3. **Create the service:** Render → New → Blueprint → this repository. Fill in:
+   - `DATABASE_URL`: Neon's *pooled* URL with `vyuham_api` and its password.
+   - `MIGRATIONS_DATABASE_URL`: Neon's *unpooled* URL as the owner (`DATABASE_URL_UNPOOLED` in Vercel).
+   - `CONNECTIONS_KEY`: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+     Keep a copy somewhere safe.
+   - `RESEND_API_KEY`, `EMAIL_FROM`; optionally `ANTHROPIC_API_KEY`, `SENTRY_DSN`, `SUPPORT_STAFF_EMAILS`.
+4. **First deploy:** migrations run before the API starts. Check `https://<service>.onrender.com/health/ready`
+   says `"status":"ok"`. If it reports `data_dir: fail`, the disk isn't writable by the API's user (uid 10001):
+   open the service's Shell and run `ls -ld /data` and tell us what it shows.
+5. **Connect Vercel:** set `BACKEND_URL=https://<service>.onrender.com` for Production in the Vercel project, and
+   `RESEND_API_KEY` / `EMAIL_FROM` too (sign-in emails are sent by the web app), then redeploy.
+   `https://vyuham-six.vercel.app/api/health/ready` should now answer 200.
+6. **Disk snapshots:** Render keeps daily snapshots of the disk; restore from the disk's page. Postgres has
+   Neon's point-in-time restore.
+
+Preview deployments on Vercel use the same `DATABASE_URL` as Production unless you give Preview a Neon branch of
+its own; do that so previews never touch real data.
+
 ## Updating
 ```sh
 cd /opt/vyuham && git pull && docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
