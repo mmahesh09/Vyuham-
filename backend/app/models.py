@@ -890,9 +890,40 @@ class SemanticMetric(Base):
     owner_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     # Versions up to this one are official. None: still a draft, invisible to charts and Ask.
     approved_version: Mapped[int | None] = mapped_column(Integer)
+    tags: Mapped[list | None] = mapped_column(JSON)
+    # Deprecated metrics keep computing (charts don't break) but leave Ask and the pickers.
+    deprecated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deprecation_note: Mapped[str | None] = mapped_column(String(300))
+    replaced_by_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("semantic_metrics.id", ondelete="SET NULL"))
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class MetricFavorite(Base):
+    """A person's favorite metric (their own list)."""
+
+    __tablename__ = "metric_favorites"
+    __table_args__ = (UniqueConstraint("metric_id", "user_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    metric_id: Mapped[str] = mapped_column(ForeignKey("semantic_metrics.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class MetricUse(Base):
+    """One recorded run that computed a metric (a dashboard view, a chart query). Counted, never estimated."""
+
+    __tablename__ = "metric_uses"
+    __table_args__ = (Index("ix_metric_uses_metric_created", "metric_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    metric_id: Mapped[str] = mapped_column(ForeignKey("semantic_metrics.id", ondelete="CASCADE"))
+    source: Mapped[str] = mapped_column(String(16))  # the run's kind: dashboard | sql | ...
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class MetricVersion(Base):

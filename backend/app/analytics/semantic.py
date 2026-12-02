@@ -80,6 +80,9 @@ def require_approved(db: Session, dataset: Dataset, metric_id: str) -> SemanticM
     return metric
 
 
+METRIC_USES = "vyuham_metric_uses"
+
+
 def metric_sql(dataset: Dataset, metric_id: str) -> str:
     """The approved definition of a metric, as SQL over this dataset's view."""
     db = object_session(dataset)
@@ -87,6 +90,8 @@ def metric_sql(dataset: Dataset, metric_id: str) -> str:
         raise QueryError("That metric isn't available here.")
     metric = require_approved(db, dataset, metric_id)
     version = approved_version(db, metric)
+    # Counted when the run is recorded (audit.log_query), so a use is a run that really happened.
+    db.info.setdefault(METRIC_USES, set()).add((metric.workspace_id, metric.id))
     try:
         return compile_measure(db, dataset, version.formula, metric.name, approved_only=True).sql
     except FormulaError as e:
@@ -169,9 +174,11 @@ class AskTerm:
 
 
 def ask_vocabulary(db: Session, workspace_id: str, split) -> list[AskTerm]:
-    """The business words Ask should recognise. Only approved metrics in effect are included."""
+    """The business words Ask should recognise. Only approved, in-effect, not deprecated metrics are included."""
     terms: list[AskTerm] = []
-    for m in db.scalars(select(SemanticMetric).where(SemanticMetric.workspace_id == workspace_id, SemanticMetric.approved_version.is_not(None))):
+    for m in db.scalars(select(SemanticMetric).where(
+        SemanticMetric.workspace_id == workspace_id, SemanticMetric.approved_version.is_not(None), SemanticMetric.deprecated_at.is_(None),
+    )):
         if approved_version(db, m) is None:
             continue
         for phrase in (m.name, *(m.synonyms or [])):

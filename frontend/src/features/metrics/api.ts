@@ -25,11 +25,32 @@ export type Metric = {
   approved_version: number | null;
   /** What charts, alerts and Ask use today. */
   approved_formula: string | null;
+  tags: string[];
+  /** changed: approved, with a newer version awaiting approval. */
+  status: MetricStatus;
+  deprecated_at: string | null;
+  deprecation_note: string | null;
+  replaced_by_id: string | null;
+  /** The person viewing marked it as a favorite. */
+  favorite: boolean;
+  /** Recorded runs (dashboard views, chart queries) that computed it in the last 30 days. */
+  uses_30d: number;
+  last_used_at: string | null;
   created_at: string;
   updated_at: string;
 };
 
-export type MetricDetails = Pick<Metric, "description" | "format" | "currency" | "unit" | "default_date_column" | "synonyms"> & { name: string };
+export type MetricStatus = "draft" | "approved" | "changed" | "deprecated";
+export type MetricDetails = Pick<Metric, "description" | "format" | "currency" | "unit" | "default_date_column" | "synonyms" | "tags"> & { name: string };
+export type MetricRef = { id: string; name: string };
+export type MetricLineage = {
+  dataset: MetricRef | null;
+  columns: string[];
+  builds_on: MetricRef[];
+  charts: (MetricRef & { dashboard_id: string; dashboard_name: string })[];
+  alerts: MetricRef[];
+  metrics: MetricRef[];
+};
 export type MetricVersion = { id: string; version: number; formula: string; effective_from: string; note: string | null; created_at: string };
 export type MetricTestFilter = { field: string; op: "eq"; value: string };
 export type MetricTest = { id: string; name: string; filters: MetricTestFilter[]; expected: number | null; tolerance: number };
@@ -46,6 +67,7 @@ const json = (body: unknown) => JSON.stringify(body);
 export const metricKeys = {
   all: ["metrics"] as const,
   versions: (id: string) => ["metrics", id, "versions"] as const,
+  lineage: (id: string) => ["metrics", id, "lineage"] as const,
   tests: (id: string) => ["metrics", id, "tests"] as const,
   dimensions: ["dimensions"] as const,
   columns: ["calculated-columns"] as const,
@@ -58,10 +80,17 @@ export function useMetrics() {
   return useQuery({ queryKey: metricKeys.all, queryFn: () => api<Metric[]>("/metrics") });
 }
 
-/** Approved metrics a chart or alert on this dataset can use. */
+/**
+ * Approved metrics a chart or alert on this dataset can use. Deprecated ones come last, labelled, so a chart that
+ * already uses one still shows it while nobody picks it by accident.
+ */
 export function useApprovedMetrics(datasetId: string | undefined) {
   const { data } = useMetrics();
-  return (data ?? []).filter((m) => m.dataset_id === datasetId && isApproved(m));
+  const usable = (data ?? []).filter((m) => m.dataset_id === datasetId && isApproved(m));
+  return [
+    ...usable.filter((m) => !m.deprecated_at),
+    ...usable.filter((m) => m.deprecated_at).map((m) => ({ ...m, name: `${m.name} (deprecated)` })),
+  ];
 }
 
 export function useFormulaFunctions() {
@@ -86,7 +115,8 @@ function useRefresh() {
 export function useCreateMetric() {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: (input: MetricDetails & { dataset_id: string; formula: string; effective_from?: string }) => api<Metric>("/metrics", { method: "POST", body: json(input) }),
+    mutationFn: (input: MetricDetails & { dataset_id: string; formula: string; effective_from?: string; allow_duplicate?: boolean }) =>
+      api<Metric>("/metrics", { method: "POST", body: json(input) }),
     onSuccess: refresh,
   });
 }
@@ -110,6 +140,27 @@ export function useAddVersion(id: string) {
 export function useApproveMetric(id: string) {
   const refresh = useRefresh();
   return useMutation({ mutationFn: () => api<Metric>(`/metrics/${id}/approve`, { method: "POST" }), onSuccess: refresh });
+}
+
+export function useMetricLineage(id: string) {
+  return useQuery({ queryKey: metricKeys.lineage(id), queryFn: () => api<MetricLineage>(`/metrics/${id}/lineage`) });
+}
+
+export function useFavoriteMetric() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (m: Pick<Metric, "id" | "favorite">) => api<void>(`/metrics/${m.id}/favorite`, { method: m.favorite ? "DELETE" : "PUT" }),
+    onSuccess: refresh,
+  });
+}
+
+export function useDeprecateMetric(id: string) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (input: { note: string; replaced_by_id: string | null } | null) =>
+      input ? api<Metric>(`/metrics/${id}/deprecate`, { method: "POST", body: json(input) }) : api<Metric>(`/metrics/${id}/deprecate`, { method: "DELETE" }),
+    onSuccess: refresh,
+  });
 }
 
 export function useDeleteMetric() {

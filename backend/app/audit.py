@@ -67,6 +67,11 @@ def log_query(
             scanned_bytes=sum(d.file_size or 0 for d in read) if read else None,
             ref_kind=ref_kind, ref_id=ref_id,
         ))
+        from app.analytics.semantic import METRIC_USES
+        from app.models import MetricUse
+
+        for ws, metric_id in db.info.pop(METRIC_USES, set()):
+            db.add(MetricUse(workspace_id=ws, metric_id=metric_id, source=kind))
         db.commit()
     except Exception:
         db.rollback()
