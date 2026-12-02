@@ -341,7 +341,7 @@ html {
 /* ---------- Section rhythm ---------- */
 /* A tinted band that alternates with the black sections; translucent so particles still show. */
 .band {
-  background: var(--band-bg);
+  background: color-mix(in srgb, var(--band-bg) 70%, transparent);
   border-block: 1px solid var(--band-border);
 }
 

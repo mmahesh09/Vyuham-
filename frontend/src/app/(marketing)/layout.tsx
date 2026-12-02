@@ -1,3 +1,4 @@
+import { ParticlesBackground } from "@/components/marketing/particles-background";
 import { SiteProviders } from "@/providers/site-providers";
 
 /**
@@ -11,6 +12,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <>
       <script dangerouslySetInnerHTML={{ __html: MOTION_FLAG }} />
       <SiteProviders>
+        {/* Site-wide particle field, fixed behind every marketing page. */}
+        <ParticlesBackground
+          aria-hidden
+          className="pointer-events-none fixed inset-0 -z-10"
+          quantity={60}
+          color="#ffffff"
+          size={0.45}
+          staticity={30}
+          ease={60}
+        />
         {children}
       </SiteProviders>
     </>
