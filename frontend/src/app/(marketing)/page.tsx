@@ -88,6 +88,8 @@ function LogoMarquee() {
 const TOUR: TourStep[] = [
   {
     id: "analytics",
+    label: "Ask",
+    group: "Ask",
     title: "Ask questions in plain English",
     text: "Type “Revenue by month”. You get a one-line answer and the chart, worked out by a real query on your data.",
     points: ["Totals, rankings, trends and breakdowns", "Shows how every answer was worked out", "Pin the chart to a dashboard"],
@@ -96,6 +98,8 @@ const TOUR: TourStep[] = [
   },
   {
     id: "dashboards",
+    label: "Dashboards",
+    group: "Ask",
     title: "Dashboards",
     text: "Every chart opens with a sentence saying what changed. One date filter moves them all, and the board update goes out as a link.",
     points: ["Variables, annotations and auto-refresh", "Alerts and scheduled PDF or CSV reports", "Read-only share links you can switch off"],
@@ -104,6 +108,8 @@ const TOUR: TourStep[] = [
   },
   {
     id: "pipelines",
+    label: "Pipelines",
+    group: "Build",
     title: "Pipelines",
     text: "Build the clean-up as steps on a canvas, or describe it and let the AI Data Engineer draft it from your real tables. Nothing it writes runs until a person approves it.",
     points: ["Bronze, Silver and Gold layers", "Backfills, versions and cancellation", "A readable log for every step"],
@@ -112,6 +118,8 @@ const TOUR: TourStep[] = [
   },
   {
     id: "workbench",
+    label: "SQL",
+    group: "Build",
     title: "SQL Workbench and dynamic tables",
     text: "Write the query in the SQL Workbench, then save it as a dynamic table. It refreshes on schedule, upstream tables first.",
     points: ["Autocomplete, query plans and a performance advisor", "Parameters and a private history", "Export results to Excel"],
@@ -120,6 +128,8 @@ const TOUR: TourStep[] = [
   },
   {
     id: "quality",
+    label: "Quality",
+    group: "Build",
     title: "Data quality checks",
     text: "Put rules on every table and watch its quality score. When a check fails, a gate stops the pipeline before the rows reach a dashboard.",
     points: ["A rule wizard for common checks", "Quality scores and drift detection", "Lineage for every table"],
@@ -128,6 +138,8 @@ const TOUR: TourStep[] = [
   },
   {
     id: "governance",
+    label: "Masking",
+    group: "Govern",
     title: "Access rules and masking",
     text: "Find columns with emails, phone numbers or IDs and mask them per role. The rule holds in queries, exports, share links and AI requests.",
     points: ["Sensitive-data scanning", "Masking and column access", "An audit log and workload cost reports"],

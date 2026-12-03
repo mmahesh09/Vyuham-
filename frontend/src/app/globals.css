@@ -824,3 +824,16 @@ details[open] mark.mark {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
+
+/* Feature tour: the active pill's progress line is the autoplay timer (onAnimationEnd advances). */
+.tour-progress {
+  transform: scaleX(0);
+  animation-name: tour-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes tour-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
