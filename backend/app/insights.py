@@ -223,11 +223,16 @@ def finish_insight(ip: InsightPlan, results: list[list[dict]]) -> tuple[list[dic
     return rows, describe(ip.whole, whole_rows, prev_rows, ip.dataset, has_period=ip.has_prev)
 
 
+def insight_attributes(spec: dict) -> dict:
+    """What a `vyuham.insights` span says about a chart: its kind, never its data."""
+    return {"vyuham.chart.type": str(spec.get("chartType") or "unknown"), "vyuham.chart.sql": bool(spec.get("sql"))}
+
+
 def chart_insight(
     con: duckdb.DuckDBPyConnection, spec: dict, dataset: Dataset, filters: Filters | None
 ) -> tuple[list[dict], Insight]:
     # Traced as `vyuham.insights`: the chart kind and whether it compared periods, never the data.
-    with span("vyuham.insights", **{"vyuham.chart.type": str(spec.get("chartType") or "unknown"), "vyuham.chart.sql": bool(spec.get("sql"))}) as s:
+    with span("vyuham.insights", **insight_attributes(spec)) as s:
         ip = plan_insight(con, spec, dataset, filters)
         rows, insight = finish_insight(ip, [run_plan(con, p)[0] for p in ip.plans])
         s.set_attribute("vyuham.insights.compared", ip.has_prev)

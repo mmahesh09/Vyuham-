@@ -8,13 +8,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from opentelemetry import trace
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import plans
 from app.db import get_db
 from app.config import get_settings
-from app.insights import chart_insight, finish_insight, plan_insight, previous_period, starter_specs
+from app.insights import chart_insight, finish_insight, insight_attributes, plan_insight, previous_period, starter_specs
 from app.analytics.semantic import require_approved
 from app.audit import log_query, record_action
 from app.models import Chart, ChartAnnotation, Dashboard, Dataset, UserProfile, WorkspaceMember
@@ -47,7 +48,7 @@ from app.schemas import (
     ShareOut,
 )
 from app.security import current_membership
-from app.telemetry import count, span
+from app.telemetry import count, span, tracer
 
 router = APIRouter(tags=["dashboards"])
 public = APIRouter(prefix="/public", tags=["public"])
@@ -193,11 +194,14 @@ def _chart_filters(
     )
 
 
-def _run_parallel(con, plans: list[Plan]) -> list[tuple[list[dict] | QueryError, float | None, float]]:
+def _run_parallel(con, plans: list[Plan], parents: list[trace.Span]) -> list[tuple[list[dict] | QueryError, float | None, float]]:
     """Run chart queries side by side, each on its own cursor of the one DuckDB connection (so they share
     its views and memory limit). At most `max_concurrent_queries` at once; every query still takes a
     QUERY_SLOTS slot, so a dashboard can't crowd out other people's queries. Returns, per plan,
-    (rows or the error, cached-at epoch, milliseconds)."""
+    (rows or the error, cached-at epoch, milliseconds).
+
+    `parents` is the trace span for each plan: worker threads don't inherit the request's trace context,
+    so each query is run inside its chart's span."""
     if not plans:
         return []
     workers = max(1, min(len(plans), get_settings().max_concurrent_queries))
@@ -206,11 +210,12 @@ def _run_parallel(con, plans: list[Plan]) -> list[tuple[list[dict] | QueryError,
     for cur in opened:
         cursors.put(cur)
 
-    def work(plan: Plan):
+    def work(plan: Plan, parent: trace.Span):
         cur = cursors.get()
         started = time.perf_counter()
         try:
-            rows, at = run_plan(cur, plan)
+            with trace.use_span(parent, record_exception=False, set_status_on_exception=False):
+                rows, at = run_plan(cur, plan)
             return rows, at, (time.perf_counter() - started) * 1000
         except QueryError as e:
             return e, None, (time.perf_counter() - started) * 1000
@@ -219,9 +224,9 @@ def _run_parallel(con, plans: list[Plan]) -> list[tuple[list[dict] | QueryError,
 
     try:
         if workers == 1:
-            return [work(plan) for plan in plans]
+            return [work(plan, parent) for plan, parent in zip(plans, parents, strict=True)]
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="chart") as pool:
-            return list(pool.map(work, plans))
+            return list(pool.map(work, plans, parents))
     finally:
         for cur in opened:
             cur.close()
@@ -274,7 +279,7 @@ def _view_impl(
     con = connect(d.workspace_id, list(datasets.values()), access=access_for(db, d.workspace_id, role))
     cross = cross or {}
     results: dict[str, ChartViewOut] = {}
-    planned = []  # (chart, InsightPlan) in chart order
+    planned = []  # (chart, InsightPlan, its `vyuham.insights` span) in chart order
     try:
         # Compile on this thread (approved metric formulas come from the database session), then run.
         signatures: dict[str, str] = {}
@@ -288,12 +293,15 @@ def _view_impl(
             try:
                 if ds.id not in signatures:
                     signatures[ds.id] = view_signature(con, ds)
-                planned.append((c, plan_insight(con, _with_variables(c.spec, variables or {}), ds, filters, signatures[ds.id])))
+                spec = _with_variables(c.spec, variables or {})
+                ip = plan_insight(con, spec, ds, filters, signatures[ds.id])
+                planned.append((c, ip, tracer.start_span("vyuham.insights", attributes=insight_attributes(spec))))
             except QueryError as e:
                 results[c.id] = ChartViewOut(id=c.id, error=str(e))
-        flat = [p for _, ip in planned for p in ip.plans]
-        ran = iter(_run_parallel(con, flat))
-        for c, ip in planned:
+        flat = [p for _, ip, _ in planned for p in ip.plans]
+        parents = [s for _, ip, s in planned for _ in ip.plans]
+        ran = iter(_run_parallel(con, flat, parents))
+        for c, ip, chart_span in planned:
             outcomes = [next(ran) for _ in ip.plans]
             ms = round(sum(o[2] for o in outcomes), 1)
             error = next((o[0] for o in outcomes if isinstance(o[0], QueryError)), None)
@@ -301,10 +309,14 @@ def _view_impl(
                 results[c.id] = ChartViewOut(id=c.id, error=str(error), ms=ms)
                 continue
             rows, insight = finish_insight(ip, [o[0] for o in outcomes])
+            chart_span.set_attribute("vyuham.insights.compared", ip.has_prev)
+            chart_span.set_attribute("vyuham.insights.trend", insight.trend)
             stamps = [o[1] for o in outcomes if o[1] is not None]
             cached_at = datetime.fromtimestamp(min(stamps), tz=timezone.utc) if len(stamps) == len(outcomes) else None
             results[c.id] = ChartViewOut(id=c.id, rows=rows, insight=InsightOut(**insight.__dict__), ms=ms, cached_at=cached_at)
     finally:
+        for _, _, chart_span in planned:
+            chart_span.end()
         con.close()
     out = [results[c.id] for c in charts]
     period = None
