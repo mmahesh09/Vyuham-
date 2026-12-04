@@ -355,11 +355,20 @@ def sync_now(
 
     if not refreshable(dataset):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Only data from a database, a query or a link can be refreshed.")
+    if _connection_off(db, dataset):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Its database connection is turned off. Turn it on to refresh this data.")
     queue_sync(db, dataset, background)
     return _governed(db, member, dataset)
 
 
-def queue_sync(db: Session, dataset: Dataset, background: BackgroundTasks) -> bool:
+def _connection_off(db: Session, dataset: Dataset) -> bool:
+    from app.models import Connection
+
+    conn = db.get(Connection, dataset.connection_id) if dataset.connection_id else None
+    return conn is not None and conn.disabled_at is not None
+
+
+def queue_sync(db: Session, dataset: Dataset, background: BackgroundTasks, first: bool = False) -> bool:
     """Start a refresh of a connected dataset unless one is already running. True when one was queued.
 
     Shared by "Refresh now" and refresh hooks, so both claim the job slot the same way.
@@ -367,7 +376,7 @@ def queue_sync(db: Session, dataset: Dataset, background: BackgroundTasks) -> bo
     from app import jobs
     from app.sync import sync_in_progress
 
-    run = None if sync_in_progress(dataset) else jobs.sync_now(db, dataset)
+    run = None if sync_in_progress(dataset) or _connection_off(db, dataset) else (jobs.first_sync if first else jobs.sync_now)(db, dataset)
     if run is None:
         return False
     if get_settings().redis_url:

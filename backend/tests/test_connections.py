@@ -55,7 +55,14 @@ def fake_db(monkeypatch):
             raise ConnectorError(f"There's no table or view called “{table}” that this user can see.")
         return state["frame"].copy()
 
+    def source_columns(spec, *, table=None, query=None):
+        calls.append(spec)
+        if table is not None and table not in {t.key for t in TABLES}:
+            raise ConnectorError(f"There's no table or view called “{table}” that this user can see.")
+        return list(state["frame"].columns)
+
     monkeypatch.setattr("app.routers.connections.list_tables", list_tables)
+    monkeypatch.setattr("app.routers.connections.source_columns", source_columns)
     monkeypatch.setattr("app.sync.extract", extract)
     return {"calls": calls, "state": state}
 
@@ -187,7 +194,9 @@ def test_sync_tables_into_datasets_and_query_with_uploads(client, engine, fake_d
     conn = connect(client).json()
     r = client.post(f"/connections/{conn['id']}/datasets", json={"tables": ["public.orders"], "refresh": "hourly"})
     assert r.status_code == 201, r.text
-    ds = r.json()["datasets"][0]
+    queued = r.json()["datasets"][0]
+    assert queued["row_count"] == 0 and queued["last_synced_at"] is None  # the copy happens after the response
+    ds = client.get(f"/datasets/{queued['id']}").json()
     assert ds["source_kind"] == "postgres" and ds["source_table"] == "public.orders"
     assert ds["row_count"] == 3 and ds["refresh"] == "hourly" and ds["last_synced_at"]
     assert pd.read_parquet(parquet_path(ws, ds["id"]))["amount"].sum() == pytest.approx(425.75)

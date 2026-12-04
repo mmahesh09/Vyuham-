@@ -324,6 +324,8 @@ def sync_dataset(db: Session, ds: Dataset, now: datetime | None = None, trigger:
             conn = db.get(Connection, connection_id) if connection_id else None
             if conn is None:
                 raise SyncError("Its database connection was deleted. Reconnect the database to refresh this data.")
+            if conn.disabled_at is not None:
+                raise SyncError("Its database connection is turned off. Turn it on to refresh this data.")
             if not table and not query:
                 raise SyncError("Nothing to sync: this dataset has no table or query.")
             used = db.scalar(select(func.coalesce(func.sum(Dataset.file_size), 0)).where(Dataset.workspace_id == workspace_id))

@@ -366,7 +366,7 @@ def test_a_lost_job_does_not_stop_syncing_forever(client, engine, fake_db):
         assert jobs.tick(s, due + timedelta(minutes=1), enqueue=lost.append)["datasets_synced"] == 1  # never runs
         assert jobs.tick(s, due + timedelta(minutes=2), enqueue=lost.append)["skipped"] == 1  # still claimed
         assert jobs.tick(s, due + RETRY_AFTER + timedelta(minutes=1), enqueue=lost.append)["datasets_synced"] == 1
-        assert s.query(JobRun).filter(JobRun.kind == "sync").count() == 2
+        assert s.query(JobRun).filter(JobRun.kind == "sync").count() == 3  # the first copy, the lost job, its replacement
 
 
 def test_sync_slot_is_stable_within_the_retry_window():

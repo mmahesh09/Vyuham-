@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.alerts import SCHEDULE_EVERY, _aware, alert_due, automation_due, check_alert, last_occurrence, run_automation
-from app.models import Alert, AuditLog, Automation, Dataset, JobRun, QueryExecution
+from app.models import Alert, AuditLog, Automation, Connection, Dataset, JobRun, QueryExecution
 from app.query import QueryError
 from app.sync import SyncError, next_sync_at, sync_dataset, sync_slot
 from app.telemetry import count, record, span
@@ -68,7 +68,10 @@ def find_due(db: Session, now: datetime) -> list[Due]:
         if automation_due(a, now):
             due.append(Due(AUTOMATION, a.id, _second(last_occurrence(a, now))))
     synced = select(Dataset).where(Dataset.refresh.in_(("hourly", "daily")))
+    off = set(db.scalars(select(Connection.id).where(Connection.disabled_at.is_not(None))))
     for ds in db.scalars(synced).all():
+        if ds.connection_id in off:
+            continue
         at = next_sync_at(ds)
         if at is not None and at <= now:
             due.append(Due(SYNC, ds.id, _second(sync_slot(at, now))))
@@ -142,6 +145,12 @@ def _quality_due(db: Session, now: datetime) -> list[Due]:
 def sync_now(db: Session, ds: Dataset, now: datetime | None = None) -> JobRun | None:
     """Claim an immediate sync ("Refresh now"); None when one is already claimed for this second."""
     return claim(db, Due(SYNC, ds.id, _second(now or datetime.now(timezone.utc))))
+
+
+def first_sync(db: Session, ds: Dataset) -> JobRun | None:
+    """Claim a new dataset's first copy. Its slot is just before the dataset existed, so it never takes
+    the one a "Refresh now" or a backfill needs in the same second."""
+    return claim(db, Due(SYNC, ds.id, _second(_aware(ds.created_at) - timedelta(seconds=1))))
 
 
 def claim(db: Session, d: Due) -> JobRun | None:
@@ -246,7 +255,7 @@ def _run_job(db: Session, job_id: str, now: datetime | None = None) -> JobRun | 
                     run.status, run.error = "failed", str(e)[:500]
             else:
                 try:
-                    sync_dataset(db, ds, now)
+                    sync_dataset(db, ds, now, trigger="create" if ds.last_synced_at is None else "schedule")
                     run_checks(db, ds, "refresh", now)
                     run.status, run.error = "done", None
                 except SyncError as e:  # the customer's to fix: recorded on the dataset, not retried

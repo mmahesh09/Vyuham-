@@ -129,7 +129,7 @@ class UserWorkspaceState(Base):
 
 
 class Connection(Base):
-    """A customer's external database (PostgreSQL or MySQL) that datasets sync from.
+    """A customer's external database (any kind in app/connectors) that datasets sync from.
 
     The password is stored encrypted (app/crypto.py) and never returned by the API.
     """
@@ -141,7 +141,7 @@ class Connection(Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     name: Mapped[str] = mapped_column(String(120))
-    kind: Mapped[str] = mapped_column(String(16))  # postgres | mysql
+    kind: Mapped[str] = mapped_column(String(16))  # a connector kind: postgres | mysql | sqlserver | redshift
     host: Mapped[str] = mapped_column(String(255))
     port: Mapped[int] = mapped_column(Integer)
     database: Mapped[str] = mapped_column(String(255))
@@ -151,6 +151,8 @@ class Connection(Base):
     status: Mapped[str] = mapped_column(String(8), default="ok")  # ok | error
     last_error: Mapped[str | None] = mapped_column(String(500))
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Turned off by someone: kept with its credentials, but nothing connects to it until turned on again.
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

@@ -155,8 +155,16 @@ class ConnectionOut(BaseModel):
     status: str
     last_error: str | None = None
     last_checked_at: UtcDatetime | None = None
+    disabled_at: UtcDatetime | None = None
     created_at: UtcDatetime
     dataset_count: int = 0
+
+
+class ColumnInfoOut(BaseModel):
+    name: str
+    type: str  # the source database's own name for it
+    nullable: bool
+    primary_key: bool
 
 
 class ConnectionTestOut(BaseModel):
