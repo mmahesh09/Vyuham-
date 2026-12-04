@@ -397,8 +397,8 @@ def blocked_datasets(db: Session, dataset_ids) -> dict[str, str]:
         if run is None or not run.blocked:
             continue
         ds = db.get(Dataset, ds_id)
-        failed = [r["description"] for r in run.results or [] if r.get("blocking") and r.get("status") == "fail"]
-        out[ds_id] = (f"Quality gate: “{ds.name if ds else ds_id}” failed a blocking check ({'; '.join(failed[:3])}). "
+        failed = [r["description"] for r in run.results or [] if r.get("blocking") and r.get("status") != "pass"]
+        out[ds_id] = (f"Quality gate: “{ds.name if ds else ds_id}” didn't pass a blocking check ({'; '.join(failed[:3]) or 'the checks could not run'}). "
                       "Fix the data or the check, then run its quality checks again.")
     return out
 
@@ -424,8 +424,10 @@ def run_checks(db: Session, ds: Dataset, trigger: str = "manual", now: datetime 
                 use = authored[r.created_by]
             results.append(run_rule(use, r, ds, rows, now.date(), baselines.get(r.id)))
     except (QueryError, duckdb.Error) as e:
+        # Nothing could be checked, so nothing passed: a blocking rule keeps holding the data back.
         run = QualityRun(workspace_id=ds.workspace_id, dataset_id=ds.id, trigger=trigger, status="error",
-                         results=[{"status": "error", "message": str(e)[:200]}], row_count=None, created_at=now)
+                         results=[{"status": "error", "message": str(e)[:200]}], row_count=None, created_at=now,
+                         blocked=any(r.blocking for r in rules))
         db.add(run)
         db.commit()
         return run
@@ -440,7 +442,7 @@ def run_checks(db: Session, ds: Dataset, trigger: str = "manual", now: datetime 
     else:
         status = "pass"
     total, columns = score(results)
-    blocked = any(r.get("blocking") and r["status"] == "fail" for r in results)
+    blocked = any(r.get("blocking") and r["status"] != "pass" for r in results)  # a check that errored hasn't passed
     run = QualityRun(workspace_id=ds.workspace_id, dataset_id=ds.id, trigger=trigger, status=status, results=results, row_count=rows,
                      score=total, column_scores=columns or None, blocked=blocked, created_at=now)
     db.add(run)

@@ -15,7 +15,7 @@ from app.governance import connect_as
 from app.audit import log_query
 from app.db import get_db
 from app.models import Automation, Dataset, Project, SavedQuery, SavedQueryComment, SavedQueryStar, SqlHistory, WorkspaceMember
-from app.query import MAX_ROWS, QueryError, connect, explain_sql, run_sql, table_names, validate_select
+from app.query import MAX_ROWS, QUERY_SLOTS, QUERY_WAIT_SECONDS, QueryError, connect, explain_sql, run_sql, stream_rows, table_names, validate_select
 from app.routers.datasets import CAN_UPLOAD
 from app.schemas import ColumnOut, SqlParam, UtcDatetime
 from app.sharing import ensure_visible, set_visibility, touched, visible_clause
@@ -325,18 +325,28 @@ class ExportIn(RunIn):
 
 @router.post("/export")
 def export(body: ExportIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    """Run the query and return its rows as CSV. Recorded in the audit log (who exported what, and when)."""
-    import csv
-    import io
-
+    """Run the query and return all its rows as CSV or Excel. Recorded in the audit log (who exported what, and when)."""
     from app.audit import record_action
+    from app.config import get_settings
+    from app.reports import tabular
 
     _editor(member)
     datasets = _datasets(db, member)
-    con = connect_as(db, member, datasets)
+    cap = get_settings().report_max_rows
+    if body.format == "xlsx":
+        cap = min(cap, tabular.XLSX_MAX_ROWS)
     started = time.perf_counter()
+    con = connect_as(db, member, datasets)
     try:
-        rows = run_sql(con, *bind(body.sql, body.params))
+        sql, params = bind(body.sql, body.params)
+        validate_select(sql)
+        if not QUERY_SLOTS.acquire(timeout=QUERY_WAIT_SECONDS):
+            raise QueryError("Vyuham is busy right now. Try again in a moment.")
+        try:
+            columns, batches = stream_rows(con, sql, params, max_rows=cap)
+            content, count = tabular.export_bytes(body.format, columns, batches)
+        finally:
+            QUERY_SLOTS.release()
     except QueryError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     finally:
@@ -344,30 +354,11 @@ def export(body: ExportIn, member: WorkspaceMember = Depends(current_membership)
     from app.materialize import referenced
 
     read = referenced(bind(body.sql, body.params)[0], datasets)
-    log_query(db, member.workspace_id, member.user_id, "sql", started, rows=len(rows), sql=body.sql, datasets=datasets)
-    record_action(db, member, "data.export", "query", body.saved_id, {"rows": len(rows), "format": body.format, "datasets": [d.id for d in read]})
+    log_query(db, member.workspace_id, member.user_id, "sql", started, rows=count, sql=body.sql, datasets=datasets)
+    record_action(db, member, "data.export", "query", body.saved_id, {"rows": count, "format": body.format, "datasets": [d.id for d in read]})
     db.commit()
-    if body.format == "xlsx":
-        from openpyxl import Workbook
-
-        wb = Workbook(write_only=True)
-        ws = wb.create_sheet("Results")
-        if rows:
-            cols = list(rows[0].keys())
-            ws.append(cols)
-            for r in rows:
-                ws.append([r[c] if isinstance(r[c], (int, float, str, bool)) or r[c] is None else str(r[c]) for c in cols])
-        out = io.BytesIO()
-        wb.save(out)
-        return Response(out.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        headers={"Content-Disposition": 'attachment; filename="query.xlsx"'})
-    buf = io.StringIO()
-    if rows:
-        w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        w.writerows(rows)
-    return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": 'attachment; filename="query.csv"'})
+    media = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if body.format == "xlsx" else "text/csv; charset=utf-8")
+    return Response(content, media_type=media, headers={"Content-Disposition": f'attachment; filename="query.{body.format}"'})
 
 
 # ---------- projects ----------

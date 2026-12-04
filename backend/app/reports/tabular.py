@@ -15,6 +15,7 @@ import csv
 import io
 import math
 import os
+import tempfile
 import re
 import zipfile
 from collections.abc import Iterable
@@ -100,6 +101,26 @@ def _write_csv(path: str, columns: list[str], batches: Iterable[Iterable]) -> in
                 w.writerow(["" if v is None else _safe_text(to_json(v)) for v in row])
                 n += 1
     return n
+
+
+def export_bytes(fmt: str, columns: list[str], batches: Iterable[Iterable]) -> tuple[bytes, int]:
+    """(file content, rows written) for a result that is downloaded straight away rather than stored."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, f"query.{fmt}")
+        if fmt == "csv":
+            rows = _write_csv(path, columns, batches)
+        else:
+            wb = Workbook(write_only=True)
+            ws = wb.create_sheet("Results")
+            ws.append([_safe_text(c) for c in columns])
+            rows = 0
+            for batch in batches:
+                for row in batch:
+                    ws.append([_excel_value(v) for v in row])
+                    rows += 1
+            wb.save(path)
+        with open(path, "rb") as f:
+            return f.read(), rows
 
 
 def dashboard_csv(tables: list[Table], name: str, out_dir: str) -> Built:
