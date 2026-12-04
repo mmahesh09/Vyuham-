@@ -1,7 +1,6 @@
 "use client";
 
 import { Check, CircleAlert, Database, Eye, LoaderCircle, Search, ShieldCheck } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { InlineAlert } from "@/components/app/inline-alert";
@@ -17,18 +16,23 @@ import { cn } from "@/lib/utils";
 
 import {
   DEFAULT_PORT,
+  KIND_HINT,
   KIND_LABEL,
+  KIND_TINT,
+  SSL_LABEL,
   parseConnectionUrl,
   useConnectionSettings,
   useConnectionTables,
   useCreateConnection,
   useCreateSyncedDatasets,
+  useTableColumns,
   useTablePreview,
   useTestConnection,
   type ConnectionKind,
   type Refresh,
   type SslMode,
 } from "./api";
+import { CopyStatus } from "./copy-status";
 
 const nf = new Intl.NumberFormat("en-US");
 const MAX_TABLES = 10;
@@ -77,7 +81,7 @@ function Stepper({ step }: { step: number }) {
 }
 
 /**
- * Connect a PostgreSQL or MySQL database and pick tables (or write a query) to sync as datasets.
+ * Connect a database and pick tables (or write a query) to sync as datasets.
  * Pass `connectionId` to skip straight to choosing data from a saved connection.
  */
 export function ConnectDatabaseDialog({
@@ -96,6 +100,7 @@ export function ConnectDatabaseDialog({
   const [mode, setMode] = useState<"tables" | "query">("tables");
   const [picked, setPicked] = useState<string[]>([]);
   const [search, setSearch] = useState("");
+  const [schema, setSchema] = useState("");
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [queryName, setQueryName] = useState("");
@@ -107,6 +112,7 @@ export function ConnectDatabaseDialog({
   const create = useCreateConnection();
   const tables = useConnectionTables(step === 1 ? connectionId : null);
   const preview = useTablePreview(connectionId, previewKey);
+  const columns = useTableColumns(connectionId, previewKey);
   const sync = useCreateSyncedDatasets(connectionId ?? "");
 
   // Start fresh each time the dialog opens.
@@ -118,6 +124,7 @@ export function ConnectDatabaseDialog({
     setUrlText("");
     setPicked([]);
     setSearch("");
+    setSchema("");
     setPreviewKey(null);
     setQuery("");
     setQueryName("");
@@ -144,10 +151,14 @@ export function ConnectDatabaseDialog({
   };
   const detailsComplete = Boolean(fields.host && fields.database && fields.username && form.password);
 
+  // The server's list, so a database added there shows up here; the built-in list until it answers.
+  const databases = settings.data?.databases ?? (Object.keys(KIND_LABEL) as ConnectionKind[]).map((kind) => ({ kind, label: KIND_LABEL[kind], default_port: DEFAULT_PORT[kind], capabilities: { ssl_modes: ["require", "verify-full", "disable"] as SslMode[] } }));
+  const sslModes = databases.find((d) => d.kind === form.kind)?.capabilities.ssl_modes ?? ["require", "disable"];
+  const schemas = useMemo(() => [...new Set((tables.data ?? []).flatMap((t) => (t.schema ? [t.schema] : [])))], [tables.data]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (tables.data ?? []).filter((t) => !q || t.key.toLowerCase().includes(q));
-  }, [tables.data, search]);
+    return (tables.data ?? []).filter((t) => (!schema || t.schema === schema) && (!q || t.key.toLowerCase().includes(q)));
+  }, [tables.data, search, schema]);
 
   function pasteUrl(text: string) {
     setUrlText(text);
@@ -196,27 +207,32 @@ export function ConnectDatabaseDialog({
       <DialogContent className="max-h-[92dvh] gap-5 overflow-y-auto sm:max-w-2xl">
         <DialogHeader className="gap-3">
           <Stepper step={step} />
-          <DialogTitle>{step === 0 ? "Connect a database" : step === 1 ? "Choose what to sync" : "Your data is ready"}</DialogTitle>
+          <DialogTitle>{step === 0 ? "Connect a database" : step === 1 ? "Choose what to sync" : "Your datasets"}</DialogTitle>
           <DialogDescription>
             {step === 0
               ? "Vyuham copies the tables you pick and keeps them up to date. It only ever reads; it never changes your database."
               : step === 1
                 ? "Each table becomes a dataset you can chart, ask about and join with your files."
-                : "Open a dataset to start asking questions about it."}
+                : "Copying carries on if you close this. Open a dataset to follow it."}
           </DialogDescription>
         </DialogHeader>
 
         {step === 0 && (
           <div className="flex flex-col gap-5">
-            <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Database type">
-              {(["postgres", "mysql"] as const).map((k) => (
+            <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Database type">
+              {databases.map(({ kind: k, label, default_port, capabilities }) => (
                 <button
                   key={k}
                   type="button"
                   role="radio"
                   aria-checked={form.kind === k}
                   onClick={() => {
-                    setForm((f) => ({ ...f, kind: k, port: f.port === String(DEFAULT_PORT[f.kind]) ? String(DEFAULT_PORT[k]) : f.port }));
+                    setForm((f) => ({
+                      ...f,
+                      kind: k,
+                      port: f.port === String(DEFAULT_PORT[f.kind]) ? String(default_port) : f.port,
+                      ssl_mode: capabilities.ssl_modes.includes(f.ssl_mode) ? f.ssl_mode : "require",
+                    }));
                     test.reset();
                   }}
                   className={cn(
@@ -224,12 +240,12 @@ export function ConnectDatabaseDialog({
                     form.kind === k ? "border-primary bg-primary/10" : "border-line hover:border-line-strong",
                   )}
                 >
-                  <span className={cn("flex size-9 items-center justify-center rounded-lg", k === "postgres" ? "bg-sky-500/15 text-sky-400" : "bg-amber-500/15 text-amber-400")}>
+                  <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", KIND_TINT[k])}>
                     <Database className="size-[18px]" aria-hidden />
                   </span>
-                  <span className="flex flex-col">
-                    <span className="text-[14.5px] font-medium text-text">{KIND_LABEL[k]}</span>
-                    <span className="text-[12px] text-faint">{k === "postgres" ? "Supabase, Neon, RDS…" : "MariaDB, PlanetScale…"}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-[14.5px] font-medium text-text">{label}</span>
+                    <span className="text-[12px] text-faint">{KIND_HINT[k]}</span>
                   </span>
                 </button>
               ))}
@@ -242,7 +258,7 @@ export function ConnectDatabaseDialog({
                 type="password"
                 value={urlText}
                 onChange={(e) => pasteUrl(e.target.value)}
-                placeholder={form.kind === "postgres" ? "postgres://user:password@host:5432/database" : "mysql://user:password@host:3306/database"}
+                placeholder={`${form.kind}://user:password@host:${DEFAULT_PORT[form.kind]}/database`}
                 autoComplete="new-password"
                 spellCheck={false}
               />
@@ -267,9 +283,9 @@ export function ConnectDatabaseDialog({
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="db-ssl">SSL</Label>
                 <NativeSelect id="db-ssl" value={form.ssl_mode} onChange={(e) => set("ssl_mode", e.target.value as SslMode)}>
-                  <option value="require">Require (recommended)</option>
-                  <option value="verify-full">Verify certificate</option>
-                  <option value="disable">Off</option>
+                  {sslModes.map((m) => (
+                    <option key={m} value={m}>{SSL_LABEL[m]}</option>
+                  ))}
                 </NativeSelect>
               </div>
               <div className="flex flex-col gap-1.5">
@@ -294,6 +310,7 @@ export function ConnectDatabaseDialog({
               <p>
                 Use a <strong className="font-medium text-text">read-only user</strong> that can only SELECT the tables you want to share. Your password
                 is stored encrypted and is never shown again.
+                {form.kind === "sqlserver" && " SQL Server has no read-only session, so the user's own rights are what stop writes."}
                 {settings.data?.egress_ip && (
                   <>
                     {" "}If your database has a firewall, allow connections from <code className="rounded bg-line px-1 py-0.5 text-text">{settings.data.egress_ip}</code>.
@@ -318,6 +335,17 @@ export function ConnectDatabaseDialog({
             </TabsList>
 
             <TabsContent value="tables" className="flex flex-col gap-3">
+              {schemas.length > 1 && (
+                <label className="flex items-center gap-2 text-[13px] font-medium text-muted">
+                  Schema
+                  <NativeSelect value={schema} onChange={(e) => setSchema(e.target.value)} className="w-auto">
+                    <option value="">All schemas</option>
+                    {schemas.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </NativeSelect>
+                </label>
+              )}
               <label className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 focus-within:border-highlight">
                 <Search className="size-4 text-faint" aria-hidden />
                 <input
@@ -378,7 +406,22 @@ export function ConnectDatabaseDialog({
               </p>
               {previewKey && (
                 <div className="flex flex-col gap-2">
-                  <p className="text-[13px] font-medium text-muted">Preview of {previewKey}</p>
+                  <p className="text-[13px] font-medium text-muted">Columns of {previewKey}</p>
+                  {columns.isPending && <p className="text-[13px] text-faint">Loading…</p>}
+                  {columns.isError && <InlineAlert>{columns.error.message}</InlineAlert>}
+                  {columns.data && (
+                    <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line text-[12.5px]">
+                      {columns.data.map((c) => (
+                        <li key={c.name} className="flex flex-wrap items-baseline gap-x-3 px-3 py-1.5">
+                          <span className="min-w-0 break-all font-medium text-text">{c.name}</span>
+                          <span className="text-faint">{c.type}</span>
+                          {c.primary_key && <span className="text-highlight">Primary key</span>}
+                          {!c.nullable && !c.primary_key && <span className="text-faint">Required</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="text-[13px] font-medium text-muted">First rows</p>
                   {preview.isPending && <p className="text-[13px] text-faint">Loading…</p>}
                   {preview.isError && <InlineAlert>{preview.error.message}</InlineAlert>}
                   {preview.data && (
@@ -450,21 +493,7 @@ export function ConnectDatabaseDialog({
             <ul className="flex flex-col gap-2">
               {result.datasets.map((d) => (
                 <li key={d.id}>
-                  <Link
-                    href={`/data/${d.id}`}
-                    onClick={() => onOpenChange(false)}
-                    className="flex items-center gap-3 rounded-xl border border-line p-3 transition-colors hover:border-primary/40"
-                  >
-                    <span className="flex size-8 items-center justify-center rounded-lg bg-success/15 text-success">
-                      <Check className="size-4" aria-hidden />
-                    </span>
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate font-medium text-text">{d.name}</span>
-                      <span className="text-[12.5px] text-faint">
-                        {nf.format(d.row_count)} rows · {d.columns.length} columns
-                      </span>
-                    </span>
-                  </Link>
+                  <CopyStatus dataset={d} onOpen={() => onOpenChange(false)} />
                 </li>
               ))}
             </ul>
@@ -498,7 +527,7 @@ export function ConnectDatabaseDialog({
               <Button onClick={startSync} disabled={!canSync || sync.isPending || !connectionId}>
                 {sync.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : null}
                 {sync.isPending
-                  ? "Copying data…"
+                  ? "Checking tables…"
                   : mode === "tables"
                     ? `Sync ${picked.length || ""} ${picked.length === 1 ? "table" : "tables"}`.replace("  ", " ")
                     : "Sync query"}

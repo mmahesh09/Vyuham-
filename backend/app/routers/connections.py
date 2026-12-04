@@ -38,7 +38,7 @@ from app.schemas import (
     ConnectionPatch,
     ConnectionTestIn,
     ConnectionTestOut,
-    PreviewOut,
+    TablePreviewOut,
     SyncCreatedOut,
     SyncDatasetsIn,
     TableOut,
@@ -314,7 +314,7 @@ def _cell(v):
     return str(v)
 
 
-@router.get("/{connection_id}/preview", response_model=PreviewOut, dependencies=[Depends(connector_slot)])
+@router.get("/{connection_id}/preview", response_model=TablePreviewOut, dependencies=[Depends(connector_slot)])
 def connection_preview(
     connection_id: str, table: str = Query(min_length=1, max_length=255),
     member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db),
@@ -325,7 +325,7 @@ def connection_preview(
         frame = preview(spec, table)
     except ConnectorError as e:
         raise _fail(e) from e
-    return PreviewOut(columns=[str(c) for c in frame.columns], rows=[[_cell(v) for v in row] for row in frame.itertuples(index=False)])
+    return TablePreviewOut(columns=[str(c) for c in frame.columns], rows=[[_cell(v) for v in row] for row in frame.itertuples(index=False)])
 
 
 @router.post("/{connection_id}/datasets", response_model=SyncCreatedOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(connector_slot)])

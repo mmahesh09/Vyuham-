@@ -9,7 +9,7 @@ import { Facet, FilterBar } from "@/components/app/filter-bar";
 import { Status } from "@/components/app/status";
 import { formatBytes } from "@/features/platform/api";
 
-import { isSynced, useDatasets, type Dataset, type Layer } from "./api";
+import { isCopying, isSynced, useDatasets, type Dataset, type Layer } from "./api";
 import { freshnessOf } from "./freshness";
 import { LayerBadge } from "./layer-badge";
 
@@ -77,7 +77,7 @@ const COLUMNS: Column<Dataset>[] = [
       return <Status tone={f.tone} label={f.label} />;
     },
   },
-  { id: "rows", header: "Rows", align: "right", mono: true, width: "w-28", sortValue: (d) => d.row_count, cell: (d) => nf.format(d.row_count) },
+  { id: "rows", header: "Rows", align: "right", mono: true, width: "w-28", sortValue: (d) => d.row_count, cell: (d) => (isCopying(d) ? "Copying…" : d.connection_id && !d.last_synced_at && d.sync_error ? "Not copied" : nf.format(d.row_count)) },
   { id: "cols", header: "Columns", align: "right", mono: true, width: "w-24", hideBelow: "md", sortValue: (d) => d.columns.length, cell: (d) => d.columns.length },
   { id: "size", header: "Size", align: "right", mono: true, width: "w-24", hideBelow: "xl", sortValue: (d) => d.file_size, cell: (d) => <span className="text-muted">{formatBytes(d.file_size)}</span> },
   {

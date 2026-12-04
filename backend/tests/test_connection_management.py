@@ -66,3 +66,12 @@ def test_a_failed_first_copy_stays_with_its_reason(client, engine, fake_db):  # 
     fake_db["state"]["fail"] = None
     assert client.post(f"/datasets/{ds['id']}/sync").status_code == 202
     assert client.get(f"/datasets/{ds['id']}").json()["row_count"] == len(ORDERS)
+
+
+def test_table_preview_returns_rows(client, engine, fake_db, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("app.routers.connections.preview", lambda spec, table: ORDERS.head(2))
+    sign_in(client, engine)
+    c = connect(client).json()
+    r = client.get(f"/connections/{c['id']}/preview", params={"table": "public.orders"})
+    assert r.status_code == 200, r.text
+    assert len(r.json()["rows"]) == 2 and r.json()["columns"] == list(ORDERS.columns)

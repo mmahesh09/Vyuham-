@@ -183,7 +183,9 @@ class TableOut(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
-class PreviewOut(BaseModel):
+class TablePreviewOut(BaseModel):
+    """First rows of a table in a connected database (not the chart preview below)."""
+
     columns: list[str]
     rows: list[list]
 

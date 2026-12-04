@@ -30,7 +30,7 @@ import { useMe } from "@/features/auth/hooks";
 import { useSyncDataset } from "@/features/connections/api";
 import { TaskDialog } from "@/features/team/task-dialog";
 
-import { isRebuilt, isSynced, useDataset, useDeleteDataset, useReplaceDatasetFile, useUpdateDataset, type Dataset, type Layer } from "./api";
+import { isCopying, isRebuilt, isSynced, useDataset, useDeleteDataset, useReplaceDatasetFile, useUpdateDataset, type Dataset, type Layer } from "./api";
 import { TypeBadge } from "./column-summary";
 import { DatasetGrid } from "./dataset-grid";
 import { LayerBadge } from "./layer-badge";
@@ -306,9 +306,16 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
           {replaceError ?? `Replaced with ${dataset.source_filename}. Dashboards using this dataset now show the new data.`}
         </InlineAlert>
       )}
+      {isCopying(dataset) && (
+        <div role="status">
+          <InlineAlert tone="info">Copying the data from your database. This page fills in when it arrives.</InlineAlert>
+        </div>
+      )}
       {refreshable && dataset.sync_error && !sync.isPending && (
         <InlineAlert tone="error">
-          The last refresh failed: {dataset.sync_error} You&apos;re seeing the data from the last successful refresh.
+          {synced && !dataset.last_synced_at
+            ? `The data couldn't be copied: ${dataset.sync_error.replace(/\.?$/, ".")} Use Refresh now to try again.`
+            : `The last refresh failed: ${dataset.sync_error} You're seeing the data from the last successful refresh.`}
         </InlineAlert>
       )}
       {sync.isError && <InlineAlert tone="error">{sync.error.message}</InlineAlert>}
@@ -327,7 +334,8 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
           {synced && dataset.connection_id && <TabsTrigger value="sync">Sync</TabsTrigger>}
         </TabsList>
         <TabsContent value="rows" className="pt-4">
-          <DatasetGrid dataset={dataset} />
+          {/* Remounted when the first copy lands, so the grid reads the new rows. */}
+          <DatasetGrid key={dataset.last_synced_at ?? "none"} dataset={dataset} />
         </TabsContent>
         <TabsContent value="columns" className="pt-4">
           <ColumnsPanel dataset={dataset} canEdit={canEdit} />

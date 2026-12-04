@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 import logging
 
+import duckdb
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi import FastAPI, Request
@@ -99,6 +100,14 @@ app.include_router(status_page.admin)
 async def invalid_request(request: Request, exc: RequestValidationError):
     """FastAPI's default 422 repeats what was sent, which can be a password or a key. Say what's wrong only."""
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder([{k: e.get(k) for k in ("type", "loc", "msg")} for e in exc.errors()])})
+
+
+@app.exception_handler(duckdb.CatalogException)
+async def missing_data(request: Request, exc: duckdb.CatalogException):
+    """A dataset with no data file (first copy not finished, or failed) has no view to read."""
+    if "Table with name ds_" not in str(exc):
+        return await unhandled_error(request, exc)
+    return JSONResponse({"detail": "This dataset has no data yet. Check its status, then refresh it."}, status_code=409)
 
 
 @app.exception_handler(Exception)
