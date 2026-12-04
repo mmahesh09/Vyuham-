@@ -320,14 +320,15 @@ def _incremental(db: Session, t: DynamicTable, ds: Dataset) -> tuple[int, str | 
     return len(new), None
 
 
-def graph_for(db: Session, workspace_id: str) -> dict:
+def graph_for(db: Session, workspace_id: str, access: Access) -> dict:
     """Nodes (datasets and dynamic tables) and edges for the dependency graph view."""
     tables = db.scalars(select(DynamicTable).where(DynamicTable.workspace_id == workspace_id)).all()
     ids = {t.dataset_id for t in tables} | {u for t in tables for u in (t.upstream_ids or [])}
     ds = {d.id: d for d in db.scalars(select(Dataset).where(Dataset.id.in_(ids), Dataset.workspace_id == workspace_id))} if ids else {}
     by_ds = {t.dataset_id: t for t in tables}
+    ids -= {i for i, a in access.items() if a.hidden}  # not even their names
     nodes = [{"id": i, "name": ds[i].name if i in ds else "(deleted)", "kind": "dynamic" if i in by_ds else "dataset",
               "table_id": by_ds[i].id if i in by_ds else None, "status": by_ds[i].status if i in by_ds else None,
               "layer": ds[i].layer if i in ds else None} for i in ids]
-    edges = [{"from": u, "to": t.dataset_id} for t in tables for u in (t.upstream_ids or [])]
+    edges = [{"from": u, "to": t.dataset_id} for t in tables for u in (t.upstream_ids or []) if u in ids and t.dataset_id in ids]
     return {"nodes": nodes, "edges": edges}

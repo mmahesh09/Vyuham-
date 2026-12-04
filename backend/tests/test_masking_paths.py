@@ -227,3 +227,10 @@ def test_validation_errors_do_not_echo_passwords(client, engine):
     r = client.post("/connections", json={"password": "s3cret-hunter2", "kind": "postgres"})
     assert r.status_code == 422
     assert "s3cret-hunter2" not in r.text
+
+
+def test_dynamic_table_graph_does_not_name_hidden_data(client, engine, world):
+    assert client.post("/dynamic-tables", json={"name": "Totals", "sql": "SELECT SUM(amount) AS total FROM orders"}).status_code == 201
+    as_analyst(client)
+    graph = client.get("/dynamic-tables/graph")
+    assert graph.status_code == 200 and world["orders"]["id"] not in graph.text

@@ -175,7 +175,7 @@ def list_tables(member: WorkspaceMember = Depends(current_membership), db: Sessi
 
 @router.get("/graph")
 def graph(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    return dt.graph_for(db, member.workspace_id)
+    return dt.graph_for(db, member.workspace_id, member_access(db, member))
 
 
 class ValidateIn(BaseModel):
