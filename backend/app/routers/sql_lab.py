@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.governance import column_method, member_access
 from app.governance import connect_as
 from app.audit import log_query
 from app.db import get_db
@@ -234,7 +235,14 @@ def schema_joins(member: WorkspaceMember = Depends(current_membership), db: Sess
     from app.joins import find_joins
 
     _editor(member)
-    return [h.as_dict() for h in find_joins(member.workspace_id, _datasets(db, member))]
+    datasets = _datasets(db, member)
+    access = member_access(db, member)
+    hints = find_joins(member.workspace_id, datasets)
+    if access:  # a hint's overlap is measured on real values, so none about restricted columns
+        names = table_names(datasets)
+        restricted = {(names[d.id], c["name"]) for d in datasets for c in d.columns if column_method(access, d.id, c["name"])}
+        hints = [h for h in hints if (h.left_table, h.left_column) not in restricted and (h.right_table, h.right_column) not in restricted]
+    return [h.as_dict() for h in hints]
 
 
 # Running SQL Workbench queries by run id, so "Cancel" can interrupt one. Per API process: with several
@@ -509,6 +517,10 @@ def _saved(db: Session, member: WorkspaceMember, qid: str) -> SavedQuery:
 def update_saved(qid: str, body: SavedIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     _editor(member)
     q = _saved(db, member, qid)
+    if (body.sql, _params(body)) != (q.sql, q.params):
+        schedule = _schedules(db, member.workspace_id).get(q.id)
+        if schedule is not None:
+            schedule.created_by = member.user_id  # never run someone's new SQL with the scheduler's wider access
     q.name, q.sql, q.params, q.builder_state = body.name.strip(), body.sql, _params(body), body.builder_state
     q.project_id, q.folder = check_project(db, member, body.project_id), _folder(body.folder)
     q.tags = body.tags or None
@@ -722,6 +734,7 @@ def put_schedule(
     a.name = q.name[:200]
     a.schedule, a.hour, a.weekday, a.timezone, a.enabled = body.schedule, body.hour, body.weekday, body.timezone, body.enabled
     a.options = {"format": body.format, "only_if_rows": body.only_if_rows}
+    a.created_by = member.user_id
     a.channels = stored
     db.commit()
     db.refresh(a)

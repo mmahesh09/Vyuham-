@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.governance import access_of_user, role_for_user
 from app.insights import compact, metric_label, pct_change
 from app.models import Alert, AlertEvent, Automation, Dashboard, Dataset
 from app.notify import deliver
@@ -47,7 +48,7 @@ def measure(db: Session, a: Alert, today: date) -> tuple[float | None, float | N
         raise QueryError("The dataset behind this alert was deleted.")
     spec = {"dataset": ds.id, "metrics": [a.metric], "filters": a.filters or [], "chartType": "kpi", "title": a.name}
     cur, prev = _windows(a, today)
-    con = connect(ds.workspace_id, [ds])
+    con = connect(ds.workspace_id, [ds], access=access_of_user(db, ds.workspace_id, a.created_by))
     try:
         key = metric_key(a.metric)
         value = run_spec(con, spec, ds, cur)[0].get(key)
@@ -191,7 +192,7 @@ def run_saved_query(db: Session, a: Automation, now: datetime) -> AlertEvent:
 
     # The first rows, as plain text lines, so the email is useful without opening the file.
     sql, params, datasets, _ = tabular._query_source(db, "saved_query", q.id, a.workspace_id)
-    con = connect(a.workspace_id, datasets)
+    con = connect(a.workspace_id, datasets, access=access_of_user(db, a.workspace_id, a.created_by))
     try:
         from app.query import _run
 
@@ -226,7 +227,7 @@ def run_automation(db: Session, a: Automation, now: datetime | None = None) -> A
         raise QueryError("The dashboard was deleted.")
     today = now.astimezone(_zone(a.timezone)).date()
     start = today - timedelta(days=a.period_days - 1)
-    view = _view(db, d, start, today, {})
+    view = _view(db, d, start, today, {}, role=role_for_user(db, a.workspace_id, a.created_by))
     by_id = {c.id: c for c in view.charts}
     lines = []
     for c in d.charts:

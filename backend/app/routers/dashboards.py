@@ -241,14 +241,15 @@ def _view(
     page: str | None = None,
     cross: dict[str, str] | None = None,
     cross_source: str | None = None,
-    role: str = "owner",
+    *,
+    role: str,
     variables: dict[str, str] | None = None,
 ) -> DashboardViewOut:
     """Every chart's rows and insight (or one page's). Traced as `vyuham.dashboard.view` (counts only, no data)."""
     with span("vyuham.dashboard.view", **{"vyuham.workspace_id": d.workspace_id, "vyuham.dashboard.charts": len(d.charts)}) as s:
         started = time.perf_counter()
         workspace_id = d.workspace_id
-        view = _view_impl(db, d, date_from, date_to, equals, page, cross or {}, cross_source, role, variables or {})
+        view = _view_impl(db, d, date_from, date_to, equals, page, cross or {}, cross_source, role=role, variables=variables or {})
         view.ms = round((time.perf_counter() - started) * 1000, 1)
         failed = sum(1 for c in view.charts if c.error)
         log_query(db, workspace_id, None, "dashboard", started, "partial" if failed else "ok", len(view.charts))
@@ -266,7 +267,8 @@ def _view_impl(
     page: str | None = None,
     cross: dict[str, str] | None = None,
     cross_source: str | None = None,
-    role: str = "owner",
+    *,
+    role: str,
     variables: dict[str, str] | None = None,
 ) -> DashboardViewOut:
     if date_from and date_to and date_from > date_to:
@@ -574,7 +576,7 @@ def dashboard_view(
 ):
     d = _dashboard(db, member, dashboard_id)
     cross, source = _cross_filter(d, x, xs)
-    return _view(db, d, date_from, date_to, _parse_filters(f), page, cross, source, member.role, _parse_variables(d, v))
+    return _view(db, d, date_from, date_to, _parse_filters(f), page, cross, source, role=member.role, variables=_parse_variables(d, v))
 
 
 @router.post("/charts/{chart_id}/drill", response_model=DrillOut)
@@ -607,7 +609,7 @@ def filter_values(dashboard_id: str, column: str, member: WorkspaceMember = Depe
     return _filter_values(db, d, column, member.role)
 
 
-def _filter_values(db: Session, d: Dashboard, column: str, role: str = "owner") -> list[str]:
+def _filter_values(db: Session, d: Dashboard, column: str, role: str) -> list[str]:
     # Only the dashboard's own filter columns: otherwise a share link would list the raw values of any
     # column behind it (emails, phone numbers...).
     if column not in (d.filter_columns or []):
@@ -862,7 +864,7 @@ def public_view(
 ):
     d = _shared(db, token)
     cross, source = _cross_filter(d, x, xs)
-    return _view(db, d, date_from, date_to, _parse_filters(f), page, cross, source, "public", _parse_variables(d, v))
+    return _view(db, d, date_from, date_to, _parse_filters(f), page, cross, source, role="public", variables=_parse_variables(d, v))
 
 
 @public.get("/dashboards/{token}/filter-values/{column}", response_model=list[str])

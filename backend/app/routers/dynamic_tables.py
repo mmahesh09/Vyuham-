@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import dynamic_tables as dt
+from app.governance import member_access
 from app.audit import record_action
 from app.db import get_db
 from app.jobs import DYNAMIC_REFRESH, Due, _second, dispatch
@@ -131,7 +132,7 @@ def _validate(db: Session, member: WorkspaceMember, body: TableIn, dataset_id: s
     params = [p.model_dump() for p in body.params]
     try:
         deps = dt.dependencies(db, member.workspace_id, body.sql, params, exclude=dataset_id)
-        dt.check_query(db, member.workspace_id, body.sql, params, exclude=dataset_id)
+        dt.check_query(db, member.workspace_id, body.sql, params, member_access(db, member), exclude=dataset_id)
     except (dt.DynamicTableError, QueryError) as e:
         raise _unprocessable(str(e)) from e
     if not deps:
@@ -191,7 +192,7 @@ def validate(body: ValidateIn, member: WorkspaceMember = Depends(current_members
     params = [p.model_dump() for p in body.params]
     try:
         deps = dt.dependencies(db, member.workspace_id, body.sql, params, exclude=exclude)
-        dt.check_query(db, member.workspace_id, body.sql, params, exclude=exclude)
+        dt.check_query(db, member.workspace_id, body.sql, params, member_access(db, member), exclude=exclude)
     except (dt.DynamicTableError, QueryError) as e:
         return {"ok": False, "error": str(e), "dependencies": []}
     cycle = dt.would_cycle(db, member.workspace_id, exclude, [d.id for d in deps])
@@ -237,6 +238,7 @@ def update(tid: str, body: TableIn, background: BackgroundTasks, member: Workspa
     t.interval_minutes, t.on_upstream_change, t.refresh_mode = body.interval_minutes, body.on_upstream_change, body.refresh_mode
     t.watermark_column = (body.watermark_column or "").strip() or None
     t.watermark_value = None  # the next refresh is full
+    t.created_by = member.user_id  # refreshes read with the access of whoever wrote this definition
     t.project_id = check_project(db, member, body.project_id)
     ds = db.get(Dataset, t.dataset_id)
     if ds is not None:

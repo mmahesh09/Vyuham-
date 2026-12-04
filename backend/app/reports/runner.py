@@ -46,7 +46,7 @@ def period_label(date_from: date | None, date_to: date | None) -> str:
     return f"{date_from:%b %d, %Y} – {date_to:%b %d, %Y}" if date_from and date_to else "All time"
 
 
-def print_token(d: Dashboard, options: dict) -> str:
+def print_token(d: Dashboard, options: dict, role: str) -> str:
     date_from, date_to = period(options)
     data = {
         "d": d.id,
@@ -54,6 +54,7 @@ def print_token(d: Dashboard, options: dict) -> str:
         "from": date_from.isoformat() if date_from else None,
         "to": date_to.isoformat() if date_to else None,
         "f": options.get("filters") or {},
+        "r": role,
     }
     return signing.sign("print", data, PRINT_TOKEN_SECONDS)
 
@@ -71,12 +72,13 @@ def _build(db: Session, run: ReportRun, out_dir: str) -> tabular.Built:
     opts = run.options or {}
     # Files are built with the access of whoever asked for them, so masking holds in exports.
     role = role_for_user(db, run.workspace_id, run.requested_by)
+    run.options = {**opts, "built_as": role}  # who may download the file is judged against this
     if run.source == "dashboard":
         d = _dashboard(db, run)
         if run.format == "pdf":
             path = f"{out_dir}/report.pdf"
             pdf.render_dashboard_pdf(
-                print_token(d, opts), path,
+                print_token(d, opts, role), path,
                 landscape=opts.get("orientation") == "landscape",
                 page_size=opts.get("page_size") or "A4",
             )

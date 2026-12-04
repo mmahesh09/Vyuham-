@@ -144,6 +144,12 @@ def governed_out(ds: Dataset, access: dict) -> DatasetOut:
     return out.model_copy(update={"columns": cols, "source_query": None if access else out.source_query})
 
 
+def _governed(db: Session, member: WorkspaceMember, ds: Dataset) -> DatasetOut:
+    from app.governance import member_access
+
+    return governed_out(ds, member_access(db, member))
+
+
 def owned_dataset(db: Session, member: WorkspaceMember, dataset_id: str) -> Dataset:
     from app.governance import member_access
 
@@ -257,7 +263,7 @@ def update_dataset(
         dataset.description = body.description.strip() or None
     db.commit()
     db.refresh(dataset)
-    return dataset
+    return _governed(db, member, dataset)
 
 
 @router.delete("/{dataset_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -318,7 +324,7 @@ def replace_file(
 
     run_checks(db, dataset, "refresh")
     db.refresh(dataset)
-    return dataset
+    return _governed(db, member, dataset)
 
 
 def _run_job_inline(bind, job_id: str) -> None:
@@ -350,7 +356,7 @@ def sync_now(
     if not refreshable(dataset):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Only data from a database, a query or a link can be refreshed.")
     queue_sync(db, dataset, background)
-    return dataset
+    return _governed(db, member, dataset)
 
 
 def queue_sync(db: Session, dataset: Dataset, background: BackgroundTasks) -> bool:

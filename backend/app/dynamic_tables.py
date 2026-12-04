@@ -32,6 +32,7 @@ import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.governance import Access, access_of_user
 from app.config import get_settings
 from app.models import Dataset, DynamicRefresh, DynamicTable, LineageEdge
 from app.query import QueryError, connect, duckdb_message, quote, validate_select
@@ -88,11 +89,11 @@ def dependencies(db: Session, workspace_id: str, sql: str, params: list[dict], e
     return referenced(bound, datasets)
 
 
-def check_query(db: Session, workspace_id: str, sql: str, params: list[dict], exclude: str | None = None) -> None:
+def check_query(db: Session, workspace_id: str, sql: str, params: list[dict], access: Access, exclude: str | None = None) -> None:
     """Plan the query against the real tables, so missing tables or columns are caught when it's saved."""
     datasets = [d for d in db.scalars(select(Dataset).where(Dataset.workspace_id == workspace_id)) if d.id != exclude]
     bound, values = bind(sql, [Param(**p) for p in params])
-    con = connect(workspace_id, datasets)
+    con = connect(workspace_id, datasets, access=access)
     try:
         con.execute(f"EXPLAIN {bound}", values)
     except duckdb.Error as e:
@@ -225,7 +226,7 @@ def refresh(db: Session, t: DynamicTable, r: DynamicRefresh) -> DynamicRefresh:
             if note:
                 r.mode = note
         if r.mode != "incremental":
-            build(db, ds, t.sql, t.params or [])
+            build(db, ds, t.sql, t.params or [], run_as=t.created_by)
             ds = db.get(Dataset, t.dataset_id)
             r.rows_added = ds.row_count
             if t.watermark_column and any(c["name"] == t.watermark_column for c in ds.columns):
@@ -285,7 +286,7 @@ def _incremental(db: Session, t: DynamicTable, ds: Dataset) -> tuple[int, str | 
     bound, values = bind(t.sql, [Param(**p) for p in t.params or []])
     validate_select(bound)
     others = [d for d in db.scalars(select(Dataset).where(Dataset.workspace_id == t.workspace_id)) if d.id != ds.id]
-    con = connect(t.workspace_id, others)
+    con = connect(t.workspace_id, others, access=access_of_user(db, t.workspace_id, t.created_by))
     try:
         wm = quote(t.watermark_column)
         col_type = next((c.get("type") for c in ds.columns if c["name"] == t.watermark_column), "text")

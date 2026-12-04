@@ -20,6 +20,7 @@ from sqlglot import exp
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.governance import Access, access_of_user
 from app.config import get_settings
 from app.ingest import IngestError, profile_frame, write_parquet
 from app.models import Dataset, LineageEdge
@@ -61,8 +62,8 @@ def _frame(con: duckdb.DuckDBPyConnection, sql: str, params: list, max_rows: int
     return pd.DataFrame.from_records(rows, columns=names)
 
 
-def build(db: Session, ds: Dataset, sql: str, params_spec: list[dict] | None = None) -> Dataset:
-    """(Re)build `ds` from a SELECT. Raises MaterializeError or QueryError on a problem the person can fix."""
+def build(db: Session, ds: Dataset, sql: str, params_spec: list[dict] | None = None, run_as: str | None = None) -> Dataset:
+    """(Re)build `ds` from a SELECT, reading only what `run_as` (default: the dataset's creator) may see. Raises MaterializeError or QueryError on a problem the person can fix."""
     from app.routers.datasets import check_quota  # late: the router imports this module
 
     settings = get_settings()
@@ -76,7 +77,7 @@ def build(db: Session, ds: Dataset, sql: str, params_spec: list[dict] | None = N
     sources = referenced(bound_sql, others)
     if any(s.id == ds.id for s in sources):
         raise MaterializeError("A dataset can't be built from itself.")
-    con = connect(ds.workspace_id, others)
+    con = connect(ds.workspace_id, others, access=access_of_user(db, ds.workspace_id, run_as or ds.created_by))
     try:
         frame = _frame(con, bound_sql, values, settings.report_max_rows)
     except duckdb.Error as e:
@@ -153,7 +154,7 @@ def rebuild(db: Session, ds: Dataset, trigger: str = "manual") -> Dataset:
     return ds
 
 
-def lineage_for(db: Session, ds: Dataset) -> dict:
+def lineage_for(db: Session, ds: Dataset, access: Access) -> dict:
     """Upstream and downstream datasets one step away."""
     ups = db.scalars(select(LineageEdge).where(LineageEdge.to_kind == "dataset", LineageEdge.to_id == ds.id)).all()
     downs = db.scalars(select(LineageEdge).where(LineageEdge.from_kind == "dataset", LineageEdge.from_id == ds.id)).all()
@@ -162,7 +163,9 @@ def lineage_for(db: Session, ds: Dataset) -> dict:
 
     def ref(i: str) -> dict | None:
         d = names.get(i)
-        return {"id": d.id, "name": d.name, "layer": d.layer, "source_kind": d.source_kind} if d else None
+        if d is None or (d.id in access and access[d.id].hidden):
+            return None
+        return {"id": d.id, "name": d.name, "layer": d.layer, "source_kind": d.source_kind}
 
     return {
         "upstream": [r for r in (ref(e.from_id) for e in ups) if r],

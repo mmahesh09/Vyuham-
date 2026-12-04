@@ -2,6 +2,8 @@ from contextlib import asynccontextmanager
 
 import logging
 
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
@@ -91,6 +93,12 @@ app.include_router(kb.router)
 app.include_router(kb.admin)
 app.include_router(status_page.router)
 app.include_router(status_page.admin)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    """FastAPI's default 422 repeats what was sent, which can be a password or a key. Say what's wrong only."""
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder([{k: e.get(k) for k in ("type", "loc", "msg")} for e in exc.errors()])})
 
 
 @app.exception_handler(Exception)

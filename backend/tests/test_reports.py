@@ -180,7 +180,7 @@ def test_print_endpoints_use_the_token_period(client, engine):
     with Session(engine) as s:
         from app.models import Dashboard
 
-        token = runner.print_token(s.get(Dashboard, d["id"]), {"period_days": 30})
+        token = runner.print_token(s.get(Dashboard, d["id"]), {"period_days": 30}, "owner")
     client.cookies.clear()  # no session: the token is the only credential
     assert client.get(f"/print/dashboards/{token}").json()["id"] == d["id"]
     view = client.get(f"/print/dashboards/{token}/view", params={"from": "2000-01-01"}).json()
