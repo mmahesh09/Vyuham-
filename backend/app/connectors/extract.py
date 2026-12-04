@@ -57,7 +57,7 @@ def _function_name(node: exp.Func) -> str:
     return (node.name if isinstance(node, exp.Anonymous) else node.sql_name()).lower()
 
 
-def _check(root: exp.Expression) -> None:
+def _check(root: exp.Expression, connector) -> None:
     if not isinstance(root, exp.Query):
         raise QueryProblem("Only SELECT queries can be synced.")
     for node in root.walk():
@@ -65,11 +65,12 @@ def _check(root: exp.Expression) -> None:
             raise QueryProblem(NOT_READ_ONLY)
         if isinstance(node, exp.Func):
             name = _function_name(node)
-            if name not in ALLOWED_PG_FUNCTIONS and (name in BLOCKED_FUNCTIONS or name.startswith(BLOCKED_PREFIXES)):
+            blocked = name in BLOCKED_FUNCTIONS or name in connector.blocked_functions or name.startswith(BLOCKED_PREFIXES + connector.blocked_prefixes)
+            if name not in ALLOWED_PG_FUNCTIONS and blocked:
                 raise QueryProblem(f"The function {name} isn't allowed in a synced query.")
         elif isinstance(node, exp.Table):
             parts = {node.db.lower(), node.catalog.lower()}
-            if parts & SYSTEM_SCHEMAS or any(p.startswith("pg_") for p in parts) or node.name.lower().startswith("pg_"):
+            if parts & (SYSTEM_SCHEMAS | connector.blocked_schemas) or any(p.startswith("pg_") for p in parts) or node.name.lower().startswith("pg_"):
                 raise QueryProblem("Synced queries can't read the database's system tables.")
 
 
@@ -94,11 +95,13 @@ def validate_query(sql: str, kind: str) -> str:
         raise QueryProblem("Remove the /*! ... */ comment from this query.")
     from app.connectors import registry
 
-    dialect = registry.get(kind).dialect
+    connector = registry.get(kind)
+    dialect = connector.dialect
     root = _parse(sql, dialect)
-    _check(root)
+    _check(root, connector)
+    connector.check_query(root)
     canonical = root.sql(dialect=dialect, comments=False)
-    _check(_parse(canonical, dialect))  # what runs must pass the same checks
+    _check(_parse(canonical, dialect), connector)  # what runs must pass the same checks
     return canonical
 
 
@@ -133,13 +136,13 @@ def extract(
     if table is not None:
         stmt = select(text("*")).select_from(table_ref(find_table(spec, table))).limit(limit)
         with session(spec) as conn:
-            with conn.execution_options(stream_results=True).execute(stmt) as result:
+            with conn.execution_options(stream_results=spec.connector.stream_results).execute(stmt) as result:
                 return _read_frames(result, max_rows)
 
-    sql = f"SELECT * FROM ({validate_query(query or '', spec.kind)}) AS vyuham_query LIMIT {limit}"
+    sql = spec.connector.wrap_query(validate_query(query or "", spec.kind), limit=limit)
     with session(spec) as conn:
         # no_parameters: a % or : in the query is plain text, not a placeholder.
-        streaming = conn.execution_options(stream_results=True, no_parameters=True)
+        streaming = conn.execution_options(stream_results=spec.connector.stream_results, no_parameters=True)
         with streaming.exec_driver_sql(sql) as result:
             return _read_frames(result, max_rows)
 
@@ -189,26 +192,24 @@ def stream(
                 stmt = stmt.order_by(column(cursor))
             if limit is not None:
                 stmt = stmt.limit(limit)
-            result_ctx = conn.execution_options(stream_results=True).execute(stmt)
+            result_ctx = conn.execution_options(stream_results=spec.connector.stream_results).execute(stmt)
         else:
             q = spec.connector.quote
             picked = ", ".join(q(c) for c in columns) if columns else "*"
-            sql = f"SELECT {picked} FROM ({validate_query(query or '', spec.kind)}) AS vyuham_query"
-            params: tuple = ()
+            checked = validate_query(query or "", spec.kind)
+            where, order, params = "", q(cursor) if cursor is not None else "", ()
             if cursor is not None and after is not None:
                 mark = _placeholder(conn)
                 if mark == "%s":
-                    sql = sql.replace("%", "%%")  # with parameters, a literal % in the query must be doubled
-                sql += f" WHERE {q(cursor)} {'>=' if inclusive else '>'} {mark}"
+                    checked = checked.replace("%", "%%")  # with parameters, a literal % in the query must be doubled
+                where = f"{q(cursor)} {'>=' if inclusive else '>'} {mark}"
                 params = (after,)
-            if cursor is not None:
-                sql += f" ORDER BY {q(cursor)}"
-            if limit is not None:
-                sql += f" LIMIT {int(limit)}"
+            sql = spec.connector.wrap_query(checked, columns=picked, where=where, order=order, limit=limit)
+            streaming = spec.connector.stream_results
             if params:
-                result_ctx = conn.execution_options(stream_results=True).exec_driver_sql(sql, params)
+                result_ctx = conn.execution_options(stream_results=streaming).exec_driver_sql(sql, params)
             else:  # no_parameters: a % or : in the query is plain text, not a placeholder
-                result_ctx = conn.execution_options(stream_results=True, no_parameters=True).exec_driver_sql(sql)
+                result_ctx = conn.execution_options(stream_results=streaming, no_parameters=True).exec_driver_sql(sql)
         with result_ctx as result:
             names = list(result.keys())
             total = 0
@@ -230,7 +231,7 @@ def source_columns(spec: ConnSpec, *, table: str | None = None, query: str | Non
         if table is not None:
             stmt = select(text("*")).select_from(table_ref(find_table(spec, table))).limit(0)
             return list(conn.execute(stmt).keys())
-        sql = f"SELECT * FROM ({validate_query(query or '', spec.kind)}) AS vyuham_query LIMIT 0"
+        sql = spec.connector.wrap_query(validate_query(query or "", spec.kind), limit=0)
         return list(conn.execution_options(no_parameters=True).exec_driver_sql(sql).keys())
 
 
@@ -239,5 +240,5 @@ def count_rows(spec: ConnSpec, *, table: str | None = None, query: str | None = 
     with session(spec) as conn:
         if table is not None:
             return int(conn.execute(select(func.count()).select_from(table_ref(find_table(spec, table)))).scalar_one())
-        sql = f"SELECT COUNT(*) FROM ({validate_query(query or '', spec.kind)}) AS vyuham_query"
+        sql = spec.connector.wrap_query(validate_query(query or "", spec.kind), columns="COUNT(*)")
         return int(conn.execution_options(no_parameters=True).exec_driver_sql(sql).scalar_one())

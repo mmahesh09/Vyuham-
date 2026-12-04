@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import pandas as pd
-from sqlalchemy import inspect, select, text
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.sql import table as sa_table
 
@@ -32,6 +32,8 @@ class TableInfo:
 
 def _estimates(conn, spec: ConnSpec) -> dict[str, int]:
     """Row estimates. Zero usually means "not analysed yet", so it is left out rather than shown."""
+    if not spec.connector.savepoints:
+        return {}
     try:
         with conn.begin_nested():  # a failure here must not abort the surrounding transaction
             return spec.connector.row_estimates(conn)
@@ -42,17 +44,13 @@ def _estimates(conn, spec: ConnSpec) -> dict[str, int]:
 def list_tables(spec: ConnSpec, limit: int | None = MAX_TABLES) -> list[TableInfo]:
     """Tables and views this user can see, sorted; `limit=None` returns all of them."""
     with interactive_session(spec) as conn:
-        insp = inspect(conn)
-        schemas = spec.connector.list_schemas(insp)
         est = _estimates(conn, spec)
         out: list[TableInfo] = []
-        for schema in schemas:
-            for kind, names in (("table", insp.get_table_names(schema=schema)), ("view", insp.get_view_names(schema=schema))):
-                for name in names:
-                    if "." in name or (schema and "." in schema):
-                        continue  # can't be referred to unambiguously as schema.table
-                    key = f"{schema}.{name}" if schema else name
-                    out.append(TableInfo(schema, name, kind, est.get(key)))
+        for schema, name, kind in spec.connector.list_tables(conn):
+            if "." in name or (schema and "." in schema):
+                continue  # can't be referred to unambiguously as schema.table
+            key = f"{schema}.{name}" if schema else name
+            out.append(TableInfo(schema, name, kind, est.get(key)))
         out.sort(key=lambda t: (t.schema or "", t.name))
         return out if limit is None else out[:limit]
 
@@ -66,6 +64,12 @@ def find_table(spec: ConnSpec, key: str) -> TableInfo:
 
 def table_ref(info: TableInfo):
     return sa_table(info.name, schema=info.schema)
+
+
+def list_columns(spec: ConnSpec, key: str) -> list[dict]:
+    info = find_table(spec, key)
+    with interactive_session(spec) as conn:
+        return spec.connector.list_columns(conn, info.schema, info.name)
 
 
 def preview(spec: ConnSpec, key: str, limit: int = 50) -> pd.DataFrame:

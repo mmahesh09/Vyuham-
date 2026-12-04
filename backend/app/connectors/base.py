@@ -82,8 +82,9 @@ class ConnSpec:
 
     def __post_init__(self) -> None:
         connector = registry.get(self.kind)  # ConnectorError naming the supported databases
-        if self.ssl_mode not in connector.capabilities.ssl_modes:
-            raise ConnectorError("SSL must be require, verify-full or disable.")
+        modes = connector.capabilities.ssl_modes
+        if self.ssl_mode not in modes:
+            raise ConnectorError(f"SSL must be {', '.join(modes[:-1])} or {modes[-1]}.")
         if not (0 < self.port < 65536):
             raise ConnectorError("The port must be between 1 and 65535.")
         if any(_has_control_chars(v) for v in (self.host, self.database, self.username)) or "\x00" in self.password:
@@ -235,6 +236,8 @@ def _codes(e: BaseException) -> tuple[BaseException | None, str | None, int | No
     orig = e.orig if isinstance(e, DBAPIError) else None
     sqlstate = getattr(orig, "sqlstate", None)
     args = getattr(orig, "args", ())
+    if args and isinstance(args[0], tuple):  # pymssql wraps a failed connection once more
+        args = args[0]
     return orig, sqlstate, args[0] if args and isinstance(args[0], int) else None
 
 
@@ -284,12 +287,14 @@ def _messages(spec: ConnSpec) -> dict[str, str]:
         "no_column": "The query names a column that doesn't exist.",
         "syntax": "The database couldn't read this query. Check the SQL.",
         "duplicate": "Two columns have the same name. Give each one its own name with AS.",
+        "unnamed": "One of the columns has no name. Give it one with AS.",
     }
 
 
 def _raw_message(e: Exception, spec: ConnSpec) -> str:
     orig, _sqlstate, errno = _codes(e)
-    raw = str(orig.args[1]) if errno is not None and len(orig.args) > 1 else str(orig if orig is not None else e)
+    detail = orig.args[1] if errno is not None and len(orig.args) > 1 else (orig if orig is not None else e)
+    raw = detail.decode("utf-8", "replace") if isinstance(detail, bytes) else str(detail)
     if spec.password:  # belt and braces: never echo the password
         raw = raw.replace(spec.password, "••••")
     return raw
@@ -299,7 +304,9 @@ def error_key(e: Exception, spec: ConnSpec) -> str | None:
     """What kind of failure this is ("auth", "lost", ...), from the driver's codes or, failing that, its message."""
     _orig, sqlstate, errno = _codes(e)
     connector = registry.find(spec.kind)
-    key = None
+    key = connector.message_key(_raw_message(e, spec)) if connector else None
+    if key:
+        return key
     for c in ([connector] if connector else []) + registry.all_connectors():  # this database's codes first
         key = c.sql_states.get(sqlstate or "") or c.error_numbers.get(errno or 0)
         if key:
