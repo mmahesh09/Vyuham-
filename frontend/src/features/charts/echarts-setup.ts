@@ -4,7 +4,7 @@ import * as echarts from "echarts/core";
 import { LegacyGridContainLabel } from "echarts/features";
 import { CanvasRenderer } from "echarts/renderers";
 
-import { geistSans, inter } from "@/lib/fonts";
+import { geistSans } from "@/lib/fonts";
 
 import { BRAND, brandTheme } from "./brand";
 
@@ -30,10 +30,9 @@ echarts.use([
 const font = `${geistSans.style.fontFamily}, system-ui, sans-serif`;
 echarts.registerTheme("brand", brandTheme(font));
 echarts.registerTheme("brand-light", brandTheme(font, "light"));
-// The signed-in app: neutral axes, one blue for single series, Inter labels.
-const appFont = `${inter.style.fontFamily}, system-ui, sans-serif`;
-echarts.registerTheme("app-light", brandTheme(appFont, "app-light"));
-echarts.registerTheme("app-dark", brandTheme(appFont, "app-dark"));
+// The signed-in app: neutral axes and one colour for single series, in the site's typeface.
+echarts.registerTheme("app-light", brandTheme(font, "app-light"));
+echarts.registerTheme("app-dark", brandTheme(font, "app-dark"));
 
 // Kept here too so existing imports of BRAND from this module keep working.
 export { BRAND };

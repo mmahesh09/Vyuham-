@@ -223,7 +223,7 @@
   --color-destructive-foreground: var(--destructive-foreground);
 }
 
-/* The website sets in Geist; the signed-in app switches back to Inter (see `:root:has(.app-shell) body`). */
+/* The website and the signed-in app both set in Geist. */
 body {
   background: var(--bg);
   color: var(--text);
@@ -681,8 +681,8 @@ details[open] mark.mark {
 /* =====================================================================================
  * The Vyuham product palette, shared by the signed-in app and the light marketing surfaces.
  * - The app: `.app-shell` is on the app layout's root; the tokens sit on :root via :has() so
- *   portalled menus, dialogs and tooltips get them too. Light by default (AppTheme), neutral
- *   graphite when the app's own theme is dark.
+ *   portalled menus, dialogs and tooltips get them too. The app is always dark (AppTheme), in the
+ *   website's warm near-black and orange.
  * - Marketing: `.theme-light` marks a light island (the hero) inside the site.
  * Placed last so they win ties with :root.light / .dark above.
  * ===================================================================================== */
@@ -760,37 +760,39 @@ details[open] mark.mark {
 }
 
 :root.dark:has(.app-shell) {
-  --bg: #0f1115;
-  --bg-alt: #13161b;
-  --surface: #16191e;
-  --surface-2: #1c2026;
-  --line: #262a31;
-  --line-strong: #353a44;
-  --primary: #2f66d8;
-  --primary-foreground: #ffffff;
+  /* The website's warm near-black and the logo's orange (see :root at the top of this file). */
+  --bg: #0c0a09;
+  --bg-alt: #13110f;
+  --surface: #181513;
+  --surface-2: #1f1b18;
+  --line: #2a2522;
+  --line-strong: #3a3430;
+  --primary: #f76b15;
+  --primary-foreground: #1a0c03; /* dark ink: white on this orange is hard to read */
   --accent: #f0646d;
-  --highlight: #6d9cf2;
-  --text: #e6e8eb;
-  --muted: #a9afb9;
-  --faint: #878e99;
+  --highlight: #ff9a3d;
+  --text: #f4f1ee;
+  --muted: #aaa29b;
+  --faint: #918981; /* a shade lighter than the site's, so small text passes AA on surface-2 */
 
   --destructive: #f0646d;
   --destructive-foreground: #f58a91;
   --success: #34b37a;
   --success-foreground: #5fcb98;
-  --warning: #e0a43a;
-  --warning-foreground: #ecbf6c;
+  --warning: #e8c33a; /* yellow, so a warning doesn't read as the orange accent */
+  --warning-foreground: #f0d36e;
   --info: #6d9cf2;
   --info-foreground: #8fb3f5;
   --input: var(--line-strong);
   --ring: var(--highlight);
-  --chart-1: #5b8def;
+  --chart-1: #ff9a3d;
   --chart-2: #2bb3a3;
-  --chart-3: #e0a43a;
+  --chart-3: #e8c33a;
   --chart-4: #8b97a8;
   --chart-5: #e6729a;
-  --sidebar: #121418;
-  --sidebar-accent: #1c2026;
+  --sidebar: #100e0d;
+  --sidebar-accent: #1f1b18;
+  --sidebar-primary-foreground: #1a0c03;
   color-scheme: dark;
 }
 
@@ -806,12 +808,12 @@ details[open] mark.mark {
 
 :root:has(.app-shell) body {
   background: var(--bg);
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-feature-settings: "cv11", "ss01";
+  font-family: var(--font-geist-sans), var(--font-inter), system-ui, sans-serif;
+  font-feature-settings: "ss01";
   font-size: 14px;
 }
 :root:has(.app-shell) :where(h1, h2, h3, h4, h5, h6) {
-  font-family: var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-geist-sans), var(--font-inter), system-ui, sans-serif;
 }
 :root:has(.app-shell) :focus-visible {
   outline-offset: 2px;

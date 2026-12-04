@@ -66,8 +66,8 @@ function lightString(v: string): string {
 
 /**
  * The app's palettes. Single-series charts are built with BRAND.primary (bars) or BRAND.highlight
- * (lines): both become the one app blue. Multi-series charts take the theme's categorical array.
- * BRAND.accent (a highlighted point, a goal line) becomes amber, which marks without alarming.
+ * (lines): both become the app's one series colour (blue in light, orange in dark). Multi-series charts take the theme's categorical array.
+ * BRAND.accent (a highlighted point, a goal line) becomes a second hue that marks without alarming.
  */
 const APP_LIGHT = {
   brand: { primary: "#3459d1", accent: "#c98a1a", highlight: "#3459d1", line: "#e6e8ec", text: "#16181d", muted: "#565b65", faint: "#6b707a" } as typeof BRAND,
@@ -77,11 +77,11 @@ const APP_LIGHT = {
   tooltip: { backgroundColor: "#ffffff", borderColor: "#e6e8ec", textStyle: { color: "#16181d", fontSize: 12 } },
 };
 const APP_DARK = {
-  brand: { primary: "#5b8def", accent: "#e0a43a", highlight: "#5b8def", line: "#262a31", text: "#e6e8eb", muted: "#a9afb9", faint: "#878e99" } as typeof BRAND,
-  series: ["#5b8def", "#2bb3a3", "#e0a43a", "#8b97a8", "#e6729a", "#a08ae6", "#7cc25a", "#d98c4f"],
+  brand: { primary: "#ff9a3d", accent: "#2bb3a3", highlight: "#ff9a3d", line: "#2a2522", text: "#f4f1ee", muted: "#aaa29b", faint: "#918981" } as typeof BRAND,
+  series: ["#ff9a3d", "#2bb3a3", "#e8c33a", "#8b97a8", "#e6729a", "#a08ae6", "#7cc25a", "#5b8def"],
   ink: "255,255,255",
   grid: "rgba(255,255,255,0.07)",
-  tooltip: { backgroundColor: "#1c2026", borderColor: "#353a44", textStyle: { color: "#e6e8eb", fontSize: 12 } },
+  tooltip: { backgroundColor: "#1f1b18", borderColor: "#3a3430", textStyle: { color: "#f4f1ee", fontSize: 12 } },
 };
 const APP = { "app-light": APP_LIGHT, "app-dark": APP_DARK } as const;
 
