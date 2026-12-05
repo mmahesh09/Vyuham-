@@ -32,16 +32,23 @@ function seeded(seed: number) {
   };
 }
 
-/** True while the element is on screen and the viewer allows motion. */
+/** True while the element is on screen, the tab is visible and the viewer allows motion. */
 function useLive(ref: RefObject<HTMLElement | null>) {
-  const [live, setLive] = useState(false);
+  const [onScreen, setOnScreen] = useState(false);
+  const [tabVisible, setTabVisible] = useState(true);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !ref.current) return;
-    const io = new IntersectionObserver(([e]) => setLive(e.isIntersecting), { threshold: 0.15 });
+    const io = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting), { threshold: 0.15 });
     io.observe(ref.current);
-    return () => io.disconnect();
+    const onVisibility = () => setTabVisible(document.visibilityState === "visible");
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [ref]);
-  return live;
+  return onScreen && tabVisible;
 }
 
 function useTick(live: boolean, ms: number, fn: () => void) {
@@ -65,16 +72,17 @@ function Fit({ children }: { children: React.ReactElement }) {
   );
 }
 
-const usd = (v: number) => `$${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0)}`;
+/** Sample amounts in rupees, short form: ₹1.8k. */
+const inr = (v: number) => `₹${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0)}`;
 
 function GlassTooltip({ active, payload, label }: TooltipContentProps<number, string>) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-[10px] border border-white/10 bg-[#19110c]/90 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
+    <div className="rounded-lg border border-line-strong bg-surface-2/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
       {label !== undefined && <p className="text-white/55">{label}</p>}
       {payload.map((p) => (
         <p key={String(p.dataKey)} className="font-semibold text-white">
-          {typeof p.value === "number" ? usd(p.value) : p.value}
+          {typeof p.value === "number" ? inr(p.value) : p.value}
         </p>
       ))}
     </div>
@@ -122,9 +130,9 @@ const CHANNELS = [
 function Kpi({ label, value, delta, up, spark }: { label: string; value: string; delta: string; up: boolean; spark: number[] }) {
   const data = spark.map((v, i) => ({ i, v }));
   return (
-    <div className="glass flex flex-col gap-2 rounded-[18px] p-4">
+    <div className="flex flex-col gap-2 rounded-xl border border-line bg-bg p-4">
       <p className="text-[13px] text-white/60">{label}</p>
-      <p className="text-[26px] font-light tracking-tight text-white tabular-nums">{value}</p>
+      <p className="font-display text-[26px] font-medium tracking-[-0.02em] text-white tabular-nums">{value}</p>
       <div className="flex items-end justify-between gap-2">
         <span className={`flex items-center gap-1 text-xs font-semibold ${up ? "text-highlight" : "text-accent"}`}>
           {up ? <ArrowUpRight className="size-3.5" strokeWidth={2.6} aria-hidden /> : <ArrowDownRight className="size-3.5" strokeWidth={2.6} aria-hidden />}
@@ -168,11 +176,14 @@ export function LiveDashboard() {
   const topShare = Math.round((topChannel.v / channels.reduce((a, c) => a + c.v, 0)) * 100);
 
   return (
-    <div ref={ref} className="glass-strong rounded-[28px] p-3 sm:p-4">
+    <div ref={ref} className="rounded-2xl border border-line bg-surface p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] sm:p-4">
       {/* Ask bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-[18px] border border-primary/60 bg-black/40 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/35 bg-bg px-4 py-3">
         <Sparkle className="size-5 shrink-0 text-highlight" strokeWidth={2} aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-[15px] text-white">Orders by channel</span>
+        <span className="min-w-0 flex-1 truncate text-[15px] text-white">
+          Orders by channel
+          <span className="ml-0.5 inline-block h-4 w-px translate-y-0.5 bg-primary" aria-hidden />
+        </span>
         <LiveBadge />
       </div>
 
@@ -182,18 +193,18 @@ export function LiveDashboard() {
       </p>
 
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Revenue today" value={usd(revenue)} delta="12%" up spark={stream.slice(-12).map((p) => p.v)} />
-        <Kpi label="Orders this month" value={orders.toLocaleString("en-US")} delta="6%" up spark={[30, 32, 31, 35, 34, 38, 37, 41, 40, 44]} />
-        <Kpi label="Average order" value="$129.60" delta="3%" up={false} spark={[48, 46, 47, 44, 45, 43, 44, 42, 43, 41]} />
+        <Kpi label="Revenue today" value={inr(revenue)} delta="12%" up spark={stream.slice(-12).map((p) => p.v)} />
+        <Kpi label="Orders this month" value={orders.toLocaleString("en-IN")} delta="6%" up spark={[30, 32, 31, 35, 34, 38, 37, 41, 40, 44]} />
+        <Kpi label="Average order" value="₹1,296" delta="3%" up={false} spark={[48, 46, 47, 44, 45, 43, 44, 42, 43, 41]} />
         <Kpi label="Active customers" value={String(visitors)} delta="today" up spark={stream.slice(-12).map((p) => p.v * 0.08)} />
       </div>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-[2fr_1fr]">
-        <div className="glass rounded-[18px] p-4">
+        <div className="rounded-xl border border-line bg-bg p-4">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm text-white/70">Revenue today</p>
             <span className={`text-xs font-semibold tabular-nums ${rising ? "text-highlight" : "text-accent"}`}>
-              {usd(lastTwo[1].v)} {rising ? "▲" : "▼"}
+              {inr(lastTwo[1].v)} {rising ? "▲" : "▼"}
             </span>
           </div>
           <div className="h-[220px]" role="img" aria-label="Area chart of revenue today">
@@ -206,14 +217,14 @@ export function LiveDashboard() {
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="t" tick={{ fill: C.axis, fontSize: 11 }} tickLine={false} axisLine={false} interval={6} />
-                <YAxis tick={{ fill: C.axis, fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={usd} width={52} />
+                <YAxis tick={{ fill: C.axis, fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={inr} width={52} />
                 <Tooltip content={(p) => <GlassTooltip {...(p as TooltipContentProps<number, string>)} />} cursor={{ stroke: "rgba(255,255,255,0.15)" }} />
                 <Area type="monotone" dataKey="v" stroke={C.line} strokeWidth={2.5} fill="url(#revFill)" isAnimationActive animationDuration={600} />
               </AreaChart>
             </Fit>
           </div>
         </div>
-        <div className="glass rounded-[18px] p-4">
+        <div className="rounded-xl border border-line bg-bg p-4">
           <p className="mb-3 text-sm text-white/70">Where orders come from</p>
           <div className="h-[220px]" role="img" aria-label="Bar chart of orders by channel">
             <Fit>
@@ -249,7 +260,7 @@ const CLIENTS = [
 function FeedCard({ icon, tone, title, note, children }: { icon: "up" | "down"; tone: string; title: string; note: string; children: React.ReactNode }) {
   const Icon = icon === "up" ? ArrowUpRight : ArrowDownRight;
   return (
-    <div className="glass rounded-[22px] p-5 sm:p-6">
+    <div className="rounded-xl border border-line bg-surface p-5 sm:p-6">
       <p className="flex items-center gap-2 text-base font-semibold tracking-tight text-white sm:text-lg">
         <Icon className={`size-5 shrink-0 ${tone}`} strokeWidth={2.4} aria-hidden />
         {title}

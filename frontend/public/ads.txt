@@ -1,0 +1,3 @@
+# Vyuham shows no advertising and authorises no one to sell ad space on this site.
+# The line below is the IAB Tech Lab ads.txt 1.1 placeholder that declares "no authorised sellers".
+placeholder.example.com, placeholder, DIRECT, placeholder

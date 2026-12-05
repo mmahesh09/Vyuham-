@@ -1,27 +1,38 @@
-import { Check, Plus, X } from "lucide-react";
+import {
+  ArrowRight,
+  Bell,
+  Calculator,
+  FileText,
+  Gauge,
+  GitMerge,
+  LayoutTemplate,
+  Link2,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  SquareDashedMousePointer,
+  Webhook,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
+import { Chapter, Shot, Split, type Shipped } from "@/components/marketing/product-story";
+import { FeatureIndex, type IndexItem } from "@/components/marketing/feature-index";
 import { Hero } from "@/components/marketing/hero";
-import { FeatureTour, type TourStep } from "@/components/marketing/feature-tour";
-import { LazyLiveDashboard, LazyStoryFeed } from "@/components/marketing/lazy-demos";
-import { QualityShot } from "@/components/marketing/quality-shot";
-import { RegionsMap } from "@/components/marketing/regions-map";
 import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
-import { GovernanceShot, PipelineShot, WorkbenchShot } from "@/components/marketing/platform-shots";
-import { Reveal } from "@/components/marketing/reveal";
+import { ProblemDiagram } from "@/components/marketing/problem-diagram";
+import { MaskedTable } from "@/components/marketing/product-cards";
 import { SiteFooter } from "@/components/marketing/site-footer";
-import { SiteNav } from "@/components/marketing/site-nav";
-import { body, container, delay, h2, sectionY } from "@/components/marketing/tokens";
-import { SolutionFlow } from "@/components/marketing/solution-flow";
-import { Chapter } from "@/components/marketing/chapter";
-import { ClosingCta, PrimaryCta, SecondaryCta } from "@/components/marketing/cta";
+import { container, h2, lede, pill, quiet } from "@/components/marketing/tokens";
+import { TrackedLink } from "@/components/marketing/tracked-link";
 import { PricingSection } from "@/components/ui/pricing-section";
 import { PLAN_CONFIG } from "@/features/billing/plans";
 import { PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
 
 const SITE_NAME = "Vyuham";
+/** The plans shown on the homepage; /pricing shows all of them. */
+const FEATURED_PLANS = ["free", "starter", "pro"];
 const DESCRIPTION =
   "Vyuham is an analytics and data engineering platform. Ask your data in plain English, build pipelines in SQL and mask sensitive columns. Free in beta.";
 
@@ -43,126 +54,123 @@ export const metadata: Metadata = {
   },
 };
 
+/** What the product does, for the structured data. The page tells the same story in chapters. */
+const FEATURES = [
+  "Pipelines",
+  "SQL Workbench and dynamic tables",
+  "Ask questions in plain English",
+  "Dashboards",
+  "Data quality checks",
+  "Access rules and masking",
+];
 
-/** Section label: small mono caps, no numbering. */
-function Eyebrow({ children, className = "" }: { children: string; className?: string }) {
-  return <Chapter className={className}>{children}</Chapter>;
-}
+const ENGINEERING = [
+  { title: "Connect and sync", text: "PostgreSQL and MySQL, read-only. Incremental syncs bring across only the rows that changed." },
+  { title: "Pipelines, Bronze to Gold", text: "Read, join, clean and check on a canvas, then write a managed table on a schedule." },
+  { title: "Quality gates", text: "Not-null, unique, range and pattern rules. A failed check stops bad rows before a dashboard sees them." },
+];
 
-/** Section heading on the 12-column grid: label and headline left, one supporting paragraph right. */
-function SectionHead({ eyebrow, title, children }: { eyebrow: string; title: React.ReactNode; children?: React.ReactNode }) {
+const ANALYTICS = [
+  { title: "Answers that show their working", text: "Every number in the sentence comes from a real query, and you can open how it was worked out." },
+  { title: "Dashboards that explain", text: "Every chart opens with a sentence saying what changed. One date filter moves them all." },
+  { title: "Alerts and reports", text: "Get told when a number moves, and send the dashboard to people on a schedule." },
+];
+
+const SHARED = [
+  { title: "A scanner for sensitive data", text: "Flags emails, phone numbers, names, addresses, financial details and government IDs." },
+  { title: "Roles per workspace", text: "Owner, admin, analyst and viewer. Owners always see full values." },
+  { title: "An audit log", text: "Exports and changes to policies and access are recorded." },
+];
+
+/* Recent releases, from the repository history (merged to main). Newest first within each product. */
+const KAVERI_SHIPPED: Shipped[] = [
+  { date: "2026-11-30", title: "Pipelines, rebuilt", text: "New step types, versions you can compare and restore, backfills, cancellation and run metrics, on a new canvas." },
+  { date: "2026-11-30", title: "Data quality gates", text: "New checks, a quality score per table, drift detection, and gates that stop a pipeline before bad rows land." },
+  { date: "2026-11-30", title: "SQL performance advisor", text: "Findings from the query and its plan, a plan tree, private history and saved-query details." },
+  { date: "2026-11-30", title: "Incremental sync", text: "A connector framework that brings across only new or changed rows, with a checkpoint per table." },
+];
+
+const VYUHAM_SHIPPED: Shipped[] = [
+  { date: "2026-12-01", title: "Dashboards that do more", text: "Variables, auto-refresh, themes, annotations, pivot tables, and charts that load in parallel." },
+  { date: "2026-11-30", title: "Metrics catalog", text: "Search, tags, favourites, usage, lineage and deprecation, with a guard against duplicate definitions." },
+];
+
+const PLATFORM_SHIPPED: Shipped[] = [
+  { date: "2026-11-28", title: "Two-factor sign-in and passkeys", text: "Plus a list of signed-in devices and a check against breached passwords." },
+  { date: "2026-11-28", title: "Organisations and team workspaces", text: "Several workspaces under one organisation, each with its own members and roles." },
+];
+
+/** How a company's use grows, stage by stage. Limits come from backend/app/plans.json. */
+const GROWTH = [
+  {
+    stage: "01",
+    title: "One person, one spreadsheet",
+    plan: "Free · 1 user · 1 workspace",
+    text: "Upload a file, ask your first questions and build a dashboard. The person who asks can also build.",
+  },
+  {
+    stage: "02",
+    title: "A data team forms",
+    plan: "Pro · 5 users · 3 workspaces",
+    text: "Analysts and engineers share one copy of the data. Roles decide who builds and who reads, and pipelines keep the tables fresh.",
+  },
+  {
+    stage: "03",
+    title: "Every department",
+    plan: "Business · 15 users · 10 workspaces, or Enterprise",
+    text: "A workspace per team, the same masking rules everywhere, an audit log, and measured workload and cost.",
+  },
+];
+
+const DETAILS: { title: string; items: IndexItem[] }[] = [
+  {
+    title: "For engineering teams",
+    items: [
+      { icon: RefreshCw, title: "Incremental sync", text: "Append or upsert only the rows that changed, with a checkpoint per table." },
+      { icon: Gauge, title: "SQL performance advisor", text: "Points out slow patterns, runs the rewrite next to yours and shows both times." },
+      { icon: GitMerge, title: "Join hints", text: "Spots columns that match across tables and shows how many values overlap." },
+      { icon: Sparkles, title: "AI Data Engineer", text: "Drafts a pipeline from your real tables. Nothing runs until a person approves it." },
+      { icon: Webhook, title: "Refresh hooks", text: "Airflow, Airbyte or cron call one secret URL to refresh your datasets." },
+      { icon: Calculator, title: "Workload and cost", text: "Measured compute, rows, storage and AI use, priced at your own rates." },
+    ],
+  },
+  {
+    title: "For analytics teams",
+    items: [
+      { icon: LayoutTemplate, title: "Templates", text: "Sales, startup metrics and expenses. Map your columns once and get the whole dashboard." },
+      { icon: Plus, title: "Metrics", text: "Agreed definitions your whole workspace can rely on." },
+      { icon: SquareDashedMousePointer, title: "Dashboard Lab", text: "Lay out any dashboard on a free-form canvas. Make charts big or small." },
+      { icon: Bell, title: "Alerts", text: "“Tell me when revenue over the last 7 days drops below 50,000.”" },
+      { icon: FileText, title: "Scheduled reports", text: "Dashboard PDFs and Excel or CSV exports, sent to people on a schedule." },
+      { icon: Link2, title: "Share links", text: "Send a read-only dashboard. Masked columns stay masked." },
+    ],
+  },
+];
+
+/** Engines and hosts Vyuham connects to, in one quiet row. Logos are claims: see the note under it. */
+function WorksWith() {
   return (
-    <div data-animate className="mb-14 grid gap-6 border-t border-line pt-8 lg:grid-cols-12 lg:items-end">
-      <div className="flex flex-col gap-6 lg:col-span-7">
-        <Eyebrow>{eyebrow}</Eyebrow>
-        <h2 className={h2}>{title}</h2>
-      </div>
-      {children && <p className={`${body} max-w-[46ch] lg:col-span-4 lg:col-start-9`}>{children}</p>}
-    </div>
-  );
-}
-
-/** Engines and hosts Vyuham connects to, drifting sideways. Logos are claims: see the note under #databases. */
-function LogoMarquee() {
-  const row = (dup: boolean) =>
-    DATABASE_LOGOS.map((l) => (
-      <li key={`${l.name}-${dup}`} className={`flex shrink-0 items-center gap-2.5 px-8 text-faint transition-colors duration-200 hover:text-muted ${dup ? "marquee-dup" : ""}`} aria-hidden={dup || undefined}>
-        <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
-          <path d={l.path} fill="currentColor" />
-        </svg>
-        <span className="text-[15px] font-medium">{l.name}</span>
-      </li>
-    ));
-  return (
-    <div className="marquee overflow-hidden">
-      <ul className="marquee-track py-2" aria-label="Databases and hosts Vyuham connects to">
-        {row(false)}
-        {row(true)}
+    <div className="flex flex-col items-center gap-6 text-center">
+      <p className="text-[13px] text-faint">Works with</p>
+      <ul
+        className="flex flex-wrap justify-center gap-x-[clamp(28px,5vw,64px)] gap-y-8"
+        aria-label="Databases and hosts Vyuham connects to"
+      >
+        {DATABASE_LOGOS.map((l) => (
+          <li key={l.name} className="flex w-24 flex-col items-center gap-2.5 text-faint">
+            <svg viewBox="0 0 24 24" className="size-9 opacity-70" aria-hidden>
+              <path d={l.path} fill="currentColor" />
+            </svg>
+            <span className="text-[13px]">{l.name}</span>
+          </li>
+        ))}
       </ul>
+      <p className="text-[12.5px] text-faint">
+        PostgreSQL and MySQL wherever they’re hosted; MariaDB through the MySQL option. Hosts are examples, not partners.
+      </p>
     </div>
   );
 }
-
-
-/** The feature tour: six outcomes, each with the product figure that shows it. Figures use sample data. */
-const TOUR: TourStep[] = [
-  {
-    id: "analytics",
-    label: "Ask",
-    group: "Ask",
-    title: "Ask questions in plain English",
-    text: "Type “Revenue by month”. You get a one-line answer and the chart, worked out by a real query on your data.",
-    points: ["Totals, rankings, trends and breakdowns", "Shows how every answer was worked out", "Pin the chart to a dashboard"],
-    caption: "A live dashboard, with sample data",
-    visual: <LazyLiveDashboard />,
-  },
-  {
-    id: "dashboards",
-    label: "Dashboards",
-    group: "Ask",
-    title: "Dashboards",
-    text: "Every chart opens with a sentence saying what changed. One date filter moves them all, and the board update goes out as a link.",
-    points: ["Variables, annotations and auto-refresh", "Alerts and scheduled PDF or CSV reports", "Read-only share links you can switch off"],
-    caption: "Headlines above every chart",
-    visual: <LazyStoryFeed />,
-  },
-  {
-    id: "pipelines",
-    label: "Pipelines",
-    group: "Build",
-    title: "Pipelines",
-    text: "Build the clean-up as steps on a canvas, or describe it and let the AI Data Engineer draft it from your real tables. Nothing it writes runs until a person approves it.",
-    points: ["Bronze, Silver and Gold layers", "Backfills, versions and cancellation", "A readable log for every step"],
-    caption: "A pipeline run, step by step",
-    visual: <PipelineShot />,
-  },
-  {
-    id: "workbench",
-    label: "SQL",
-    group: "Build",
-    title: "SQL Workbench and dynamic tables",
-    text: "Write the query in the SQL Workbench, then save it as a dynamic table. It refreshes on schedule, upstream tables first.",
-    points: ["Autocomplete, query plans and a performance advisor", "Parameters and a private history", "Export results to Excel"],
-    caption: "The SQL Workbench and dynamic tables",
-    visual: <WorkbenchShot />,
-  },
-  {
-    id: "quality",
-    label: "Quality",
-    group: "Build",
-    title: "Data quality checks",
-    text: "Put rules on every table and watch its quality score. When a check fails, a gate stops the pipeline before the rows reach a dashboard.",
-    points: ["A rule wizard for common checks", "Quality scores and drift detection", "Lineage for every table"],
-    caption: "Data quality on orders_clean, with sample data",
-    visual: <QualityShot />,
-  },
-  {
-    id: "governance",
-    label: "Masking",
-    group: "Govern",
-    title: "Access rules and masking",
-    text: "Find columns with emails, phone numbers or IDs and mask them per role. The rule holds in queries, exports, share links and AI requests.",
-    points: ["Sensitive-data scanning", "Masking and column access", "An audit log and workload cost reports"],
-    caption: "Governance: scanning, masking and the audit log",
-    visual: <GovernanceShot />,
-  },
-];
-
-const DATA_FACTS = [
-  { label: "Read-only sessions", text: "Every database connection is opened read-only, and queries have a time limit." },
-  { label: "Encrypted password", text: "Your database password is stored encrypted and never shown again." },
-  { label: "Your choice of tables", text: "Only the tables you pick are copied into your workspace." },
-  { label: "Messy files are fine", text: "One header row and one record per row. Correct a column type once and later charts use the fix." },
-];
-
-const COMPARE = [
-  { topic: "Where the work lives", them: "A BI tool, a pipeline tool and scripts", us: "One workspace for both" },
-  { topic: "Copies of the data", them: "One per tool, drifting apart", us: "One copy, every tool reads it" },
-  { topic: "Access rules", them: "Set again in each tool", us: "Set once, enforced on every query" },
-  { topic: "Getting a number", them: "Ask whoever built the report", us: "Type the question" },
-  { topic: "When a job fails", them: "A cron log someone checks later", us: "The failed step, its log and a retry button" },
-  { topic: "Pricing", them: "A separate licence for each tool", us: "One subscription for analytics and pipelines" },
-];
 
 /** `text` is the plain-text answer used for the FAQPage structured data. */
 const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
@@ -252,7 +260,7 @@ const JSON_LD = {
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
       description: DESCRIPTION,
-      featureList: TOUR.map((step) => step.title),
+      featureList: FEATURES,
       publisher: { "@id": `${SITE_URL}/#organization` },
       offers: { "@type": "Offer", price: "0", priceCurrency: "INR", description: "Free during the beta" },
     },
@@ -275,168 +283,215 @@ export default function LandingPage() {
         // Escape "<" so the JSON can never close the script tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
       />
-      <Reveal />
-      <SiteNav />
-
       <main className="overflow-x-clip">
         <Hero />
 
-        {/* Database logos, under the hero */}
-        <section aria-label="At a glance" className="pb-[clamp(56px,8vw,96px)]">
+        <section id="databases" aria-label="Works with" className="scroll-mt-16 py-[clamp(56px,7vw,88px)]">
           <div className={container}>
-            <p className="mb-6 font-mono text-[11px] uppercase tracking-[0.08em] text-faint">
-              Connects to PostgreSQL and MySQL, wherever they’re hosted
-            </p>
-            <LogoMarquee />
+            <WorksWith />
           </div>
         </section>
 
-        {/* The solution */}
-        <section id="solution" className={`band scroll-mt-16 ${sectionY}`}>
-          <div className={container}>
-            <SectionHead eyebrow="The solution" title="Connect a source, clean it, then ask it questions.">
-              Kaveri cleans your data into Bronze, Silver and Gold tables. Vyuham answers questions from the Gold tables.
-              One set of access rules covers both.
-            </SectionHead>
-            <SolutionFlow />
-            <div className="mt-14 flex flex-col items-start gap-4">
-              <div className="flex flex-wrap gap-3">
-                <PrimaryCta />
-                <SecondaryCta />
-              </div>
-              <p className="text-[14px] text-faint">The sample shows the asking side, with no sign-up. Building starts with a free account.</p>
-            </div>
-          </div>
-        </section>
-
-        {/* The product, one feature at a time */}
-        <section id="product" className={`scroll-mt-16 ${sectionY}`}>
-          <div className={container}>
-            <SectionHead eyebrow="The product" title="What you can do in Vyuham.">
-              Vyuham is where you ask and read. Kaveri is where you build. What a pipeline writes, a dashboard reads, and
-              what a policy masks stays masked in both.
-            </SectionHead>
-            <FeatureTour steps={TOUR} />
-          </div>
-        </section>
-
-        {/* Your data, wherever it runs */}
-        <section id="databases" className={`scroll-mt-16 ${sectionY}`}>
-          <div className={`${container} grid gap-12 lg:grid-cols-12 lg:gap-x-12`}>
-            <div data-animate className="flex flex-col gap-6 border-t border-line pt-8 lg:col-span-5">
-              <Eyebrow>Your data</Eyebrow>
-              <h2 className={h2}>
-                Works with the files and databases you already use.
+        {/* The problem the product exists for, before any feature. */}
+        <section id="why" aria-labelledby="why-title" className="scroll-mt-16 border-t border-line py-[clamp(88px,12vw,160px)]">
+          <div className={`${container} flex flex-col gap-[clamp(40px,6vw,72px)]`}>
+            <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6" data-animate>
+              <h2 id="why-title" className={`${h2} max-w-[18ch] text-[clamp(36px,5vw,60px)]`}>
+                A number passes through four tools <span className={quiet}>before anyone reads it.</span>
               </h2>
-              <p className={`${body} max-w-[44ch]`}>
-                Upload Excel or CSV, or connect PostgreSQL or MySQL in any region that accepts connections from the internet.
-                Choose the tables, and Vyuham keeps them fresh. It only ever reads them.
+              <p className={`${lede} max-w-[42ch]`}>
+                Each step keeps its own copy and its own access rules. Vyuham puts the asking and the building in one
+                workspace, so a question and the pipeline that answers it read the same tables.
               </p>
-              <dl className="mt-2 border-t border-line">
-                {DATA_FACTS.map((f) => (
-                  <div key={f.label} className="grid gap-1 border-b border-line py-4 sm:grid-cols-[160px_1fr] sm:gap-6">
-                    <dt className="text-[15px] font-semibold text-white">{f.label}</dt>
-                    <dd className="text-[15px] leading-relaxed text-muted">{f.text}</dd>
+            </div>
+            <ProblemDiagram />
+          </div>
+        </section>
+
+        <Chapter
+          id="engineering"
+          number="1.0"
+          label="Kaveri · for engineering teams"
+          title="Build the tables"
+          quietTitle="everyone trusts."
+          intro="Connect a database or upload a file, clean it on a canvas, and write Gold tables on a schedule."
+          points={ENGINEERING}
+          shipped={KAVERI_SHIPPED}
+        >
+          <Shot
+            src="/product/pipeline.webp"
+            width={2400}
+            height={1454}
+            alt="A pipeline on the Vyuham canvas: read orders, remove duplicates, keep paid orders, a quality gate, daily revenue, then write a Gold table."
+          />
+          <Split
+            id="workbench"
+            title="SQL that stays fresh"
+            text="Write the query in the SQL Workbench, then save it as a dynamic table. Vyuham finds what it depends on and refreshes upstream tables first."
+          >
+            <Shot
+              src="/product/sql.webp"
+              width={2400}
+              height={1532}
+              alt="The SQL Workbench: a query for revenue by region and month, its results, and suggested joins between tables with their match rate."
+              sizes="(min-width: 1024px) 760px, 100vw"
+            />
+          </Split>
+        </Chapter>
+
+        <Chapter
+          id="analytics"
+          number="2.0"
+          label="Vyuham · for analytics teams"
+          title="Ask in plain English."
+          quietTitle="Share the answer."
+          intro="Type a question and get a one-line answer and the chart, worked out by a real query on your data."
+          points={ANALYTICS}
+          shipped={VYUHAM_SHIPPED}
+        >
+          <Shot
+            src="/product/ask.webp"
+            width={2400}
+            height={1239}
+            alt="Ask in Vyuham: the question “revenue by channel” answered with “Direct leads with 41% of total revenue” and a bar chart by channel."
+          />
+        </Chapter>
+
+        <Chapter
+          id="governance"
+          number="3.0"
+          label="Governance · where both teams meet"
+          title="One set of rules"
+          quietTitle="for both teams."
+          intro="Find columns with emails or phone numbers and mask them per role. The rule holds in queries, exports, dashboards, share links and AI requests."
+          points={SHARED}
+          shipped={PLATFORM_SHIPPED}
+        >
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+            <figure className="flex flex-col gap-3">
+              <Shot
+                src="/product/governance.webp"
+                width={2400}
+                height={692}
+                alt="Governance in Vyuham: the email and phone columns of the orders table, found by the scanner and labelled Confidential, shown partially to viewers and shared links."
+                sizes="(min-width: 1024px) 700px, 100vw"
+              />
+              <figcaption className="text-[13px] text-faint">What the owner sets</figcaption>
+            </figure>
+            <figure className="flex flex-col gap-3">
+              <div className="shot p-4">
+                <MaskedTable />
+              </div>
+              <figcaption className="text-[13px] text-faint">What an analyst sees</figcaption>
+            </figure>
+          </div>
+        </Chapter>
+
+        <section id="grow" aria-labelledby="grow-title" className="scroll-mt-16 border-t border-line py-[clamp(88px,12vw,160px)]">
+          <div className={container}>
+            <div className="mb-[clamp(40px,6vw,72px)] flex flex-wrap items-end justify-between gap-x-12 gap-y-6" data-animate>
+              <h2 id="grow-title" className={`${h2} max-w-[22ch] text-[clamp(36px,4.5vw,56px)]`}>
+                Grows with your organisation, <span className={quiet}>from one spreadsheet to every team.</span>
+              </h2>
+              <p className={`${lede} max-w-[40ch]`}>
+                Start alone on Free. Add people, workspaces and rules as the team grows, and keep everything you have built.
+              </p>
+            </div>
+            <ol className="grid gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-3" data-animate>
+              {GROWTH.map((g, i) => (
+                <li key={g.stage} className="relative flex flex-col gap-4 bg-bg p-[clamp(24px,3vw,36px)]">
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-[13px] text-primary">{g.stage}</span>
+                    <span className="h-px flex-1 bg-line-strong" aria-hidden />
+                    {i < GROWTH.length - 1 && <ArrowRight className="size-4 text-faint max-md:rotate-90" aria-hidden />}
                   </div>
-                ))}
-              </dl>
-            </div>
-            <div data-animate style={delay(120)} className="lg:col-span-7 lg:self-center">
-              <RegionsMap />
-              <p className="mt-6 max-w-[62ch] text-[13px] leading-relaxed text-faint">
-                MariaDB connects through the MySQL option. Supabase, Neon and the other hosts in the strip above are examples of
-                where these databases run, not partners or endorsements.
-              </p>
-            </div>
+                  <h3 className="font-display text-[22px] font-semibold leading-tight tracking-[-0.025em] text-text">{g.title}</h3>
+                  <p className="text-[15px] leading-[1.6] text-muted">{g.text}</p>
+                  <p className="mt-auto pt-2 font-mono text-[12px] text-faint">{g.plan}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
-        {/* Compared */}
-        <section id="compare" className={`band scroll-mt-4 ${sectionY}`}>
+        <section id="details" aria-labelledby="details-title" className="scroll-mt-16 border-t border-line py-[clamp(88px,12vw,160px)]">
           <div className={container}>
-            <SectionHead eyebrow="Compared" title="Vyuham compared with a separate BI tool and pipeline tool.">
-              Power BI and Airflow go deeper on their own. Vyuham suits teams that want both on one copy of the data.
-            </SectionHead>
-            <p className="mb-3 text-[13px] text-white/45 md:hidden">Swipe the table sideways to compare →</p>
-            <div data-animate className="-mx-[clamp(16px,5vw,48px)] overflow-x-auto px-[clamp(16px,5vw,48px)]">
-              <table className="w-full min-w-[640px] border-collapse text-left">
-                <caption className="sr-only">{SITE_NAME} compared with a separate BI tool, pipeline tool and scripts</caption>
-                <thead>
-                  <tr className="border-b border-white/20">
-                    <th scope="col" className="w-[26%] py-4 pr-6 text-sm font-normal text-white/45"><span className="sr-only">Topic</span></th>
-                    <th scope="col" className="py-4 pr-6 text-sm font-normal text-white/45">BI tool + pipeline tool + scripts</th>
-                    <th scope="col" className="bg-white/[0.03] px-6 py-4 text-sm font-medium text-primary">{SITE_NAME}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPARE.map((row) => (
-                    <tr key={row.topic} className="border-b border-white/10">
-                      <th scope="row" className="py-6 pr-6 text-base font-medium text-white">{row.topic}</th>
-                      <td className="py-6 pr-6 text-base font-normal text-white/45">
-                        <span className="inline-flex items-center gap-2.5"><X className="size-4 shrink-0" aria-hidden />{row.them}</span>
-                      </td>
-                      <td className="bg-white/[0.03] px-6 py-6 text-[17px] font-medium text-white">
-                        <span className="inline-flex items-center gap-2.5"><Check className="size-4 shrink-0 text-muted" strokeWidth={1.5} aria-hidden />{row.us}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <h2 id="details-title" className={`${h2} mb-[clamp(40px,6vw,72px)] max-w-[18ch] text-[clamp(36px,5vw,60px)]`} data-animate>
+              Built for the details <span className={quiet}>both teams notice.</span>
+            </h2>
+            <FeatureIndex columns={DETAILS} />
           </div>
         </section>
 
-        {/* Pricing */}
-        <section id="pricing" className="scroll-mt-16">
-          <div className={container}>
-            <div className="border-t border-line" />
-          </div>
+        <section id="pricing" className="scroll-mt-16 border-t border-line">
           <PricingSection
             as="h2"
             align="start"
-            eyebrow={<Eyebrow>Pricing</Eyebrow>}
+            eyebrow={<p className="eyebrow">Pricing</p>}
             title="Free during the beta."
             subtitle="Every plan includes analytics and pipelines. Start on Free with no card, and keep what you build when paid plans open."
-            plans={PRICING_PLANS}
+            plans={PRICING_PLANS.filter((p) => FEATURED_PLANS.includes(p.id))}
+            maxHighlights={6}
             annualDiscountPercent={PLAN_CONFIG.annual_discount_percent}
             paidNote={PAID_NOTE}
-            footnote={
-              <>
-                {PRICE_FOOTNOTE}{" "}
-                <Link href="/pricing" className="text-muted underline underline-offset-4 hover:text-text">
+            after={
+              <div className="flex flex-wrap items-center justify-between gap-4 border-y border-line py-5">
+                <p className="text-[15px] text-text">
+                  Business and Enterprise <span className="text-muted">for larger teams</span>
+                </p>
+                <TrackedLink
+                  place="pricing:compare"
+                  href="/pricing"
+                  className="inline-flex items-center gap-2 text-[14px] font-medium text-text transition-colors hover:text-primary"
+                >
                   Compare every plan
-                </Link>
-              </>
+                  <ArrowRight className="size-4" aria-hidden />
+                </TrackedLink>
+              </div>
             }
+            footnote={PRICE_FOOTNOTE}
           />
         </section>
 
-        {/* FAQ */}
-        <section id="faq" className={`band scroll-mt-4 ${sectionY}`}>
-          <div className={`${container} grid gap-12 lg:grid-cols-[4fr_7fr]`}>
-            <h2 data-animate className={h2}>
-              <Eyebrow className="mb-6 flex">FAQ</Eyebrow>
+        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-16 border-t border-line py-[clamp(88px,12vw,160px)]">
+          <div className={`${container} grid gap-10 lg:grid-cols-[4fr_7fr]`}>
+            <h2 id="faq-title" className={h2}>
               Questions
             </h2>
-            <div data-animate className="border-t border-white/20">
+            <div className="border-t border-line">
               {FAQ.map(({ q, a }) => (
-                <details key={q} className="group border-b border-white/10">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-6 py-6 text-[17px] font-medium text-white [&::-webkit-details-marker]:hidden">
+                <details key={q} className="faq-item group border-b border-line">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-6 py-5 text-[16px] font-medium text-text [&::-webkit-details-marker]:hidden">
                     {q}
-                    <Plus className="size-4 shrink-0 text-faint transition-transform duration-200 group-open:rotate-45" strokeWidth={1.5} aria-hidden />
+                    <Plus className="size-4 shrink-0 text-faint transition-transform duration-200 group-open:rotate-45" aria-hidden />
                   </summary>
-                  <p className="max-w-[60ch] pb-7 text-base font-normal leading-relaxed text-white/70">{a}</p>
+                  <p className="max-w-[60ch] pb-6 text-[15.5px] leading-relaxed text-muted">{a}</p>
                 </details>
               ))}
             </div>
           </div>
         </section>
 
-        <ClosingCta id="final-cta" />
+        {/* The close: the idea behind the name (vyūha, a formation), and one action. */}
+        <section id="final-cta" aria-labelledby="final-title" className="border-t border-line py-[clamp(104px,14vw,192px)]">
+          <div className={`${container} flex flex-col items-start gap-8`} data-animate>
+            <h2 id="final-title" className={`${h2} max-w-[16ch] text-[clamp(40px,6vw,72px)]`}>
+              Your data, lined up <span className={quiet}>around the answer that matters.</span>
+            </h2>
+            <div className="flex flex-wrap gap-3 max-[420px]:w-full max-[420px]:flex-col">
+              <TrackedLink place="closing" href="/signup" className={`btn-primary ${pill}`}>
+                Start for free
+                <ArrowRight className="size-4" aria-hidden />
+              </TrackedLink>
+              <TrackedLink place="closing" href="/try" className={`btn-ghost ${pill}`}>
+                Try the sample data
+              </TrackedLink>
+            </div>
+          </div>
+        </section>
       </main>
 
       <SiteFooter showCta={false} />
     </>
   );
 }
-

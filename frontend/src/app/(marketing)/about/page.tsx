@@ -32,7 +32,7 @@ const LIMITS = [
 
 export default function AboutPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
+    <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <BlogHero column="max-w-[860px]" variant="amber">
         <p className="font-mono text-[11px] uppercase tracking-[0.16em]">About Vyuham</p>

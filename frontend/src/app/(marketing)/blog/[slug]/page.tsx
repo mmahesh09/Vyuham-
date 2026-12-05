@@ -161,7 +161,7 @@ export default async function BlogPost({ params }: Params) {
                 <dd className="text-[13px] text-muted">{post.author}</dd>
               </div>
             </dl>
-            <h1 className="mt-[clamp(40px,6vw,80px)] max-w-[18ch] text-balance text-[clamp(40px,6vw,88px)] font-semibold leading-[0.98] tracking-[-0.05em] text-white">
+            <h1 className="mt-[clamp(40px,6vw,80px)] max-w-[18ch] text-balance text-[clamp(40px,6vw,88px)] font-semibold leading-[0.98] tracking-[-0.04em] text-white">
               {question}
               {answer && <span className={`mt-4 block max-w-[28ch] text-[0.5em] leading-[1.1] tracking-[-0.035em] ${quiet}`}>{answer}</span>}
             </h1>

@@ -29,6 +29,27 @@ const nextConfig: NextConfig = {
     return [
       { source: "/blog/tag/:tag*", destination: "/blog", permanent: false },
       { source: "/blog/how-vyuham-works", destination: "/blog/what-is-vyuham", permanent: true },
+      // RFC 9116 puts security.txt under /.well-known; some scanners still ask at the root.
+      { source: "/security.txt", destination: "/.well-known/security.txt", permanent: true },
+    ];
+  },
+  // Turn off browser features the site never uses, so no script (ours or a third party's) can ask for them.
+  // Not listed, so still allowed: the clipboard (copy buttons) and passkeys (WebAuthn sign-in).
+  // The other security headers come from src/middleware.ts (Nosecone); Nosecone doesn't set this one.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: [
+              "camera=()", "microphone=()", "geolocation=()", "payment=()", "usb=()", "serial=()", "bluetooth=()",
+              "hid=()", "midi=()", "magnetometer=()", "gyroscope=()", "accelerometer=()", "browsing-topics=()",
+            ].join(", "),
+          },
+        ],
+      },
     ];
   },
   async rewrites() {

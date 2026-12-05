@@ -22,7 +22,10 @@ export function EmptyState({
     <Empty className={cn("gap-3 rounded-lg border border-dashed border-line-strong", compact ? "py-6" : "py-12", className)}>
       <EmptyHeader className="gap-1.5">
         {icon && (
-          <EmptyMedia variant="icon" className="mb-1 size-8 rounded-md border border-line bg-surface text-faint [&_svg:not([class*='size-'])]:size-4">
+          <EmptyMedia
+            variant="icon"
+            className="mb-1 size-9 rounded-full border border-primary/30 bg-primary/10 text-primary shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--primary)_70%,transparent)] [&_svg:not([class*='size-'])]:size-4"
+          >
             {icon}
           </EmptyMedia>
         )}

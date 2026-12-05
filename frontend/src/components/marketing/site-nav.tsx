@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Fragment, useState } from "react";
 
 import { Logo } from "@/components/layout/logo";
+import { TrackedLink } from "@/components/marketing/tracked-link";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,7 @@ export const PRODUCTS: Product[] = [
     icon: BarChart3,
   },
   {
-    href: "/#pipelines",
+    href: "/#engineering",
     name: "Kaveri",
     kind: "Engineering platform",
     text: "Pipelines, the AI Data Engineer, SQL Workbench, dynamic tables and governance.",
@@ -88,7 +89,8 @@ function ProductsMenu({ active }: { active: boolean }) {
 /**
  * The marketing navbar: logo · Product (Vyuham, Kaveri) · Pricing · About · Blog · Support, then log in
  * and the free-account action. `bar` sticks to the top with a solid ground and a hairline; `overlay`
- * is the same bar without the stickiness, for pages that place it over their own first section.
+ * is the same bar without the stickiness, ground or hairline (and a pill action), for pages that place it over
+ * their own first section.
  * Below lg the links move into a slide-in sheet, where the products are listed under their own heading.
  */
 export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
@@ -102,7 +104,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
         key={l.href}
         href={l.href}
         aria-current={active ? "page" : undefined}
-        className={cn("flex h-8 items-center whitespace-nowrap px-3 text-[13px] transition-colors duration-200", active ? "text-text" : "text-muted hover:text-text")}
+        className={cn("flex h-8 items-center whitespace-nowrap px-3 text-[14px] transition-colors duration-200", active ? "text-text" : "text-muted hover:text-text")}
       >
         {l.label}
       </Link>
@@ -110,8 +112,8 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
   };
 
   return (
-    <header className={cn("z-30 border-b border-line/70", overlay ? "relative" : "sticky top-0 bg-bg/70 backdrop-blur-xl backdrop-saturate-150")}>
-      <div className="mx-auto flex h-14 max-w-[1240px] items-center justify-between gap-6 px-[clamp(20px,5vw,48px)]">
+    <header className={cn("z-30", overlay ? "relative" : "sticky top-0 border-b border-line bg-bg/85 backdrop-blur-md")}>
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-6 px-[clamp(16px,4vw,32px)]">
         <div className="flex items-center gap-8">
           <Logo href="/" />
           <nav aria-label="Main" className="hidden items-center lg:flex">
@@ -121,15 +123,16 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <Link href="/login" className="hidden h-8 items-center px-3 text-[13px] text-muted transition-colors duration-200 hover:text-text sm:flex">
+          <Link href="/login" className="hidden h-9 items-center px-3 text-[14px] text-muted transition-colors duration-200 hover:text-text sm:flex">
             Log in
           </Link>
-          <Link
+          <TrackedLink
+            place="nav"
             href="/signup"
-            className="hidden h-8 items-center rounded-md bg-text px-3.5 text-[13px] font-semibold text-bg transition-opacity duration-200 hover:opacity-90 sm:flex"
+            className={cn("btn-primary hidden h-9 items-center px-4 text-[14px] font-medium sm:flex", overlay ? "rounded-full" : "rounded-lg")}
           >
             Start for free
-          </Link>
+          </TrackedLink>
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -202,14 +205,14 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
             <Link
               href="/login"
               onClick={() => setOpen(false)}
-              className="flex min-h-12 items-center justify-center rounded-full border border-line-strong text-[15px] text-text"
+              className="btn-ghost flex min-h-12 items-center justify-center rounded-lg text-[15px] text-text"
             >
               Log in
             </Link>
             <Link
               href="/signup"
               onClick={() => setOpen(false)}
-              className="btn-primary flex min-h-12 items-center justify-center gap-2 rounded-full text-[15px] font-medium"
+              className="btn-primary flex min-h-12 items-center justify-center gap-2 rounded-lg text-[15px] font-medium"
             >
               Start for free <ArrowRight className="size-4" aria-hidden />
             </Link>

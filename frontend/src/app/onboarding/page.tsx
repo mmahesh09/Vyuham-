@@ -17,7 +17,8 @@ export default async function OnboardingPage() {
   if (session.status === "backend-unavailable") return <BackendUnavailable detail={session.detail} />;
 
   return (
-    <main className="flex min-h-screen flex-col px-4 py-6 sm:px-8">
+    <main className="relative isolate flex min-h-screen flex-col px-4 py-6 sm:px-8">
+      <div className="page-glow" aria-hidden />
       <header className="flex items-center justify-between">
         <Logo />
       </header>

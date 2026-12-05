@@ -1,28 +1,31 @@
 "use client";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Kbd } from "@/components/ui/kbd";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 
-export const SHORTCUTS: { keys: string[]; label: string }[] = [
-  { keys: ["Ctrl/⌘", "Enter"], label: "Run the query (or the selected part)" },
-  { keys: ["Ctrl/⌘", "S"], label: "Save the query" },
+/** `keys` are pressed together (one chip; "mod" is ⌘ on a Mac, Ctrl elsewhere); `then` is a mouse action after them. */
+type Shortcut = { keys: string[]; then?: string; label: string };
+
+export const SHORTCUTS: Shortcut[] = [
+  { keys: ["mod", "Enter"], label: "Run the query (or the selected part)" },
+  { keys: ["mod", "S"], label: "Save the query" },
   { keys: ["Shift", "Alt", "F"], label: "Format the SQL" },
-  { keys: ["Ctrl/⌘", "B"], label: "Show or hide the schema panel" },
-  { keys: ["Ctrl/⌘", "J"], label: "Show or hide the results panel" },
-  { keys: ["Ctrl/⌘", "Space"], label: "Suggest tables and columns" },
-  { keys: ["Ctrl/⌘", "I"], label: "Open or close the AI assistant" },
+  { keys: ["mod", "B"], label: "Show or hide the schema panel" },
+  { keys: ["mod", "J"], label: "Show or hide the results panel" },
+  { keys: ["ctrl", "Space"], label: "Suggest tables and columns" },
+  { keys: ["mod", "I"], label: "Open or close the AI assistant" },
   { keys: ["Esc"], label: "Cancel the running query" },
   { keys: ["?"], label: "Show these shortcuts" },
 ];
 
 /** Editor shortcuts that come with the desktop (VS Code) editor. */
-export const EDITOR_SHORTCUTS: { keys: string[]; label: string }[] = [
-  { keys: ["Ctrl/⌘", "F"], label: "Find" },
-  { keys: ["Ctrl/⌘", "H"], label: "Find and replace" },
+export const EDITOR_SHORTCUTS: Shortcut[] = [
+  { keys: ["mod", "F"], label: "Find" },
+  { keys: ["mod", "H"], label: "Find and replace" },
   { keys: ["F1"], label: "All editor commands" },
-  { keys: ["Ctrl/⌘", "D"], label: "Select the next match too" },
-  { keys: ["Alt", "Click"], label: "Add another cursor" },
-  { keys: ["Ctrl/⌘", "/"], label: "Comment or uncomment lines" },
+  { keys: ["mod", "D"], label: "Select the next match too" },
+  { keys: ["Alt"], then: "Click", label: "Add another cursor" },
+  { keys: ["mod", "/"], label: "Comment or uncomment lines" },
 ];
 
 /** Keyboard shortcuts for SQL Lab (opened with "?" or the keyboard button). */
@@ -39,11 +42,10 @@ export function ShortcutsDialog({ open, onOpenChange, desktop = false }: { open:
           {shortcuts.map((s) => (
             <li key={s.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
               <span className="text-muted">{s.label}</span>
-              <span className="flex shrink-0 items-center gap-1">
-                {s.keys.map((k) => (
-                  <Kbd key={k}>{k}</Kbd>
-                ))}
-              </span>
+              <KbdGroup className="shrink-0">
+                <Kbd keys={s.keys} size="md" />
+                {s.then && <span className="text-xs text-muted">+ {s.then}</span>}
+              </KbdGroup>
             </li>
           ))}
         </ul>

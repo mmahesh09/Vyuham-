@@ -28,7 +28,7 @@ export default async function HelpIndex({ searchParams }: Props) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
+    <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <main className="mx-auto w-full max-w-[860px] flex-1 px-5 pb-24 pt-14">
         <div className="flex flex-col gap-4 pb-8">

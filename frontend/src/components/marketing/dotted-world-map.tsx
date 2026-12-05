@@ -34,7 +34,7 @@ export default function DottedWorldMap() {
                   stroke="rgba(255,255,255,0.15)"
                   strokeWidth={0.15}
                 />
-                <text x={x + r + 2.6} y={y + 0.9} fontSize={2.4} fill="#ffffff" style={{ fontFamily: "var(--font-geist-sans), sans-serif" }}>
+                <text x={x + r + 2.6} y={y + 0.9} fontSize={2.4} fill="#ffffff" style={{ fontFamily: "var(--font-display-face), sans-serif" }}>
                   {c.city} <tspan fill="#ff9a3d">{c.share}%</tspan>
                 </text>
               </g>

@@ -39,6 +39,7 @@ ${posts.map((p) => `- [${p.title}](${u(`/blog/${p.slug}`)}): ${p.description}`).
 
 ## Optional
 - [Privacy policy](${u("/privacy")})
+- [Cookie policy](${u("/cookies")})
 - [Terms of service](${u("/terms")})
 - [Blog RSS feed](${u("/blog/rss.xml")})
 `;

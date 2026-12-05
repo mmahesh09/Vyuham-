@@ -11,32 +11,32 @@
 export type ChartMode = "dark" | "light" | "app-light" | "app-dark";
 
 export const BRAND = {
-  primary: "#4c7df0",
-  accent: "#f0646d",
-  highlight: "#7ea6ff",
-  line: "#23262b",
-  text: "#f2f3f5",
-  muted: "#a3a8b2",
-  faint: "#7d838e",
+  primary: "#f76b15",
+  accent: "#f87171",
+  highlight: "#fb8a3c",
+  line: "#232327",
+  text: "#ededef",
+  muted: "#a1a1aa",
+  faint: "#8b8b94",
 };
 
 /** The light theme's chart palette (globals.css :root.light), readable on white. */
 export const BRAND_LIGHT: typeof BRAND = {
-  primary: "#3459d1",
+  primary: "#c2410c",
   accent: "#c8323c",
-  highlight: "#2848b5",
-  line: "#e6e8ec",
-  text: "#16181d",
-  muted: "#565b65",
-  faint: "#6b707a",
+  highlight: "#b4400a",
+  line: "#e4e4e7",
+  text: "#18181b",
+  muted: "#52525b",
+  faint: "#6b6b74",
 };
 
 /**
- * Same order as --chart-1..5 in globals.css, then three muted extras so a chart split by colour
- * (up to 8 series) never repeats a colour.
+ * Same order as --chart-1..5 in globals.css (the orange leads, the rest stay quiet), then three extras so a
+ * chart split by colour (up to 8 series) never repeats a colour.
  */
-export const SERIES_COLORS = [BRAND.highlight, BRAND.primary, BRAND.accent, "#8b97a8", "#2bb3a3", "#e0a43a", "#a08ae6", "#7cc25a"];
-const SERIES_COLORS_LIGHT = [BRAND_LIGHT.highlight, BRAND_LIGHT.primary, BRAND_LIGHT.accent, "#6b7a8f", "#0f8f84", "#a8730f", "#7c5cc4", "#4f8a2f"];
+export const SERIES_COLORS = [BRAND.primary, "#d4d4d8", "#2bb3a3", "#71717a", "#e0a43a", "#a08ae6", "#7cc25a", BRAND.accent];
+const SERIES_COLORS_LIGHT = [BRAND_LIGHT.primary, "#52525b", "#0f8f84", "#a1a1aa", "#a8730f", "#7c5cc4", "#4f8a2f", BRAND_LIGHT.accent];
 
 /** Dark hex (lowercase) -> light hex, for recolouring options built with BRAND. */
 const TO_LIGHT: Record<string, string> = Object.fromEntries([
@@ -66,22 +66,22 @@ function lightString(v: string): string {
 
 /**
  * The app's palettes. Single-series charts are built with BRAND.primary (bars) or BRAND.highlight
- * (lines): both become the one app blue. Multi-series charts take the theme's categorical array.
+ * (lines): both become the one app orange. Multi-series charts take the theme's categorical array.
  * BRAND.accent (a highlighted point, a goal line) becomes amber, which marks without alarming.
  */
 const APP_LIGHT = {
-  brand: { primary: "#3459d1", accent: "#c98a1a", highlight: "#3459d1", line: "#e6e8ec", text: "#16181d", muted: "#565b65", faint: "#6b707a" } as typeof BRAND,
-  series: ["#3459d1", "#0f8f84", "#c98a1a", "#6b7a8f", "#c84b6e", "#7c5cc4", "#5a9e3a", "#b2672b"],
-  ink: "22,24,29",
-  grid: "rgba(22,24,29,0.07)",
-  tooltip: { backgroundColor: "#ffffff", borderColor: "#e6e8ec", textStyle: { color: "#16181d", fontSize: 12 } },
+  brand: { primary: "#c2410c", accent: "#a8730f", highlight: "#c2410c", line: "#e4e4e7", text: "#18181b", muted: "#52525b", faint: "#6b6b74" } as typeof BRAND,
+  series: ["#c2410c", "#52525b", "#0f8f84", "#a1a1aa", "#a8730f", "#7c5cc4", "#4f8a2f", "#c84b6e"],
+  ink: "24,24,27",
+  grid: "rgba(24,24,27,0.07)",
+  tooltip: { backgroundColor: "#ffffff", borderColor: "#e4e4e7", textStyle: { color: "#18181b", fontSize: 12 } },
 };
 const APP_DARK = {
-  brand: { primary: "#5b8def", accent: "#e0a43a", highlight: "#5b8def", line: "#262a31", text: "#e6e8eb", muted: "#a9afb9", faint: "#878e99" } as typeof BRAND,
-  series: ["#5b8def", "#2bb3a3", "#e0a43a", "#8b97a8", "#e6729a", "#a08ae6", "#7cc25a", "#d98c4f"],
+  brand: { primary: "#f76b15", accent: "#e0a43a", highlight: "#f76b15", line: "#232327", text: "#ededef", muted: "#a1a1aa", faint: "#8b8b94" } as typeof BRAND,
+  series: ["#f76b15", "#d4d4d8", "#2bb3a3", "#71717a", "#e0a43a", "#a08ae6", "#7cc25a", "#e6729a"],
   ink: "255,255,255",
   grid: "rgba(255,255,255,0.07)",
-  tooltip: { backgroundColor: "#1c2026", borderColor: "#353a44", textStyle: { color: "#e6e8eb", fontSize: 12 } },
+  tooltip: { backgroundColor: "#18181b", borderColor: "#2f2f35", textStyle: { color: "#ededef", fontSize: 12 } },
 };
 const APP = { "app-light": APP_LIGHT, "app-dark": APP_DARK } as const;
 

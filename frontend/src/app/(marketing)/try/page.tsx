@@ -45,7 +45,8 @@ const STEPS = [
 
 export default function TryPage() {
   return (
-    <div className="theme-dark dark flex min-h-screen flex-col overflow-x-clip bg-bg">
+    <div className="theme-dark dark relative isolate flex min-h-screen flex-col overflow-x-clip bg-bg">
+      <div className="page-glow" aria-hidden />
       <Reveal />
       <SiteNav variant="bar" />
 

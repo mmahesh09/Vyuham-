@@ -13,16 +13,14 @@ export type Stat = {
   href?: string;
 };
 
-/** Key numbers as one bordered row of cells: compact, aligned, no card per number. */
+/** Key numbers as a row of small cards: label, the figure in mono, one line of context. */
 export function StatStrip({ stats, loading, className }: { stats: Stat[]; loading?: boolean; className?: string }) {
   return (
     <div
       className={cn(
-        "grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface sm:grid-cols-3",
+        "grid grid-cols-2 gap-2.5 sm:grid-cols-3",
         stats.length >= 5 ? "xl:grid-cols-5" : stats.length === 4 ? "lg:grid-cols-4" : "",
-        // Hairlines between cells whatever the column count: each cell draws its right and bottom edge,
-        // and the outer ones are clipped by overflow-hidden.
-        "[&>*]:shadow-[1px_0_0_var(--line),0_1px_0_var(--line)]",
+        "[&>*]:rounded-2xl [&>*]:border [&>*]:border-line [&>*]:bg-surface",
         className,
       )}
     >
@@ -41,11 +39,11 @@ export function StatStrip({ stats, loading, className }: { stats: Stat[]; loadin
           </>
         );
         return s.href ? (
-          <Link key={s.label} href={s.href} className="flex min-w-0 flex-col px-4 py-3 transition-colors hover:bg-surface-2">
+          <Link key={s.label} href={s.href} className="flex min-w-0 flex-col px-4 py-3.5 transition-colors hover:border-line-strong">
             {body}
           </Link>
         ) : (
-          <div key={s.label} className="flex min-w-0 flex-col px-4 py-3">
+          <div key={s.label} className="flex min-w-0 flex-col px-4 py-3.5">
             {body}
           </div>
         );

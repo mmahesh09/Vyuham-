@@ -1104,8 +1104,10 @@ class Pipeline(Base):
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text)
     graph: Mapped[dict] = mapped_column(JSON, default=dict)
-    schedule: Mapped[str] = mapped_column(String(8), default="manual")  # manual | hourly | daily | weekly
+    schedule: Mapped[str] = mapped_column(String(8), default="manual")  # manual | hourly | daily | weekly | interval | cron
     hour: Mapped[int] = mapped_column(Integer, default=6)  # hour in `timezone` for daily and weekly runs
+    interval_minutes: Mapped[int | None] = mapped_column(Integer)  # for "interval": every N minutes from local midnight
+    cron: Mapped[str | None] = mapped_column(String(100))  # for "cron": a 5-field expression in `timezone`
     weekday: Mapped[int] = mapped_column(Integer, default=0)  # 0 = Monday, for weekly
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)

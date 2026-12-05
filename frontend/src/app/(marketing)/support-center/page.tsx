@@ -78,7 +78,8 @@ export default async function SupportCenterPage() {
   const featured = usage.length > 0 ? usage : [...kb].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 6);
 
   return (
-    <div className="theme-dark dark flex min-h-screen flex-col overflow-x-clip bg-bg">
+    <div className="theme-dark dark relative isolate flex min-h-screen flex-col overflow-x-clip bg-bg">
+      <div className="page-glow" aria-hidden />
       <Reveal />
       <SiteNav variant="bar" />
 

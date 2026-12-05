@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
@@ -45,7 +46,7 @@ const li = "text-[15.5px] leading-[1.7] text-muted";
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen">
       <SiteHeader />
 
       <main className="mx-auto grid max-w-[1080px] gap-12 px-5 pb-24 pt-12 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -323,6 +324,13 @@ export default function PrivacyPage() {
           <p className={p}>
             We use Vercel Web Analytics to understand website traffic in aggregate, such as pages viewed, referring sites, device type and
             approximate country. It doesn&apos;t use cookies.
+          </p>
+          <p className={p}>
+            The{" "}
+            <Link href="/cookies" className="text-highlight hover:underline">
+              Cookie Policy
+            </Link>{" "}
+            lists every cookie and what we keep in your browser.
           </p>
 
           <H2 id="transfers">13. Where data is stored</H2>

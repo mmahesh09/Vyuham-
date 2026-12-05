@@ -364,3 +364,76 @@ def test_success_notices_are_opt_in(client, engine, shop):
     p = make(client, transforms_graph(orders, customers), notify_on_success=True)
     run(client, p["id"])
     assert any("succeeded" in n["title"] for n in client.get("/notifications").json())
+
+
+# ---------- parallel steps ----------
+
+
+def _slow(monkeypatch, ids, seconds=0.4, fail=()):
+    """Make the listed steps take a while (and some fail), to see what runs at the same time."""
+    import time as _time
+
+    real = pl.build_step
+
+    def slow(con, n, *a, **k):
+        if n["id"] in ids:
+            _time.sleep(seconds)
+        if n["id"] in fail:
+            raise pl.PipelineError(f"{n['id']} broke")
+        return real(con, n, *a, **k)
+
+    monkeypatch.setattr(pl, "build_step", slow)
+
+
+def _window(step):
+    from datetime import datetime as _dt
+
+    start = _dt.fromisoformat(step["started_at"]).timestamp()
+    return start, start + step["duration_ms"] / 1000
+
+
+def test_independent_steps_run_at_the_same_time(client, engine, shop, monkeypatch):
+    _, orders, customers = shop
+    p = make(client, transforms_graph(orders, customers))
+    _slow(monkeypatch, {"o", "c"})
+    r = run(client, p["id"])
+    assert r["status"] == "success", r["error"]
+    (a0, a1), (b0, b1) = _window(r["steps"]["o"]), _window(r["steps"]["c"])
+    assert a0 < b1 and b0 < a1  # the two sources overlapped
+    # Same answer as one step at a time.
+    monkeypatch.setattr(pl, "MAX_PARALLEL_STEPS", 1)
+    again = run(client, p["id"])
+    assert again["status"] == "success" and again["rows_written"] == r["rows_written"] and again["rows_read"] == r["rows_read"]
+    (a0, a1), (b0, b1) = _window(again["steps"]["o"]), _window(again["steps"]["c"])
+    assert a1 <= b0 or b1 <= a0  # one after the other
+
+
+def test_a_failed_branch_stops_new_steps_and_lets_running_ones_finish(client, engine, shop, monkeypatch):
+    _, orders, customers = shop
+    p = make(client, transforms_graph(orders, customers))
+    _slow(monkeypatch, {"c"}, seconds=0.5, fail={"o"})
+    r = run(client, p["id"])
+    s = r["steps"]
+    assert r["status"] == "failed" and '"Orders": o broke' in r["error"]
+    assert s["o"]["status"] == "failed" and s["c"]["status"] == "success"  # already running: allowed to finish
+    assert all(s[i]["status"] == "skipped" for i in ("cast", "f", "j", "w"))
+    with pytest.raises(StopIteration):
+        dataset_named(client, "Revenue by area")
+
+
+def test_cancel_interrupts_steps_running_in_parallel(client, engine, shop, monkeypatch):
+    _, orders, customers = shop
+    p = make(client, transforms_graph(orders, customers))
+    real = pl.build_step
+
+    def cancel_during_sources(con, n, *a, **k):
+        if n["id"] == "c":
+            with Session(engine) as s:
+                s.execute(update(PipelineRun).where(PipelineRun.pipeline_id == p["id"], PipelineRun.status == "running").values(cancel_requested=True))
+                s.commit()
+        return real(con, n, *a, **k)
+
+    monkeypatch.setattr(pl, "build_step", cancel_during_sources)
+    r = run(client, p["id"])
+    assert r["status"] == "cancelled"
+    assert r["steps"]["w"]["status"] == "cancelled"

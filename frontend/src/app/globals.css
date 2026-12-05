@@ -6,22 +6,23 @@
 @custom-variant data-horizontal (&[data-orientation="horizontal"]);
 @custom-variant data-vertical (&[data-orientation="vertical"]);
 
-/* Site palette: cool graphite ground (never flat #000), near-white ink, one restrained blue.
- * Dark is the marketing default; .theme-dark re-applies it to an island inside a light page. */
+/* Design direction C: a neutral near-black ground, hairline greys, and the logo's orange as the ONLY
+ * accent (primary action, focus, one chart series). Shared by the site, auth and the app.
+ * .theme-dark re-applies it to an island inside a light page. */
 :root,
 .theme-dark {
-  --bg: #0c0a09; /* warm stone, so the neutrals sit with the orange */
-  --bg-alt: #13110f;
-  --surface: #181513;
-  --surface-2: #1f1b18;
-  --line: #2a2522;
-  --line-strong: #3a3430;
+  --bg: #0a0a0b;
+  --bg-alt: #0f0f11;
+  --surface: #111113;
+  --surface-2: #18181b;
+  --line: #232327;
+  --line-strong: #2f2f35;
   --primary: #f76b15; /* the logo's orange; primary buttons carry dark ink (--primary-foreground), 7:1 */
-  --accent: #f0646d; /* attention, values going down */
-  --highlight: #ff9a3d; /* links, focus, values going up, chart lines */
-  --text: #f4f1ee;
-  --muted: #aaa29b;
-  --faint: #8a827b; /* 4.8:1 on bg, 4.5:1 on surface */
+  --accent: #f87171; /* attention, failures, values going down */
+  --highlight: #fb8a3c; /* links, focus ring, the accent as text: 7.6:1 on bg */
+  --text: #ededef;
+  --muted: #a1a1aa; /* 7.9:1 on bg */
+  --faint: #8b8b94; /* 5.8:1 on bg, 5.4:1 on surface-2 */
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
@@ -35,58 +36,44 @@
   --invert: var(--color-zinc-900);
   --invert-foreground: var(--color-zinc-50);
 
-  /* Marketing surfaces (glass cards, tinted bands, glows, date picker). */
-  /* Raised surfaces: a lighter layer plus a hairline (shadows don't read on dark). */
-  --glass-bg: var(--surface);
-  --glass-border: var(--line);
-  --glass-strong-from: var(--surface);
-  --glass-strong-to: var(--surface);
-  --glass-strong-border: var(--line);
-  --glass-strong-inset: rgba(255, 255, 255, 0.04);
-  --glass-strong-glow: rgba(0, 0, 0, 0.5);
-  --band-bg: var(--bg-alt);
-  --band-border: var(--line);
-  --glow-strength: 0;
   color-scheme: dark;
 }
 
-/* Light theme (next-themes puts .light on <html>): warm paper ground, deeper orange for text and
- * lines so every text colour passes WCAG AA on bg, surface and surface-2. */
-:root.light {
-  --bg: #faf8f5;
-  --bg-alt: #f3f0eb;
+/* Light theme (optional; next-themes puts .light on <html>): the same system by day. Neutral greys and
+ * a deeper orange so every text colour passes WCAG AA on bg, surface and surface-2. */
+:root.light,
+.theme-ivory {
+  --bg: #fafafa;
+  --bg-alt: #f4f4f5;
   --surface: #ffffff;
-  --surface-2: #f3f0eb;
-  --line: #e7e2db;
-  --line-strong: #d6cfc6;
+  --surface-2: #f4f4f5;
+  --line: #e4e4e7;
+  --line-strong: #d4d4d8;
   --primary: #c2410c; /* white text at 5.2:1 */
   --primary-foreground: #ffffff;
   --accent: #c8323c;
-  --highlight: #b4400a; /* 5:1 on bg */
-  --text: #1c1917;
-  --muted: #57514b;
-  --faint: #6b645d;
-  --input: #d6cfc6;
+  --highlight: #b4400a; /* 5.2:1 on bg */
+  --text: #18181b;
+  --muted: #52525b;
+  --faint: #6b6b74; /* 5:1 on bg */
+  --input: #d4d4d8;
   --destructive: #c8323c;
-  --chart-4: #6b7a8f;
-  --chart-5: #0f8f84;
-
-  --glass-bg: var(--surface);
-  --glass-border: var(--line);
-  --glass-strong-from: var(--surface);
-  --glass-strong-to: var(--surface);
-  --glass-strong-border: var(--line);
-  --glass-strong-inset: rgba(255, 255, 255, 0.7);
-  --glass-strong-glow: rgba(22, 24, 29, 0.12);
-  --band-bg: var(--bg-alt);
-  --band-border: var(--line);
-  --glow-strength: 0;
+  --chart-1: #c2410c;
+  --chart-2: #52525b;
+  --chart-3: #0f8f84;
+  --chart-4: #a1a1aa;
+  --chart-5: #b7791f;
   color-scheme: light;
 }
 
 /* An island keeps its own text colour (body's is the light theme's dark text). */
 .theme-dark {
   color: var(--text);
+}
+/* A warm-paper band inside the dark marketing page (the light theme's palette as an island). */
+.theme-ivory {
+  color: var(--text);
+  background: var(--bg);
 }
 
 /*
@@ -96,7 +83,7 @@
  */
 :root,
 .theme-dark {
-  --radius: 0.625rem;
+  --radius: 8px; /* controls 8, panels 14 (rounded-2xl) */
   --background: var(--bg);
   --foreground: var(--text);
   --card: var(--surface);
@@ -112,16 +99,17 @@
   --border: var(--line);
   --input: var(--line-strong);
   --ring: var(--highlight);
-  /* Same order as the ECharts "brand" theme (features/charts/echarts-setup.ts). */
-  --chart-1: var(--highlight);
-  --chart-2: var(--primary);
-  --chart-3: var(--accent);
-  --chart-4: #8b97a8;
-  --chart-5: #2bb3a3;
+  /* Same order as the ECharts "brand" theme (features/charts/echarts-setup.ts): the accent leads,
+   * the rest stay quiet so one series is always the story. */
+  --chart-1: var(--primary);
+  --chart-2: #d4d4d8;
+  --chart-3: #2bb3a3;
+  --chart-4: #71717a;
+  --chart-5: #e0a43a;
   --sidebar: var(--bg);
   --sidebar-foreground: var(--text);
   --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: var(--surface-2);
   --sidebar-accent-foreground: var(--text);
   --sidebar-border: var(--line);
@@ -129,12 +117,12 @@
 }
 
 @theme inline {
-  /* Site scale: sm 6 · lg 10 · xl 14 · 2xl 20. The app overrides the --r-* values (see .app-shell tokens). */
-  --radius-sm: var(--r-sm, calc(var(--radius) - 4px));
-  --radius-md: var(--r-md, calc(var(--radius) - 2px));
-  --radius-lg: var(--r-lg, var(--radius));
-  --radius-xl: var(--r-xl, calc(var(--radius) + 4px));
-  --radius-2xl: var(--r-2xl, 20px);
+  /* One scale everywhere: sm 4 · md 6 · lg 8 · xl 10 · 2xl 14. */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 6px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -205,11 +193,11 @@
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
-  /* One typeface everywhere: Inter. "display" and "serif" are kept as aliases so older classes resolve. */
+  /* Inter for text, Inter Tight for headings, JetBrains Mono for numbers and code. "serif" is an alias of display. */
   --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-geist-sans), var(--font-inter), system-ui, sans-serif;
-  --font-serif: var(--font-geist-sans), var(--font-inter), system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-display-face), var(--font-inter), system-ui, sans-serif;
+  --font-serif: var(--font-display-face), var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
   /* Site: no pure white anywhere, "white" is the brand's warm off-white. The app sets --white to #fff. */
   --color-white: var(--white, var(--text));
   --color-invert-foreground: var(--invert-foreground);
@@ -223,19 +211,20 @@
   --color-destructive-foreground: var(--destructive-foreground);
 }
 
-/* The website sets in Geist; the signed-in app switches back to Inter (see `:root:has(.app-shell) body`). */
+/* Text in Inter everywhere (site, auth, app); headings in Inter Tight, set tight. */
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-geist-sans), var(--font-inter), system-ui, sans-serif;
-  font-feature-settings: "ss01";
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
 }
 
-/* Every heading uses the site face (Geist). The vendored Finance Bento sets its own. */
+/* Every heading uses Inter Tight. The vendored Finance Bento sets its own. */
 @layer base {
   /* Reference the next/font variable directly: it is defined on <body>, not :root. */
   :where(h1, h2, h3, h4, h5, h6):not(.fpb *) {
-    font-family: var(--font-geist-sans), var(--font-inter), system-ui, sans-serif;
+    font-family: var(--font-display-face), var(--font-inter), system-ui, sans-serif;
+    letter-spacing: -0.02em;
   }
 }
 
@@ -250,8 +239,8 @@ html {
 }
 
 :focus-visible {
-  outline: 2px solid var(--highlight);
-  outline-offset: 3px;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 /* Pill buttons with a calm lift on hover. */
@@ -277,14 +266,14 @@ html {
   opacity: 1;
 }
 
-/* Hero entrance (anime.js, see marketing/hero-motion.tsx). Hidden before first paint by the layout's
- * `motion-ok` flag; if the script never runs, the fallback shows everything after 2.5 s. */
-.motion-ok [data-hero] {
-  opacity: 0;
-  animation: hero-fallback 0s 2.5s forwards;
+/* Auth screens: the form settles in once. Added only when motion is welcome, so it is never hidden without it. */
+@media (prefers-reduced-motion: no-preference) {
+  .auth-rise {
+    animation: auth-rise 500ms var(--ease-out-expo) both;
+  }
 }
-@keyframes hero-fallback {
-  to { opacity: 1; }
+@keyframes auth-rise {
+  from { opacity: 0; transform: translateY(12px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -313,18 +302,15 @@ html {
   }
 }
 
-/* ---------- Glass surfaces & section glows ---------- */
-/* Raised product surfaces (the class names predate the flat style). */
+/* ---------- Raised surfaces ---------- */
+/* A lighter layer plus a hairline (shadows don't read on dark). Class names predate the flat style. */
 .glass {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 .glass-strong {
-  background: var(--glass-strong-from);
-  border: 1px solid var(--glass-strong-border);
-  box-shadow:
-    inset 0 1px 0 var(--glass-strong-inset),
-    0 24px 48px -24px var(--glass-strong-glow);
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .live-ping {
@@ -339,10 +325,36 @@ html {
 }
 
 /* ---------- Section rhythm ---------- */
-/* A tinted band that alternates with the black sections; translucent so particles still show. */
+/* A slightly lifted band between sections. */
 .band {
-  background: color-mix(in srgb, var(--band-bg) 70%, transparent);
-  border-block: 1px solid var(--band-border);
+  background: var(--bg-alt);
+  border-block: 1px solid var(--line);
+}
+
+/* ---------- Cookie notice (components/ui/notification-stack in the site's palette) ---------- */
+.cookie-notice {
+  position: fixed;
+  z-index: 60;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: max(16px, env(safe-area-inset-left));
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.cookie-notice .ui-nsc {
+  pointer-events: auto;
+  --aui-surface: var(--surface);
+  --aui-ink: var(--text);
+  --aui-muted: var(--muted);
+  --aui-border: var(--line);
+  --aui-border-strong: var(--line-strong);
+  --aui-subtle: rgba(255, 255, 255, 0.06);
+  --aui-blue: var(--primary);
+  --aui-focus: var(--highlight);
+  --aui-font: var(--font-inter), system-ui, sans-serif;
+  --ui-nsc-accent-bg: color-mix(in srgb, var(--primary) 12%, transparent);
+  --ui-nsc-shadow: 0 0 0 1px var(--line), 0 16px 40px -12px rgba(0, 0, 0, 0.6);
 }
 
 /* Map hot-spot pulse (CSS, so it honours reduced motion — unlike SMIL). */
@@ -381,19 +393,6 @@ html {
 .rdp-brand .rdp-disabled { opacity: 0.3; }
 .rdp-brand .rdp-chevron { fill: var(--highlight); }
 
-/* Gentle drift for floating infographic cards (auth panel). */
-.float-slow {
-  animation: float-slow 9s ease-in-out infinite;
-  animation-delay: var(--float-delay, 0s);
-}
-@keyframes float-slow {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .float-slow { animation: none; }
-}
-
 /* ---------- Premium type & actions (landing) ---------- */
 /* Numbered section label: the shared accent thread down the page. */
 .eyebrow {
@@ -401,7 +400,7 @@ html {
   width: fit-content;
   align-items: center;
   gap: 12px;
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
   font-size: 13px;
   font-weight: 400;
   letter-spacing: 0;
@@ -412,7 +411,7 @@ html {
   content: "";
   width: 24px;
   height: 1px;
-  background: var(--line-strong);
+  background: var(--primary);
 }
 .eyebrow b {
   font-weight: 500;
@@ -424,34 +423,39 @@ html {
   color: var(--text);
 }
 
-/* The one primary action: flat blue, white text, a soft top highlight instead of a glow. */
+/* The one primary action: flat orange, dark ink. */
+/* Site buttons are pills (homepage reference). Unlayered, so this wins over a page's rounded-* utility. */
+.btn-primary,
+.btn-ghost {
+  border-radius: 9999px;
+}
 .btn-primary {
   background: var(--primary);
   color: var(--primary-foreground);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 6px 20px -8px color-mix(in srgb, var(--primary) 70%, transparent);
   transition:
     background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .btn-primary:hover {
   background: color-mix(in oklch, var(--primary), white 10%);
+  box-shadow: 0 8px 28px -8px color-mix(in srgb, var(--primary) 85%, transparent);
 }
 .btn-primary:active {
   transform: scale(0.98);
 }
 .btn-ghost {
-  background: color-mix(in srgb, var(--text) 4%, transparent);
-  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
   color: var(--text);
   transition:
     background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .btn-ghost:hover {
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--text) 24%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
   .btn-primary,
@@ -459,6 +463,128 @@ html {
     transform: none;
     transition: none;
   }
+}
+
+/* ---------- Homepage hero aurora ----------
+ * The one glow on the site: a static orange horizon with a few faint stars behind the homepage hero and
+ * its nav. Pure CSS, no motion. Hidden in the light theme, where the hero is flat. */
+.hero-aurora {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    /* stars */
+    radial-gradient(1.2px 1.2px at 8% 22%, rgb(255 255 255 / 0.55), transparent),
+    radial-gradient(1px 1px at 17% 61%, rgb(255 255 255 / 0.35), transparent),
+    radial-gradient(1.4px 1.4px at 24% 9%, rgb(255 255 255 / 0.45), transparent),
+    radial-gradient(1px 1px at 31% 38%, rgb(255 255 255 / 0.3), transparent),
+    radial-gradient(1.2px 1.2px at 39% 14%, rgb(255 255 255 / 0.4), transparent),
+    radial-gradient(1px 1px at 46% 31%, rgb(255 255 255 / 0.25), transparent),
+    radial-gradient(1.2px 1.2px at 58% 11%, rgb(255 255 255 / 0.4), transparent),
+    radial-gradient(1px 1px at 64% 42%, rgb(255 255 255 / 0.3), transparent),
+    radial-gradient(1.4px 1.4px at 72% 19%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(1px 1px at 79% 57%, rgb(255 255 255 / 0.3), transparent),
+    radial-gradient(1.2px 1.2px at 86% 8%, rgb(255 255 255 / 0.45), transparent),
+    radial-gradient(1px 1px at 93% 34%, rgb(255 255 255 / 0.35), transparent),
+    radial-gradient(1px 1px at 4% 48%, rgb(255 255 255 / 0.3), transparent),
+    radial-gradient(1.2px 1.2px at 97% 66%, rgb(255 255 255 / 0.35), transparent),
+    /* the bright rim of the horizon */
+    radial-gradient(
+      82% 62% at 50% 128%,
+      transparent 58%,
+      color-mix(in srgb, var(--primary) 35%, transparent) 70%,
+      color-mix(in srgb, var(--primary) 92%, transparent) 82%,
+      color-mix(in srgb, #ffc9a0 85%, transparent) 85.5%,
+      color-mix(in srgb, var(--primary) 55%, transparent) 89%,
+      transparent 100%
+    ),
+    /* the glow the horizon throws up the page, strongest in the middle */
+    radial-gradient(70% 75% at 50% 62%, color-mix(in srgb, var(--primary) 34%, transparent), transparent 70%),
+    /* light falling from the top edge, like the reference's lit sky */
+    radial-gradient(55% 45% at 50% 0%, color-mix(in srgb, var(--primary) 30%, transparent), transparent 75%),
+    /* a wide, soft halo above the rim */
+    radial-gradient(120% 90% at 50% 128%, transparent 50%, color-mix(in srgb, var(--primary) 26%, transparent) 76%, transparent 100%),
+    /* warm haze inside the horizon */
+    radial-gradient(60% 40% at 50% 100%, color-mix(in srgb, var(--primary) 16%, transparent), transparent),
+    var(--bg);
+  /* fade the bottom into the page */
+  mask-image: linear-gradient(to bottom, black 82%, transparent);
+}
+/* Top-of-page glow for the other marketing pages and the sign-in screens: the hero's lit sky without the
+ * horizon. Sits behind the page (z -1 inside an isolated wrapper). */
+.page-glow {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 640px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 70% at 50% 0%, color-mix(in srgb, var(--primary) 26%, transparent), transparent 72%),
+    radial-gradient(30% 40% at 50% 0%, color-mix(in srgb, #ffb27a 14%, transparent), transparent);
+}
+/* The app's accent: the same light, far fainter, so it never competes with charts and tables. */
+.app-glow {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 320px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(55% 80% at 50% 0%, color-mix(in srgb, var(--primary) 13%, transparent), transparent 75%);
+}
+
+/* Product screenshots (homepage): a hairline frame with a lit top edge, like a window seen in the dark. */
+.shot {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 40px 120px -48px rgb(0 0 0 / 0.9);
+}
+.shot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+/* A shot cropped mid-screen melts into the page instead of ending on a hard edge. */
+.shot-fade {
+  mask-image: linear-gradient(to bottom, #000 62%, transparent);
+}
+/* The hero shot leans back a little, the way a screen does on a desk; flat when motion is unwelcome. */
+.hero-shot {
+  transform: rotateX(10deg);
+  transform-origin: 50% 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-shot {
+    animation: hero-shot-settle 1200ms cubic-bezier(0.16, 1, 0.3, 1) both 150ms;
+  }
+  @keyframes hero-shot-settle {
+    from {
+      opacity: 0;
+      transform: rotateX(22deg) translateY(24px);
+    }
+  }
+}
+
+/* The closing ask's light: the horizon seen from above, rising from the panel's lower edge. */
+.cta-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 60% at 50% 115%, color-mix(in srgb, var(--primary) 38%, transparent), transparent 70%),
+    radial-gradient(40% 30% at 50% 100%, color-mix(in srgb, #ffb27a 18%, transparent), transparent);
+}
+:root.light .cta-glow,
+:root.light .page-glow,
+:root.light .hero-aurora {
+  display: none;
 }
 
 /* ---------- Editorial layer (landing) ----------
@@ -471,7 +597,7 @@ html {
   width: fit-content;
   align-items: center;
   gap: 10px;
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
   font-size: 12px;
   font-weight: 400;
   line-height: 1.5;
@@ -487,45 +613,64 @@ html {
 /* Product picture: a plain hairline frame on a raised surface. */
 .figure-frame {
   overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: var(--bg-alt);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
 }
 
 /* Flat panel: a hairline that darkens on hover. Small radius; editorial blocks stay sharp. */
 .card-hover {
   position: relative;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg-alt);
+  border-radius: 14px;
+  background: var(--surface);
   transition: border-color 200ms var(--ease-out-quart);
 }
 .card-hover:hover {
   border-color: var(--line-strong);
 }
 
-/* Logo strip that drifts sideways; the duplicated track makes it seamless. */
-.marquee {
-  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+/* Compare table: Vyuham's column is tinted, and the tint sweeps in from the left as the rows appear. */
+.compare-us {
+  position: relative;
+  isolation: isolate;
 }
-.marquee-track {
-  display: flex;
-  width: max-content;
-  animation: marquee 48s linear infinite;
+.compare-us::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  transform-origin: 0 50%;
+  transition: transform 900ms var(--ease-out-expo) 150ms;
 }
-.marquee:hover .marquee-track {
-  animation-play-state: paused;
+.reveal-ready tbody[data-animate]:not(.is-visible) .compare-us::before {
+  transform: scaleX(0);
 }
-@keyframes marquee {
-  to { transform: translateX(-50%); }
+
+/* FAQ answers open and close smoothly where the browser can animate to height: auto. */
+.faq-item {
+  interpolate-size: allow-keywords;
+}
+.faq-item::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition:
+    block-size 450ms var(--ease-out-expo),
+    content-visibility 450ms allow-discrete;
+}
+.faq-item[open]::details-content {
+  block-size: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .marquee { mask-image: none; }
-  .marquee-track { animation: none; flex-wrap: wrap; justify-content: center; width: auto; }
-  .marquee-dup { display: none; }
-  .card-hover { transition: none; }
+  .compare-us::before,
+  .faq-item::details-content {
+    transition: none;
+  }
 }
+
+
 }
 
 /* ---------- Stat card (components/ui/stat-card.tsx, from chatcn) ---------- */
@@ -635,8 +780,8 @@ details[open] mark.mark {
  */
 @utility type-page-title {
   font-size: var(--type-title, 28px);
-  line-height: 1.25;
-  font-weight: 600;
+  line-height: 1.2;
+  font-weight: var(--type-title-weight, 600);
   letter-spacing: var(--type-title-tracking, -0.02em);
 }
 @utility type-section {
@@ -656,6 +801,7 @@ details[open] mark.mark {
   line-height: 1.1;
   font-weight: var(--type-kpi-weight, 300);
   letter-spacing: var(--type-kpi-tracking, -0.03em);
+  font-family: var(--type-kpi-font, inherit);
   font-variant-numeric: tabular-nums;
 }
 
@@ -679,139 +825,38 @@ details[open] mark.mark {
 }
 
 /* =====================================================================================
- * The Vyuham product palette, shared by the signed-in app and the light marketing surfaces.
- * - The app: `.app-shell` is on the app layout's root; the tokens sit on :root via :has() so
- *   portalled menus, dialogs and tooltips get them too. Light by default (AppTheme), neutral
- *   graphite when the app's own theme is dark.
- * - Marketing: `.theme-light` marks a light island (the hero) inside the site.
- * Placed last so they win ties with :root.light / .dark above.
+ * The signed-in app. It shares the site's palette (direction C, :root above) and is always dark
+ * (AppTheme). `.app-shell` is on the app layout's root; these tokens sit on :root via :has() so
+ * portalled menus, dialogs and tooltips get them too. Only status colours and the type scale differ.
  * ===================================================================================== */
-:root:has(.app-shell),
-.theme-light {
-  --bg: #fafafa;
-  --bg-alt: #f3f4f6;
-  --surface: #ffffff;
-  --surface-2: #f3f4f6;
-  --line: #e6e8ec;
-  --line-strong: #d3d6dc;
-  --primary: #3459d1; /* the one accent: primary actions, selection, focus */
-  --accent: #c8323c; /* attention, failures, values going down */
-  --highlight: #2848b5; /* links, focus ring, accent hover */
-  --text: #16181d;
-  --muted: #565b65;
-  --faint: #6b707a;
+:root:has(.app-shell) {
   --white: #ffffff;
+  --destructive: #f87171;
+  --destructive-foreground: #fca5a5;
+  --success: #4ade80;
+  --success-foreground: #86efac;
+  --warning: #fbbf24;
+  --warning-foreground: #fcd34d;
+  --info: #a1a1aa;
+  --info-foreground: #d4d4d8;
+  --sidebar: var(--bg);
+  --sidebar-accent: var(--surface-2);
 
-  --background: var(--bg);
-  --foreground: var(--text);
-  --card: var(--surface);
-  --card-foreground: var(--text);
-  --popover: var(--surface);
-  --popover-foreground: var(--text);
-  --primary-foreground: #ffffff;
-  --secondary: var(--surface-2);
-  --secondary-foreground: var(--text);
-  --muted-foreground: var(--muted);
-  --accent-foreground: var(--text);
-  --destructive: #c8323c;
-  --destructive-foreground: #a3232c;
-  --success: #1e8e5a;
-  --success-foreground: #166c44;
-  --warning: #c98a1a;
-  --warning-foreground: #8a5a0b;
-  --info: #3459d1;
-  --info-foreground: #2848b5;
-  --border: var(--line);
-  --input: var(--line-strong);
-  --ring: var(--primary);
-  --chart-1: #3459d1;
-  --chart-2: #0f8f84;
-  --chart-3: #c98a1a;
-  --chart-4: #6b7a8f;
-  --chart-5: #c84b6e;
-  --sidebar: #fcfcfd;
-  --sidebar-foreground: var(--text);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eff1f4;
-  --sidebar-accent-foreground: var(--text);
-  --sidebar-border: var(--line);
-  --sidebar-ring: var(--primary);
-
-  /* Shape: 6px controls and panels, 8px dialogs. */
-  --radius: 6px;
-  --r-sm: 4px;
-  --r-md: 5px;
-  --r-lg: 6px;
-  --r-xl: 6px;
-  --r-2xl: 8px;
-
-  /* Type: compact titles, numbers that read as data rather than display. */
-  --type-title: 18px;
-  --type-title-tracking: -0.011em;
+  /* Type: Inter Tight titles set tight and bold, numbers in mono so columns of figures line up. */
+  --type-title: 26px;
+  --type-title-weight: 700;
+  --type-title-tracking: -0.03em;
   --type-section: 14px;
   --type-insight: 16px;
-  --type-kpi: 22px;
+  --type-kpi: 26px;
   --type-kpi-weight: 500;
-  --type-kpi-tracking: -0.015em;
-
-  --glow-strength: 0;
-  color-scheme: light;
-}
-
-:root.dark:has(.app-shell) {
-  --bg: #0f1115;
-  --bg-alt: #13161b;
-  --surface: #16191e;
-  --surface-2: #1c2026;
-  --line: #262a31;
-  --line-strong: #353a44;
-  --primary: #2f66d8;
-  --primary-foreground: #ffffff;
-  --accent: #f0646d;
-  --highlight: #6d9cf2;
-  --text: #e6e8eb;
-  --muted: #a9afb9;
-  --faint: #878e99;
-
-  --destructive: #f0646d;
-  --destructive-foreground: #f58a91;
-  --success: #34b37a;
-  --success-foreground: #5fcb98;
-  --warning: #e0a43a;
-  --warning-foreground: #ecbf6c;
-  --info: #6d9cf2;
-  --info-foreground: #8fb3f5;
-  --input: var(--line-strong);
-  --ring: var(--highlight);
-  --chart-1: #5b8def;
-  --chart-2: #2bb3a3;
-  --chart-3: #e0a43a;
-  --chart-4: #8b97a8;
-  --chart-5: #e6729a;
-  --sidebar: #121418;
-  --sidebar-accent: #1c2026;
-  color-scheme: dark;
-}
-
-/* An island keeps its own ink and type (the page around it may be dark). */
-.theme-light {
-  color: var(--text);
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-feature-settings: "cv11", "ss01";
-}
-.theme-light :where(h1, h2, h3, h4, h5, h6) {
-  font-family: var(--font-inter), system-ui, sans-serif;
+  --type-kpi-tracking: -0.03em;
+  --type-kpi-font: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 :root:has(.app-shell) body {
   background: var(--bg);
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-feature-settings: "cv11", "ss01";
   font-size: 14px;
-}
-:root:has(.app-shell) :where(h1, h2, h3, h4, h5, h6) {
-  font-family: var(--font-inter), system-ui, sans-serif;
 }
 :root:has(.app-shell) :focus-visible {
   outline-offset: 2px;
@@ -825,15 +870,3 @@ details[open] mark.mark {
   scrollbar-color: var(--line-strong) transparent;
 }
 
-/* Feature tour: the active pill's progress line is the autoplay timer (onAnimationEnd advances). */
-.tour-progress {
-  transform: scaleX(0);
-  animation-name: tour-progress;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-}
-@keyframes tour-progress {
-  to {
-    transform: scaleX(1);
-  }
-}

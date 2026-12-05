@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { LogoMark } from "@/components/layout/logo";
 import { container, quiet } from "@/components/marketing/tokens";
+import { TrackedLink } from "@/components/marketing/tracked-link";
 import { LINKEDIN_URL, SITE_NAME } from "@/lib/site";
 
 type LinkList = [label: string, href: string][];
@@ -12,9 +13,9 @@ const COLUMNS: { title: string; links: LinkList }[] = [
     title: "Product",
     links: [
       ["Try Vyuham", "/try"],
-      ["Features", "/#product"],
+      ["Features", "/#engineering"],
       ["Pricing", "/pricing"],
-      ["Compare", "/#compare"],
+      ["Compare", "/pricing#compare"],
       ["Log in", "/login"],
     ],
   },
@@ -22,7 +23,7 @@ const COLUMNS: { title: string; links: LinkList }[] = [
     title: "Platform",
     links: [
       ["Vyuham: ask and dashboards", "/#analytics"],
-      ["Kaveri: pipelines", "/#pipelines"],
+      ["Kaveri: pipelines", "/#engineering"],
       ["Kaveri: SQL and dynamic tables", "/#workbench"],
       ["Kaveri: governance and cost", "/#governance"],
     ],
@@ -49,48 +50,47 @@ const COLUMNS: { title: string; links: LinkList }[] = [
 
 const LEGAL: LinkList = [
   ["Privacy", "/privacy"],
+  ["Cookies", "/cookies"],
   ["Terms", "/terms"],
 ];
 
 const ease = "duration-300 ease-[var(--ease-out-quart)]";
-const colTitle = "mb-5 font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-faint";
-const link = `inline-flex min-h-9 items-center text-[15px] font-light text-muted transition-colors ${ease} hover:text-text`;
+const colTitle = "mb-4 font-mono text-[11px] uppercase tracking-[0.12em] text-faint";
+const link = `inline-flex min-h-9 items-center text-[13.5px] text-muted transition-colors ${ease} hover:text-text`;
 
 /** The closing call to action: the same next step as everywhere else on the site. */
 function FooterCta() {
   return (
     <div className="flex flex-col gap-8 border-b border-line pb-[clamp(48px,6vw,80px)] md:flex-row md:items-end md:justify-between">
       <div>
-        <h2 className="max-w-[18ch] text-balance text-[clamp(30px,3.6vw,48px)] font-semibold leading-[1.05] tracking-[-0.04em]">
-          <span className="text-white">Your data, one workspace.</span> <span className={quiet}>Start in minutes.</span>
+        <h2 className="font-display max-w-[18ch] text-balance text-[clamp(30px,3.6vw,44px)] font-semibold leading-[1.06] tracking-[-0.03em]">
+          <span className="text-text">Your data, one workspace.</span> <span className={quiet}>Start in minutes.</span>
         </h2>
-        <p className="mt-4 text-[15px] font-light text-muted">Free during the beta. No card needed.</p>
+        <p className="mt-4 text-[15px] text-muted">Free during the beta. No card needed.</p>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Link
+        <TrackedLink
+          place="footer"
           href="/signup"
-          className="btn-primary inline-flex h-12 items-center gap-2 rounded-md px-6 text-[15px] font-semibold"
+          className="btn-primary inline-flex h-11 items-center gap-2 px-5 text-[15px] font-medium"
         >
           Start free
           <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
-        </Link>
-        <Link
-          href="/try"
-          className="btn-ghost inline-flex h-12 items-center gap-1.5 rounded-md px-6 text-[15px] font-semibold"
-        >
+        </TrackedLink>
+        <TrackedLink place="footer" href="/try" className="btn-ghost inline-flex h-11 items-center gap-1.5 px-5 text-[15px] font-medium">
           Try it with sample data
-        </Link>
+        </TrackedLink>
       </div>
     </div>
   );
 }
 
-/** The site footer for every marketing page: a raised panel with a closing CTA, the links and the legal row. */
+/** The site footer for every marketing page: a closing CTA, the links, the legal row and a giant fading wordmark. */
 export function SiteFooter({ showCta = true }: { showCta?: boolean }) {
   return (
     <footer className="mt-auto">
-      <div className="px-2 pt-[clamp(48px,8vw,96px)] sm:px-3">
-        <div className="relative isolate mx-auto max-w-[1440px] overflow-hidden rounded-t-[28px] border border-b-0 border-line-strong bg-bg-alt shadow-[inset_0_1px_0_rgba(255,154,61,0.08)] sm:rounded-t-[36px]">
+      <div>
+        <div className="border-t border-line">
           <div className={`${container} pt-[clamp(56px,7vw,96px)]`}>
             {showCta && <FooterCta />}
 
@@ -103,9 +103,16 @@ export function SiteFooter({ showCta = true }: { showCta?: boolean }) {
                   <LogoMark />
                   <span className="font-display text-[19px] font-semibold tracking-[-0.03em]">{SITE_NAME}</span>
                 </Link>
-                <p className="mt-4 max-w-[30ch] text-[15px] font-light leading-relaxed text-faint">
+                <p className="mt-4 max-w-[30ch] text-[14.5px] leading-relaxed text-faint">
                   Analytics and data engineering in one workspace.
                 </p>
+                <Link
+                  href="/status"
+                  className={`mt-6 inline-flex items-center gap-2 rounded-full border border-line px-3 py-1.5 text-[12.5px] text-muted transition-colors ${ease} hover:border-line-strong hover:text-text`}
+                >
+                  <span className="size-1.5 rounded-full bg-success" aria-hidden />
+                  System status
+                </Link>
               </div>
 
               {COLUMNS.map((col) => (
@@ -124,7 +131,7 @@ export function SiteFooter({ showCta = true }: { showCta?: boolean }) {
               ))}
             </nav>
 
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line py-6 text-[13px] font-light text-faint">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line py-6 text-[13px] text-faint">
               <p>© 2026 {SITE_NAME}</p>
               <div className="flex items-center gap-5">
                 <ul className="flex items-center gap-5">
@@ -149,6 +156,14 @@ export function SiteFooter({ showCta = true }: { showCta?: boolean }) {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* The sign-off: the name, huge and fading into the page, lit from below by the brand's horizon. */}
+      <div className="relative isolate h-[clamp(96px,17vw,248px)] overflow-hidden" aria-hidden>
+        <div className="cta-glow opacity-50" />
+        <p className="absolute inset-x-0 top-0 select-none text-center font-display text-[clamp(120px,22vw,340px)] font-semibold leading-[0.8] tracking-[-0.06em] text-transparent [background-clip:text] [background-image:linear-gradient(to_bottom,color-mix(in_srgb,var(--text)_16%,transparent),transparent_85%)]">
+          {SITE_NAME}
+        </p>
       </div>
     </footer>
   );

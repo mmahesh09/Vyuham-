@@ -75,7 +75,7 @@ export default async function BlogIndex() {
           <div className="grid gap-8 border-t border-line pt-8 lg:grid-cols-12 lg:items-end">
             <div className="flex flex-col gap-6 lg:col-span-8">
               <Chapter>Blog</Chapter>
-              <h1 className="text-[clamp(44px,6.4vw,96px)] font-semibold leading-[0.95] tracking-[-0.05em] text-white">
+              <h1 className="text-[clamp(44px,6.4vw,96px)] font-semibold leading-[0.95] tracking-[-0.04em] text-white">
                 Guides to analytics <span className={quiet}>and data engineering.</span>
               </h1>
             </div>

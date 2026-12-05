@@ -97,14 +97,13 @@ const isActive = (pathname: string, href: string) => pathname === href || pathna
 function NavLink({ item, active, collapsed, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; onNavigate?: () => void }) {
   const { href, label, icon: Icon, external } = item;
   const className = cn(
-    "group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors duration-100",
+    "group relative flex h-[30px] items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors duration-100",
     collapsed && "justify-center px-0",
-    active ? "bg-sidebar-accent font-medium text-text" : "text-muted hover:bg-sidebar-accent/70 hover:text-text",
+    active ? "bg-sidebar-accent text-text" : "text-muted hover:bg-sidebar-accent/70 hover:text-text",
   );
   const content = (
     <>
-      {active && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-primary" aria-hidden />}
-      <Icon className={cn("size-4 shrink-0", active ? "text-text" : "text-faint group-hover:text-muted")} strokeWidth={1.75} aria-hidden />
+      <Icon className={cn("size-4 shrink-0", active ? "text-primary" : "text-faint group-hover:text-muted")} strokeWidth={1.75} aria-hidden />
       {collapsed ? <span className="sr-only">{label}</span> : <span className="truncate">{label}</span>}
     </>
   );
@@ -284,7 +283,7 @@ export function Sidebar({ workspaceName, userName }: { workspaceName: string; us
       aria-label="Main"
       className={cn(
         "sticky top-0 hidden h-screen shrink-0 flex-col gap-4 border-r border-sidebar-border bg-sidebar px-2.5 pb-3 pt-3 lg:flex",
-        collapsed ? "w-[56px]" : "w-[224px]",
+        collapsed ? "w-[56px]" : "w-[212px]",
       )}
     >
       <div className={cn("flex h-7 items-center gap-2", collapsed ? "flex-col justify-center" : "justify-between pl-1.5")}>

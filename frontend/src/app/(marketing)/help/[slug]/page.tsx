@@ -53,7 +53,7 @@ export default async function HelpArticlePage({ params }: Params) {
   });
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
+    <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <main className="mx-auto w-full max-w-[720px] flex-1 px-5 pb-24 pt-12">
         <Link href="/help" className="inline-flex items-center gap-1.5 text-[13px] text-faint hover:text-text">

@@ -75,7 +75,7 @@ const SECTIONS: { title: string; body: React.ReactNode[] }[] = [
 
 export default function TermsPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
+    <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-[72ch] flex-1 flex-col gap-8 px-5 pb-24 pt-12">
         <div className="flex flex-col gap-3">

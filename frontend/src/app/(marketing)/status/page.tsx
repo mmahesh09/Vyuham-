@@ -63,7 +63,7 @@ export default async function StatusPage() {
   const days = lastDays(DAYS);
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
+    <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <main className="mx-auto flex w-full max-w-[860px] flex-1 flex-col gap-10 px-5 pb-24 pt-14">
         <div className="flex flex-col gap-3">
@@ -113,14 +113,14 @@ export default async function StatusPage() {
                     {STATE[c.state].label}
                   </p>
                 </div>
-                <div className="flex h-8 items-stretch gap-[2px]" role="img" aria-label={`${c.name}: ${c.uptime_90d ?? "no"} percent uptime over ${DAYS} days`}>
+                <div className="flex h-8 items-stretch gap-px sm:gap-[2px]" role="img" aria-label={`${c.name}: ${c.uptime_90d ?? "no"} percent uptime over ${DAYS} days`}>
                   {days.map((d) => {
                     const pct = c.days[d];
                     return (
                       <span
                         key={d}
                         title={`${d}: ${pct === undefined ? "no data" : `${pct}% up`}`}
-                        className={cn("min-w-[2px] flex-1 rounded-[2px] opacity-90 hover:opacity-100", barColor(pct))}
+                        className={cn("min-w-px flex-1 rounded-[1px] sm:min-w-[2px] sm:rounded-[2px] opacity-90 hover:opacity-100", barColor(pct))}
                       />
                     );
                   })}

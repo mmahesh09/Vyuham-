@@ -1,25 +1,24 @@
 import { ArrowRight, Download, Link2Off, Lock, ShieldCheck } from "lucide-react";
-import Link from "next/link";
+import { TrackedLink } from "@/components/marketing/tracked-link";
 
-import { container, delay } from "@/components/marketing/tokens";
-import { DotPattern } from "@/components/ui/dot-pattern";
+import { card, container, h2 } from "@/components/marketing/tokens";
 
 /** The one primary action across the site: a free account. Same words everywhere, so the next step never changes. */
-export function PrimaryCta({ children = "Start free" }: { children?: React.ReactNode }) {
+export function PrimaryCta({ children = "Start free", place = "cta" }: { children?: React.ReactNode; place?: string }) {
   return (
-    <Link href="/signup" className="btn-primary inline-flex h-12 items-center gap-2 rounded-md px-6 text-[15px] font-semibold">
+    <TrackedLink place={place} href="/signup" className="btn-primary inline-flex h-11 items-center gap-2 px-5 text-[15px] font-medium">
       {children}
-      <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
-    </Link>
+      <ArrowRight className="size-4" aria-hidden />
+    </TrackedLink>
   );
 }
 
 /** The low-commitment path: the sample-data demo, no account. */
-export function SecondaryCta({ children = "Try it with sample data" }: { children?: React.ReactNode }) {
+export function SecondaryCta({ children = "Try it with sample data", place = "cta" }: { children?: React.ReactNode; place?: string }) {
   return (
-    <Link href="/try" className="btn-ghost inline-flex h-12 items-center gap-1.5 rounded-md px-6 text-[15px] font-semibold">
+    <TrackedLink place={place} href="/try" className="btn-ghost inline-flex h-11 items-center gap-1.5 px-5 text-[15px] font-medium">
       {children}
-    </Link>
+    </TrackedLink>
   );
 }
 
@@ -45,40 +44,35 @@ const TRUST = [
 ];
 
 /**
- * The page's closing ask, shared by the homepage and the blog: a two-tone line, both actions, and the
- * data-handling facts, over a dot texture that fades in from the corner.
+ * The page's closing ask, shared by the homepage and the blog: one centred panel lit from below, with the line,
+ * both actions and the data-handling facts.
  */
 export function ClosingCta({ id = "closing-cta" }: { id?: string }) {
   return (
-    <section aria-labelledby={id} className="pb-[clamp(56px,8vw,96px)]">
+    <section aria-labelledby={id} className="pb-[clamp(64px,8vw,112px)]">
       <div className={container}>
-        <div className="relative isolate flex flex-col items-start overflow-hidden border-t border-line-strong pt-[clamp(56px,8vw,112px)]">
-          <DotPattern
-            width={22}
-            height={22}
-            cr={1}
-            className="-z-10 text-line-strong [mask-image:radial-gradient(70%_90%_at_100%_100%,#000_10%,transparent_70%)]"
-          />
-          <h2 id={id} data-animate className="max-w-[14ch] text-balance text-[clamp(40px,6.4vw,96px)] font-semibold leading-[0.95] tracking-[-0.05em]">
-            <span className="text-white">Start with a file you already have.</span>
-          </h2>
-          <p data-animate style={delay(80)} className="mt-6 max-w-[50ch] text-[17px] leading-relaxed text-muted">
-            Create a free account, upload a file or connect a database, and get your first answer in minutes. Your first
-            pipeline can run the same day. No card needed.
-          </p>
-          <div data-animate className="mt-10 flex flex-wrap gap-3" style={delay(160)}>
-            <PrimaryCta />
-            <SecondaryCta />
+        <div className={`${card} relative isolate flex flex-col items-center gap-10 overflow-hidden px-[clamp(24px,5vw,64px)] pb-10 pt-[clamp(56px,7vw,96px)] text-center`}>
+          <div className="cta-glow" aria-hidden />
+          <div className="flex max-w-[640px] flex-col items-center gap-5">
+            <h2 id={id} className={h2}>
+              Start with a file you already have.
+            </h2>
+            <p className="max-w-[52ch] text-[16px] leading-[1.6] text-muted">
+              Create a free account, upload a file or connect a database, and get your first answer in minutes. Your first
+              pipeline can run the same day. No card needed.
+            </p>
+            <div className="mt-2 flex flex-wrap justify-center gap-2.5">
+              <PrimaryCta place="closing" />
+              <SecondaryCta place="closing" />
+            </div>
           </div>
           <ul
-            data-animate
-            style={delay(240)}
             aria-label="How your data is handled"
-            className="mt-12 grid max-w-[880px] gap-x-8 gap-y-3 pb-16 text-[14px] text-muted sm:grid-cols-2"
+            className="grid w-full gap-x-8 gap-y-3 border-t border-white/10 pt-6 text-left text-[13.5px] text-text/75 sm:grid-cols-2 lg:grid-cols-4"
           >
             {TRUST.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-start gap-2.5">
-                <Icon className="mt-0.5 size-4 shrink-0 text-faint" strokeWidth={1.5} aria-hidden />
+                <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
                 {text}
               </li>
             ))}
