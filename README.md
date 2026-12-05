@@ -1,124 +1,136 @@
-# Vyuham — AI dashboards for small companies
+# Vyuham
 
-Upload a spreadsheet, ask in plain English, get the answer and a chart.
+**Analytics for small companies without a dedicated data team.** Upload a spreadsheet, connect a database, or build a SQL pipeline; explore the results in dashboards and ask questions in plain English.
 
-## Structure
-- `frontend/` — Next.js 15 (App Router, TypeScript, Tailwind v4). `/api/auth/*` is Better Auth; every other `/api/*` is proxied to the backend.
-- `backend/` — FastAPI + SQLAlchemy + Alembic. SQLite locally, Postgres in Docker.
+Vyuham is a web application for founders, owners, and operators who need reliable answers from business data without setting up a full BI stack. It combines data ingestion, SQL-based transformations, a sandboxed query engine, dashboards, reports, alerts, and team workflows. Ask currently uses rule-based query interpretation; AI-generated questions, dashboards, and insight wording are planned, not yet available.
 
-## Run locally (no Docker)
-```bash
-# Backend (terminal 1)
+## Product capabilities
+
+- **Bring in data:** upload CSV/XLSX files and connect supported PostgreSQL or MySQL/MariaDB databases. Data can be profiled, previewed, and managed in the workspace.
+- **Transform data:** create and schedule SQL pipelines, inspect runs, and work with generated datasets and dynamic tables. Pipelines execute SQL; they do not run Python or Spark.
+- **Explore and visualize:** ask questions in plain English, build charts, use templates, and arrange dashboards as an insight feed or free-form canvas. SQL Lab provides read-only queries over workspace datasets.
+- **Share and report:** share dashboards using read-only links and export dashboards, datasets, and saved queries to PDF, Excel, or CSV.
+- **Monitor:** configure threshold and change alerts, scheduled dashboard digests, in-app notifications, and webhooks.
+- **Work as a team:** manage organization workspaces, invite members with roles, coordinate tasks, and use team presence and leave calendars.
+- **Operate the product:** review usage and workload costs, manage profiles and privacy consent, and use the help centre and support tools.
+
+The public site includes a product overview, sample-data demo, pricing information, blog, help centre, and status page. Paid plans are not open during the beta. See [docs/FEATURES.md](docs/FEATURES.md) for the detailed feature and availability notes.
+
+## Repository layout
+
+```text
+websitee/
+├── frontend/                 Next.js 15 app (App Router, TypeScript, Tailwind CSS v4)
+│   ├── src/app/              Route groups and pages: marketing, auth, app, API, share, print
+│   │   ├── (marketing)/      Public website pages
+│   │   ├── (auth)/           Sign-in and account flows
+│   │   ├── (app)/            Signed-in product screens
+│   │   └── api/              Better Auth endpoints and backend proxy routes
+│   ├── src/features/         Product areas: dashboards, data, SQL, pipelines, reports, alerts, team, etc.
+│   ├── src/components/       Shared app layout, marketing UI, and UI primitives
+│   ├── content/blog/         MDX blog posts
+│   └── public/                Static assets
+├── backend/                  FastAPI API, SQLAlchemy models, Alembic migrations, workers
+│   ├── app/routers/          REST endpoints by product area
+│   ├── app/reports/          Report generation and storage
+│   └── migrations/           Database schema history
+├── docs/                     Product feature notes and diagrams
+├── my-deck/                  open-slide presentation workspace
+├── docker-compose.yml        Local development services
+└── docker-compose.prod.yml   Production-oriented services
+```
+
+### Architecture at a glance
+
+The browser app is served by Next.js. Better Auth handles `/api/auth/*`; other `/api/*` requests are proxied to FastAPI. The API stores application and authentication data in SQLite for local development or PostgreSQL in Docker. Uploaded tabular data is queried with DuckDB in workspace isolation. Redis and Celery provide background job processing in Docker; local development can run the scheduler without Redis. Report files use local storage by default, with S3-compatible storage available by configuration.
+
+## Run locally (without Docker)
+
+Prerequisites: Node.js, npm, and Python. From the repository root, start the backend in one terminal:
+
+```powershell
 cd backend
 python -m venv .venv
-.venv/Scripts/pip install -r requirements-dev.txt     # macOS/Linux: .venv/bin/pip
-.venv/Scripts/alembic upgrade head
-.venv/Scripts/python -m uvicorn app.main:app --port 8000 --reload
+.venv\Scripts\pip install -r requirements-dev.txt
+.venv\Scripts\alembic upgrade head
+.venv\Scripts\python -m uvicorn app.main:app --port 8000 --reload
+```
 
-# Frontend (terminal 2)
+On macOS/Linux, use `.venv/bin/pip`, `.venv/bin/alembic`, and `.venv/bin/python` in place of the Windows paths.
+
+In a second terminal, start the frontend:
+
+```powershell
 cd frontend
 npm install
-cp .env.example .env.local   # then set BETTER_AUTH_SECRET (and Google/Apple keys if you have them)
+Copy-Item .env.example .env.local
 npm run dev
 ```
 
-## Auth
-Better Auth runs inside Next.js at `/api/auth/*` (`frontend/src/lib/auth.ts`): email + password,
-Google, Apple, password reset. It shares the backend's database (SQLite `backend/dev.db` locally,
-Postgres in Docker); Alembic owns the schema (`backend/app/auth_tables.py`). FastAPI reads the
-session cookie (`backend/app/security.py`) and creates the user's workspace on first sign-in.
-Password reset emails are printed to the Next.js console until an email provider is wired up.
-**Both servers must be running.** If the backend is down you'll see a "signed in, but the API isn't answering"
-screen after logging in. Keep `BACKEND_URL=http://127.0.0.1:8000` (not `localhost`: Node can resolve it to IPv6 `::1`
-while uvicorn only listens on IPv4).
+Set `BETTER_AUTH_SECRET` in `frontend/.env.local`; configure Google or Apple credentials only if using those sign-in providers. Keep `BACKEND_URL=http://127.0.0.1:8000` for local use. Both servers need to be running. Open <http://localhost:3000>.
 
-## UI components
-shadcn style is `base-nova` (Base UI), because the ReUI blocks (`components/reui`)
-use Base UI's `render` prop. Brand `--muted`/`--accent` are text colours, so after `npx shadcn add` rewrite
-`bg-muted`/`bg-accent` → `bg-surface-2` in the vendored files (see the token bridge in `globals.css`).
-Open http://localhost:3000.
+## Run with Docker
 
-## Run with Docker (Postgres)
-Start Docker Desktop, then:
+Start Docker Desktop, then run from the repository root:
+
 ```bash
 docker compose up --build
 ```
-This starts Postgres, Redis, the API, the frontend, and the background job services:
-- `worker` runs jobs: alert checks and digests now, reports later.
-- `beat` queues a `tick` every minute. Run exactly one beat.
-- `flower` is the job queue dashboard at http://localhost:5555. Its login is set by `FLOWER_BASIC_AUTH` (default `admin:admin`, local only).
 
-Health checks: `GET /health/live` (the process is up) and `GET /health/ready` (database, Redis and the data folder all work; returns 503 otherwise).
+The compose stack includes the database, Redis, API, frontend, and background job services. The worker processes queued jobs; run one beat service to schedule periodic jobs. Flower is available at <http://localhost:5555>; its local default credentials are `admin:admin` and should be changed outside local development.
+
+API health endpoints are `GET /health/live` and `GET /health/ready`. The readiness endpoint checks required dependencies and may return `503` when they are unavailable.
+
+## Authentication and local setup notes
+
+Better Auth runs in Next.js at `/api/auth/*` and uses the shared application database. Alembic owns the database schema. FastAPI reads the session cookie and provisions a workspace on first sign-in. Password reset email is logged to the Next.js console until an email provider is configured. If sign-in succeeds but the API is unavailable, check that the backend is running and that `BACKEND_URL` points to `127.0.0.1`.
 
 ## Reports
-**Reports** in the sidebar lists saved reports and their files. Every dashboard and saved SQL query has an **Export** button.
-- **PDF** (dashboards only): headless Chromium opens a print page in the app (`/print/dashboards/<token>`, using a signed 10-minute token) and prints it, so the PDF looks like the screen.
-- **Excel**: a dashboard gives a Summary sheet plus one sheet per chart; a dataset or saved query gives every row.
-- **CSV**: a dashboard gives one CSV per chart, zipped; a dataset or saved query gives every row (up to `REPORT_MAX_ROWS`).
-- **Storage**: files go under `DATA_DIR/reports`, or S3/MinIO with `REPORT_STORAGE=s3`. They're deleted after `REPORT_RETENTION_DAYS` (30).
-- **Where they run**: in Docker, files are made by the Celery worker (its image includes Chromium). Without Redis they're made inside the API after the request. For local PDFs, run `.venv/Scripts/playwright install chromium` once and keep the frontend running on `PRINT_BASE_URL` (http://localhost:3000).
+
+The Reports area lists saved reports and generated files. Dashboards can be exported as PDF, Excel, or zipped CSV files; datasets and saved SQL queries can be exported to Excel or CSV. PDF export uses headless Chromium and a short-lived signed print link. Files are stored under `DATA_DIR/reports` by default, or in S3-compatible storage when `REPORT_STORAGE=s3` is configured. Retention defaults to 30 days (`REPORT_RETENTION_DAYS`). For local PDF generation, install Chromium with `.venv/Scripts/playwright install chromium` on Windows or the corresponding `.venv/bin/playwright` command on macOS/Linux.
 
 ## Blog
-Posts are MDX files in `frontend/content/blog/<slug>.mdx`; the file name is the URL (`/blog/<slug>`), lowercase words
-joined by hyphens. Each starts with frontmatter:
-```yaml
----
-title: "From Excel sheet to dashboard in five minutes"
-description: "One or two sentences: the list, search results and link previews use it."
-date: 2026-11-15          # YYYY-MM-DD; newest first
-updated: 2026-12-01       # optional
-author: The Vyuham team   # optional
-tags: [guides, excel]     # optional
-draft: true               # optional: drafts show in `npm run dev` only
-image: /blog/<slug>/cover.png  # optional share image; otherwise one is generated from the title
----
-```
-Write the body in Markdown (tables and code blocks work). Two components are available: `<Callout title="Tip">…</Callout>`
-and `<Figure src="/blog/<slug>/chart.png" alt="…" width={1600} height={900} caption="…" />` (put images in
-`frontend/public/blog/<slug>/`). Pages, the sitemap and the RSS feed (`/blog/rss.xml`) are built at deploy time, so a
-post goes live when it's merged and deployed with `draft` removed. Bad frontmatter fails the build with the file name.
 
-## Decks (open-slide)
-`my-deck/` is an [open-slide](https://github.com/open-slide/open-slide) workspace: slides are React files under `my-deck/slides/<id>/index.tsx`. Ask Claude Code inside `my-deck/` to "make slides about X" and it uses the bundled `create-slide` skill.
+Add posts as `frontend/content/blog/<slug>.mdx`; the slug becomes the `/blog/<slug>` URL. Posts use YAML frontmatter with a title, description, and date. Optional fields include `updated`, `author`, `tags`, `draft`, and `image`. Drafts appear in development only. Place post images in `frontend/public/blog/<slug>/`. The site generates the blog pages, sitemap, and RSS feed (`/blog/rss.xml`) at build time. Invalid frontmatter reports the source file during the build.
+
+## Decks
+
+`my-deck/` is an [open-slide](https://github.com/open-slide/open-slide) workspace. Slides live under `my-deck/slides/<id>/index.tsx`.
+
 ```bash
-cd my-deck && npm install
-npm run dev         # write slides: http://localhost:5173/decks/
-npm run build:app   # build into frontend/public/decks; the app serves it at /decks
+cd my-deck
+npm install
+npm run dev
+npm run build:app
 ```
-The sidebar's **Decks** link opens `/decks`. The Docker frontend image builds the decks itself, using the `decks` build context in docker-compose. `frontend/public/decks/` is build output and isn't committed.
 
-## Tests
+The development server serves the deck at <http://localhost:5173/decks/>. `build:app` writes build output to `frontend/public/decks`; that generated output is not committed.
+
+## Development commands
+
+Frontend commands run from `frontend/`:
+
 ```bash
-cd backend && .venv/Scripts/python -m pytest -q
-cd frontend && npm run lint && npm run build
+npm run dev
+npm run lint
+npm run build
+npm run test:unit
 ```
 
-## Status
-- [x] Week 1 — skeleton, sign up / log in / log out, one workspace per account, app shell with sidebar
-- [x] Week 2 — upload CSV/XLSX, column types, Parquet per workspace; DuckDB query engine (sandboxed per workspace)
-- [x] Data screen — dataset page with paged/sorted/searchable grid, type overrides, rename, replace file, delete
-- [x] Dashboards — story feed + KPI row from your data, chart builder (live preview, colours), filters, drag to reorder, share links (`/s/<token>`)
-- [x] Home + Ask — rule-based questions → answer + chart, save to dashboard (Claude comes next)
-- [x] Templates — Sales, Startup metrics, Expenses with column mapping
-- [x] Team — invite links, roles, data tasks (board / timeline / calendar with leave), presence and leave with backup
-- [x] Profile, presence, DPDP privacy policy with recorded consent
-- [x] Chart templates — gallery of 11 starting points; new types: ranking, bar + line, scatter, funnel, treemap, gauge vs goal
-- [x] SQL Lab (`/sql`) — read-only SQL over your datasets with friendly table names, saved queries, results → chart
-- [x] Dashboard Lab (`/lab`) — free-form canvas layout for any dashboard (`?layout=canvas`)
-- [x] Alerts & automations (`/alerts`) — threshold / % change alerts, scheduled dashboard digests; in-app bell, email (logged), webhooks
-- [x] Guided tour — first visit to Home, replay from "Take the tour"
-- [ ] AI round — Claude for Ask, auto-dashboards and insight wording (numbers stay computed in DuckDB)
-- [ ] Google Sheets connector, email delivery (invites, password reset), billing
+Backend tests run from `backend/`:
 
-## Backend layout (added this round)
-- `app/query.py` — DuckDB sandbox + chart-spec → SQL compiler (bound parameters only)
-- `app/insights.py` — plain-English insights from computed numbers, starter dashboards
-- `app/ask.py` — rule-based question parser; `app/templates.py` — dashboard templates
-- `app/alerts.py` — alert checks and digests
-- `app/jobs.py` — background jobs: find what's due, claim it with a unique `job_runs` row (so nothing is sent twice), run it, record the outcome
-- `app/worker.py` — the Celery app and tasks (`tick` every minute from beat, `run_job` with retries, a daily `prune`)
-- `app/reports/` — report generation: `runner.py` (one run, start to finish), `tabular.py` (CSV/XLSX), `pdf.py` (Chromium), `storage.py` (local or S3); `app/signing.py` — short-lived signed links
-- `app/routers/reports.py` — saved reports, quick exports, run history, downloads, the print page API
-- `app/scheduler.py` — fallback for local dev without Redis: runs `jobs.tick` in a thread (`SCHEDULER_ENABLED=false` to turn off)
-- `app/notify.py` — delivery: in-app, email (logged until a provider is set), webhooks (https only; private/internal addresses blocked)
-- `app/routers/` — `sql_lab`, `alerts`, `datasets`, `dashboards` (+ public share), `ask`, `templates`, `team` (invites, members, tasks, leave calendar), `profile`, `presence`
+```bash
+.venv/Scripts/python -m pytest -q
+```
+
+Use `.venv/bin/python` on macOS/Linux.
+
+## Current limitations and roadmap
+
+- Ask and insight text are rule-based; Claude-powered Ask, auto-dashboards, and insight wording remain planned.
+- Google Sheets synchronization and email delivery for invites and password resets are not yet available.
+- Paid plans are not open during the free beta.
+- Data pipelines execute SQL only; there is no Python, Spark, notebook, or machine-learning runtime.
+- Database connectors require a database reachable by the service; private network connectivity and change-data capture are not provided.
+
+For configuration, deployment, and detailed product status, see [DEPLOY.md](DEPLOY.md), [docs/FEATURES.md](docs/FEATURES.md), and the compose files.

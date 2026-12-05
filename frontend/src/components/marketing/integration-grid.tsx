@@ -215,7 +215,7 @@ const css = /* css */ `
   --ui-ig-border-a: 0.12;
   --ui-ig-shadow-a: 4;
   --ui-ig-center: #2c211b;
-  --ui-ig-center-border: rgba(255, 179, 122, 0.28);
+  --ui-ig-center-border: rgba(255,154,61,0.28);
   --ui-ig-center-shadow: 0 calc(16 * var(--u)) calc(18 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.5);
 }
 :where(.dark, [data-theme="dark"]) .ui-ig-logo { fill: var(--ui-ig-cd, var(--ui-ig-c, var(--ui-ig-ink))); }

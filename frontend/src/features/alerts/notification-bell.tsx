@@ -27,14 +27,14 @@ export function NotificationBell() {
         render={
           <button
             type="button"
-            className="relative flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-text"
+            className="relative flex size-8 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-2 hover:text-text"
             aria-label={count ? `Notifications, ${count} unread` : "Notifications"}
           />
         }
       >
         <Bell className="size-4" strokeWidth={1.8} aria-hidden />
         {count > 0 && (
-          <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-semibold text-bg">
+          <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-accent px-1 text-[9.5px] font-semibold leading-none text-white">
             {count > 9 ? "9+" : count}
           </span>
         )}

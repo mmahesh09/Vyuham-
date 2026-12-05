@@ -630,7 +630,7 @@ export function SqlWorkspace() {
           <Loader2 className="size-4 animate-spin text-highlight" /> Running…
         </div>
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-4 text-center" data-lenis-prevent>
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-4 text-center">
           <Sparkles className="size-5 text-highlight" aria-hidden />
           <div>
             <p className="text-sm text-text">Run a query to see results here.</p>

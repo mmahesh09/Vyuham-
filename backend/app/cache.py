@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import threading
+import time
 from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
@@ -86,7 +87,8 @@ def _get(k: str) -> Any | None:
 
 
 def _set(k: str, value: Any) -> None:
-    raw = json.dumps(value, default=str, separators=(",", ":"))
+    # Stored with when it was computed, so a page can say how fresh a cached result is.
+    raw = json.dumps({"t": time.time(), "v": value}, default=str, separators=(",", ":"))
     r = _client()
     if r is not None:
         try:
@@ -101,17 +103,29 @@ def _set(k: str, value: Any) -> None:
             _local.popitem(last=False)
 
 
-def cached(k: str, compute: Callable[[], list], kind: str) -> list:
-    """The cached value for `k`, or compute it and keep it (when it's small enough)."""
+def _unwrap(hit: Any) -> tuple[Any, float | None]:
+    if isinstance(hit, dict) and set(hit) == {"t", "v"}:
+        return hit["v"], hit["t"]
+    return hit, None  # written before entries carried a time
+
+
+def cached_at(k: str, compute: Callable[[], list], kind: str) -> tuple[list, float | None]:
+    """(value, when it was computed if it came from the cache, else None). Computes and keeps it on a miss
+    (when it's small enough)."""
     hit = _get(k)
     if hit is not None:
         count("vyuham.cache", kind=kind, outcome="hit")
-        return hit
+        return _unwrap(hit)
     count("vyuham.cache", kind=kind, outcome="miss")
     value = compute()
     if len(value) <= MAX_CACHED_ROWS:
         _set(k, value)
-    return value
+    return value, None
+
+
+def cached(k: str, compute: Callable[[], list], kind: str) -> list:
+    """The cached value for `k`, or compute it and keep it (when it's small enough)."""
+    return cached_at(k, compute, kind)[0]
 
 
 def clear() -> None:

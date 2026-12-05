@@ -19,12 +19,12 @@ export function InlineAlert({
     <div
       role={tone === "error" ? "alert" : "status"}
       className={cn(
-        "flex items-start gap-3 rounded-lg border px-4 py-3 text-sm",
-        tone === "error" ? "border-accent/40 bg-accent/10 text-text" : "border-line-strong bg-surface-2/60 text-muted",
+        "flex items-start gap-2.5 rounded-md border px-3 py-2.5 text-[13px]",
+        tone === "error" ? "border-accent/30 bg-accent/[0.06] text-text" : "border-line bg-surface-2 text-muted",
         className,
       )}
     >
-      <Icon className={cn("mt-0.5 size-4 shrink-0", tone === "error" ? "text-accent" : "text-highlight")} aria-hidden />
+      <Icon className={cn("mt-0.5 size-4 shrink-0", tone === "error" ? "text-accent" : "text-faint")} aria-hidden />
       <div className="min-w-0 flex-1">{children}</div>
       {action}
     </div>

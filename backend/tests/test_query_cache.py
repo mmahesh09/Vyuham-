@@ -39,7 +39,11 @@ def test_repeat_dashboard_views_come_from_the_cache(client, engine, scans):
     assert used >= 2
     second = view(client, d)
     assert scans[0] == used  # no new DuckDB queries
-    assert second["charts"] == first["charts"]
+    timing = {"ms", "cached_at"}  # per-view freshness metadata, expected to differ
+    assert [{k: v for k, v in c.items() if k not in timing} for c in second["charts"]] == [
+        {k: v for k, v in c.items() if k not in timing} for c in first["charts"]
+    ]
+    assert all(c["cached_at"] for c in second["charts"])
 
 
 def test_new_data_is_never_served_from_the_cache(client, engine, scans):

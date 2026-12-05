@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { ThemeToggle } from "@/components/app/theme-toggle";
 import { BackendUnavailable } from "@/components/layout/backend-unavailable";
 import { Logo } from "@/components/layout/logo";
 import { AuthHeading } from "@/features/auth/auth-heading";
@@ -21,7 +20,6 @@ export default async function OnboardingPage() {
     <main className="flex min-h-screen flex-col px-4 py-6 sm:px-8">
       <header className="flex items-center justify-between">
         <Logo />
-        <ThemeToggle />
       </header>
       <div className="flex flex-1 items-center justify-center py-12">
         <div className="w-full max-w-[380px]">

@@ -437,8 +437,14 @@ def compile_spec(spec: dict, dataset: Dataset, dash: Filters | None = None) -> t
             raise QueryError(f"“{series_by}” can’t split the chart by colour. Use a category or text column.")
         selects.insert(1, f"CAST({quote(series_by)} AS VARCHAR) AS {quote(series_by)}")
 
-    sql = f"SELECT {', '.join(selects)} FROM {view_name(dataset.id)}"
-    sql += _where(cols, spec.get("filters") or [], dash, params)
+    where = _where(cols, spec.get("filters") or [], dash, params)
+    if spec.get("chartType") == "pivot":
+        if not group_by:
+            raise QueryError("A pivot table needs a field on Rows.")
+        labels = [selects[0].rsplit(" AS ", 1)[0]] + ([f"CAST({quote(series_by)} AS VARCHAR)"] if series_by else [])
+        first = quote(metric_key(metrics[0]))
+        return _pivot_sql(view_name(dataset.id), where, labels, selects[len(labels):], first, spec, is_date_group), params
+    sql = f"SELECT {', '.join(selects)} FROM {view_name(dataset.id)}{where}"
     if series_by:
         return _series_sql(sql, spec, quote(group_by), quote(series_by), [quote(metric_key(m)) for m in metrics], is_date_group), params
     if group_by:
@@ -453,6 +459,47 @@ def compile_spec(spec: dict, dataset: Dataset, dash: Filters | None = None) -> t
 
 
 MAX_SERIES = 8
+# A heatmap's second axis is a dimension, not a legend: it can hold more values.
+MAX_SERIES_BY_TYPE = {"heatmap": 30}
+PIVOT_MAX_ROWS = 200
+PIVOT_MAX_COLUMNS = 30
+
+
+def _pivot_sql(view: str, where: str, labels: list[str], measures: list[str], first: str, spec: dict, is_date_group: bool) -> str:
+    """A pivot table computed in DuckDB, totals included. GROUPING SETS compute each row's total, each
+    column's total and the grand total from the raw rows, so averages and distinct counts total correctly
+    (adding up the cells would not). Every output row has __col_total = 1 when it totals over rows (the
+    bottom line) and __row_total = 1 when it totals over columns (the right-hand column). Keeps the
+    PIVOT_MAX_ROWS largest rows (in date order over time) and the PIVOT_MAX_COLUMNS largest columns,
+    ranked by the first measure.
+    """
+    g = quote(spec["groupBy"])
+    s = quote(spec["seriesBy"]) if spec.get("seriesBy") else None
+    picked = ", ".join(measures)
+    src = f"SELECT *, {labels[0]} AS __g{f', {labels[1]} AS __s' if s else ''} FROM {view}{where}"
+    rank = "__g ASC" if is_date_group else f"{first} DESC NULLS LAST, __g ASC"
+    limit = max(1, min(int(spec.get("limit") or PIVOT_MAX_ROWS), PIVOT_MAX_ROWS))
+    if not s:
+        return (
+            f"WITH src AS ({src}), "
+            f"agg AS (SELECT __g, GROUPING(__g) AS __col_total, 0 AS __row_total, {picked} FROM src GROUP BY ROLLUP (__g)), "
+            f"tg AS (SELECT __g, ROW_NUMBER() OVER (ORDER BY {rank}) AS __rank FROM agg WHERE __col_total = 0 AND __g IS NOT NULL) "
+            f"SELECT agg.__g AS {g}, agg.* EXCLUDE (__g) FROM agg LEFT JOIN tg ON agg.__g = tg.__g "
+            f"WHERE agg.__col_total = 1 OR tg.__rank <= {limit} ORDER BY agg.__col_total, tg.__rank"
+        )
+    return (
+        f"WITH src AS ({src}), "
+        f"agg AS (SELECT __g, __s, GROUPING(__g) AS __col_total, GROUPING(__s) AS __row_total, {picked} "
+        f"FROM src GROUP BY GROUPING SETS ((__g, __s), (__g), (__s), ())), "
+        f"tg AS (SELECT __g, ROW_NUMBER() OVER (ORDER BY {rank}) AS __rank FROM agg "
+        f"WHERE __row_total = 1 AND __col_total = 0 AND __g IS NOT NULL), "
+        f"ts AS (SELECT __s, ROW_NUMBER() OVER (ORDER BY {first} DESC NULLS LAST, __s ASC) AS __rank FROM agg "
+        f"WHERE __col_total = 1 AND __row_total = 0 AND __s IS NOT NULL) "
+        f"SELECT agg.__g AS {g}, agg.__s AS {s}, agg.* EXCLUDE (__g, __s) FROM agg "
+        f"LEFT JOIN tg ON agg.__g = tg.__g LEFT JOIN ts ON agg.__s = ts.__s "
+        f"WHERE (agg.__col_total = 1 OR tg.__rank <= {limit}) AND (agg.__row_total = 1 OR ts.__rank <= {PIVOT_MAX_COLUMNS}) "
+        f"ORDER BY agg.__col_total, tg.__rank, agg.__row_total, ts.__rank"
+    )
 
 
 def _series_sql(inner: str, spec: dict, g: str, s: str, measures: list[str], is_date_group: bool) -> str:
@@ -469,7 +516,7 @@ def _series_sql(inner: str, spec: dict, g: str, s: str, measures: list[str], is_
     return (
         f"WITH q AS ({inner} GROUP BY 1, 2), "
         f"top AS (SELECT {s} AS __s FROM q WHERE {s} IS NOT NULL AND {g} IS NOT NULL "
-        f"GROUP BY 1 ORDER BY SUM({first}) DESC NULLS LAST, 1 LIMIT {MAX_SERIES}), "
+        f"GROUP BY 1 ORDER BY SUM({first}) DESC NULLS LAST, 1 LIMIT {MAX_SERIES_BY_TYPE.get(spec.get('chartType'), MAX_SERIES)}), "
         f"r AS (SELECT q.*, SUM({first}) OVER (PARTITION BY {g}) AS __total FROM q JOIN top ON q.{s} = top.__s WHERE q.{g} IS NOT NULL), "
         f"k AS (SELECT r.*, DENSE_RANK() OVER (ORDER BY {rank_order}, {g}) AS __rank FROM r) "
         f"SELECT {picked} FROM k WHERE __rank <= {limit} ORDER BY __rank, {s}"
@@ -497,20 +544,43 @@ def view_signature(con: duckdb.DuckDBPyConnection, dataset: Dataset) -> str:
     return hashlib.sha256(body.encode()).hexdigest()[:24]
 
 
-def run_spec(con: duckdb.DuckDBPyConnection, spec: dict, dataset: Dataset, dash: Filters | None = None) -> list[dict]:
+@dataclass
+class Plan:
+    """A chart query ready to run: compiled where the request's database session lives (approved metric
+    formulas are read from it), runnable on any cursor of the same DuckDB connection, so a dashboard's
+    charts can run side by side."""
+
+    sql: str
+    params: list[Any]
+    key: str | None  # cache key; None for SQL charts (they can read any table, so they aren't cached)
+    sql_chart: dict | None = None
+
+
+def plan_spec(con: duckdb.DuckDBPyConnection, spec: dict, dataset: Dataset, dash: Filters | None = None, signature: str | None = None) -> Plan:
     if spec.get("sql"):
-        return _run_sql_chart(con, spec)  # can read any of the workspace's tables, so not cached
+        return Plan("", [], None, sql_chart=spec)
     sql, params = compile_spec(spec, dataset, dash)
+    # The compiled SQL carries the spec, filters and approved metric formulas; the version carries the data.
+    k = cache.key("chart", sql, params, cache.dataset_version(dataset, _parquet(dataset)), signature or view_signature(con, dataset))
+    return Plan(sql, params, k)
+
+
+def run_plan(con: duckdb.DuckDBPyConnection, plan: Plan) -> tuple[list[dict], float | None]:
+    """(rows, when the result was computed if it came from the cache)."""
+    if plan.sql_chart is not None:
+        return _run_sql_chart(con, plan.sql_chart), None
 
     def compute() -> list[dict]:
         try:
-            return records(*_run(con, sql, params, op="chart"))
+            return records(*_run(con, plan.sql, plan.params, op="chart"))
         except duckdb.Error as e:
             raise QueryError("We couldn't calculate this chart. Check the columns and filters.") from e
 
-    # The compiled SQL carries the spec, filters and approved metric formulas; the version carries the data.
-    k = cache.key("chart", sql, params, cache.dataset_version(dataset, _parquet(dataset)), view_signature(con, dataset))
-    return cache.cached(k, compute, "chart")
+    return cache.cached_at(plan.key, compute, "chart")
+
+
+def run_spec(con: duckdb.DuckDBPyConnection, spec: dict, dataset: Dataset, dash: Filters | None = None) -> list[dict]:
+    return run_plan(con, plan_spec(con, spec, dataset, dash))[0]
 
 
 # ---------- table rows (data grid) ----------

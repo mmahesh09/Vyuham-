@@ -77,7 +77,7 @@ export function BuilderPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto p-3" data-lenis-prevent>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <div className="grid gap-3 xl:grid-cols-2">
           {/* 1. Data */}
           <Section icon={Table2} title="Start from">
@@ -384,7 +384,7 @@ export function BuilderPanel({
             {compiled.problems[0]}
           </p>
         )}
-        <pre className="max-h-28 overflow-auto font-mono text-[11.5px] leading-snug text-muted" data-lenis-prevent>
+        <pre className="max-h-28 overflow-auto font-mono text-[11.5px] leading-snug text-muted">
           {compiled.sql}
         </pre>
       </div>

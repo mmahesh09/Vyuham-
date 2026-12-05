@@ -77,7 +77,7 @@ export function AuthVisual({ className = "" }: { className?: string }) {
       aria-hidden
       className={`theme-dark dark relative isolate flex-col items-center overflow-hidden border-line bg-[#0b0806] lg:border-l ${className}`}
     >
-      <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_45%_at_50%_100%,rgba(240,122,43,0.22),transparent_70%),radial-gradient(40%_30%_at_50%_0%,rgba(255,179,122,0.08),transparent_70%)]" />
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_45%_at_50%_100%,rgba(247,107,21,0.22),transparent_70%),radial-gradient(40%_30%_at_50%_0%,rgba(255,154,61,0.08),transparent_70%)]" />
 
       <p className="mt-[clamp(48px,9vh,110px)] max-w-[520px] px-8 text-center font-display text-[clamp(30px,2.6vw,42px)] font-medium leading-[1.15] tracking-tight">
         <span className="block text-text">Upload a spreadsheet.</span>
@@ -115,9 +115,9 @@ export function AuthVisual({ className = "" }: { className?: string }) {
               <stop offset="1" stopColor="#0e0a07" />
             </linearGradient>
             <linearGradient id="av-ring" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#ffb37a" stopOpacity="0.15" />
-              <stop offset="0.5" stopColor="#ffb37a" stopOpacity="0.9" />
-              <stop offset="1" stopColor="#ffb37a" stopOpacity="0.15" />
+              <stop offset="0" stopColor="#ff9a3d" stopOpacity="0.15" />
+              <stop offset="0.5" stopColor="#ff9a3d" stopOpacity="0.9" />
+              <stop offset="1" stopColor="#ff9a3d" stopOpacity="0.15" />
             </linearGradient>
             <filter id="av-glow" x="-50%" y="-50%" width="200%" height="200%">
               <feGaussianBlur stdDeviation="14" />
@@ -126,7 +126,7 @@ export function AuthVisual({ className = "" }: { className?: string }) {
 
           {/* Guides from the handle corners down to the floor. */}
           {handle.slice(1).map(([x, y], i) => (
-            <line key={i} x1={x} y1={y} x2={x} y2={70} stroke="#ffb37a" strokeOpacity="0.14" />
+            <line key={i} x1={x} y1={y} x2={x} y2={70} stroke="#ff9a3d" strokeOpacity="0.14" />
           ))}
 
           <path d={backArc} fill="none" stroke="url(#av-ring)" strokeOpacity="0.45" strokeWidth="1.25" />
@@ -139,7 +139,7 @@ export function AuthVisual({ className = "" }: { className?: string }) {
               <g key={i}>
                 <polygon points={b.left} fill="url(#av-face)" stroke="#573723" strokeOpacity="0.6" strokeWidth="0.75" />
                 <polygon points={b.right} fill="url(#av-face-dark)" stroke="#573723" strokeOpacity="0.6" strokeWidth="0.75" />
-                <polygon points={b.top} fill={isHero ? "url(#av-hero)" : "url(#av-top)"} stroke={isHero ? "#ffb37a" : "#704a31"} strokeWidth="0.75" />
+                <polygon points={b.top} fill={isHero ? "url(#av-hero)" : "url(#av-top)"} stroke={isHero ? "#ff9a3d" : "#704a31"} strokeWidth="0.75" />
               </g>
             );
           })}
@@ -147,16 +147,16 @@ export function AuthVisual({ className = "" }: { className?: string }) {
           <polygon
             points={handle.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")}
             fill="none"
-            stroke="#ffb37a"
+            stroke="#ff9a3d"
             strokeOpacity="0.55"
             strokeDasharray="5 6"
           />
           {handle.map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r="4.5" fill="#0b0806" stroke="#ffb37a" strokeWidth="1.5" />
+            <circle key={i} cx={x} cy={y} r="4.5" fill="#0b0806" stroke="#ff9a3d" strokeWidth="1.5" />
           ))}
 
           <path d={frontArc} fill="none" stroke="url(#av-ring)" strokeWidth="1.5" />
-          <path d={`M 10 ${arrowY} L -14 ${arrowY - 12} L -8 ${arrowY} L -14 ${arrowY + 12} Z`} fill="#ffb37a" />
+          <path d={`M 10 ${arrowY} L -14 ${arrowY - 12} L -8 ${arrowY} L -14 ${arrowY + 12} Z`} fill="#ff9a3d" />
         </svg>
       </div>
     </aside>
