@@ -1,28 +1,32 @@
 import {
   Bell,
-  Calculator,
-  FileText,
+  BookOpen,
   Gauge,
-  GitMerge,
+  LayoutDashboard,
   LayoutTemplate,
   Link2,
+  MessageSquareText,
   Plus,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
-  SquareDashedMousePointer,
   Webhook,
+  Workflow,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { FactRows, Facts, Shot, ShippedIndex, type Shipped } from "@/components/marketing/product-story";
-import { FeatureIndex, type IndexItem } from "@/components/marketing/feature-index";
 import { Hero } from "@/components/marketing/hero";
+import { HostingGlobe } from "@/components/marketing/hosting-globe";
 import { ProblemDiagram } from "@/components/marketing/problem-diagram";
 import { MaskedTable } from "@/components/marketing/product-cards";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { TrackedLink } from "@/components/marketing/tracked-link";
+import { TextFlow } from "@/blocks/wispr-flow-text-animation";
+import { DarkGrid, type GridFeature } from "@/components/ui/dark-grid";
+import { LogoCloud } from "@/components/ui/logo-cloud-2";
 import { PricingSection } from "@/components/ui/pricing-section";
 import { PLAN_CONFIG } from "@/features/billing/plans";
 import { PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
@@ -119,30 +123,76 @@ const GROWTH = [
   },
 ];
 
-const DETAILS: { title: string; items: IndexItem[] }[] = [
+const KAVERI_FEATURES: GridFeature[] = [
   {
-    title: "For engineering teams",
-    items: [
-      { icon: RefreshCw, title: "Incremental sync", text: "Append or upsert only the rows that changed, with a checkpoint per table." },
-      { icon: Gauge, title: "SQL performance advisor", text: "Points out slow patterns, runs the rewrite next to yours and shows both times." },
-      { icon: GitMerge, title: "Join hints", text: "Spots columns that match across tables and shows how many values overlap." },
-      { icon: Sparkles, title: "AI Data Engineer", text: "Drafts a pipeline from your real tables. Nothing runs until a person approves it." },
-      { icon: Webhook, title: "Refresh hooks", text: "Airflow, Airbyte or cron call one secret URL to refresh your datasets." },
-      { icon: Calculator, title: "Workload and cost", text: "Measured compute, rows, storage and AI use, priced at your own rates." },
-    ],
+    title: "Incremental sync",
+    icon: RefreshCw,
+    desc: "Connect PostgreSQL or MySQL read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table.",
   },
   {
-    title: "For analytics teams",
-    items: [
-      { icon: LayoutTemplate, title: "Templates", text: "Sales, startup metrics and expenses. Map your columns once and get the whole dashboard." },
-      { icon: Plus, title: "Metrics", text: "Agreed definitions your whole workspace can rely on." },
-      { icon: SquareDashedMousePointer, title: "Dashboard Lab", text: "Lay out any dashboard on a free-form canvas. Make charts big or small." },
-      { icon: Bell, title: "Alerts", text: "“Tell me when revenue over the last 7 days drops below 50,000.”" },
-      { icon: FileText, title: "Scheduled reports", text: "Dashboard PDFs and Excel or CSV exports, sent to people on a schedule." },
-      { icon: Link2, title: "Share links", text: "Send a read-only dashboard. Masked columns stay masked." },
-    ],
+    title: "Pipelines, Bronze to Gold",
+    icon: Workflow,
+    badge: "New",
+    desc: "Read, join, clean and check on a canvas, then write a managed table on a schedule. Compare and restore versions, run backfills and watch run metrics.",
+  },
+  {
+    title: "Quality gates",
+    icon: ShieldCheck,
+    desc: "Not-null, unique, range and pattern rules, a quality score per table and drift detection. A failed check stops bad rows before a dashboard sees them.",
+  },
+  {
+    title: "SQL performance advisor",
+    icon: Gauge,
+    desc: "Findings from the query and its plan, with the rewrite run next to yours and both times shown. Join hints spot columns that match across tables.",
+  },
+  {
+    title: "AI Data Engineer",
+    icon: Sparkles,
+    desc: "Drafts a pipeline from your real tables and checks it first. Nothing runs until a person approves it.",
+  },
+  {
+    title: "Refresh hooks and cost",
+    icon: Webhook,
+    desc: "Airflow, Airbyte or cron call one secret URL to refresh your datasets. Workload reports price compute, rows, storage and AI use at your own rates.",
   },
 ];
+
+const VYUHAM_FEATURES: GridFeature[] = [
+  {
+    title: "Ask in plain English",
+    icon: MessageSquareText,
+    desc: "Type “revenue by month” and get the chart with a one-line headline. Every number in the sentence comes from a real query you can open.",
+  },
+  {
+    title: "Dashboards that explain",
+    icon: LayoutDashboard,
+    badge: "New",
+    desc: "Every chart opens with a sentence saying what changed, and one date filter moves them all. Variables, auto-refresh, annotations and pivot tables come built in.",
+  },
+  {
+    title: "Templates",
+    icon: LayoutTemplate,
+    desc: "Sales, startup metrics and expenses. Map your columns once and get the whole dashboard, then lay it out freely in Dashboard Lab.",
+  },
+  {
+    title: "Metrics catalog",
+    icon: BookOpen,
+    desc: "Agreed definitions your whole workspace can rely on, with search, tags, usage and lineage, and a guard against duplicate definitions.",
+  },
+  {
+    title: "Alerts and reports",
+    icon: Bell,
+    desc: "“Tell me when revenue over the last 7 days drops below 50,000.” Dashboard PDFs and Excel or CSV exports go out on a schedule.",
+  },
+  {
+    title: "Share links",
+    icon: Link2,
+    desc: "Send a read-only dashboard to people outside the workspace. Masked columns stay masked, and you can turn a link off at any time.",
+  },
+];
+
+const MESSY_QUESTION =
+  "umm so can you pull up how we did last month, revenue i mean, split by where the orders came from, like direct versus ads versus email? the the numbers in the sheet from friday looked a bit off to me and i’m not sure which tab is the latest one, so just give me the one chart i can send to the team…";
 
 /** `text` is the plain-text answer used for the FAQPage structured data. */
 const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
@@ -314,6 +364,20 @@ export default function LandingPage() {
                 sizes="(min-width: 1440px) 760px, 100vw"
               />
             </div>
+
+            <div id="hosting" className="s-split s-split--rev s-mt-3xl s-anchor">
+              <figure className="s-figure s-split__media">
+                <HostingGlobe />
+                <figcaption className="s-caption">Orange marks common cloud regions, not customers.</figcaption>
+              </figure>
+              <div className="s-split__text s-stack-md">
+                <h3 className="s-h3">Connect it wherever it’s hosted</h3>
+                <p className="s-body">
+                  PostgreSQL and MySQL, read-only, on Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway, Vultr
+                  or your own server. MariaDB works through the MySQL option.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -339,6 +403,17 @@ export default function LandingPage() {
               />
             </div>
             <Facts points={ANALYTICS} />
+            <figure className="s-figure s-mt-3xl" aria-label="A rambling question turned into one answer">
+              <TextFlow text={MESSY_QUESTION} className="mx-auto max-w-[1048px]">
+                <div className="absolute bottom-[4%] right-0 w-[min(340px,70%)] rounded-[14px] border border-line-strong bg-surface p-5 max-sm:static max-sm:mt-4 max-sm:w-full">
+                  <p className="text-[14px] text-faint">revenue by channel</p>
+                  <p className="mt-1 font-display text-[20px] font-semibold leading-snug tracking-[-0.01em] text-text">
+                    Direct leads with 41% of total revenue.
+                  </p>
+                </div>
+              </TextFlow>
+              <figcaption className="s-caption">Ask it the way you’d say it. Vyuham turns it into one query and one answer.</figcaption>
+            </figure>
           </div>
         </section>
 
@@ -423,7 +498,15 @@ export default function LandingPage() {
             <h2 id="details-title" className="s-h2 s-gap-head">
               Built for the details both teams notice.
             </h2>
-            <FeatureIndex columns={DETAILS} />
+            <div className="s-stack-xl">
+              <DarkGrid label="Kaveri, for engineering teams" title="Pipelines you can see and trust." items={KAVERI_FEATURES} />
+              <DarkGrid
+                className="s-mt-2xl"
+                label="Vyuham, for analytics teams"
+                title="Answers that show their working."
+                items={VYUHAM_FEATURES}
+              />
+            </div>
             <div className="s-mt-3xl s-stack-lg">
               <h3 className="s-h3">Recently shipped</h3>
               <ShippedIndex
@@ -434,6 +517,23 @@ export default function LandingPage() {
                 ]}
               />
             </div>
+          </div>
+        </section>
+
+        <section id="partners" aria-labelledby="partners-title" className="s-section s-rule s-anchor">
+          <div className="s-container">
+            <div className="s-head">
+              <h2 id="partners-title" className="s-h2">
+                Your logo could be here.
+              </h2>
+              <p className="s-lead">
+                Vyuham is in beta. Partner with us and we’ll put your logo on this page.{" "}
+                <Link href="/support-center#contact" className="s-link s-nowrap">
+                  Talk to us about partnering
+                </Link>
+              </p>
+            </div>
+            <LogoCloud className="s-mt-2xl" aria-label="Partner logos: all eight places are open" />
           </div>
         </section>
 
