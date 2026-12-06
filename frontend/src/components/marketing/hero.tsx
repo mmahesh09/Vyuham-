@@ -1,61 +1,71 @@
-import { ArrowRight } from "lucide-react";
-import Link from "next/link";
+import Image from "next/image";
 
-import { Shot } from "@/components/marketing/product-story";
+import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { container, h1, lede, pill, quiet } from "@/components/marketing/tokens";
 
 /**
- * Homepage hero: a left-aligned two-tone headline, then a real screenshot of a dashboard in the app,
- * tilted back slightly and fading into the page. The only light is the layout's faint glow from the top.
+ * Homepage hero (Banner): the two-tone headline, one sentence and the two actions, then the real Sales
+ * dashboard across the container, starting above the fold. Its caption names the databases it reads.
  */
 export function Hero() {
   return (
     <div className="relative isolate">
       <SiteNav variant="overlay" />
-      <section id="top" aria-labelledby="hero-title" className="pt-[clamp(56px,10vh,120px)]">
-        <div className={`${container} flex flex-col items-start gap-7`}>
-          <Link
-            href="/signup"
-            className="group inline-flex items-center gap-2.5 rounded-full border border-line-strong bg-surface/60 py-1 pl-1 pr-3.5 text-[13px] text-text backdrop-blur-sm transition-colors hover:border-white/30"
-          >
-            <span className="rounded-full bg-primary px-2 py-0.5 text-[11.5px] font-semibold text-primary-foreground">Beta</span>
-            Free during the beta. No card needed.
-            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
-          </Link>
-
-          <h1 id="hero-title" className={h1}>
-            One copy of your data. <span className={`${quiet} sm:block`}>Two teams working on it.</span>
+      <section id="top" aria-labelledby="hero-title" className="s-hero">
+        <div className="s-container">
+          <h1 id="hero-title" className="s-h1">
+            One copy of your data. <span className="s-quiet">Two teams working on it.</span>
           </h1>
 
-          <p className={`${lede} max-w-[54ch]`}>
-            Engineers build the tables, analysts ask the questions, and the same access rules hold for both. Upload Excel or
-            CSV, or connect PostgreSQL or MySQL.
-          </p>
-
-          <div className="flex flex-wrap gap-3 max-[420px]:w-full max-[420px]:flex-col">
-            <TrackedLink place="hero" href="/signup" className={`btn-primary ${pill}`}>
-              Start for free
-              <ArrowRight className="size-4" aria-hidden />
-            </TrackedLink>
-            <TrackedLink place="hero" href="/try" className={`btn-ghost ${pill}`}>
-              Try the sample data
-            </TrackedLink>
+          <div className="s-grid s-hero__row">
+            <p className="s-lead s-hero__lead">
+              Engineers build the tables and analysts ask the questions, under one set of access rules.
+            </p>
+            <div className="s-hero__act">
+              <div className="s-actions">
+                <TrackedLink place="hero" href="/signup" className="s-btn s-btn--primary">
+                  Start for free
+                </TrackedLink>
+                <TrackedLink place="hero" href="/try" className="s-btn s-btn--ghost">
+                  Try the sample data
+                </TrackedLink>
+              </div>
+              <p className="s-terms">Free during the beta. No card needed.</p>
+            </div>
           </div>
         </div>
+      </section>
 
-        <div className="mx-auto mt-[clamp(56px,8vw,96px)] w-full max-w-[1320px] px-[clamp(16px,4vw,32px)] [perspective:2400px]">
-          <Shot
-            src="/product/dashboard.webp"
-            width={2400}
-            height={1500}
-            alt="A Sales dashboard in Vyuham: revenue, orders, average order and customers, with revenue over time and revenue by product, each chart opening with a sentence such as “Total amount up 25% in Nov 2026”."
-            priority
-            fade
-            sizes="(min-width: 1320px) 1260px, 100vw"
-            className="hero-shot max-sm:w-[170%] max-sm:max-w-none"
-          />
+      <section aria-label="The product: a Sales dashboard" className="s-shot-band">
+        <div className="s-container">
+          <figure className="s-figure">
+            <div className="s-shot">
+              <Image
+                src="/product/dashboard.webp"
+                width={2400}
+                height={1500}
+                alt="A Sales dashboard in Vyuham: revenue, orders, average order and customers, with revenue over time and revenue by product, each chart opening with a sentence such as “Total amount up 25% in Nov 2026”."
+                priority
+                sizes="(min-width: 1440px) 1312px, 100vw"
+              />
+            </div>
+            <figcaption id="databases" className="s-works s-anchor">
+              <p className="s-caption">
+                Upload Excel or CSV, or connect PostgreSQL or MySQL wherever it’s hosted (MariaDB through the MySQL option). Hosts are examples, not partners.
+              </p>
+              <ul aria-label="Databases and hosts Vyuham connects to">
+                {DATABASE_LOGOS.map((l) => (
+                  <li key={l.name}>
+                    <svg viewBox="0 0 24 24" aria-hidden>
+                      <path d={l.path} fill="currentColor" />
+                    </svg>
+                    {l.name}
+                  </li>
+                ))}
+              </ul>
+            </figcaption>
+          </figure>
         </div>
       </section>
     </div>

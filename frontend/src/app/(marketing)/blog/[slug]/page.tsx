@@ -1,4 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import { compileMDX } from "next-mdx-remote/rsc";
 import Link from "next/link";
@@ -7,17 +6,12 @@ import rehypeShiki from "@shikijs/rehype";
 import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
 
-import { BlogCover } from "@/components/marketing/blog-cover";
-import { Chapter } from "@/components/marketing/chapter";
-import { ClosingCta } from "@/components/marketing/cta";
 import { ReadingProgress } from "@/components/marketing/reading-progress";
-import { Reveal } from "@/components/marketing/reveal";
 import { ShareLinks } from "@/components/marketing/share-links";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { mdxComponents } from "@/features/blog/mdx-components";
 import { PostContents } from "@/features/blog/post-contents";
-import { container, quiet } from "@/components/marketing/tokens";
 import { formatDate, getAllPosts, getPost, getRelatedPosts, tagLabel } from "@/lib/blog";
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -87,7 +81,6 @@ export default async function BlogPost({ params }: Params) {
 
   const postUrl = `${SITE_URL}/blog/${post.slug}`;
   const related = await getRelatedPosts(post.slug, 2);
-  const allSlugs = (await getAllPosts()).map((p) => p.slug);
   const breadcrumb = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -113,8 +106,6 @@ export default async function BlogPost({ params }: Params) {
     keywords: post.tags.join(", "),
   };
 
-  // "What is Vyuham? Analytics and…" reads as a question and a quieter answer, in the same weight.
-  const [, question, answer] = post.title.match(/^(.+?\?)\s+(.+)$/) ?? [null, post.title, null];
 
   return (
     <div className="min-h-screen">
@@ -123,58 +114,68 @@ export default async function BlogPost({ params }: Params) {
         // Escaped like the landing page's JSON-LD: a "</script>" inside a title can't close the tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumb]).replace(/</g, "\\u003c") }}
       />
-      <Reveal />
       <ReadingProgress targetId="post-body" />
       <SiteHeader />
       <main>
         <article>
-          <header className={`${container} pt-[clamp(32px,5vw,64px)]`}>
-            <nav aria-label="Breadcrumb" className="font-mono text-[11px] uppercase tracking-[0.08em] text-faint">
-              <ol className="flex flex-wrap items-center gap-2">
-                <li>
-                  <Link href="/blog" className="transition-colors hover:text-text">Blog</Link>
-                </li>
-                {post.tags[0] && (
-                  <>
-                    <li aria-hidden>/</li>
-                    <li className="text-highlight">{tagLabel(post.tags[0])}</li>
-                  </>
-                )}
-                {post.draft && <li className="rounded-[4px] border border-line-strong px-1.5">Draft</li>}
-              </ol>
-            </nav>
-            <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-4 md:grid-cols-4">
-              <div className="flex flex-col gap-1">
-                <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-faint">Published</dt>
-                <dd className="text-[13px] text-muted"><time dateTime={post.date}>{formatDate(post.date)}</time></dd>
+          <header className="s-hero">
+            <div className="s-container s-stack-xl">
+              <nav aria-label="Breadcrumb" className="s-small">
+                <ol className="flex flex-wrap items-center gap-[var(--space-xs)]">
+                  <li>
+                    <Link href="/blog" className="s-link">
+                      Blog
+                    </Link>
+                  </li>
+                  {post.tags[0] && (
+                    <>
+                      <li aria-hidden>/</li>
+                      <li>{tagLabel(post.tags[0])}</li>
+                    </>
+                  )}
+                  {post.draft && <li className="text-highlight">(draft)</li>}
+                </ol>
+              </nav>
+              <h1 className="s-h1 s-h1--s">{post.title}</h1>
+              <div className="s-grid items-end">
+                <p className="s-lead col-span-12 lg:col-span-7">{post.description}</p>
+                <dl className="s-meta col-span-12 lg:col-start-9 lg:col-span-4">
+                  <div>
+                    <dt>Published</dt>
+                    <dd>
+                      <time dateTime={post.date}>{formatDate(post.date)}</time>
+                    </dd>
+                  </div>
+                  {post.updated && (
+                    <div>
+                      <dt>Updated</dt>
+                      <dd>
+                        <time dateTime={post.updated}>{formatDate(post.updated)}</time>
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Reading time</dt>
+                    <dd>{post.readingMinutes} min</dd>
+                  </div>
+                  <div>
+                    <dt>Author</dt>
+                    <dd>{post.author}</dd>
+                  </div>
+                </dl>
               </div>
-              <div className="flex flex-col gap-1">
-                <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-faint">Updated</dt>
-                <dd className="text-[13px] text-muted">{post.updated ? <time dateTime={post.updated}>{formatDate(post.updated)}</time> : "—"}</dd>
-              </div>
-              <div className="flex flex-col gap-1">
-                <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-faint">Reading time</dt>
-                <dd className="text-[13px] text-muted">{post.readingMinutes} min</dd>
-              </div>
-              <div className="flex flex-col gap-1">
-                <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-faint">Author</dt>
-                <dd className="text-[13px] text-muted">{post.author}</dd>
-              </div>
-            </dl>
-            <h1 className="mt-[clamp(40px,6vw,80px)] max-w-[18ch] text-balance text-[clamp(40px,6vw,88px)] font-semibold leading-[0.98] tracking-[-0.04em] text-white">
-              {question}
-              {answer && <span className={`mt-4 block max-w-[28ch] text-[0.5em] leading-[1.1] tracking-[-0.035em] ${quiet}`}>{answer}</span>}
-            </h1>
-            <p className="mt-8 max-w-[62ch] text-[clamp(17px,1.5vw,20px)] leading-[1.6] text-muted">{post.description}</p>
+            </div>
           </header>
 
-          <div className={`${container} grid gap-12 pt-[clamp(48px,7vw,96px)] lg:grid-cols-12`}>
+          <div className="s-container s-grid s-rule s-pad-top">
             <aside className="hidden lg:col-span-3 lg:block">
               <PostContents sections={sectionsOf(post.body)} />
             </aside>
-            <div className="min-w-0 lg:col-span-8 lg:col-start-5 xl:col-span-7 xl:col-start-5">
-              <div id="post-body" className="post-body flex flex-col gap-5">{content}</div>
-              <div className="mt-16 border-t border-line pt-6">
+            <div className="col-span-12 min-w-0 lg:col-span-8 lg:col-start-5 xl:col-span-7 xl:col-start-5">
+              <div id="post-body" className="post-body flex flex-col gap-[var(--space-lg)]">
+                {content}
+              </div>
+              <div className="s-mt-2xl s-rule s-pad-top-s">
                 <ShareLinks url={postUrl} />
               </div>
             </div>
@@ -182,32 +183,28 @@ export default async function BlogPost({ params }: Params) {
         </article>
 
         {related.length > 0 && (
-          <section aria-labelledby="related-title" className={`${container} pt-[clamp(72px,10vw,128px)]`}>
-            <h2 id="related-title" className="mb-6">
-              <Chapter>Read next</Chapter>
-            </h2>
-            <ul data-animate data-stagger className="grid gap-4 md:grid-cols-2">
-              {related.map((r) => (
-                <li key={r.slug}>
-                  <Link href={`/blog/${r.slug}`} className="group flex h-full flex-col gap-5 rounded-[6px] border border-line p-4 transition-colors hover:border-line-strong">
-                    <BlogCover post={r} n={allSlugs.indexOf(r.slug) + 1} className="h-48" />
-                    <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-faint">
-                      <time dateTime={r.date}>{formatDate(r.date)}</time> · {r.readingMinutes} min read
+          <section aria-labelledby="related-title" className="s-section">
+            <div className="s-container">
+              <h2 id="related-title" className="s-h2 s-gap-head">
+                Read next
+              </h2>
+              <ol className="s-posts">
+                {related.map((r) => (
+                  <li key={r.slug}>
+                    <p className="s-small">
+                      <time dateTime={r.date}>{formatDate(r.date)}</time>, {r.readingMinutes} min read
                     </p>
-                    <h3 className="flex items-start justify-between gap-4 text-[20px] font-semibold leading-snug tracking-[-0.02em] text-white transition-colors group-hover:text-highlight">
-                      {r.title}
-                      <ArrowUpRight className="mt-1 size-4 shrink-0 text-faint group-hover:text-highlight" aria-hidden />
+                    <h3 className="s-h3">
+                      <Link href={`/blog/${r.slug}`} className="s-posts__link">
+                        {r.title}
+                      </Link>
                     </h3>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </section>
         )}
-
-        <div className="pt-[clamp(72px,10vw,128px)]">
-          <ClosingCta />
-        </div>
       </main>
       <SiteFooter />
     </div>

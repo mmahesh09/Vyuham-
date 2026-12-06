@@ -35,26 +35,26 @@ const SECTIONS = [
 
 function H2({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <h2 id={id} className="scroll-mt-24 pt-4 font-display text-[24px] font-semibold leading-tight text-text">
+    <h2 id={id} className="s-h3 scroll-mt-24 pt-[var(--space-xl)]">
       {children}
     </h2>
   );
 }
 
-const p = "text-[15.5px] leading-[1.75] text-muted";
-const li = "text-[15.5px] leading-[1.7] text-muted";
+const p = "text-[16px] leading-[1.7] text-muted";
+const li = "text-[16px] leading-[1.7] text-muted";
 
 export default function PrivacyPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
 
-      <main className="mx-auto grid max-w-[1080px] gap-12 px-5 pb-24 pt-12 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <main className="s-container s-pad-top-l s-pad-bottom grid gap-[var(--space-2xl)] lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="On this page" className="hidden lg:block">
-          <ul className="sticky top-8 flex flex-col gap-2 text-[13px]">
+          <ul className="sticky top-[96px] flex flex-col gap-[var(--space-2xs)]">
             {SECTIONS.map(([id, label]) => (
               <li key={id}>
-                <a href={`#${id}`} className="text-faint hover:text-text">
+                <a href={`#${id}`} className="s-nav__link min-h-9 px-0">
                   {label}
                 </a>
               </li>
@@ -62,10 +62,10 @@ export default function PrivacyPage() {
           </ul>
         </nav>
 
-        <article className="flex min-w-0 max-w-[72ch] flex-col gap-5">
+        <article className="flex min-w-0 max-w-[68ch] flex-col gap-[var(--space-lg)]">
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-faint">Last updated {UPDATED} · Version {PRIVACY_VERSION}</p>
-            <h1 className="font-display text-[clamp(34px,5vw,48px)] font-semibold leading-[1.05] tracking-tight">Privacy Policy</h1>
+            <p className="s-small">Last updated {UPDATED}, version {PRIVACY_VERSION}</p>
+            <h1 className="s-h1 s-h1--s">Privacy Policy</h1>
             <p className={p}>
               This policy explains how {LEGAL.entity} (&ldquo;Vyuham&rdquo;, &ldquo;we&rdquo;) handles personal data when you use
               vyuham and its website. It is written to meet India&apos;s <strong className="text-text">Digital Personal Data Protection Act, 2023</strong>{" "}
@@ -75,14 +75,14 @@ export default function PrivacyPage() {
           </div>
 
           {/* ---------- Summary ---------- */}
-          <section id="summary" aria-labelledby="summary-h" className="scroll-mt-24 rounded-[18px] border border-line bg-surface p-6">
+          <section id="summary" aria-labelledby="summary-h" className="scroll-mt-24 rounded-[var(--radius-card)] bg-surface p-[var(--space-xl)]">
             <h2 id="summary-h" className="mb-4 font-display text-[20px] font-semibold">
               The short version
             </h2>
             <div className="grid gap-6 sm:grid-cols-2">
               <div>
                 <p className="mb-2 text-sm font-semibold text-highlight">What we use</p>
-                <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[14.5px] text-muted">
+                <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[16px] text-muted">
                   <li>Your name, work email and company, to run your account</li>
                   <li>The spreadsheets you upload, only to build <em>your</em> charts</li>
                   <li>How the charts and dashboards are used (which chart types, filters and views), to improve the product</li>
@@ -90,7 +90,7 @@ export default function PrivacyPage() {
               </div>
               <div>
                 <p className="mb-2 text-sm font-semibold text-accent">What we never do</p>
-                <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[14.5px] text-muted">
+                <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[16px] text-muted">
                   <li>Collect or store card numbers, CVV or UPI PINs</li>
                   <li>Sell or rent anyone&apos;s personal data</li>
                   <li>Mine your customers&apos; personal details from your files</li>
@@ -118,13 +118,13 @@ export default function PrivacyPage() {
           </ul>
 
           <H2 id="collect">2. What we collect</H2>
-          <div className="overflow-x-auto rounded-xl border border-line">
-            <table className="w-full min-w-[560px] text-left text-[14px]">
-              <thead className="bg-surface text-text">
+          <div className="overflow-x-auto">
+            <table className="s-index min-w-[560px]">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Data</th>
-                  <th className="px-4 py-3 font-semibold">Examples</th>
-                  <th className="px-4 py-3 font-semibold">Why</th>
+                  <th>Data</th>
+                  <th>Examples</th>
+                  <th>Why</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line text-muted">
@@ -139,9 +139,9 @@ export default function PrivacyPage() {
                   ["Feedback", "Star ratings and comments you send us", "Improving the product"],
                 ].map(([a, b, c]) => (
                   <tr key={a}>
-                    <td className="px-4 py-3 align-top font-medium text-text">{a}</td>
-                    <td className="px-4 py-3 align-top">{b}</td>
-                    <td className="px-4 py-3 align-top">{c}</td>
+                    <td className="s-index__t">{a}</td>
+                    <td>{b}</td>
+                    <td>{c}</td>
                   </tr>
                 ))}
               </tbody>
@@ -327,7 +327,7 @@ export default function PrivacyPage() {
           </p>
           <p className={p}>
             The{" "}
-            <Link href="/cookies" className="text-highlight hover:underline">
+            <Link href="/cookies" className="s-link">
               Cookie Policy
             </Link>{" "}
             lists every cookie and what we keep in your browser.

@@ -82,8 +82,8 @@ export function HelpSearch({ size = "default", suggestions = [] }: { size?: "def
     <div className="relative flex flex-col gap-3" role="search">
       <div
         className={cn(
-          "flex items-center gap-3 rounded-full border border-line-strong bg-surface transition-colors focus-within:border-highlight focus-within:ring-[3px] focus-within:ring-highlight/20",
-          lg ? "px-5 py-3.5 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.8)] sm:px-6 sm:py-4" : "px-5 py-3",
+          "flex items-center gap-3 rounded-full border border-faint bg-surface transition-colors focus-within:border-highlight focus-within:ring-[3px] focus-within:ring-highlight/20",
+          lg ? "px-5 py-1.5 sm:px-6 sm:py-2" : "px-5 py-1",
         )}
       >
         {state.kind === "loading" ? (
@@ -105,7 +105,7 @@ export function HelpSearch({ size = "default", suggestions = [] }: { size?: "def
           onKeyDown={onKeyDown}
           placeholder="Search for answers, e.g. upload, share link, wrong totals"
           className={cn(
-            "w-full min-w-0 bg-transparent text-text outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden",
+            "min-h-11 w-full min-w-0 bg-transparent text-text outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden",
             lg ? "text-[16px] sm:text-[17px]" : "text-[16px]",
           )}
         />

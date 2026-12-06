@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef, useState } from "react";
  * The styles are injected below, so no extra files are needed.
  */
 
-export type NoticePattern = "orbit" | "grid" | "rays";
+export type NoticePattern = "orbit" | "grid" | "rays" | "none";
 
 export type Notice = {
   id: string;
@@ -119,7 +119,7 @@ export function NotificationStack({ notices, onDismiss, className }: Notificatio
                 maxHeight: isBehind && front ? front : undefined,
               }}
             >
-              <Pattern kind={notice.pattern ?? "orbit"} />
+              {notice.pattern !== "none" && <Pattern kind={notice.pattern ?? "orbit"} />}
               <div className="ui-nsc__body">
                 <div className="ui-nsc__top">
                   {notice.badge ? (

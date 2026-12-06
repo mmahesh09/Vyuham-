@@ -8,7 +8,7 @@ import Link from "next/link";
  * so posts look right in both themes without a typography plugin.
  */
 
-const p = "text-[17px] leading-[1.75] text-muted";
+const p = "max-w-[65ch] text-[17px] leading-[1.75] text-muted";
 
 function A({ href = "", children, ...rest }: ComponentPropsWithoutRef<"a">) {
   const cls = "font-medium text-highlight underline decoration-highlight/35 underline-offset-[3px] hover:decoration-highlight";

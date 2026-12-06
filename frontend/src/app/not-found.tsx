@@ -7,6 +7,8 @@ import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { SiteProviders } from "@/providers/site-providers";
 
+import "./(marketing)/site.css";
+
 export const metadata: Metadata = {
   title: "Page not found",
   description: "This page doesn't exist or has moved.",
@@ -16,7 +18,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <SiteProviders>
-    <div className="theme-dark dark flex min-h-screen flex-col overflow-x-clip bg-bg">
+    <div className="site theme-dark dark flex min-h-screen flex-col overflow-x-clip bg-bg">
       <section className="relative isolate flex min-h-[max(700px,100svh)] flex-col">
         <NotFoundScene />
         <SiteNav variant="overlay" />

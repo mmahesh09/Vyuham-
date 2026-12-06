@@ -10,11 +10,11 @@ function highlights(p: PlanConfig): string[] {
   }
   const perWs = p.ai_credit_scope === "workspace" ? " per workspace" : "";
   return [
-    `${p.seats} ${p.seats === 1 ? "user" : "users"} · ${p.workspaces} ${p.workspaces === 1 ? "workspace" : "workspaces"}`,
+    `${p.seats} ${p.seats === 1 ? "user" : "users"}, ${p.workspaces} ${p.workspaces === 1 ? "workspace" : "workspaces"}`,
     `${formatBytes(p.storage_bytes!)} storage`,
     `${n(p.ai_credits_per_month!)} AI credits a month${perWs}`,
     `${n(p.pipeline_runs_per_day!)} pipeline runs a day`,
-    `${p.datasets} datasets · ${p.dashboards === null ? "dashboards without a set cap" : `${p.dashboards} dashboards`}`,
+    `${p.datasets} datasets, ${p.dashboards === null ? "dashboards without a set cap" : `${p.dashboards} dashboards`}`,
     ...p.features.filter((f) => f !== "analytics.ai_analyst").map((f) => PLAN_CONFIG.features[f as keyof typeof PLAN_CONFIG.features]),
     `${p.support} support`,
   ];

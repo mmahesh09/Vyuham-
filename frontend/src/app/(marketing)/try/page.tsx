@@ -1,14 +1,11 @@
-import { ArrowRight, FileSpreadsheet, MessageSquareText, Share2, Workflow } from "lucide-react";
+import { FileSpreadsheet, MessageSquareText, Share2, Workflow } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { Announcement } from "@/components/marketing/announcement";
 import { LazyFilterDemo, LazyStoryFeed, LazySyncCard } from "@/components/marketing/lazy-demos";
 import { ColumnsShot } from "@/components/marketing/product-shots";
-import { Reveal } from "@/components/marketing/reveal";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
-import { body, card, container, delay, h2, quiet, sectionY } from "@/components/marketing/tokens";
 import { TryAsk, type TryQuestion } from "@/components/marketing/try-ask";
 
 export const metadata: Metadata = {
@@ -45,74 +42,70 @@ const STEPS = [
 
 export default function TryPage() {
   return (
-    <div className="theme-dark dark relative isolate flex min-h-screen flex-col overflow-x-clip bg-bg">
-      <div className="page-glow" aria-hidden />
-      <Reveal />
+    <div className="theme-dark dark flex min-h-screen flex-col">
       <SiteNav variant="bar" />
 
       <main className="flex-1">
-        <section className="relative isolate pb-16 pt-[clamp(48px,8vw,96px)]">
-          <div className={`${container} flex flex-col items-center text-center`}>
-            <Announcement>Sample data · No sign-up</Announcement>
-            <h1 className="mt-6 max-w-[16ch] text-balance text-[clamp(36px,6vw,76px)] font-semibold leading-[1.02] tracking-[-0.04em] text-white">
-              Ask a spreadsheet. <span className="font-extralight text-highlight">See what comes back.</span>
+        <section aria-labelledby="try-title" className="s-hero s-hero--gap">
+          <div className="s-container s-grid items-end">
+            <h1 id="try-title" className="s-h1 s-h1--s col-span-12 lg:col-span-7">
+              Ask a spreadsheet. See what comes back.
             </h1>
-            <p className={`${body} mt-6 max-w-[52ch]`}>
-              This is a small online shop&apos;s sales data. Pick a question below to see the one-line answer and the
-              chart that comes with it. The sample shows the asking side; pipelines, SQL and governance open with a free
-              account.
-            </p>
-          </div>
-          <div className="mx-auto mt-12 w-full max-w-[1000px] px-[clamp(16px,5vw,48px)]">
-            <TryAsk questions={QUESTIONS} />
-            <div className="mt-8 flex flex-col items-center gap-3 text-center">
-              <Link href="/signup" className="btn-primary inline-flex min-h-12 items-center gap-2 rounded-full px-7 text-[16px] font-semibold">
-                Ask about your own data <ArrowRight className="size-4" strokeWidth={2.2} aria-hidden />
-              </Link>
-              <span className="text-[14px] text-white/55">Free account. No card needed.</span>
+            <div className="col-span-12 lg:col-start-9 lg:col-span-4 s-stack-md">
+              <p className="s-body">
+                This is a small online shop&apos;s sales data. Pick a question below to see the one-line answer and the chart
+                that comes with it. The sample shows the asking side; pipelines, SQL and governance open with a free account.
+              </p>
+              <p className="s-terms">Sample data, no sign-up.</p>
             </div>
           </div>
         </section>
 
-        <section className={`band ${sectionY}`}>
-          <div className={`${container} grid items-center gap-12 lg:grid-cols-[5fr_6fr] lg:gap-16`}>
-            <div data-animate className="flex flex-col gap-6">
-              <h2 className={h2}>
-                It reads the file <span className={quiet}>before you ask.</span>
+        <section aria-label="Ask the sample data" className="s-pad-bottom">
+          <div className="s-container">
+            <TryAsk questions={QUESTIONS} />
+            <div className="s-mt-xl flex flex-wrap items-center gap-[var(--space-md)]">
+              <Link href="/signup" className="s-btn s-btn--primary">
+                Ask about your own data
+              </Link>
+              <span className="s-terms">Free account. No card needed.</span>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="reads-title" className="s-section s-rule">
+          <div className="s-container s-split s-split--wide">
+            <div className="s-split__text s-stack-lg">
+              <h2 id="reads-title" className="s-h2">
+                It reads the file before you ask.
               </h2>
-              <p className={`${body} max-w-[44ch]`}>
-                Numbers, dates, categories and text are labelled on upload, so your first question can already find the
-                right columns.
+              <p className="s-lead">
+                Numbers, dates, categories and text are labelled on upload, so your first question can already find the right
+                columns.
               </p>
             </div>
-            <div data-animate style={delay(120)} className="min-w-0">
+            <div className="s-split__media min-w-0">
               <ColumnsShot />
             </div>
           </div>
         </section>
 
-        <section className={sectionY}>
-          <div className={container}>
-            <h2 data-animate className={`${h2} mb-12 max-w-[20ch]`}>
-              Now try it <span className={quiet}>with your own data.</span>
+        <section aria-labelledby="own-title" className="s-section s-rule">
+          <div className="s-container">
+            <h2 id="own-title" className="s-h2 s-gap-head">
+              Now try it with your own data.
             </h2>
-            <ol className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              {STEPS.map((s, i) => (
-                <li key={s.title} data-animate style={delay(i * 100)} className={`${card} flex flex-col gap-4 p-6 sm:p-8`}>
-                  <span className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-highlight">
-                    <s.icon className="size-5" aria-hidden />
-                  </span>
-                  <h3 className="text-[20px] font-semibold tracking-[-0.02em] text-white">{s.title}</h3>
-                  <p className="text-base font-light leading-relaxed text-white/70">{s.text}</p>
+            <ol className="s-steps s-steps--4">
+              {STEPS.map((s) => (
+                <li key={s.title}>
+                  <h3 className="s-h3 flex items-center gap-[var(--space-sm)]">
+                    <s.icon className="size-5 shrink-0 text-highlight" aria-hidden />
+                    {s.title}
+                  </h3>
+                  <p className="s-body">{s.text}</p>
                 </li>
               ))}
             </ol>
-            <div data-animate className="mt-12 flex flex-wrap items-center gap-3">
-              <Link href="/signup" className="btn-primary inline-flex min-h-12 items-center gap-2 rounded-full px-7 text-[16px] font-semibold">
-                Start free <ArrowRight className="size-4" strokeWidth={2.2} aria-hidden />
-              </Link>
-              <span className="text-[14px] text-white/55">Free during the beta, no card needed.</span>
-            </div>
           </div>
         </section>
       </main>

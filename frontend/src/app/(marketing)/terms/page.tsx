@@ -25,7 +25,7 @@ const SECTIONS: { title: string; body: React.ReactNode[] }[] = [
     title: "Your data",
     body: [
       <>Files, database tables, dashboards and other content you bring to Vyuham remain yours. You give us permission to store and process them only to provide the service to you and your team.</>,
-      <>You confirm that you have the right to use this data, including any personal data it contains. Our <Link href="/privacy" className="font-medium text-highlight hover:underline">Privacy Policy</Link> explains how data is handled.</>,
+      <>You confirm that you have the right to use this data, including any personal data it contains. Our <Link href="/privacy" className="s-link">Privacy Policy</Link> explains how data is handled.</>,
     ],
   },
   {
@@ -77,29 +77,29 @@ export default function TermsPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="mx-auto flex w-full max-w-[72ch] flex-1 flex-col gap-8 px-5 pb-24 pt-12">
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-faint">Last updated {UPDATED}</p>
-          <h1 className="font-display text-[clamp(34px,5vw,48px)] font-semibold leading-[1.05] tracking-tight">Terms of Service</h1>
-          <p className="text-[15.5px] leading-[1.75] text-muted">
+      <main className="s-container s-pad-top-l s-pad-bottom flex flex-1 flex-col gap-[var(--space-xl)]">
+        <div className="flex max-w-[68ch] flex-col gap-[var(--space-md)]">
+          <p className="s-small">Last updated {UPDATED}</p>
+          <h1 className="s-h1 s-h1--s">Terms of Service</h1>
+          <p className="text-[16px] leading-[1.7] text-muted">
             These terms are an agreement between you and {LEGAL.entity} (&ldquo;Vyuham&rdquo;, &ldquo;we&rdquo;) for using the Vyuham website and app.
           </p>
         </div>
 
         {SECTIONS.map((section, i) => (
-          <section key={section.title} className="flex flex-col gap-3">
-            <h2 className="pt-2 font-display text-[24px] font-semibold leading-tight text-text">
+          <section key={section.title} className="flex max-w-[68ch] flex-col gap-[var(--space-sm)]">
+            <h2 className="s-h3 pt-[var(--space-lg)]">
               {i + 1}. {section.title}
             </h2>
             {section.body.map((text, j) => (
-              <p key={j} className="text-[15.5px] leading-[1.75] text-muted">
+              <p key={j} className="text-[16px] leading-[1.7] text-muted">
                 {text}
               </p>
             ))}
           </section>
         ))}
 
-        <section className="rounded-xl border border-line bg-surface p-5 text-[15px] leading-relaxed text-muted">
+        <section className="max-w-[68ch] rounded-[var(--radius-card)] bg-surface p-[var(--space-xl)] text-[16px] leading-relaxed text-muted">
           <h2 className="font-semibold text-text">Contact</h2>
           <p className="mt-2">{LEGAL.entity}</p>
           <p>{LEGAL.address}</p>

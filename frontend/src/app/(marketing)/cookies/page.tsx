@@ -40,26 +40,26 @@ const COOKIES = [
 
 function H2({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <h2 id={id} className="scroll-mt-24 pt-4 font-display text-[24px] font-semibold leading-tight text-text">
+    <h2 id={id} className="s-h3 scroll-mt-24 pt-[var(--space-xl)]">
       {children}
     </h2>
   );
 }
 
-const p = "text-[15.5px] leading-[1.75] text-muted";
-const li = "text-[15.5px] leading-[1.7] text-muted";
+const p = "text-[16px] leading-[1.7] text-muted";
+const li = "text-[16px] leading-[1.7] text-muted";
 
 export default function CookiesPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
 
-      <main className="mx-auto grid max-w-[1080px] gap-12 px-5 pb-24 pt-12 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <main className="s-container s-pad-top-l s-pad-bottom grid gap-[var(--space-2xl)] lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="On this page" className="hidden lg:block">
-          <ul className="sticky top-8 flex flex-col gap-2 text-[13px]">
+          <ul className="sticky top-[96px] flex flex-col gap-[var(--space-2xs)]">
             {SECTIONS.map(([id, label]) => (
               <li key={id}>
-                <a href={`#${id}`} className="text-faint hover:text-text">
+                <a href={`#${id}`} className="s-nav__link min-h-9 px-0">
                   {label}
                 </a>
               </li>
@@ -67,24 +67,24 @@ export default function CookiesPage() {
           </ul>
         </nav>
 
-        <article className="flex min-w-0 max-w-[72ch] flex-col gap-5">
+        <article className="flex min-w-0 max-w-[68ch] flex-col gap-[var(--space-lg)]">
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-faint">Last updated {UPDATED}</p>
-            <h1 className="font-display text-[clamp(34px,5vw,48px)] font-semibold leading-[1.05] tracking-tight">Cookie Policy</h1>
+            <p className="s-small">Last updated {UPDATED}</p>
+            <h1 className="s-h1 s-h1--s">Cookie Policy</h1>
             <p className={p}>
               This page lists every cookie Vyuham sets and everything it keeps in your browser. It adds detail to section 12 of the{" "}
-              <Link href="/privacy#cookies" className="text-highlight hover:underline">
+              <Link href="/privacy#cookies" className="s-link">
                 Privacy Policy
               </Link>
               .
             </p>
           </div>
 
-          <section id="summary" aria-labelledby="summary-h" className="scroll-mt-24 rounded-[18px] border border-line bg-surface p-6">
+          <section id="summary" aria-labelledby="summary-h" className="scroll-mt-24 rounded-[var(--radius-card)] bg-surface p-[var(--space-xl)]">
             <h2 id="summary-h" className="mb-4 font-display text-[20px] font-semibold">
               The short version
             </h2>
-            <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[14.5px] text-muted">
+            <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[16px] text-muted">
               <li>One essential cookie keeps you signed in. A few more exist for minutes while you sign in.</li>
               <li>No advertising cookies, no tracking pixels, no third-party cookies.</li>
               <li>Our website analytics don&apos;t use cookies at all.</li>
@@ -102,21 +102,21 @@ export default function CookiesPage() {
             All of them are first-party (set by this site, read only by this site), essential, and marked HttpOnly and Secure, so page
             scripts can&apos;t read them and they only travel over HTTPS. On HTTPS their names carry the <code>__Secure-</code> prefix.
           </p>
-          <div className="overflow-x-auto rounded-xl border border-line">
-            <table className="w-full min-w-[520px] border-collapse text-left text-[14.5px]">
-              <thead className="bg-surface text-text">
+          <div className="overflow-x-auto">
+            <table className="s-index min-w-[520px]">
+              <thead>
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">Cookie</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Why</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">How long</th>
+                  <th scope="col">Cookie</th>
+                  <th scope="col">Why</th>
+                  <th scope="col">How long</th>
                 </tr>
               </thead>
               <tbody className="text-muted">
                 {COOKIES.map((c) => (
                   <tr key={c.name} className="border-t border-line align-top">
-                    <td className="px-4 py-3 font-mono text-[13px] text-text">{c.name}</td>
-                    <td className="px-4 py-3">{c.purpose}</td>
-                    <td className="px-4 py-3">{c.lifetime}</td>
+                    <td className="s-num text-text">{c.name}</td>
+                    <td>{c.purpose}</td>
+                    <td>{c.lifetime}</td>
                   </tr>
                 ))}
               </tbody>
@@ -159,11 +159,11 @@ export default function CookiesPage() {
           <H2 id="changes">7. Changes and contact</H2>
           <p className={p}>
             We update this page whenever the list changes, and change the date at the top. Questions go to the contact details in the{" "}
-            <Link href="/privacy#contact" className="text-highlight hover:underline">
+            <Link href="/privacy#contact" className="s-link">
               Privacy Policy
             </Link>{" "}
             or the{" "}
-            <Link href="/support-center#contact" className="text-highlight hover:underline">
+            <Link href="/support-center#contact" className="s-link">
               support center
             </Link>
             .

@@ -55,24 +55,25 @@ function ProductsMenu({ active }: { active: boolean }) {
           <button
             type="button"
             className={cn(
-              "group flex h-8 items-center gap-1 whitespace-nowrap px-3 text-[13px] transition-colors duration-200",
-              active ? "text-text" : "text-muted hover:text-text data-[popup-open]:text-text",
+              "s-nav__link group gap-1 data-[popup-open]:text-text",
+              active && "text-text",
             )}
           />
         }
       >
         Product
-        <ChevronDown className="size-3 opacity-70 transition-transform duration-200 group-data-[popup-open]:rotate-180" aria-hidden />
+        <ChevronDown className="size-3.5 opacity-70 transition-transform duration-200 group-data-[popup-open]:rotate-180 motion-reduce:transition-none" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={12} className="w-[min(360px,90vw)] p-1.5">
         {PRODUCTS.map(({ href, name, kind, text, icon: Icon }) => (
           <DropdownMenuItem key={name} render={<Link href={href} />} className="items-start gap-3 rounded-md p-3">
             <Icon className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-[13.5px] font-medium text-text">
-                {name} <span className="font-normal text-faint">· {kind}</span>
+              <span className="text-[14px] font-medium text-text">
+                {name}
               </span>
-              <span className="text-[12.5px] leading-snug text-muted">{text}</span>
+              <span className="text-[13px] text-faint">{kind}</span>
+              <span className="text-[13px] leading-snug text-muted">{text}</span>
             </span>
           </DropdownMenuItem>
         ))}
@@ -104,7 +105,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
         key={l.href}
         href={l.href}
         aria-current={active ? "page" : undefined}
-        className={cn("flex h-8 items-center whitespace-nowrap px-3 text-[14px] transition-colors duration-200", active ? "text-text" : "text-muted hover:text-text")}
+        className="s-nav__link"
       >
         {l.label}
       </Link>
@@ -112,9 +113,9 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
   };
 
   return (
-    <header className={cn("z-30", overlay ? "relative" : "sticky top-0 border-b border-line bg-bg/85 backdrop-blur-md")}>
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-6 px-[clamp(16px,4vw,32px)]">
-        <div className="flex items-center gap-8">
+    <header className={cn("z-30", overlay ? "relative" : "sticky top-0 border-b border-line bg-bg")}>
+      <div className="s-container flex h-[72px] items-center justify-between gap-6">
+        <div className="flex items-center gap-6">
           <Logo href="/" />
           <nav aria-label="Main" className="hidden items-center lg:flex">
             <ProductsMenu active={productsActive(pathname)} />
@@ -123,13 +124,13 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <Link href="/login" className="hidden h-9 items-center px-3 text-[14px] text-muted transition-colors duration-200 hover:text-text sm:flex">
+          <Link href="/login" className="s-nav__link max-sm:hidden">
             Log in
           </Link>
           <TrackedLink
             place="nav"
             href="/signup"
-            className={cn("btn-primary hidden h-9 items-center px-4 text-[14px] font-medium sm:flex", overlay ? "rounded-full" : "rounded-lg")}
+            className="s-btn s-btn--primary s-btn--s max-sm:hidden"
           >
             Start for free
           </TrackedLink>
@@ -138,7 +139,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
             onClick={() => setOpen(true)}
             aria-label="Open menu"
             aria-expanded={open}
-            className="-mr-2 flex size-10 items-center justify-center rounded-full text-muted transition-colors hover:text-text lg:hidden"
+            className="-mr-2 flex size-11 items-center justify-center rounded-full text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-highlight lg:hidden"
           >
             <Menu className="size-5" aria-hidden />
           </button>
@@ -179,7 +180,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
                         >
                           <Icon className="size-4 shrink-0 text-faint" aria-hidden />
                           <span>
-                            <span className="font-medium text-text">{name}</span> <span className="text-[13px] text-faint">· {kind}</span>
+                            <span className="font-medium text-text">{name}</span>{" "}<span className="text-[13px] text-faint">({kind})</span>
                           </span>
                         </Link>
                       ))}

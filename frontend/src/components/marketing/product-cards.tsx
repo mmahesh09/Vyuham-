@@ -1,4 +1,4 @@
-import { Code2, Plus, Search, ShieldCheck } from "lucide-react";
+import { Code2, Plus, Search } from "lucide-react";
 
 import { card, well } from "@/components/marketing/tokens";
 
@@ -139,33 +139,28 @@ const MASKED = [
 /** A customer table as an analyst sees it: emails and phone numbers masked. */
 export function MaskedTable() {
   return (
-    <div className="flex flex-col gap-2">
-      <div className={`${well} overflow-x-auto`}>
-        <table className="w-full min-w-[360px] font-mono text-[12.5px]">
-          <thead>
-            <tr className="border-b border-line text-left text-faint">
-              <th className="px-3.5 py-2 font-normal">customer</th>
-              <th className="px-3.5 py-2 font-normal">email</th>
-              <th className="px-3.5 py-2 font-normal">phone</th>
+    <div className="s-one" style={{ overflowX: "auto" }}>
+      <table className="s-index">
+        <thead>
+          <tr>
+            <th scope="col">Customer</th>
+            <th scope="col">Email</th>
+            <th scope="col">Phone</th>
+          </tr>
+        </thead>
+        <tbody>
+          {MASKED.map((r) => (
+            <tr key={r[0]}>
+              {r.map((c, i) => (
+                <td key={c} className={i ? "s-num" : undefined}>
+                  {c}
+                </td>
+              ))}
             </tr>
-          </thead>
-          <tbody>
-            {MASKED.map((r) => (
-              <tr key={r[0]} className="border-b border-line last:border-0">
-                {r.map((c) => (
-                  <td key={c} className="whitespace-nowrap px-3.5 py-2 text-muted">
-                    {c}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="flex items-center gap-2 px-1 text-[12.5px] text-faint">
-        <ShieldCheck className="size-3.5 text-primary" aria-hidden />
-        Masked for the Analyst role · owners see full values
-      </p>
+          ))}
+        </tbody>
+      </table>
+      <p className="s-small">Masked for the Analyst role. Owners see full values.</p>
     </div>
   );
 }
