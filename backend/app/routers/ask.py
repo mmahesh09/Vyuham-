@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.governance import connect_as
+from app.governance import connect_as, governed_copies, member_access
 from app.analytics.semantic import ask_vocabulary
 from app.ask import phrase_words, parse_question, suggestions
 from app.db import get_db
@@ -59,7 +59,8 @@ class AskOut(BaseModel):
 
 
 def _datasets(db: Session, member: WorkspaceMember) -> list[Dataset]:
-    return list(db.scalars(select(Dataset).where(Dataset.workspace_id == member.workspace_id).order_by(Dataset.created_at.desc())))
+    rows = list(db.scalars(select(Dataset).where(Dataset.workspace_id == member.workspace_id).order_by(Dataset.created_at.desc())))
+    return governed_copies(rows, member_access(db, member))
 
 
 @router.get("/suggestions", response_model=list[str])

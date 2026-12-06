@@ -21,6 +21,8 @@ from pydantic import BaseModel
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from app.governance import member_access
+from app.query import connect, view_name
 from app.auth_tables import account_table, passkey_table, session_table, two_factor_table, user_table, verification_table
 from app.config import get_settings
 from app.db import Base, get_db
@@ -117,11 +119,22 @@ def export_my_data(user: AuthUser = Depends(current_user), member: WorkspaceMemb
         z.writestr("feedback.json", _json([_row(f) for f in db.scalars(select(Feedback).where(Feedback.user_id == user.id))]))
         dashboards = db.scalars(select(Dashboard).where(Dashboard.created_by == user.id, Dashboard.workspace_id == ws_id)).all()
         z.writestr("dashboards.json", _json([{**_row(d, skip=("share_token",)), "charts": [_row(c) for c in d.charts]} for d in dashboards]))
+        access = member_access(db, member)
         for ds in db.scalars(select(Dataset).where(Dataset.created_by == user.id, Dataset.workspace_id == ws_id)):
+            if ds.id in access and access[ds.id].hidden:
+                continue
             path = parquet_path(ds.workspace_id, ds.id)
             if path.exists():
                 safe = "".join(ch if ch.isalnum() or ch in " -_." else "_" for ch in ds.name)[:80] or ds.id
-                z.writestr(f"datasets/{safe}.csv", pd.read_parquet(path).to_csv(index=False))
+                if ds.id in access:  # your own upload, but a column of it is restricted for your role now
+                    con = connect(ws_id, [ds], access=access)
+                    try:
+                        frame = con.execute(f"SELECT * FROM {view_name(ds.id)}").df()  # nosec B608 - server-built view name
+                    finally:
+                        con.close()
+                else:
+                    frame = pd.read_parquet(path)
+                z.writestr(f"datasets/{safe}.csv", frame.to_csv(index=False))
     buf.seek(0)
     name = f"vyuham-export-{datetime.now(timezone.utc):%Y%m%d}.zip"
     return StreamingResponse(buf, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'})

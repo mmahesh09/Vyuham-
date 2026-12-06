@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 
-import { KIND_LABEL, useTestConnection, useUpdateConnection, type Connection, type SslMode } from "./api";
+import { KIND_LABEL, SSL_LABEL, useConnectionSettings, useTestConnection, useUpdateConnection, type Connection, type SslMode } from "./api";
 
 const SSL_STRENGTH: Record<SslMode, number> = { disable: 0, require: 1, "verify-full": 2 };
 
@@ -43,6 +43,8 @@ export function EditConnectionDialog({
   const [form, setForm] = useState<Form>(() => formFor(connection));
   const test = useTestConnection();
   const update = useUpdateConnection(connection.id);
+  const database = useConnectionSettings().data?.databases.find((d) => d.kind === connection.kind);
+  const sslModes = database?.capabilities.ssl_modes ?? [connection.ssl_mode];
 
   useEffect(() => {
     if (!open) return;
@@ -117,9 +119,9 @@ export function EditConnectionDialog({
             </Field>
             <Field id="edit-ssl" label="SSL">
               <NativeSelect id="edit-ssl" value={form.ssl_mode} onChange={(e) => set("ssl_mode", e.target.value as SslMode)}>
-                <option value="require">Require (recommended)</option>
-                <option value="verify-full">Verify certificate</option>
-                <option value="disable">Off</option>
+                {sslModes.map((m) => (
+                  <option key={m} value={m}>{SSL_LABEL[m]}</option>
+                ))}
               </NativeSelect>
             </Field>
             <Field id="edit-user" label="Username">

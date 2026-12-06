@@ -9,11 +9,13 @@ import { useEffect, useState, type RefObject } from "react";
  * render (dark is the default theme).
  */
 export function useIslandTheme(ref: RefObject<HTMLElement | null>): "light" | "dark" {
-  const { resolvedTheme } = useTheme();
+  // `resolvedTheme` ignores a forced theme (the app is forced dark), so ask for that first.
+  const { resolvedTheme, forcedTheme } = useTheme();
+  const theme = forcedTheme ?? resolvedTheme;
   const [mode, setMode] = useState<"light" | "dark">("dark");
   useEffect(() => {
     const inIsland = !!ref.current?.closest(".theme-dark");
-    setMode(!inIsland && resolvedTheme === "light" ? "light" : "dark");
-  }, [ref, resolvedTheme]);
+    setMode(!inIsland && theme === "light" ? "light" : "dark");
+  }, [ref, theme]);
   return mode;
 }

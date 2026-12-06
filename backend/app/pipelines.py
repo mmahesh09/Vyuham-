@@ -43,7 +43,7 @@ from app.config import get_settings
 from app import pipeline_steps as ps
 from app.models import Dataset, Pipeline, PipelineRun, PipelineVersion
 from app.pipeline_history import diff, fingerprint, is_empty, summarize
-from app.query import QueryError, connect, duckdb_message, quote, table_names, validate_select, view_name, workspace_dir
+from app.query import FILE_LIKE, QueryError, connect, duckdb_message, quote, table_names, validate_select, view_name, workspace_dir
 
 STEP_TYPES = tuple(ps.ARITY)
 KIND_FOR = {
@@ -287,6 +287,8 @@ def check_sql(chk: dict, src: str) -> tuple[str, str]:
         vals = ", ".join("'" + str(v).replace("'", "''") + "'" for v in (chk.get("values") or [])) or "NULL"
         bad = f"{col} IS NOT NULL AND CAST({col} AS VARCHAR) NOT IN ({vals})"
     elif t == "references":
+        if FILE_LIKE.search(chk.get("ref_table") or ""):  # a quoted path would read the file, around masking
+            raise QueryError("Point the check at a step or a dataset table, not a file.")
         ref_table = quote(chk.get("ref_table") or "")
         ref_col = quote(chk.get("ref_column") or chk.get("column") or "")
         bad = f"{col} IS NOT NULL AND {col} NOT IN (SELECT {ref_col} FROM {ref_table} WHERE {ref_col} IS NOT NULL)"

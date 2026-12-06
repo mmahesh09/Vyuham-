@@ -6,7 +6,7 @@ import { api } from "@/lib/api/client";
 import { datasetKeys, type Dataset } from "@/features/datasets/api";
 
 /** Mirrors backend/app/schemas.py. The password is write-only: it is never returned. */
-export type ConnectionKind = "postgres" | "mysql";
+export type ConnectionKind = "postgres" | "mysql" | "sqlserver" | "redshift";
 export type SslMode = "require" | "verify-full" | "disable";
 export type Refresh = "manual" | "hourly" | "daily";
 
@@ -25,6 +25,7 @@ export type Connection = ConnectionFields & {
   status: "ok" | "error";
   last_error: string | null;
   last_checked_at: string | null;
+  disabled_at: string | null;
   created_at: string;
   dataset_count: number;
 };
@@ -33,14 +34,28 @@ export type DbTable = { key: string; schema: string | null; name: string; kind: 
 export type TestResult = { ok: boolean; message: string; table_count: number | null };
 export type TablePreview = { columns: string[]; rows: (string | number | boolean | null)[][] };
 
-export const KIND_LABEL: Record<ConnectionKind, string> = { postgres: "PostgreSQL", mysql: "MySQL" };
-export const DEFAULT_PORT: Record<ConnectionKind, number> = { postgres: 5432, mysql: 3306 };
+export type ColumnInfo = { name: string; type: string; nullable: boolean; primary_key: boolean };
+/** What the server says about each database it can connect to (Connector.describe). */
+export type DatabaseInfo = { kind: ConnectionKind; label: string; default_port: number; capabilities: { ssl_modes: SslMode[] } };
+
+export const KIND_LABEL: Record<ConnectionKind, string> = { postgres: "PostgreSQL", mysql: "MySQL", sqlserver: "SQL Server", redshift: "Amazon Redshift" };
+export const DEFAULT_PORT: Record<ConnectionKind, number> = { postgres: 5432, mysql: 3306, sqlserver: 1433, redshift: 5439 };
+export const KIND_HINT: Record<ConnectionKind, string> = { postgres: "Supabase, Neon, RDS…", mysql: "MariaDB, PlanetScale…", sqlserver: "Azure SQL, RDS…", redshift: "Provisioned or serverless" };
+export const KIND_TINT: Record<ConnectionKind, string> = {
+  postgres: "bg-sky-500/15 text-sky-400",
+  mysql: "bg-amber-500/15 text-amber-400",
+  sqlserver: "bg-rose-500/15 text-rose-400",
+  redshift: "bg-violet-500/15 text-violet-400",
+};
+export const SSL_LABEL: Record<SslMode, string> = { require: "Require (recommended)", "verify-full": "Verify certificate", disable: "Off" };
+const URL_SCHEMES: Record<string, ConnectionKind> = { postgres: "postgres", postgresql: "postgres", mysql: "mysql", mariadb: "mysql", sqlserver: "sqlserver", mssql: "sqlserver", redshift: "redshift" };
 
 export const connectionKeys = {
   all: ["connections"] as const,
   settings: ["connections", "settings"] as const,
   tables: (id: string) => ["connections", id, "tables"] as const,
   preview: (id: string, table: string) => ["connections", id, "preview", table] as const,
+  columns: (id: string, table: string) => ["connections", id, "columns", table] as const,
 };
 
 /** Editors and owners only: the API doesn't show database details to viewers. */
@@ -51,7 +66,7 @@ export function useConnections(enabled = true) {
 export function useConnectionSettings() {
   return useQuery({
     queryKey: connectionKeys.settings,
-    queryFn: () => api<{ egress_ip: string | null }>("/connections/settings"),
+    queryFn: () => api<{ egress_ip: string | null; databases: DatabaseInfo[] }>("/connections/settings"),
     staleTime: Infinity,
   });
 }
@@ -78,6 +93,33 @@ export function useUpdateConnection(id: string) {
     mutationFn: (body: Partial<ConnectionFields> & { name?: string; password?: string }) =>
       api<Connection>(`/connections/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: connectionKeys.all }),
+  });
+}
+
+/** Turn a connection off (nothing contacts the database) or back on. */
+export function useSetConnectionEnabled() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api<Connection>(`/connections/${id}/${enabled ? "enable" : "disable"}`, { method: "POST" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: connectionKeys.all }),
+  });
+}
+
+/** Try the saved details now; the result is stored on the connection. */
+export function useCheckConnection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<Connection>(`/connections/${id}/check`, { method: "POST" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: connectionKeys.all }),
+  });
+}
+
+export function useTableColumns(id: string | null, table: string | null) {
+  return useQuery({
+    queryKey: connectionKeys.columns(id ?? "", table ?? ""),
+    queryFn: () => api<ColumnInfo[]>(`/connections/${id}/columns?table=${encodeURIComponent(table!)}`),
+    enabled: Boolean(id && table),
+    staleTime: 60_000,
   });
 }
 
@@ -155,7 +197,7 @@ export function parseConnectionUrl(raw: string): (Partial<ConnectionFields> & { 
   try {
     const url = new URL(raw.trim());
     const scheme = url.protocol.replace(":", "").split("+")[0];
-    const kind: ConnectionKind | null = scheme.startsWith("postgres") ? "postgres" : scheme === "mysql" || scheme === "mariadb" ? "mysql" : null;
+    const kind: ConnectionKind | undefined = URL_SCHEMES[scheme];
     if (!kind || !url.hostname) return null;
     const ssl = (url.searchParams.get("sslmode") ?? url.searchParams.get("ssl-mode"))?.toLowerCase().replace("_", "-");
     return {

@@ -148,6 +148,21 @@ function Canvas({ graph, onChange, selected, onSelect, statuses, problems, catal
     [graph.edges, statuses, selectedEdges],
   );
 
+  // React Flow re-runs the selection listener whenever its identity changes, passing the selection it holds,
+  // which lags ours by a render. An inline handler therefore bounced the two selections off each other until
+  // React gave up ("Maximum update depth exceeded"). Keep it stable and compare with the latest values.
+  const chosen = useRef({ nodes: selected, edges: selectedEdges });
+  useEffect(() => {
+    chosen.current = { nodes: selected, edges: selectedEdges };
+  }, [selected, selectedEdges]);
+  const onSelectionChange = useCallback(({ nodes: ns, edges: es }: OnSelectionChangeParams) => {
+    const same = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+    const ids = ns.map((n) => n.id);
+    const eids = es.map((x) => x.id);
+    if (!same(ids, chosen.current.nodes)) onSelect(ids);
+    if (!same(eids, chosen.current.edges)) setSelectedEdges(eids);
+  }, [onSelect]);
+
   const onNodesChange = useCallback((changes: NodeChange<StepNodeType>[]) => {
     const moves = changes.filter((c) => c.type === "position");
     if (!moves.length) return;
@@ -263,12 +278,7 @@ function Canvas({ graph, onChange, selected, onSelect, statuses, problems, catal
           onNodesChange={readOnly ? undefined : onNodesChange}
           onConnect={readOnly ? undefined : onConnect}
           isValidConnection={isValidConnection}
-          onSelectionChange={({ nodes: ns, edges: es }: OnSelectionChangeParams) => {
-            const ids = ns.map((n) => n.id);
-            if (ids.join() !== selected.join()) onSelect(ids);
-            const eids = es.map((x) => x.id);
-            if (eids.join() !== selectedEdges.join()) setSelectedEdges(eids);
-          }}
+          onSelectionChange={onSelectionChange}
           onEdgesChange={(changes) => {
             const picked = changes.filter((c) => c.type === "select");
             if (picked.length) setSelectedEdges((cur) => {

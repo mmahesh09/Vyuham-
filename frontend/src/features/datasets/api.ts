@@ -11,14 +11,14 @@ export type Dataset = {
   id: string;
   name: string;
   source_filename: string;
-  source_kind: "csv" | "xlsx" | "json" | "jsonl" | "ndjson" | "parquet" | "url" | "postgres" | "mysql" | "derived";
+  source_kind: "csv" | "xlsx" | "json" | "jsonl" | "ndjson" | "parquet" | "url" | "postgres" | "mysql" | "sqlserver" | "redshift" | "derived";
   sheet: string | null;
   row_count: number;
   columns: DatasetColumn[];
   file_size: number;
   created_at: string;
   updated_at: string | null;
-  /** Database-backed datasets only (source_kind postgres | mysql). */
+  /** Database-backed datasets only (source_kind is a connector kind). */
   connection_id?: string | null;
   source_table?: string | null;
   source_query?: string | null;
@@ -44,7 +44,12 @@ export const isRebuilt = (d: Pick<Dataset, "origin">) => d.origin?.kind === "sql
 
 /** From a database connection (any connector; the connection may since have been deleted). */
 export const isSynced = (d: Pick<Dataset, "source_kind"> & Partial<Pick<Dataset, "connection_id">>) =>
-  d.source_kind === "postgres" || d.source_kind === "mysql" || !!d.connection_id;
+  ["postgres", "mysql", "sqlserver", "redshift"].includes(d.source_kind) || !!d.connection_id;
+
+const COPY_PATIENCE_MS = 15 * 60_000;
+/** A new database dataset whose first copy hasn't reported back yet. After a while we stop waiting for it. */
+export const isCopying = (d: Pick<Dataset, "connection_id" | "last_synced_at" | "sync_error" | "created_at">, now = Date.now()) =>
+  !!d.connection_id && !d.last_synced_at && !d.sync_error && now - new Date(d.created_at).getTime() < COPY_PATIENCE_MS;
 
 export type DatasetColumn = {
   name: string;
@@ -72,7 +77,11 @@ export const datasetKeys = {
 };
 
 export function useDatasets() {
-  return useQuery({ queryKey: datasetKeys.all, queryFn: () => api<Dataset[]>("/datasets") });
+  return useQuery({
+    queryKey: datasetKeys.all,
+    queryFn: () => api<Dataset[]>("/datasets"),
+    refetchInterval: (query) => (query.state.data?.some((d) => isCopying(d)) ? 3000 : false),
+  });
 }
 
 /** Sends the original file; the server re-reads it, types the columns and stores Parquet. */
@@ -92,7 +101,11 @@ export function useUploadDataset() {
 }
 
 export function useDataset(id: string) {
-  return useQuery({ queryKey: datasetKeys.detail(id), queryFn: () => api<Dataset>(`/datasets/${id}`) });
+  return useQuery({
+    queryKey: datasetKeys.detail(id),
+    queryFn: () => api<Dataset>(`/datasets/${id}`),
+    refetchInterval: (query) => (query.state.data && isCopying(query.state.data) ? 2000 : false),
+  });
 }
 
 /** One page of rows for the grid; keeps the previous page on screen while the next loads. */
