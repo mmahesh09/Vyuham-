@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { useState } from "react";
 
 import { AuthField, FormError, SubmitButton } from "@/features/auth/fields";
@@ -31,6 +32,7 @@ export function OrganizationForm() {
       });
       // The invite and personalize steps have no screens yet; mark setup done so the flag stays truthful.
       await api("/onboarding/complete", { method: "POST" });
+      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) posthog.capture("organization_created");
       router.replace("/home");
       router.refresh();
     } catch (err) {

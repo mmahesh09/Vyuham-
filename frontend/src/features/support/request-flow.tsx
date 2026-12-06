@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import posthog from "posthog-js";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -370,6 +371,13 @@ export function GuidedRequest({ pageUrl, onSent }: { pageUrl?: string; onSent?: 
               })
               .catch(() => null);
             if (!t) return;
+            if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) {
+              posthog.capture("support_request_submitted", {
+                category,
+                attachment_count: files.ids.length,
+                has_error_reference: Boolean(errorRef.trim()),
+              });
+            }
             files.reset();
             if (onSent) onSent(t);
             else setSent(t);

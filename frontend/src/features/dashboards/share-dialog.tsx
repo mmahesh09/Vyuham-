@@ -2,6 +2,7 @@
 
 import { Check, Copy, Link2, Link2Off, Share2 } from "lucide-react";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -68,7 +69,18 @@ export function ShareDialog({ dashboard }: { dashboard: Dashboard }) {
                 )}
               </p>
             )}
-            <Button type="button" className="self-start" disabled={share.isPending} onClick={() => share.mutate()}>
+            <Button
+              type="button"
+              className="self-start"
+              disabled={share.isPending}
+              onClick={() =>
+                share.mutate(undefined, {
+                  onSuccess: () => {
+                    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) posthog.capture("dashboard_share_link_created");
+                  },
+                })
+              }
+            >
               <Link2 /> {share.isPending ? "Creating…" : "Create a share link"}
             </Button>
           </div>

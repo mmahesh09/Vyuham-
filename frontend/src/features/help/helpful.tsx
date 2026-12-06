@@ -2,6 +2,7 @@
 
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { useState } from "react";
 
 /** "Was this helpful?" A "no" offers a ticket, so a weak article turns into a better one. */
@@ -14,7 +15,13 @@ export function Helpful({ slug }: { slug: string }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ helpful }),
-    }).catch(() => {});
+    })
+      .then((response) => {
+        if (response.ok && process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) {
+          posthog.capture("help_article_feedback_submitted", { helpful });
+        }
+      })
+      .catch(() => {});
   }
 
   if (answer === true) return <p className="text-[14px] text-muted">Thanks, glad it helped.</p>;

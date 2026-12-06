@@ -1,4 +1,29 @@
 import type { Instrumentation } from "next";
+import { BatchLogRecordProcessor, LoggerProvider } from "@opentelemetry/sdk-logs";
+import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
+import { resourceFromAttributes } from "@opentelemetry/resources";
+
+const posthogToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
+const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST?.trim();
+
+// This provider is intentionally separate from the global provider: only logs explicitly emitted
+// through it leave this application for PostHog.
+export const posthogLogProvider = posthogToken && posthogHost
+  ? new LoggerProvider({
+      resource: resourceFromAttributes({ "service.name": "vyuham-web" }),
+      processors: [
+        new BatchLogRecordProcessor({
+          exporter: new OTLPLogExporter({
+            url: new URL("/i/v1/logs", posthogHost).toString(),
+            headers: {
+              Authorization: `Bearer ${posthogToken}`,
+              "Content-Type": "application/json",
+            },
+          }),
+        }),
+      ],
+    })
+  : null;
 
 /**
  * Server start-up hooks, each off unless configured.
@@ -15,6 +40,12 @@ const otel = !!(process.env.OTEL_EXPORTER_OTLP_ENDPOINT || process.env.OTEL_EXPO
 const sentryDsn = process.env.SENTRY_DSN;
 
 export async function register() {
+  if (process.env.NEXT_RUNTIME === "nodejs" && !posthogLogProvider && process.env.NODE_ENV !== "production") {
+    const missingVariable = posthogToken ? "NEXT_PUBLIC_POSTHOG_HOST" : "NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN";
+    console.warn(
+      `${missingVariable} variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once ${missingVariable} is configured`,
+    );
+  }
   if (otel) {
     const { registerOTel } = await import("@vercel/otel");
     const backend = process.env.BACKEND_URL;

@@ -2,6 +2,7 @@
 
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { Check, Copy, Link2, UserMinus, UserPlus, X } from "lucide-react";
+import posthog from "posthog-js";
 import { useState } from "react";
 
 import { NativeSelect } from "@/components/ui/native-select";
@@ -72,7 +73,16 @@ function InviteDialog() {
             className="flex flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
-              create.mutate({ role, email: email.trim() || null });
+              create.mutate(
+                { role, email: email.trim() || null },
+                {
+                  onSuccess: () => {
+                    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) {
+                      posthog.capture("workspace_invite_created", { role, has_email_recipient: Boolean(email.trim()) });
+                    }
+                  },
+                },
+              );
             }}
           >
             <Field>

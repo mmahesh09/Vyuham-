@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Loader2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,9 @@ export function InviteScreen({ token }: { token: string }) {
   const accept = useMutation({
     mutationFn: () => api<{ workspace_id: string }>(`/invites/${token}/accept`, { method: "POST" }),
     onSuccess: () => {
+      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) {
+        posthog.capture("workspace_invite_accepted", { role: info.data?.role });
+      }
       try {
         sessionStorage.removeItem(PENDING_INVITE_KEY);
       } catch {}
