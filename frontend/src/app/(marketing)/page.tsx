@@ -1,23 +1,10 @@
-import {
-  Bell,
-  BookOpen,
-  Gauge,
-  LayoutDashboard,
-  LayoutTemplate,
-  Link2,
-  MessageSquareText,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Webhook,
-  Workflow,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { FactRows, Facts, Shot, ShippedIndex, type Shipped } from "@/components/marketing/product-story";
+import { FeatureIndex, type IndexItem } from "@/components/marketing/feature-index";
 import { Hero } from "@/components/marketing/hero";
 import { HostingGlobe } from "@/components/marketing/hosting-globe";
 import { IsoFigure } from "@/components/marketing/iso/iso-figure";
@@ -25,8 +12,6 @@ import { Reveal } from "@/components/marketing/reveal";
 import { MaskedTable } from "@/components/marketing/product-cards";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { DarkGrid, type GridFeature } from "@/components/ui/dark-grid";
-import { LogoCloud } from "@/components/ui/logo-cloud-2";
 import { PricingSection } from "@/components/ui/pricing-section";
 import { PLAN_CONFIG } from "@/features/billing/plans";
 import { PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
@@ -123,71 +108,57 @@ const GROWTH = [
   },
 ];
 
-const KAVERI_FEATURES: GridFeature[] = [
+const KAVERI_FEATURES: IndexItem[] = [
   {
     title: "Incremental sync",
-    icon: RefreshCw,
-    desc: "Connect PostgreSQL, MySQL, SQL Server or Amazon Redshift read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table.",
+    text: "Connect PostgreSQL, MySQL, SQL Server or Amazon Redshift read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table.",
   },
   {
     title: "Pipelines, Bronze to Gold",
-    icon: Workflow,
-    badge: "New",
-    desc: "Read, join, clean and check on a canvas, then write a managed table on a schedule. Compare and restore versions, run backfills and watch run metrics.",
+    text: "Read, join, clean and check on a canvas, then write a managed table on a schedule. Compare and restore versions, run backfills and watch run metrics.",
   },
   {
     title: "Quality gates",
-    icon: ShieldCheck,
-    desc: "Not-null, unique, range and pattern rules, a quality score per table and drift detection. A failed check stops bad rows before a dashboard sees them.",
+    text: "Not-null, unique, range and pattern rules, a quality score per table and drift detection. A failed check stops bad rows before a dashboard sees them.",
   },
   {
     title: "SQL performance advisor",
-    icon: Gauge,
-    desc: "Findings from the query and its plan, with the rewrite run next to yours and both times shown. Join hints spot columns that match across tables.",
+    text: "Findings from the query and its plan, with the rewrite run next to yours and both times shown. Join hints spot columns that match across tables.",
   },
   {
     title: "AI Data Engineer",
-    icon: Sparkles,
-    desc: "Drafts a pipeline from your real tables and checks it first. Nothing runs until a person approves it.",
+    text: "Drafts a pipeline from your real tables and checks it first. Nothing runs until a person approves it.",
   },
   {
     title: "Refresh hooks and cost",
-    icon: Webhook,
-    desc: "Airflow, Airbyte or cron call one secret URL to refresh your datasets. Workload reports price compute, rows, storage and AI use at your own rates.",
+    text: "Airflow, Airbyte or cron call one secret URL to refresh your datasets. Workload reports price compute, rows, storage and AI use at your own rates.",
   },
 ];
 
-const VYUHAM_FEATURES: GridFeature[] = [
+const VYUHAM_FEATURES: IndexItem[] = [
   {
     title: "Ask in plain English",
-    icon: MessageSquareText,
-    desc: "Type “revenue by month” and get the chart with a one-line headline. Every number in the sentence comes from a real query you can open.",
+    text: "Type “revenue by month” and get the chart with a one-line headline. Every number in the sentence comes from a real query you can open.",
   },
   {
     title: "Dashboards that explain",
-    icon: LayoutDashboard,
-    badge: "New",
-    desc: "Every chart opens with a sentence saying what changed, and one date filter moves them all. Variables, auto-refresh, annotations and pivot tables come built in.",
+    text: "Every chart opens with a sentence saying what changed, and one date filter moves them all. Variables, auto-refresh, annotations and pivot tables come built in.",
   },
   {
     title: "Templates",
-    icon: LayoutTemplate,
-    desc: "Sales, startup metrics and expenses. Map your columns once and get the whole dashboard, then lay it out freely in Dashboard Lab.",
+    text: "Sales, startup metrics and expenses. Map your columns once and get the whole dashboard, then lay it out freely in Dashboard Lab.",
   },
   {
     title: "Metrics catalog",
-    icon: BookOpen,
-    desc: "Agreed definitions your whole workspace can rely on, with search, tags, usage and lineage, and a guard against duplicate definitions.",
+    text: "Agreed definitions your whole workspace can rely on, with search, tags, usage and lineage, and a guard against duplicate definitions.",
   },
   {
     title: "Alerts and reports",
-    icon: Bell,
-    desc: "“Tell me when revenue over the last 7 days drops below 50,000.” Dashboard PDFs and Excel or CSV exports go out on a schedule.",
+    text: "“Tell me when revenue over the last 7 days drops below 50,000.” Dashboard PDFs and Excel or CSV exports go out on a schedule.",
   },
   {
     title: "Share links",
-    icon: Link2,
-    desc: "Send a read-only dashboard to people outside the workspace. Masked columns stay masked, and you can turn a link off at any time.",
+    text: "Send a read-only dashboard to people outside the workspace. Masked columns stay masked, and you can turn a link off at any time.",
   },
 ];
 
@@ -518,15 +489,12 @@ export default function LandingPage() {
             <h2 id="details-title" className="s-h2 s-gap-head">
               Built for the details both teams notice.
             </h2>
-            <div className="s-stack-xl">
-              <DarkGrid label="Kaveri, for engineering teams" title="Pipelines you can see and trust." items={KAVERI_FEATURES} />
-              <DarkGrid
-                className="s-mt-2xl"
-                label="Vyuham, for analytics teams"
-                title="Answers that show their working."
-                items={VYUHAM_FEATURES}
-              />
-            </div>
+            <FeatureIndex
+              columns={[
+                { title: "Pipelines you can see and trust", lead: "Kaveri, for engineering teams", items: KAVERI_FEATURES },
+                { title: "Answers that show their working", lead: "Vyuham, for analytics teams", items: VYUHAM_FEATURES },
+              ]}
+            />
             <div className="s-mt-3xl s-stack-lg">
               <h3 className="s-h3">Recently shipped</h3>
               <ShippedIndex
@@ -540,20 +508,14 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="partners" aria-labelledby="partners-title" className="s-section s-rule s-anchor">
+        <section id="partners" aria-labelledby="partners-title" className="s-section--s s-rule s-anchor">
           <div className="s-container">
-            <div className="s-head" data-animate>
-              <h2 id="partners-title" className="s-h2">
-                Your logo could be here.
-              </h2>
-              <p className="s-lead">
-                Vyuham is in beta. Partner with us and we’ll put your logo on this page.{" "}
-                <Link href="/support-center#contact" className="s-link s-nowrap">
-                  Talk to us about partnering
-                </Link>
-              </p>
-            </div>
-            <LogoCloud className="s-mt-2xl" aria-label="Partner logos: all eight places are open" />
+            <p id="partners-title" className="s-lead">
+              Vyuham is in beta, so there are no partner logos here yet.{" "}
+              <Link href="/support-center#contact" className="s-link s-nowrap">
+                Talk to us about partnering
+              </Link>
+            </p>
           </div>
         </section>
 
