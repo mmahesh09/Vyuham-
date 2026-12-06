@@ -32,7 +32,7 @@ export function MessySheet() {
           <span className="truncate text-[#b3261e]">=SUM(Sheet3!D2:D5)+&apos;Copy of Mar&apos;!F9</span>
         </div>
         {/* Grid */}
-        <div data-lenis-prevent-horizontal className="overflow-x-auto">
+        <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] border-collapse font-mono text-[11.5px]">
             <thead>
               <tr className="bg-[#f1edea] text-black/50">

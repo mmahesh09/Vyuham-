@@ -1,53 +1,99 @@
-import { ArrowRight } from "lucide-react";
+import { Rss } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { BlogHero } from "@/components/marketing/blog-hero";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
-import { formatDate, getAllPosts } from "@/lib/blog";
-import { RSS_ALTERNATE } from "@/lib/site";
+import { formatDate, getAllPosts, tagLabel, type PostMeta } from "@/lib/blog";
+import { RSS_ALTERNATE, SITE_NAME, SITE_URL } from "@/lib/site";
 
-const description = "Practical guides to understanding your business numbers, building dashboards and data pipelines, and getting more from Vyuham.";
+const description =
+  "Guides to analytics and data engineering with Vyuham: dashboards, plain-English questions, pipelines, SQL and data governance.";
 
 export const metadata: Metadata = {
-  title: "Blog: guides to business analytics, dashboards and data pipelines",
+  title: "Blog: Analytics and Data Engineering Guides",
   description,
   alternates: { canonical: "/blog", types: RSS_ALTERNATE },
-  openGraph: { type: "website", url: "/blog", title: "Vyuham blog", description },
+  openGraph: { type: "website", url: "/blog", title: `${SITE_NAME} blog`, description },
 };
+
+function Meta({ post }: { post: PostMeta }) {
+  return (
+    <p className="s-small">
+      <time dateTime={post.date}>{formatDate(post.date)}</time>, {post.readingMinutes} min read
+      {post.tags.length > 0 && (
+        <>
+          <br />
+          {post.tags.map(tagLabel).join(", ")}
+        </>
+      )}
+    </p>
+  );
+}
 
 export default async function BlogIndex() {
   const posts = await getAllPosts();
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Blog",
+    name: `${SITE_NAME} blog`,
+    url: `${SITE_URL}/blog`,
+    description,
+    blogPost: posts.map((p) => ({
+      "@type": "BlogPosting",
+      headline: p.title,
+      url: `${SITE_URL}/blog/${p.slug}`,
+      datePublished: p.date,
+      dateModified: p.updated ?? p.date,
+    })),
+  };
+
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen">
+      <script
+        type="application/ld+json"
+        // Escape "<" so a title can never close the script tag.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
       <SiteHeader />
       <main>
-        <BlogHero column="max-w-[1120px]">
-          <h1 className="font-display text-[clamp(52px,9.5vw,124px)] font-semibold leading-[0.96] tracking-[-0.045em]">Blog</h1>
-          <p className="max-w-[32ch] text-[clamp(20px,2.6vw,30px)] font-light leading-[1.2] tracking-[-0.015em]">{description}</p>
-        </BlogHero>
+        <header className="s-hero">
+          <div className="s-container s-grid items-end">
+            <h1 className="s-h1 s-h1--s col-span-12 lg:col-span-8">Guides to analytics and data engineering.</h1>
+            <div className="col-span-12 lg:col-start-9 lg:col-span-4 s-stack-md">
+              <p className="s-body">
+                How to get answers, dashboards and clean pipelines out of the data you already have, with Vyuham.
+              </p>
+              <a href="/blog/rss.xml" className="s-link inline-flex w-fit items-center gap-[var(--space-xs)] text-[15px]">
+                <Rss className="size-4" aria-hidden /> Follow the RSS feed
+              </a>
+            </div>
+          </div>
+        </header>
 
-        <ul className="mx-auto max-w-[1120px] px-5 py-[clamp(56px,8vw,96px)]">
-          {posts.map((post) => (
-            <li key={post.slug} className="border-t border-line last:border-b">
-              <Link href={`/blog/${post.slug}`} className="group grid gap-3 py-8 md:grid-cols-[208px_minmax(0,1fr)_24px] md:gap-8">
-                <p className="font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-faint">
-                  <time dateTime={post.date}>{formatDate(post.date)}</time>
-                  <span className="mt-1 block">{post.readingMinutes} min read</span>
-                </p>
-                <div className="flex min-w-0 flex-col gap-2">
-                  <h2 className="font-display text-[clamp(24px,3vw,34px)] font-semibold leading-[1.12] tracking-[-0.02em] text-text group-hover:text-highlight">
-                    {post.title}
-                  </h2>
-                  <p className="max-w-[68ch] text-[16px] leading-[1.65] text-muted">{post.description}</p>
-                </div>
-                <ArrowRight className="mt-2 hidden size-5 text-faint transition-transform group-hover:translate-x-1 group-hover:text-highlight md:block" aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <section aria-labelledby="all-posts" className="s-pad-bottom">
+          <div className="s-container">
+            <h2 id="all-posts" className="visually-hidden">
+              All guides
+            </h2>
+            <ol className="s-posts">
+              {posts.map((post, i) => (
+                <li key={post.slug} className={i === 0 ? "s-posts__lead" : undefined}>
+                  <Meta post={post} />
+                  <div className="s-stack-md">
+                    <h3 className={i === 0 ? "s-h2" : "s-h3"}>
+                      <Link href={`/blog/${post.slug}`} className="s-posts__link">
+                        {post.title}
+                      </Link>
+                    </h3>
+                    <p className={i === 0 ? "s-lead" : "s-body"}>{post.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
       </main>
       <SiteFooter />
     </div>

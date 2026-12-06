@@ -1,274 +1,147 @@
 import {
-  ArrowRight, BellRing, Check, Code2, Copy, Download, Gauge, GitBranch, Globe, LayoutDashboard, Link2Off, Lock,
-  MessageSquareText, MousePointerClick, PenLine, Plus, RefreshCcwDot, ShieldCheck, Sigma, Workflow, X,
-  type LucideIcon,
+  Bell,
+  Calculator,
+  FileText,
+  Gauge,
+  GitMerge,
+  LayoutTemplate,
+  Link2,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  SquareDashedMousePointer,
+  Webhook,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { RSS_ALTERNATE } from "@/lib/site";
+import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
+import { FactRows, Facts, Shot, ShippedIndex, type Shipped } from "@/components/marketing/product-story";
+import { FeatureIndex, type IndexItem } from "@/components/marketing/feature-index";
 import { Hero } from "@/components/marketing/hero";
-import { LazyFilterDemo, LazyLiveDashboard, LazyStoryFeed, LazySyncCard } from "@/components/marketing/lazy-demos";
-import { DATABASE_LOGOS, IntegrationGrid } from "@/components/marketing/integration-grid";
-import { MessySheet } from "@/components/marketing/messy-sheet";
-import { GovernanceShot, PipelineShot, WorkbenchShot } from "@/components/marketing/platform-shots";
-import { Reveal } from "@/components/marketing/reveal";
-import { SiteFooter } from "@/components/marketing/site-footer";
-import { body, container, delay, h2, quiet, sectionY } from "@/components/marketing/tokens";
-import { LogoMark } from "@/components/layout/logo";
-import { Mark } from "@/components/ui/mark";
+import { ProblemDiagram } from "@/components/marketing/problem-diagram";
+import { MaskedTable } from "@/components/marketing/product-cards";
+import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
+import { TrackedLink } from "@/components/marketing/tracked-link";
+import { PricingSection } from "@/components/ui/pricing-section";
+import { PLAN_CONFIG } from "@/features/billing/plans";
+import { PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
 
 const SITE_NAME = "Vyuham";
+/** The plans shown on the homepage; /pricing shows all of them. */
+const FEATURED_PLANS = ["free", "starter", "pro"];
 const DESCRIPTION =
-  "Analytics and data engineering in one workspace. Ask your data in plain English, build pipelines and self-refreshing tables in SQL, and control who sees what. Free during the beta.";
+  "Vyuham is an analytics and data engineering platform. Ask your data in plain English, build pipelines in SQL and mask sensitive columns. Free in beta.";
 
 export const metadata: Metadata = {
-  title: "Analytics and Data Engineering in One Workspace",
+  title: "Analytics and Data Engineering Platform",
   description: DESCRIPTION,
   alternates: { canonical: "/", types: RSS_ALTERNATE },
   openGraph: {
     type: "website",
     url: "/",
     siteName: SITE_NAME,
-    title: "Ask your data, and build the pipelines that feed it",
+    title: "Vyuham: analytics and data engineering on one copy of your data",
     description: DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Ask your data, and build the pipelines that feed it",
+    title: "Vyuham: analytics and data engineering on one copy of your data",
     description: DESCRIPTION,
   },
 };
 
-
-/** Section label: a short hairline and the section name, in mono. */
-function Eyebrow({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return (
-    // A span, so it can also sit inside a heading.
-    <span className={`eyebrow ${className}`}>
-      {children}
-    </span>
-  );
-}
-
-/** Product facts, not invented social proof. */
-const FACTS = [
-  { label: "Works with", value: "Excel, CSV, PostgreSQL, MySQL" },
-  { label: "Query engine", value: "DuckDB, read-only SQL" },
-  { label: "Builds", value: "Pipelines and refreshing tables" },
-  { label: "Pricing", value: "Free in beta, then plans from ₹999 a month" },
+/** What the product does, for the structured data. The page tells the same story in chapters. */
+const FEATURES = [
+  "Pipelines",
+  "SQL Workbench and dynamic tables",
+  "Ask questions in plain English",
+  "Dashboards",
+  "Data quality checks",
+  "Access rules and masking",
 ];
 
-/** One primary action across the page: a free account. Same words everywhere so the next step never changes. */
-function PrimaryCta({ children = "Start free" }: { children?: React.ReactNode }) {
-  return (
-    <Link
-      href="/signup"
-      className="btn-primary inline-flex min-h-12 items-center gap-2 rounded-full px-7 text-[16px] font-medium"
-    >
-      {children}
-      <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden />
-    </Link>
-  );
-}
-
-/** The low-commitment path: the sample-data demo, no account. */
-function SecondaryCta({ children = "Try it with sample data" }: { children?: React.ReactNode }) {
-  return (
-    <Link
-      href="/try"
-      className="btn-ghost inline-flex min-h-12 items-center gap-2 rounded-full px-6 text-[15px] font-medium"
-    >
-      <MousePointerClick className="size-4 text-faint" strokeWidth={1.5} aria-hidden />
-      {children}
-    </Link>
-  );
-}
-
-/** Both actions plus one line of reassurance, used between sections. */
-function CtaRow({ note = "Free during the beta. No card needed.", className = "" }: { note?: string; className?: string }) {
-  return (
-    <div className={`flex flex-col items-start gap-4 ${className}`}>
-      <div className="flex flex-wrap items-center gap-3">
-        <PrimaryCta />
-        <SecondaryCta />
-      </div>
-      <p className="text-[14px] text-white/55">{note}</p>
-    </div>
-  );
-}
-
-/** Data-handling facts, each backed by a real setting or endpoint. Shown next to the final ask. */
-const TRUST = [
-  { icon: Lock, text: "Databases are read in read-only sessions, and every query has a time limit" },
-  { icon: ShieldCheck, text: "Masking and access rules are applied inside the query engine" },
-  { icon: Link2Off, text: "Nothing is public until you create a share link, and you can switch it off" },
-  { icon: Download, text: "Download your data or delete your workspace from your profile" },
+const ENGINEERING = [
+  { title: "Connect and sync", text: "PostgreSQL and MySQL, read-only. Incremental syncs bring across only the rows that changed." },
+  { title: "Pipelines, Bronze to Gold", text: "Read, join, clean and check on a canvas, then write a managed table on a schedule." },
+  { title: "Quality gates", text: "Not-null, unique, range and pattern rules. A failed check stops bad rows before a dashboard sees them." },
 ];
 
-const BETA_INCLUDES = [
-  "Excel and CSV uploads, up to 10 MB and 1 million rows per file",
-  "PostgreSQL and MySQL connections that refresh hourly or daily",
-  "Plain-English questions, dashboards, alerts and scheduled reports",
-  "SQL Workbench, pipelines and dynamic tables",
-  "Sensitive-data scanning, masking, access rules and the audit log",
-  "Workload and cost reports, team invites, share links and PDF export",
+const ANALYTICS = [
+  { title: "Answers that show their working", text: "Every number in the sentence comes from a real query, and you can open how it was worked out." },
+  { title: "Dashboards that explain", text: "Every chart opens with a sentence saying what changed. One date filter moves them all." },
+  { title: "Alerts and reports", text: "Get told when a number moves, and send the dashboard to people on a schedule." },
 ];
 
-const MOMENTS: { when: string; who: string; text: React.ReactNode }[] = [
+const SHARED = [
+  { title: "A scanner for sensitive data", text: "Flags emails, phone numbers, names, addresses, financial details and government IDs." },
+  { title: "Roles per workspace", text: "Owner, admin, analyst and viewer. Owners always see full values." },
+  { title: "An audit log", text: "Exports and changes to policies and access are recorded." },
+];
+
+/* Recent releases, from the repository history (merged to main). Newest first within each product. */
+const KAVERI_SHIPPED: Shipped[] = [
+  { date: "2026-11-30", title: "Pipelines, rebuilt", text: "New step types, versions you can compare and restore, backfills, cancellation and run metrics, on a new canvas." },
+  { date: "2026-11-30", title: "Data quality gates", text: "New checks, a quality score per table, drift detection, and gates that stop a pipeline before bad rows land." },
+  { date: "2026-11-30", title: "SQL performance advisor", text: "Findings from the query and its plan, a plan tree, private history and saved-query details." },
+  { date: "2026-11-30", title: "Incremental sync", text: "A connector framework that brings across only new or changed rows, with a checkpoint per table." },
+];
+
+const VYUHAM_SHIPPED: Shipped[] = [
+  { date: "2026-12-01", title: "Dashboards that do more", text: "Variables, auto-refresh, themes, annotations, pivot tables, and charts that load in parallel." },
+  { date: "2026-11-30", title: "Metrics catalog", text: "Search, tags, favourites, usage, lineage and deprecation, with a guard against duplicate definitions." },
+];
+
+const PLATFORM_SHIPPED: Shipped[] = [
+  { date: "2026-11-28", title: "Two-factor sign-in and passkeys", text: "Plus a list of signed-in devices and a check against breached passwords." },
+  { date: "2026-11-28", title: "Organisations and team workspaces", text: "Several workspaces under one organisation, each with its own members and roles." },
+];
+
+/** How a company's use grows, stage by stage. Limits come from backend/app/plans.json. */
+const GROWTH = [
   {
-    when: "Monday, 9:02",
-    who: "The person who needs the number",
-    text: (
-      <>
-        Your co-founder asks if sales are up. You open four spreadsheets, copy columns into a fifth and fight a #REF!
-        error. Forty minutes later the answer is “roughly, yes.”
-      </>
-    ),
+    stage: "01",
+    title: "One person, one spreadsheet",
+    plan: "Free: 1 user, 1 workspace",
+    text: "Upload a file, ask your first questions and build a dashboard. The person who asks can also build.",
   },
   {
-    when: "Monday, 9:40",
-    who: "The person who prepares it",
-    text: (
-      <>
-        The nightly script that cleans the orders export failed on Saturday. Nobody noticed, so the dashboard has shown
-        Friday’s numbers all weekend. The cron log says “exit code 1.”
-      </>
-    ),
+    stage: "02",
+    title: "A data team forms",
+    plan: "Pro: 5 users, 3 workspaces",
+    text: "Analysts and engineers share one copy of the data. Roles decide who builds and who reads, and pipelines keep the tables fresh.",
   },
   {
-    when: "Three months later",
-    who: "Both of you",
-    text: (
-      <>
-        A client asks who can see their customers’ emails. The data sits in a script, a BI tool and two shared drives,
-        and nobody can give a straight answer.
-      </>
-    ),
+    stage: "03",
+    title: "Every department",
+    plan: "Business: 15 users, 10 workspaces, or Enterprise",
+    text: "A workspace per team, the same masking rules everywhere, an audit log, and measured workload and cost.",
   },
 ];
 
-const STEPS: { title: string; text: React.ReactNode }[] = [
+const DETAILS: { title: string; items: IndexItem[] }[] = [
   {
-    title: "Connect",
-    text: (
-      <>
-        Upload Excel or CSV, or connect PostgreSQL or MySQL. Every column is labelled as a number, date, category or
-        text, and you can correct any label.
-      </>
-    ),
-  },
-  {
-    title: "Build",
-    text: (
-      <>
-        Clean and join the data with a pipeline, a SQL query or a dynamic table that refreshes on its own.{" "}
-        Or describe what you need and let the AI draft it.
-      </>
-    ),
-  },
-  {
-    title: "Ask and share",
-    text: (
-      <>
-        Type “Top 5 customers by revenue” and get a one-line answer with the chart. Pin it to a dashboard,
-        set an alert or send a read-only link.
-      </>
-    ),
-  },
-  {
-    title: "Govern",
-    text: (
-      <>
-        Find columns with emails, phone numbers or IDs, mask them for the people who shouldn’t see them, and read{" "}
-        who exported what, and when.
-      </>
-    ),
-  },
-];
-
-type Feature = { icon: LucideIcon; name: string; text: string; href: string };
-
-/** Every major feature, split by who uses it. Each links to the section that explains it. */
-const PLATFORM: { title: string; kind: string; audience: string; intro: string; items: Feature[] }[] = [
-  {
-    title: "Vyuham",
-    kind: "Analytics",
-    audience: "For people who need answers",
-    intro: "Owners, managers and anyone who asks “how are we doing?”",
+    title: "For engineering teams",
     items: [
-      { icon: MessageSquareText, name: "Ask in plain English", text: "Totals, rankings and trends, with a one-line answer and the chart.", href: "#analytics" },
-      { icon: LayoutDashboard, name: "Dashboards that explain themselves", text: "Every chart opens with its headline. One date filter moves them all.", href: "#dashboards" },
-      { icon: Sigma, name: "Shared metrics", text: "Define “revenue” once, test it, and every chart uses the same formula.", href: "#dashboards" },
-      { icon: BellRing, name: "Alerts and scheduled reports", text: "Hear when a number crosses a line. Get the PDF or CSV every Monday.", href: "#dashboards" },
-      { icon: Globe, name: "Share links and PDF", text: "A read-only view for investors or clients that you can switch off.", href: "#dashboards" },
+      { icon: RefreshCw, title: "Incremental sync", text: "Append or upsert only the rows that changed, with a checkpoint per table." },
+      { icon: Gauge, title: "SQL performance advisor", text: "Points out slow patterns, runs the rewrite next to yours and shows both times." },
+      { icon: GitMerge, title: "Join hints", text: "Spots columns that match across tables and shows how many values overlap." },
+      { icon: Sparkles, title: "AI Data Engineer", text: "Drafts a pipeline from your real tables. Nothing runs until a person approves it." },
+      { icon: Webhook, title: "Refresh hooks", text: "Airflow, Airbyte or cron call one secret URL to refresh your datasets." },
+      { icon: Calculator, title: "Workload and cost", text: "Measured compute, rows, storage and AI use, priced at your own rates." },
     ],
   },
   {
-    title: "Kaveri",
-    kind: "Engineering platform",
-    audience: "For people who build data",
-    intro: "Analysts and engineers, or the one person who is both.",
+    title: "For analytics teams",
     items: [
-      { icon: Workflow, name: "Pipelines", text: "Read, clean, check and write Bronze, Silver and Gold tables on a canvas.", href: "#pipelines" },
-      { icon: PenLine, name: "AI Data Engineer", text: "Describe the pipeline. It drafts the steps from your real tables and waits for approval.", href: "#pipelines" },
-      { icon: Code2, name: "SQL Workbench", text: "Tabs, autocomplete, query plans, parameters and AI help to write or fix a query.", href: "#workbench" },
-      { icon: RefreshCcwDot, name: "Dynamic tables", text: "Tables defined by SQL that refresh on schedule, in dependency order.", href: "#workbench" },
-      { icon: GitBranch, name: "Quality checks and lineage", text: "Rules on every table, and a map of what each one was built from.", href: "#pipelines" },
-      { icon: ShieldCheck, name: "Governance", text: "Sensitive-data scanning, masking, column access and an audit log.", href: "#governance" },
-      { icon: Gauge, name: "Workload and cost", text: "Which queries and pipelines use the most time, and what that costs at your rates.", href: "#governance" },
+      { icon: LayoutTemplate, title: "Templates", text: "Sales, startup metrics and expenses. Map your columns once and get the whole dashboard." },
+      { icon: Plus, title: "Metrics", text: "Agreed definitions your whole workspace can rely on." },
+      { icon: SquareDashedMousePointer, title: "Dashboard Lab", text: "Lay out any dashboard on a free-form canvas. Make charts big or small." },
+      { icon: Bell, title: "Alerts", text: "“Tell me when revenue over the last 7 days drops below 50,000.”" },
+      { icon: FileText, title: "Scheduled reports", text: "Dashboard PDFs and Excel or CSV exports, sent to people on a schedule." },
+      { icon: Link2, title: "Share links", text: "Send a read-only dashboard. Masked columns stay masked." },
     ],
   },
-];
-
-const OLD_WAY = [
-  ["9:02", "Open Sales_FINAL_v3, Invoices and the bank export"],
-  ["9:11", "Copy October into a new tab. Then September."],
-  ["9:24", "Fix the #REF! in column F. Break column G."],
-  ["9:35", "Build a pivot table. Wonder if refunds are in it."],
-  ["9:44", "“Roughly yes, I think?”"],
-];
-
-const PIPELINE_POINTS = [
-  { label: "Steps on a canvas", text: "Read a dataset, remove duplicates, run checks, transform in SQL and write a table. Each step shows its rows." },
-  { label: "Medallion layers", text: "Raw reads land in Bronze, cleaned rows in Silver, business tables in Gold." },
-  { label: "Failures you can read", text: "Every step keeps its log. Fix the step that failed and retry only that part." },
-  { label: "Replace, append or incremental", text: "Incremental writes add rows newer than a date or ID column you choose." },
-];
-
-const AI_POINTS = [
-  "It reads your real table and column names. If the data you asked about isn’t there, it says so.",
-  "Every step it writes is checked against your tables before you see it.",
-  "Nothing it drafts runs until a person approves it. A later AI change needs approval again.",
-  "Debug a failed run: it reads the logs, explains the error and proposes a checked fix.",
-];
-
-const WORKBENCH_POINTS = [
-  { label: "SQL Workbench", text: "Open several queries in tabs, autocomplete tables and columns, read the query plan, add {{parameters}} and cancel a slow query. Ask the AI to write, explain, fix or optimize SQL, or turn it into pandas." },
-  { label: "Dynamic tables", text: "Save a query as a table and choose how fresh it should be. Vyuham works out what it depends on, refuses loops, refreshes upstream tables first, retries failures and keeps a history of every refresh." },
-];
-
-const GOVERNANCE_POINTS = [
-  { label: "Find sensitive data", text: "The scanner flags emails, phone numbers, names, addresses, card numbers and government IDs. It stores counts, never the values." },
-  { label: "Mask it at the source", text: "Partial, hashed, redacted or hidden, per role. The rule holds in queries, exports, dashboards, shared links and AI requests." },
-  { label: "Read the audit log", text: "Who read which dataset, who changed a permission or policy, who exported data, and when." },
-  { label: "See what work costs", text: "Rank queries and pipelines by the time they use, spot repeats and idle tables, and set a budget. Costs are estimated from rates you enter." },
-];
-
-const DATA_FACTS = [
-  { label: "Read-only sessions", text: "Every database connection is opened read-only, and queries have a time limit." },
-  { label: "Encrypted password", text: "Your database password is stored encrypted and never shown again." },
-  { label: "Your choice of tables", text: "Only the tables you pick are copied into your workspace." },
-  { label: "Messy files are fine", text: "One header row and one record per row. Correct a column type once and later charts use the fix." },
-];
-
-const COMPARE = [
-  { topic: "Where the work lives", them: "A BI tool, a pipeline tool and scripts", us: "One workspace for both" },
-  { topic: "Copies of the data", them: "One per tool, drifting apart", us: "One copy, every tool reads it" },
-  { topic: "Access rules", them: "Set again in each tool", us: "Set once, enforced on every query" },
-  { topic: "Getting a number", them: "Ask whoever built the report", us: "Type the question" },
-  { topic: "When a job fails", them: "A cron log someone checks later", us: "The failed step, its log and a retry button" },
-  { topic: "Pricing", them: "A separate licence for each tool", us: "One subscription for analytics and pipelines" },
 ];
 
 /** `text` is the plain-text answer used for the FAQPage structured data. */
@@ -291,7 +164,7 @@ const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
       <>
         It’s free during the beta. When paid plans open there will be a Free plan and paid plans from ₹999 a month. Each
         plan includes a set number of users, storage, AI credits and pipeline runs.{" "}
-        <Link href="/pricing" className="underline underline-offset-4">
+        <Link href="/pricing" className="s-link s-nowrap">
           See pricing
         </Link>
         . No credit card is needed to sign up.
@@ -338,11 +211,29 @@ const JSON_LD = {
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}/icon.svg`,
+      sameAs: [LINKEDIN_URL],
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+    {
       "@type": "SoftwareApplication",
       name: SITE_NAME,
+      url: SITE_URL,
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
       description: DESCRIPTION,
+      featureList: FEATURES,
+      publisher: { "@id": `${SITE_URL}/#organization` },
       offers: { "@type": "Offer", price: "0", priceCurrency: "INR", description: "Free during the beta" },
     },
     {
@@ -356,22 +247,6 @@ const JSON_LD = {
   ],
 };
 
-function Points({ items }: { items: { label: string; text: string }[] }) {
-  return (
-    <ul className="flex max-w-[50ch] flex-col gap-4 border-t border-white/10 pt-6">
-      {items.map((f) => (
-        <li key={f.label} className="grid grid-cols-[20px_1fr] gap-3 text-[16px] leading-relaxed text-white/75">
-          <Check className="mt-1 size-4 text-faint" strokeWidth={1.5} aria-hidden />
-          <span>
-            <span className="block font-medium text-white">{f.label}</span>
-            {f.text}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export default function LandingPage() {
   return (
     <>
@@ -380,520 +255,212 @@ export default function LandingPage() {
         // Escape "<" so the JSON can never close the script tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
       />
-      <Reveal />
-
-      <main className="overflow-x-clip">
+      <main>
         <Hero />
 
-        {/* At a glance: attached to the hero, compact */}
-        <section aria-label="At a glance" className="border-b border-white/[0.06]">
-          <dl className={`${container} grid grid-cols-2 gap-x-6 gap-y-8 py-12 lg:grid-cols-4`}>
-            {FACTS.map((f, i) => (
-              <div key={f.label} data-animate style={delay(i * 70)} className="flex flex-col gap-2 border-l border-white/10 pl-5">
-                <dt className="font-mono text-[13px] text-faint">{f.label}</dt>
-                <dd className="text-[clamp(17px,1.6vw,20px)] text-white">{f.value}</dd>
-              </div>
-            ))}
-          </dl>
+        {/* The problem the product exists for, before any feature. */}
+        <section id="why" aria-labelledby="why-title" className="s-section--l s-anchor">
+          <div className="s-container s-split">
+            <div className="s-split__text s-stack-lg">
+              <h2 id="why-title" className="s-h2">
+                A number passes through four tools
+              </h2>
+              <p className="s-lead">Before anyone reads it, each step keeps its own copy and its own access rules.</p>
+              <p className="s-body">
+                Vyuham puts the asking and the building in one workspace, so a question and the pipeline that answers it
+                read the same tables.
+              </p>
+            </div>
+            <div className="s-split__media">
+              <ProblemDiagram />
+            </div>
+          </div>
         </section>
 
-        {/* 1 · The problem — black */}
-        <section id="problem" className={`scroll-mt-4 ${sectionY}`}>
-          <div className={`${container} grid items-center gap-16 lg:grid-cols-[5fr_6fr] lg:gap-20`}>
-            <div className="flex flex-col gap-10">
-              <div data-animate className="flex flex-col gap-6">
-                <h2 className={h2}>
-                  <Eyebrow className="mb-6 flex">The problem</Eyebrow>
-                  One set of numbers. <span className={`block ${quiet}`}>Too many places to keep them.</span>
+        <section id="engineering" aria-labelledby="engineering-title" className="s-section s-rule s-anchor">
+          <div className="s-container">
+            <div className="s-head">
+              <h2 id="engineering-title" className="s-h2">
+                Build the tables everyone trusts.
+              </h2>
+              <p className="s-lead">
+                <b>Kaveri, for engineering teams.</b> Connect a database or upload a file, clean it on a canvas, and write
+                Gold tables on a schedule.
+              </p>
+            </div>
+            <Shot
+              src="/product/pipeline.webp"
+              width={2400}
+              height={1454}
+              alt="A pipeline on the Vyuham canvas: read orders, remove duplicates, keep paid orders, a quality gate, daily revenue, then write a Gold table."
+              caption="A pipeline on the canvas: read orders, remove duplicates, keep paid orders, check quality, then write a Gold table."
+            />
+            <Facts points={ENGINEERING} />
+
+            <div id="workbench" className="s-split s-mt-3xl s-anchor">
+              <div className="s-split__text s-stack-md">
+                <h3 className="s-h3">SQL that stays fresh</h3>
+                <p className="s-body">
+                  Write the query in the SQL Workbench, then save it as a dynamic table. Vyuham finds what it depends on
+                  and refreshes upstream tables first.
+                </p>
+              </div>
+              <Shot
+                className="s-split__media"
+                src="/product/sql.webp"
+                width={2400}
+                height={1532}
+                alt="The SQL Workbench: a query for revenue by region and month, its results, and suggested joins between tables with their match rate."
+                sizes="(min-width: 1440px) 760px, 100vw"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section id="analytics" aria-labelledby="analytics-title" className="s-section s-rule s-anchor">
+          <div className="s-container">
+            <div className="s-split s-split--rev">
+              <div className="s-split__text s-stack-lg">
+                <h2 id="analytics-title" className="s-h2">
+                  Ask in plain English. Share the answer.
                 </h2>
-                <p className={`${body} max-w-[46ch]`}>
-                  The people who ask the questions work in spreadsheets and a BI tool. The people who prepare the data
-                  work in scripts, cron jobs and a separate pipeline tool. Each side waits on the other, and{" "}
-                  <Mark>nobody owns the whole picture.</Mark>
+                <p className="s-body">
+                  <b>Vyuham, for analytics teams.</b> Type a question and get a one-line answer and the chart, worked out
+                  by a real query on your data.
                 </p>
               </div>
-              <ol className="flex flex-col">
-                {MOMENTS.map((m, i) => (
-                  <li key={m.when} data-animate style={delay(i * 100)} className="border-t border-white/10 py-6">
-                    <p className="font-mono text-[13px] tabular-nums text-muted">{m.when} <span className="text-faint">· {m.who}</span></p>
-                    <p className="mt-2 text-[17px] leading-relaxed text-white/80">{m.text}</p>
-                  </li>
-                ))}
-              </ol>
+              <Shot
+                className="s-split__media"
+                src="/product/ask.webp"
+                width={2400}
+                height={1239}
+                alt="Ask in Vyuham: the question “revenue by channel” answered with “Direct leads with 41% of total revenue” and a bar chart by channel."
+                sizes="(min-width: 1440px) 864px, 100vw"
+              />
             </div>
-            <div data-animate style={delay(150)} className="lg:pl-4">
-              <MessySheet />
-            </div>
+            <Facts points={ANALYTICS} />
           </div>
         </section>
 
-        {/* 2 · The platform: Vyuham and Kaveri — band */}
-        <section id="platform" className={`band relative isolate scroll-mt-4 ${sectionY}`}>
-          <div className={container}>
-            <div data-animate className="mb-14 grid gap-6 lg:grid-cols-[5fr_6fr] lg:items-end">
-              <h2 className={h2}>
-                <Eyebrow className="mb-6 flex">The platform</Eyebrow>
-                Two products. <span className={quiet}>One copy of the data.</span>
+        <section id="governance" aria-labelledby="governance-title" className="s-section s-rule s-anchor">
+          <div className="s-container">
+            <div className="s-head">
+              <h2 id="governance-title" className="s-h2">
+                One set of rules for both teams.
               </h2>
-              <p className={`${body} max-w-[46ch]`}>
-                Vyuham is where you ask and read. Kaveri is where you build. What a Kaveri pipeline writes, a Vyuham
-                dashboard reads, and what a policy masks stays masked in both. Here’s everything in each.
+              <p className="s-lead">
+                <b>Governance, where both teams meet.</b> Find columns with emails or phone numbers and mask them per role.
+                The rule holds in queries, exports, dashboards, share links and AI requests.
               </p>
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {PLATFORM.map((col, ci) => (
-                <div key={col.title} data-animate style={delay(ci * 120)} className="flex flex-col rounded-[16px] border border-white/10 bg-black/40 p-6 sm:p-8">
-                  <p className="font-mono text-[13px] text-faint">{col.kind}</p>
-                  <h3 className="mt-2 text-[28px] font-medium tracking-[-0.01em] text-white">{col.title}</h3>
-                  <p className="mt-1 text-[16px] text-white/80">{col.audience}</p>
-                  <p className="mt-1 text-[15px] text-white/55">{col.intro}</p>
-                  <ul className="mt-6 flex flex-col">
-                    {col.items.map(({ icon: Icon, name, text, href }) => (
-                      <li key={name} className="border-t border-white/10">
-                        <a href={href} className="group grid grid-cols-[36px_1fr] gap-3 py-4">
-                          <span className="flex size-9 items-center justify-center rounded-[8px] border border-white/[0.08]">
-                            <Icon className="size-4 text-faint" strokeWidth={1.5} aria-hidden />
-                          </span>
-                          <span>
-                            <span className="block text-[16px] font-medium text-white transition-colors duration-150 group-hover:text-primary">{name}</span>
-                            <span className="block text-[15px] font-normal leading-relaxed text-white/65">{text}</span>
-                          </span>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+            <div className="grid items-start gap-[var(--gap-columns)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <Shot
+                src="/product/governance.webp"
+                width={2400}
+                height={692}
+                alt="Governance in Vyuham: the email and phone columns of the orders table, found by the scanner and labelled Confidential, shown partially to viewers and shared links."
+                caption="What the owner sets"
+                sizes="(min-width: 1440px) 760px, 100vw"
+              />
+              <figure className="s-figure">
+                <MaskedTable />
+                <figcaption className="s-caption">What an analyst sees</figcaption>
+              </figure>
+            </div>
+            <div className="s-mt-2xl">
+              <FactRows points={SHARED} />
             </div>
           </div>
         </section>
 
-        {/* 3 · Vyuham · Analytics: the same question, two ways — black */}
-        <section id="analytics" className={`relative isolate scroll-mt-4 ${sectionY}`}>
-          <div className={container}>
-            <div data-animate className="flex flex-col gap-6">
-              <Eyebrow>Vyuham · Analytics</Eyebrow>
-              <p className="max-w-[22ch] text-[clamp(40px,5.6vw,76px)] font-normal leading-[1.04] tracking-[-0.03em] text-white">
-                “Are we selling more than last month?”
-              </p>
-              <p className={`${body} max-w-[56ch]`}>
-                Your co-founder’s question, answered twice. On the left, the spreadsheet routine most teams know too well.
-                On the right, you type “Revenue by month” and read the result.
-              </p>
-            </div>
-
-            <div className="mt-16 grid gap-12 md:grid-cols-2 md:gap-16">
-              <div data-animate>
-                <div className="mb-6 flex items-baseline justify-between border-b border-white/10 pb-4">
-                  <h3 className="text-xl font-normal text-white/55">The spreadsheet way</h3>
-                  <span className="font-mono text-sm text-white/45">42 min</span>
-                </div>
-                <ol className="flex flex-col gap-4">
-                  {OLD_WAY.map(([t, s]) => (
-                    <li key={t} className="grid grid-cols-[3rem_1fr] sm:grid-cols-[3.5rem_1fr] gap-3 text-[16px] text-white/50">
-                      <span className="font-mono text-[13px] leading-6 tabular-nums text-white/35">{t}</span>
-                      <span className="leading-6">{s}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-              <div data-animate style={delay(120)}>
-                <div className="mb-6 flex items-baseline justify-between border-b border-primary pb-4">
-                  <h3 className="text-xl font-medium text-white">With {SITE_NAME}</h3>
-                  <span className="font-mono text-sm text-primary">Same minute</span>
-                </div>
-                <ol className="flex flex-col gap-4">
-                  <li className="grid grid-cols-[3rem_1fr] sm:grid-cols-[3.5rem_1fr] gap-3 text-[16px] text-white">
-                    <span className="font-mono text-[13px] leading-6 tabular-nums text-muted">9:02</span>
-                    <span className="leading-6">Type “Revenue by month”.</span>
-                  </li>
-                  <li className="grid grid-cols-[3rem_1fr] sm:grid-cols-[3.5rem_1fr] gap-3 text-[16px] text-white">
-                    <span className="font-mono text-[13px] leading-6 tabular-nums text-muted">9:02</span>
-                    <span className="leading-6">
-                      <Mark>Total revenue up 27% in October.</Mark>
-                    </span>
-                  </li>
-                </ol>
-                <p className="mt-6 text-[15px] text-white/50">With the line chart underneath, ready to pin to a dashboard.</p>
-              </div>
-            </div>
-
-            <div data-animate className="mt-20" style={delay(100)}>
-              <LazyLiveDashboard />
-              <p className="mt-4 text-center text-[13px] text-white/40">Sample data, animated to show the layout. Your dashboards update when a file is replaced, a table syncs or a pipeline writes.</p>
-              <div className="mt-8 flex justify-center">
-                <SecondaryCta>Ask the sample data a question</SecondaryCta>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 4 · Vyuham · Dashboards and day to day — band */}
-        <section id="dashboards" className={`band scroll-mt-4 ${sectionY}`}>
-          <div className={container}>
-            <div className="grid items-center gap-16 lg:grid-cols-[5fr_6fr]">
-              <div data-animate className="flex flex-col gap-6">
-                <Eyebrow>Vyuham · Dashboards</Eyebrow>
-                <h2 className={h2}>
-                  Each chart comes with a sentence <span className={quiet}>saying what changed.</span>
-                </h2>
-                <p className={`${body} max-w-[42ch]`}>
-                  Above every chart, Vyuham writes what moved and by how much. In the sample dashboard that reads “Revenue up
-                  27% on last month.” <Mark>You read the line first and open the chart when you want the detail.</Mark>
-                </p>
-                <p className={`${body} max-w-[42ch]`}>
-                  Define a metric like “revenue” once and every chart uses it. Set an alert for when it drops, or have the
-                  dashboard sent as a PDF every Monday.
-                </p>
-              </div>
-              <div data-animate style={delay(120)}>
-                <LazyStoryFeed />
-              </div>
-            </div>
-
-            <div className="mt-16 grid gap-4 md:grid-cols-[3fr_2fr]">
-              <div data-animate className="flex min-h-[300px] flex-col gap-6 rounded-[16px] border border-white/10 bg-black/40 p-6 sm:p-8">
-                <div>
-                  <h3 className="text-[24px] font-medium tracking-[-0.01em] text-white">Your data keeps changing. So does the dashboard.</h3>
-                  <p className="mt-2 max-w-[48ch] text-base font-normal leading-relaxed text-white/65">
-                    Connected tables refresh every hour or every day, and pipelines write fresh tables on their schedule.
-                    Upload a new export over the old one and your charts stay in place.
-                  </p>
-                </div>
-                <LazySyncCard />
-              </div>
-              <div data-animate style={delay(80)} className="flex min-h-[300px] flex-col gap-5 rounded-[16px] border border-white/10 bg-black/40 p-6 sm:p-8">
-                <div>
-                  <h3 className="text-[24px] font-medium tracking-[-0.01em] text-white">Change the date once.</h3>
-                  <p className="mt-2 text-base font-normal leading-relaxed text-white/65">
-                    Date and category filters apply to every chart on the page. Try it.
-                  </p>
-                </div>
-                <LazyFilterDemo />
-              </div>
-              <div data-animate className="flex flex-col justify-between gap-8 rounded-[16px] border border-white/10 bg-white/[0.04] p-6 text-white sm:p-8 md:col-span-2 md:flex-row md:items-end md:p-10">
-                <div>
-                  <h3 className="text-balance text-[clamp(24px,2.6vw,32px)] font-medium leading-[1.1] tracking-[-0.01em]">
-                    Send the board update as a link, <span className="text-white/60">not a 30‑slide deck</span>
-                  </h3>
-                  <p className="mt-3 max-w-[56ch] text-base leading-relaxed text-white/65">
-                    Investors, clients and teammates open a read-only view. Masked columns stay masked for them, and you
-                    can switch a link off any time.
-                  </p>
-                </div>
-                <div className="flex w-full min-w-0 max-w-[380px] items-center gap-2 rounded-[12px] border border-white/10 bg-black/40 py-1 pl-4 pr-1 text-[13px] text-white/80">
-                  <Globe className="size-4 shrink-0 text-faint" strokeWidth={1.5} aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">yourapp.com/s/october-board-update</span>
-                  <span className="flex size-8 items-center justify-center rounded-[8px] bg-primary text-primary-foreground">
-                    <Copy className="size-3.5" strokeWidth={1.5} aria-hidden />
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 5 · Kaveri · Pipelines and the AI Data Engineer — black, media left */}
-        <section id="pipelines" className={`relative isolate scroll-mt-4 ${sectionY}`}>
-          <div className={container}>
-            <div className="grid items-center gap-16 lg:grid-cols-[6fr_5fr]">
-              <div data-animate className="order-2 lg:order-1">
-                <PipelineShot />
-                <p className="mt-4 text-center text-[13px] text-white/40">Sample run. Each step shows the rows it produced.</p>
-              </div>
-              <div data-animate className="order-1 flex flex-col gap-6 lg:order-2" style={delay(120)}>
-                <Eyebrow>Kaveri · Pipelines</Eyebrow>
-                <h2 className={h2}>
-                  The nightly script, <span className={quiet}>where everyone can see it.</span>
-                </h2>
-                <p className={`${body} max-w-[44ch]`}>
-                  Build the clean-up and the joins as steps on a canvas. They run in the background on demand, every hour
-                  or every day, and <Mark>a failed step tells you why.</Mark>
-                </p>
-                <Points items={PIPELINE_POINTS} />
-              </div>
-            </div>
-
-            <div data-animate className="mt-16 grid gap-8 rounded-[16px] border border-white/10 bg-white/[0.03] p-6 sm:p-8 lg:grid-cols-[5fr_6fr] lg:items-start">
-              <div>
-                <p className="font-mono text-[13px] text-faint">
-                  Kaveri · AI Data Engineer
-                </p>
-                <h3 className="mt-3 text-[clamp(24px,2.6vw,32px)] font-medium leading-[1.1] tracking-[-0.01em] text-white">
-                  Describe the pipeline. <span className="font-normal text-white/70">Approve it before it runs.</span>
-                </h3>
-                <p className="mt-4 max-w-[46ch] rounded-[12px] border border-white/10 bg-white/[0.03] p-4 font-mono text-[13px] leading-relaxed text-white/70">
-                  “Every day, read orders, remove duplicates, check customer IDs, join customers and write revenue by region
-                  to a Gold table.”
-                </p>
-              </div>
-              <ul className="flex flex-col gap-4">
-                {AI_POINTS.map((p) => (
-                  <li key={p} className="grid grid-cols-[20px_1fr] gap-3 text-[16px] font-normal leading-relaxed text-white/75">
-                    <Check className="mt-1 size-4 text-faint" strokeWidth={1.5} aria-hidden />
-                    {p}
-                  </li>
-                ))}
-                <li className="text-[13px] leading-relaxed text-white/45">
-                  AI features work when they’re switched on for your workspace. Python versions of steps are generated for
-                  export; Vyuham runs the SQL.
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* 6 · Kaveri · SQL Workbench and dynamic tables — band, media right */}
-        <section id="workbench" className={`band scroll-mt-4 ${sectionY}`}>
-          <div className={`${container} grid items-center gap-16 lg:grid-cols-[5fr_6fr]`}>
-            <div data-animate className="flex flex-col gap-6">
-              <Eyebrow>Kaveri · SQL and dynamic tables</Eyebrow>
-              <h2 className={h2}>
-                Write the query once. <span className={quiet}>Keep the result fresh.</span>
+        <section id="grow" aria-labelledby="grow-title" className="s-section s-rule s-anchor">
+          <div className="s-container">
+            <div className="s-head">
+              <h2 id="grow-title" className="s-h2">
+                Grows with your organisation
               </h2>
-              <p className={`${body} max-w-[44ch]`}>
-                The SQL Workbench reads every dataset in your workspace, read-only, with a time limit on each query. When a
-                query is worth keeping, <Mark>save it as a table that refreshes itself.</Mark>
-              </p>
-              <Points items={WORKBENCH_POINTS} />
-            </div>
-            <div data-animate style={delay(120)}>
-              <WorkbenchShot />
-            </div>
-          </div>
-        </section>
-
-        {/* 7 · Kaveri · Governance and cost — black, media left */}
-        <section id="governance" className={`scroll-mt-4 ${sectionY}`}>
-          <div className={`${container} grid items-center gap-16 lg:grid-cols-[6fr_5fr]`}>
-            <div data-animate className="order-2 lg:order-1">
-              <GovernanceShot />
-            </div>
-            <div data-animate className="order-1 flex flex-col gap-6 lg:order-2" style={delay(120)}>
-              <Eyebrow>Kaveri · Governance and cost</Eyebrow>
-              <h2 className={h2}>
-                Decide who sees what. <span className={quiet}>Once.</span>
-              </h2>
-              <p className={`${body} max-w-[44ch]`}>
-                The query engine applies the rules before any row leaves it, so a viewer gets the masked value in
-                a chart, an export and <Mark>every AI request.</Mark>
-              </p>
-              <Points items={GOVERNANCE_POINTS} />
-            </div>
-          </div>
-        </section>
-
-        {/* 8 · How it works — band, four steps */}
-        <section id="how-it-works" className={`band relative isolate scroll-mt-4 ${sectionY}`}>
-          <div className={container}>
-            <div data-animate className="mb-14 grid gap-6 lg:grid-cols-[5fr_6fr] lg:items-end">
-              <h2 className={h2}>
-                <Eyebrow className="mb-6 flex">How it works</Eyebrow>
-                From raw tables to answers <span className={quiet}>in one workspace.</span>
-              </h2>
-              <p className={`${body} max-w-[46ch]`}>
-                Everything happens in your browser, on one copy of your data. Builders shape it, everyone else{" "}
-                asks it questions, and the same access rules cover both.
+              <p className="s-lead">
+                From one spreadsheet to every team. Start alone on Free, add people, workspaces and rules as the team
+                grows, and keep everything you have built.
               </p>
             </div>
-            <ol className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              {STEPS.map((s, i) => (
-                <li
-                  key={s.title}
-                  data-animate
-                  style={delay(i * 100)}
-                  className="flex flex-col gap-4 rounded-[16px] border border-white/10 bg-black/40 p-6 sm:p-8"
-                >
-                  <span className="font-mono text-[13px] text-faint">Step {i + 1}</span>
-                  <h3 className="text-[22px] font-medium tracking-[-0.01em] text-white">{s.title}</h3>
-                  <p className="text-base font-normal leading-relaxed text-white/70">{s.text}</p>
+            <ol className="s-steps">
+              {GROWTH.map((g) => (
+                <li key={g.stage}>
+                  <h3 className="s-h3">{g.title}</h3>
+                  <p className="s-body">{g.text}</p>
+                  <p className="s-plan">{g.plan}</p>
                 </li>
               ))}
             </ol>
-            <CtaRow className="mt-12" note="The sample shows the asking side, with no sign-up. Building starts with a free account." />
           </div>
         </section>
 
-        {/* 9 · Your data — black, integration visual */}
-        <section id="databases" className={`scroll-mt-4 ${sectionY}`}>
-          <div className={container}>
-            <div data-animate className="mb-14 grid gap-6 lg:grid-cols-[5fr_6fr] lg:items-end">
-              <h2 className={`${h2} max-w-[18ch]`}>
-                <Eyebrow className="mb-6 flex">Your data</Eyebrow>
-                Bring files or a database. <span className={quiet}>Vyuham only reads.</span>
-              </h2>
-              <p className={`${body} max-w-[46ch]`}>
-                Upload the export from your accounting tool or CRM, or point Vyuham at PostgreSQL or MySQL and choose the
-                tables to refresh. In the SQL Workbench, <Mark>join a synced table with an uploaded CSV.</Mark>
-              </p>
-            </div>
-            <div data-animate style={delay(100)} className="dark mx-auto max-w-[920px]">
-              <IntegrationGrid
-                logos={DATABASE_LOGOS}
-                mark={<LogoMark />}
-                label="Vyuham connects to PostgreSQL, MySQL and MariaDB, including databases hosted on Supabase, Neon, DigitalOcean, Google Cloud, Render, Railway and Vultr."
+        <section id="pricing" aria-label="Pricing" className="s-anchor">
+          <PricingSection
+            as="h2"
+            align="start"
+            title="Free during the beta."
+            subtitle="Every plan includes analytics and pipelines. Start on Free with no card, and keep what you build when paid plans open."
+            plans={PRICING_PLANS.filter((p) => FEATURED_PLANS.includes(p.id))}
+            maxHighlights={6}
+            annualDiscountPercent={PLAN_CONFIG.annual_discount_percent}
+            paidNote={PAID_NOTE}
+            after={
+              <div className="s-legal s-legal--boxed">
+                <p className="text-[16px] text-text">Business and Enterprise for larger teams</p>
+                <TrackedLink place="pricing:compare" href="/pricing" className="s-link text-[15px]">
+                  Compare every plan
+                </TrackedLink>
+              </div>
+            }
+            footnote={PRICE_FOOTNOTE}
+          />
+        </section>
+
+        <section id="details" aria-labelledby="details-title" className="s-section s-rule s-anchor">
+          <div className="s-container">
+            <h2 id="details-title" className="s-h2 s-gap-head">
+              Built for the details both teams notice.
+            </h2>
+            <FeatureIndex columns={DETAILS} />
+            <div className="s-mt-3xl s-stack-lg">
+              <h3 className="s-h3">Recently shipped</h3>
+              <ShippedIndex
+                groups={[
+                  { product: "Kaveri", items: KAVERI_SHIPPED },
+                  { product: "Vyuham", items: VYUHAM_SHIPPED },
+                  { product: "Platform", items: PLATFORM_SHIPPED },
+                ]}
               />
             </div>
-            <dl data-animate style={delay(160)} className="mt-14 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-              {DATA_FACTS.map((f) => (
-                <div key={f.label} className="flex flex-col gap-2 border-l border-white/10 pl-5">
-                  <dt className="text-[16px] font-medium text-white">{f.label}</dt>
-                  <dd className="text-[15px] font-normal leading-relaxed text-white/65">{f.text}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-10 max-w-[72ch] text-[13px] leading-relaxed text-white/40">
-              PostgreSQL and MySQL are the supported connection types, and MariaDB connects through the MySQL option. The
-              other logos are examples of services that host these databases. They aren’t partners or endorsements.
-            </p>
           </div>
         </section>
 
-        {/* 10 · Compared — band, sharp editorial table */}
-        <section id="compare" className={`band scroll-mt-4 ${sectionY}`}>
-          <div className={container}>
-            <div data-animate className="mb-14 grid gap-6 lg:grid-cols-[5fr_6fr] lg:items-end">
-              <h2 className={h2}>
-                <Eyebrow className="mb-6 flex">Compared</Eyebrow>
-                “We already have <span className={quiet}>a BI tool and some scripts.”</span>
-              </h2>
-              <div className="flex flex-col gap-4">
-                <p className={`${body} max-w-[46ch]`}>
-                  Most teams do. The trouble starts in the gaps between them: a copy of the data in each tool, access rules
-                  set three times, and a failed job nobody sees.
-                </p>
-                <p className={`${body} max-w-[46ch]`}>
-                  Vyuham puts the building and the asking <Mark>on one copy of the data</Mark>. Tools like Power BI and
-                  Airflow go deeper on their own; Vyuham suits teams that want both in one place.
-                </p>
-              </div>
-            </div>
-            <p className="mb-3 text-[13px] text-white/45 md:hidden">Swipe the table sideways to compare →</p>
-            <div data-animate data-lenis-prevent-horizontal className="-mx-[clamp(16px,5vw,48px)] overflow-x-auto px-[clamp(16px,5vw,48px)]">
-              <table className="w-full min-w-[640px] border-collapse text-left">
-                <caption className="sr-only">{SITE_NAME} compared with a separate BI tool, pipeline tool and scripts</caption>
-                <thead>
-                  <tr className="border-b border-white/20">
-                    <th scope="col" className="w-[26%] py-4 pr-6 text-sm font-normal text-white/45"><span className="sr-only">Topic</span></th>
-                    <th scope="col" className="py-4 pr-6 text-sm font-normal text-white/45">BI tool + pipeline tool + scripts</th>
-                    <th scope="col" className="bg-white/[0.03] px-6 py-4 text-sm font-medium text-primary">{SITE_NAME}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPARE.map((row) => (
-                    <tr key={row.topic} className="border-b border-white/10">
-                      <th scope="row" className="py-6 pr-6 text-base font-medium text-white">{row.topic}</th>
-                      <td className="py-6 pr-6 text-base font-normal text-white/45">
-                        <span className="inline-flex items-center gap-2.5"><X className="size-4 shrink-0" aria-hidden />{row.them}</span>
-                      </td>
-                      <td className="bg-white/[0.03] px-6 py-6 text-[17px] font-medium text-white">
-                        <span className="inline-flex items-center gap-2.5"><Check className="size-4 shrink-0 text-muted" strokeWidth={1.5} aria-hidden />{row.us}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <CtaRow className="mt-12" note="Free during the beta. Start with the file or database you already have." />
-          </div>
-        </section>
-
-        {/* 11 · Pricing — black, oversized number as the breathing moment */}
-        <section id="pricing" className={`scroll-mt-4 ${sectionY}`}>
-          <div className={`${container} grid items-end gap-12 md:grid-cols-[auto_1fr] md:gap-20`}>
-            <p data-animate className="text-[clamp(112px,22vw,280px)] font-normal leading-[0.8] tracking-[-0.05em] tabular-nums text-white" aria-label="Zero rupees">
-              ₹0
-            </p>
-            <div data-animate style={delay(120)} className="flex max-w-[44ch] flex-col items-start gap-6 pb-2">
-              <Eyebrow>Pricing</Eyebrow>
-              <h2 className="text-[clamp(28px,3.4vw,40px)] font-medium leading-[1.08] tracking-[-0.03em] text-white">
-                Free while we’re in beta.
-              </h2>
-              <p className={body}>
-                We’re building this with our first users, so it’s free while we do. After that there’s a Free plan, and
-                paid plans from ₹999 a month with a set number of users, storage and AI credits.{" "}
-                <Mark>One subscription</Mark> covers the asking and the building.{" "}
-                <Link href="/pricing" className="underline underline-offset-4">
-                  Compare plans
-                </Link>
-              </p>
-              <div className="w-full border-t border-white/10 pt-6">
-                <p className="font-mono text-[13px] text-faint">Included in the beta</p>
-                <ul className="mt-4 flex flex-col gap-3">
-                  {BETA_INCLUDES.map((item) => (
-                    <li key={item} className="grid grid-cols-[20px_1fr] gap-3 text-[16px] font-normal leading-relaxed text-white/80">
-                      <Check className="mt-1 size-4 text-faint" strokeWidth={1.5} aria-hidden />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="w-full border-t border-white/10 pt-6">
-                <p className="font-mono text-[13px] text-faint">When the beta ends</p>
-                <p className="mt-4 text-[16px] font-normal leading-relaxed text-white/80">
-                  You keep every dataset, pipeline, dashboard and share link you built. We don’t ask for a card during the
-                  beta, so nothing is charged unless you choose a paid plan.
-                </p>
-              </div>
-              <PrimaryCta />
-            </div>
-          </div>
-        </section>
-
-        {/* 12 · FAQ — band */}
-        <section id="faq" className={`band scroll-mt-4 ${sectionY}`}>
-          <div className={`${container} grid gap-12 lg:grid-cols-[4fr_7fr]`}>
-            <h2 data-animate className={h2}>
-              <Eyebrow className="mb-6 flex">FAQ</Eyebrow>
-              Questions <span className={quiet}>people ask us.</span>
+        <section id="faq" aria-labelledby="faq-title" className="s-section s-rule s-anchor">
+          <div className="s-container s-grid">
+            <h2 id="faq-title" className="s-h2 col-span-12 lg:col-span-4">
+              Questions
             </h2>
-            <div data-animate className="border-t border-white/20">
+            <div className="s-faq col-span-12 lg:col-span-8">
               {FAQ.map(({ q, a }) => (
-                <details key={q} className="group border-b border-white/10">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-6 py-6 text-[17px] font-medium text-white [&::-webkit-details-marker]:hidden">
+                <details key={q}>
+                  <summary>
                     {q}
-                    <Plus className="size-4 shrink-0 text-faint transition-transform duration-200 group-open:rotate-45" strokeWidth={1.5} aria-hidden />
+                    <Plus aria-hidden />
                   </summary>
-                  <p className="max-w-[60ch] pb-7 text-base font-normal leading-relaxed text-white/70">{a}</p>
+                  <p>{a}</p>
                 </details>
               ))}
             </div>
           </div>
         </section>
-
-        {/* 13 · Final CTA — bookends the hero */}
-        <section className="px-2 pb-2 sm:px-3 sm:pb-3">
-          <div className="theme-dark dark hero-panel relative isolate mx-auto flex min-h-[560px] max-w-[1440px] flex-col items-center overflow-hidden rounded-[28px] border border-white/[0.06] px-5 pt-[clamp(72px,10vw,120px)] text-center sm:rounded-[36px]">
-            <h2 data-animate className="max-w-[16ch] text-[clamp(40px,6vw,72px)] font-medium leading-[1.04] tracking-[-0.03em] text-white">
-              Ask the question. <span className="text-muted/70">Build what answers it</span>
-            </h2>
-            <p data-animate style={delay(80)} className="mt-6 max-w-[50ch] text-[17px] font-normal leading-relaxed text-white/75">
-              Create a free account, upload a file or connect a database, and{" "}
-              get your first answer in minutes. Your first pipeline can run the same day. No card needed.
-            </p>
-            <div data-animate className="mt-10 flex flex-wrap justify-center gap-3" style={delay(160)}>
-              <PrimaryCta />
-              <SecondaryCta />
-            </div>
-            <ul
-              data-animate
-              style={delay(240)}
-              aria-label="How your data is handled"
-              className="mt-12 grid max-w-[880px] gap-x-8 gap-y-3 pb-16 text-left text-[14px] text-white/65 sm:grid-cols-2"
-            >
-              {TRUST.map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-start gap-2.5">
-                  <Icon className="mt-0.5 size-4 shrink-0 text-faint" strokeWidth={1.5} aria-hidden />
-                  {text}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
       </main>
 
-      <SiteFooter />
+      {/* The close: the idea behind the name (vyuha, a formation), and one action. */}
+      <SiteFooter
+        close={<FooterCta id="final-cta" place="closing" title="Your data, lined up around the answer that matters." />}
+      />
     </>
   );
 }
-

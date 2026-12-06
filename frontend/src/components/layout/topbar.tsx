@@ -6,9 +6,7 @@ import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
 
 import { usePageCrumb } from "@/components/app/page-crumb";
-import { ThemeToggle } from "@/components/app/theme-toggle";
-import { Logo } from "@/components/layout/logo";
-import { NAV_GROUPS, SidebarNav } from "@/components/layout/sidebar";
+import { NAV_GROUPS, SidebarNav, WorkspaceBadge } from "@/components/layout/sidebar";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { NotificationBell } from "@/features/alerts/notification-bell";
@@ -31,7 +29,7 @@ function useCrumbs() {
   return [{ label: section, href: first }, { label: crumb ?? (pathname.endsWith("/new") ? "New" : "…") }];
 }
 
-/** Sticky top bar: where you are, search or ask (Ctrl/⌘ K), notifications, and the menu on small screens. */
+/** Sticky top bar: where you are, search or ask (Ctrl/⌘ K), notifications, theme, and the menu on small screens. */
 export function Topbar({ workspaceName, userName }: { workspaceName: string; userName: string }) {
   const openCommand = useUiStore((s) => s.openCommand);
   const crumbs = useCrumbs();
@@ -40,24 +38,24 @@ export function Topbar({ workspaceName, userName }: { workspaceName: string; use
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), []);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-bg/85 px-[clamp(16px,3vw,32px)] backdrop-blur-md">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-bg/90 px-3 backdrop-blur-md sm:px-6">
       <button
         type="button"
         onClick={() => setMenuOpen(true)}
         aria-label="Open menu"
-        className="-ml-2 flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-text lg:hidden"
+        className="flex size-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-text lg:hidden"
       >
-        <Menu className="size-5" aria-hidden />
+        <Menu className="size-4" aria-hidden />
       </button>
 
       <Breadcrumb className="min-w-0 flex-1">
-        <BreadcrumbList className="flex-nowrap text-[13.5px] text-faint">
+        <BreadcrumbList className="flex-nowrap gap-1.5 text-[13px] sm:gap-1.5">
           {crumbs.map((c, i) => (
             <Fragment key={i}>
               {i > 0 && <BreadcrumbSeparator className="text-line-strong" />}
-              <BreadcrumbItem className={i === crumbs.length - 1 ? "min-w-0" : "shrink-0 max-sm:hidden"}>
+              <BreadcrumbItem className="min-w-0">
                 {c.href ? (
-                  <Link href={c.href} className="transition-colors hover:text-text">
+                  <Link href={c.href} className="truncate text-faint transition-colors hover:text-text">
                     {c.label}
                   </Link>
                 ) : (
@@ -74,20 +72,21 @@ export function Topbar({ workspaceName, userName }: { workspaceName: string; use
         data-tour="search"
         onClick={() => openCommand()}
         aria-label="Search or ask a question"
-        className="flex h-9 items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-[13.5px] text-faint transition-colors hover:border-line-strong hover:text-text max-sm:w-9 max-sm:justify-center max-sm:px-0 sm:min-w-[220px]"
+        className="flex h-[34px] items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-faint transition-colors hover:border-line-strong hover:text-text max-sm:w-[34px] max-sm:justify-center max-sm:px-0 sm:w-[300px]"
       >
-        <Search className="size-4 shrink-0" aria-hidden />
+        <Search className="size-3.5 shrink-0" aria-hidden />
         <span className="flex-1 text-left max-sm:hidden">Search or ask…</span>
-        <kbd className="rounded-[5px] border border-line px-1.5 py-0.5 font-sans text-[11px] text-muted max-sm:hidden">{mac ? "⌘K" : "Ctrl K"}</kbd>
+        <kbd className="rounded border border-line-strong px-1.5 font-mono text-[11px] leading-4 text-faint max-sm:hidden">{mac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
-      <ThemeToggle />
-      <NotificationBell />
+      <div className="flex items-center gap-0.5">
+        <NotificationBell />
+      </div>
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="left" className="w-[min(300px,86vw)] gap-5 border-line bg-bg px-3 py-5">
+        <SheetContent side="left" className="flex w-[264px] flex-col gap-4 bg-sidebar p-3">
           <SheetTitle className="sr-only">Menu</SheetTitle>
-          <div className="pr-10">
-            <Logo href="/home" />
+          <div className="pl-1.5 pt-1">
+            <WorkspaceBadge workspaceName={workspaceName} />
           </div>
           <SidebarNav workspaceName={workspaceName} userName={userName} onNavigate={() => setMenuOpen(false)} />
         </SheetContent>

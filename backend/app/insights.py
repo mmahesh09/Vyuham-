@@ -12,7 +12,7 @@ from datetime import date, timedelta
 import duckdb
 
 from app.models import Dataset
-from app.query import ROW_KEY, Filters, _run, metric_key, quote, run_spec, view_name
+from app.query import ROW_KEY, Filters, Plan, _run, metric_key, plan_spec, quote, run_plan, run_spec, view_name
 from app.telemetry import span
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -185,19 +185,57 @@ def describe(
     return Insight(f"{top[group]} has the highest {label.lower()}: {compact(top_v)}", "flat", f"Across {len(rows)} groups")
 
 
+@dataclass
+class InsightPlan:
+    """The queries one chart needs: its rows, the unsplit total (charts split by colour or pivoted) and the
+    previous period. Built on the request thread (see query.Plan); run anywhere; finished by finish_insight."""
+
+    spec: dict
+    whole: dict
+    dataset: Dataset
+    plans: list[Plan]
+    has_whole: bool
+    has_prev: bool
+
+
+def plan_insight(
+    con: duckdb.DuckDBPyConnection, spec: dict, dataset: Dataset, filters: Filters | None, signature: str | None = None
+) -> InsightPlan:
+    # A chart split by colour has one row per (label, series), a pivot one per cell and total; the headline
+    # describes the whole, unsplit total.
+    split = spec.get("seriesBy") or spec.get("chartType") == "pivot"
+    whole = {k: v for k, v in spec.items() if k != "seriesBy"} if split else spec
+    if whole.get("chartType") == "pivot":
+        whole = {**whole, "chartType": "table"}
+    plans = [plan_spec(con, spec, dataset, filters, signature)]
+    if whole is not spec:
+        plans.append(plan_spec(con, whole, dataset, filters, signature))
+    prev = None if spec.get("sql") else previous_period(filters)  # SQL charts ignore dashboard filters
+    if prev:
+        plans.append(plan_spec(con, whole, dataset, prev, signature))
+    return InsightPlan(spec, whole, dataset, plans, whole is not spec, prev is not None)
+
+
+def finish_insight(ip: InsightPlan, results: list[list[dict]]) -> tuple[list[dict], Insight]:
+    rows = results[0]
+    whole_rows = results[1] if ip.has_whole else rows
+    prev_rows = results[-1] if ip.has_prev else None
+    return rows, describe(ip.whole, whole_rows, prev_rows, ip.dataset, has_period=ip.has_prev)
+
+
+def insight_attributes(spec: dict) -> dict:
+    """What a `vyuham.insights` span says about a chart: its kind, never its data."""
+    return {"vyuham.chart.type": str(spec.get("chartType") or "unknown"), "vyuham.chart.sql": bool(spec.get("sql"))}
+
+
 def chart_insight(
     con: duckdb.DuckDBPyConnection, spec: dict, dataset: Dataset, filters: Filters | None
 ) -> tuple[list[dict], Insight]:
     # Traced as `vyuham.insights`: the chart kind and whether it compared periods, never the data.
-    with span("vyuham.insights", **{"vyuham.chart.type": str(spec.get("type") or "unknown"), "vyuham.chart.sql": bool(spec.get("sql"))}) as s:
-        rows = run_spec(con, spec, dataset, filters)
-        # A chart split by colour has one row per (label, series); its headline describes the whole, unsplit total.
-        whole = {k: v for k, v in spec.items() if k != "seriesBy"} if spec.get("seriesBy") else spec
-        whole_rows = run_spec(con, whole, dataset, filters) if whole is not spec else rows
-        prev = None if spec.get("sql") else previous_period(filters)  # SQL charts ignore dashboard filters
-        prev_rows = run_spec(con, whole, dataset, prev) if prev else None
-        insight = describe(whole, whole_rows, prev_rows, dataset, has_period=prev is not None)
-        s.set_attribute("vyuham.insights.compared", prev is not None)
+    with span("vyuham.insights", **insight_attributes(spec)) as s:
+        ip = plan_insight(con, spec, dataset, filters)
+        rows, insight = finish_insight(ip, [run_plan(con, p)[0] for p in ip.plans])
+        s.set_attribute("vyuham.insights.compared", ip.has_prev)
         s.set_attribute("vyuham.insights.trend", insight.trend)
         return rows, insight
 

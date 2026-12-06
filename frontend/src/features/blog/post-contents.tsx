@@ -32,15 +32,16 @@ export function PostContents({ sections }: { sections: PostSection[] }) {
 
   return (
     <nav aria-label="In this article" className="sticky top-24">
-      <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-faint">In this article</p>
+      <p className="mb-4 text-[14px] text-faint">In this article</p>
       <ol className="flex flex-col border-l border-line">
         {sections.map(({ id, title }) => (
           <li key={id}>
             <a
               href={`#${id}`}
+              title={title}
               aria-current={active === id ? "location" : undefined}
               className={cn(
-                "-ml-px block border-l py-1.5 pl-4 text-[13px] leading-snug transition-colors",
+                "-ml-px block truncate border-l py-1.5 pl-4 text-[14px] leading-snug transition-colors focus-visible:outline-2 focus-visible:outline-highlight",
                 active === id ? "border-highlight text-text" : "border-transparent text-faint hover:text-text",
               )}
             >

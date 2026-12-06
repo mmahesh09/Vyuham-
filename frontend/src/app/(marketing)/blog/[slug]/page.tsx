@@ -1,4 +1,3 @@
-import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { compileMDX } from "next-mdx-remote/rsc";
 import Link from "next/link";
@@ -7,12 +6,13 @@ import rehypeShiki from "@shikijs/rehype";
 import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
 
-import { BlogHero } from "@/components/marketing/blog-hero";
+import { ReadingProgress } from "@/components/marketing/reading-progress";
+import { ShareLinks } from "@/components/marketing/share-links";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { mdxComponents } from "@/features/blog/mdx-components";
 import { PostContents } from "@/features/blog/post-contents";
-import { formatDate, getAllPosts, getPost } from "@/lib/blog";
+import { formatDate, getAllPosts, getPost, getRelatedPosts, tagLabel } from "@/lib/blog";
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_NAME, SITE_URL } from "@/lib/site";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -79,6 +79,18 @@ export default async function BlogPost({ params }: Params) {
     },
   });
 
+  const postUrl = `${SITE_URL}/blog/${post.slug}`;
+  const related = await getRelatedPosts(post.slug, 2);
+  const breadcrumb = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: SITE_NAME, item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "Blog", item: `${SITE_URL}/blog` },
+      { "@type": "ListItem", position: 3, name: post.title, item: postUrl },
+    ],
+  };
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -88,66 +100,111 @@ export default async function BlogPost({ params }: Params) {
     dateModified: post.updated ?? post.date,
     author: { "@type": "Organization", name: post.author },
     publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL, sameAs: [LINKEDIN_URL] },
-    mainEntityOfPage: `${SITE_URL}/blog/${post.slug}`,
+    mainEntityOfPage: postUrl,
     // The generated share image has a hashed URL only Next knows; it reaches crawlers through og:image instead.
     ...(post.image && { image: `${SITE_URL}${post.image}` }),
     keywords: post.tags.join(", "),
   };
 
-  // "What is Vyuham? Dashboards from…" reads as a question and a quieter answer.
-  const [, question, answer] = post.title.match(/^(.+?\?)\s+(.+)$/) ?? [null, post.title, null];
 
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen">
       <script
         type="application/ld+json"
         // Escaped like the landing page's JSON-LD: a "</script>" inside a title can't close the tag.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumb]).replace(/</g, "\\u003c") }}
       />
+      <ReadingProgress targetId="post-body" />
       <SiteHeader />
       <main>
         <article>
-          <BlogHero column="max-w-[1120px]" variant={post.header}>
-            <p className="flex flex-wrap items-center gap-x-2 font-mono text-[12px] font-medium uppercase tracking-[0.08em]">
-              <time dateTime={post.date}>{formatDate(post.date)}</time>
-              <span aria-hidden>·</span>
-              <span>{post.readingMinutes} min read</span>
-              {post.draft && <span className="rounded-[4px] bg-[#2a0d07]/10 px-2 py-0.5">Draft</span>}
-            </p>
-            <h1 className="max-w-[15ch] font-display text-[clamp(52px,9.5vw,124px)] font-semibold leading-[0.96] tracking-[-0.045em]">
-              {question}
-              {answer && (
-                <span className="mt-5 block max-w-[24ch] text-[clamp(24px,3.4vw,42px)] font-light leading-[1.12] tracking-[-0.025em]">
-                  {answer}
-                </span>
-              )}
-            </h1>
-          </BlogHero>
+          <header className="s-hero">
+            <div className="s-container s-stack-xl">
+              <nav aria-label="Breadcrumb" className="s-small">
+                <ol className="flex flex-wrap items-center gap-[var(--space-xs)]">
+                  <li>
+                    <Link href="/blog" className="s-link">
+                      Blog
+                    </Link>
+                  </li>
+                  {post.tags[0] && (
+                    <>
+                      <li aria-hidden>/</li>
+                      <li>{tagLabel(post.tags[0])}</li>
+                    </>
+                  )}
+                  {post.draft && <li className="text-highlight">(draft)</li>}
+                </ol>
+              </nav>
+              <h1 className="s-h1 s-h1--s">{post.title}</h1>
+              <div className="s-grid items-end">
+                <p className="s-lead col-span-12 lg:col-span-7">{post.description}</p>
+                <dl className="s-meta col-span-12 lg:col-start-9 lg:col-span-4">
+                  <div>
+                    <dt>Published</dt>
+                    <dd>
+                      <time dateTime={post.date}>{formatDate(post.date)}</time>
+                    </dd>
+                  </div>
+                  {post.updated && (
+                    <div>
+                      <dt>Updated</dt>
+                      <dd>
+                        <time dateTime={post.updated}>{formatDate(post.updated)}</time>
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Reading time</dt>
+                    <dd>{post.readingMinutes} min</dd>
+                  </div>
+                  <div>
+                    <dt>Author</dt>
+                    <dd>{post.author}</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          </header>
 
-          <div className="mx-auto grid max-w-[1120px] gap-12 px-5 pt-[clamp(56px,8vw,96px)] lg:grid-cols-[208px_minmax(0,680px)] lg:justify-between">
-            <aside className="hidden lg:block">
+          <div className="s-container s-grid s-rule s-pad-top">
+            <aside className="hidden lg:col-span-3 lg:block">
               <PostContents sections={sectionsOf(post.body)} />
             </aside>
-            <div className="post-body flex min-w-0 flex-col gap-5">{content}</div>
+            <div className="col-span-12 min-w-0 lg:col-span-8 lg:col-start-5 xl:col-span-7 xl:col-start-5">
+              <div id="post-body" className="post-body flex flex-col gap-[var(--space-lg)]">
+                {content}
+              </div>
+              <div className="s-mt-2xl s-rule s-pad-top-s">
+                <ShareLinks url={postUrl} />
+              </div>
+            </div>
           </div>
         </article>
 
-        <aside className="mx-auto mt-[clamp(72px,10vw,128px)] max-w-[1120px] px-5 pb-[clamp(72px,10vw,128px)]">
-          <div className="flex flex-col items-start justify-between gap-8 border-t-2 border-text pt-8 md:flex-row md:items-end">
-            <div className="flex flex-col">
-              <p className="font-display text-[clamp(34px,5vw,60px)] font-semibold leading-[1.02] tracking-[-0.035em] text-text">
-                Bring one spreadsheet.
-              </p>
-              <p className="font-display text-[clamp(34px,5vw,60px)] font-extralight leading-[1.02] tracking-[-0.03em] text-muted">
-                Ask it something.
-              </p>
+        {related.length > 0 && (
+          <section aria-labelledby="related-title" className="s-section">
+            <div className="s-container">
+              <h2 id="related-title" className="s-h2 s-gap-head">
+                Read next
+              </h2>
+              <ol className="s-posts">
+                {related.map((r) => (
+                  <li key={r.slug}>
+                    <p className="s-small">
+                      <time dateTime={r.date}>{formatDate(r.date)}</time>, {r.readingMinutes} min read
+                    </p>
+                    <h3 className="s-h3">
+                      <Link href={`/blog/${r.slug}`} className="s-posts__link">
+                        {r.title}
+                      </Link>
+                    </h3>
+                  </li>
+                ))}
+              </ol>
             </div>
-            <Link href="/signup" className="btn-primary inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full px-7 text-[16px] font-semibold">
-              Create a free account
-              <ArrowRight className="size-4" strokeWidth={2.2} aria-hidden />
-            </Link>
-          </div>
-        </aside>
+          </section>
+        )}
       </main>
       <SiteFooter />
     </div>

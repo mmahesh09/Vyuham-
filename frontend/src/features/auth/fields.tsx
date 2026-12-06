@@ -15,7 +15,7 @@ type AuthFieldProps = InputHTMLAttributes<HTMLInputElement> & {
 };
 
 const inputClass =
-  "h-11 w-full rounded-[10px] border border-line bg-transparent px-3.5 text-[15px] text-text placeholder:text-faint transition-colors hover:border-[#704a31] focus:border-primary focus:outline-none";
+  "h-11 w-full rounded-lg border border-line-strong bg-surface px-3.5 text-[15px] text-text placeholder:text-faint transition-[border-color,box-shadow] duration-200 hover:border-line-strong focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15";
 
 export function AuthField({ id, label, error, aside, type, className, ...props }: AuthFieldProps) {
   const [shown, setShown] = useState(false);
@@ -45,7 +45,7 @@ export function AuthField({ id, label, error, aside, type, className, ...props }
             onClick={() => setShown((s) => !s)}
             aria-label={shown ? "Hide password" : "Show password"}
             aria-pressed={shown}
-            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[10px] text-faint hover:text-text"
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-faint hover:text-text"
           >
             {shown ? <EyeOff className="size-[18px]" strokeWidth={1.8} aria-hidden /> : <Eye className="size-[18px]" strokeWidth={1.8} aria-hidden />}
           </button>
@@ -63,7 +63,7 @@ export function AuthField({ id, label, error, aside, type, className, ...props }
 export function FormError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-[10px] border border-accent/60 bg-accent/10 px-3 py-2.5 text-sm text-text">
+    <p role="alert" className="rounded-lg border border-accent/60 bg-accent/10 px-3 py-2.5 text-sm text-text">
       {message}
     </p>
   );
@@ -71,7 +71,7 @@ export function FormError({ message }: { message?: string }) {
 
 export function FormNotice({ children }: { children: ReactNode }) {
   return (
-    <p role="status" className="rounded-[10px] border border-line bg-surface px-3 py-2.5 text-sm text-muted">
+    <p role="status" className="rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-muted">
       {children}
     </p>
   );
@@ -84,9 +84,9 @@ export function SubmitButton({ ready, pending, children }: { ready: boolean; pen
       type="submit"
       disabled={pending}
       className={cn(
-        "mt-2 h-11 w-full rounded-[10px] text-[15px] font-semibold transition-[background-color,color,box-shadow] duration-200 disabled:cursor-not-allowed",
+        "mt-2 h-11 w-full rounded-lg text-[15px] font-semibold transition-[background-color,color,box-shadow] duration-200 disabled:cursor-not-allowed",
         ready
-          ? "bg-primary text-primary-foreground hover:shadow-[0_8px_24px_rgba(240,122,43,0.35)] disabled:opacity-70"
+          ? "bg-primary text-primary-foreground hover:bg-[color-mix(in_oklch,var(--primary),white_10%)] disabled:opacity-70"
           : "bg-surface text-faint hover:bg-surface-2 hover:text-muted",
       )}
     >

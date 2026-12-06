@@ -17,7 +17,7 @@ PROTECTED = (
     "query_executions", "ai_actions", "cost_settings", "column_classifications", "governance_policies",
     "access_grants", "refresh_hooks", "leave_records", "feedback",
     "sync_runs", "pipeline_versions", "saved_query_stars", "saved_query_comments", "sql_history",
-    "metric_favorites", "metric_uses",
+    "metric_favorites", "metric_uses", "chart_annotations",
 )
 # Protected tables added after c5e9a1f3b7d2, with the migration that creates their policy.
 ADDED_LATER = {
@@ -28,6 +28,7 @@ ADDED_LATER = {
     "sql_history": "e4a1c8f5b207_sql_workbench_history_and_saved_query_metadata.py",
     "metric_favorites": "f6b3d9a1c724_metrics_catalog.py",
     "metric_uses": "f6b3d9a1c724_metrics_catalog.py",
+    "chart_annotations": "a7c2e5d8b913_dashboard_interactions.py",
 }
 
 # Have a workspace_id but are filtered by the app instead, with the reason.

@@ -64,7 +64,7 @@ export function CommandMenu() {
         placeholder="Search pages and dashboards, or type a question…"
         className="h-14 w-full border-b border-line bg-transparent px-5 text-base text-text placeholder:text-faint focus:outline-none"
       />
-      <Command.List data-lenis-prevent className="max-h-[min(420px,60vh)] overflow-y-auto overscroll-contain py-2">
+      <Command.List className="max-h-[min(420px,60vh)] overflow-y-auto overscroll-contain py-2">
         <Command.Empty className="px-5 py-6 text-sm text-muted">Nothing found.</Command.Empty>
 
         <Command.Group heading="Go to" className={group}>

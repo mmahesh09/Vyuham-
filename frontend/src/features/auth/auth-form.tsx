@@ -104,7 +104,7 @@ export function SignupForm({ providers }: { providers: Providers }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <SocialButtons verb="Sign up" enabled={providers} />
+      <SocialButtons verb="Sign up" enabled={providers} inline />
       <p className="-mt-3 text-center text-[12.5px] text-faint">
         By continuing with Google or Apple you agree to the{" "}
         <Link href="/privacy" target="_blank" className={textLink}>
@@ -262,7 +262,7 @@ export function ResetPasswordForm({ token, initialError }: { token?: string; ini
     return (
       <div className="flex flex-col gap-6">
         <FormNotice>Your password has been changed. Log in with your new password.</FormNotice>
-        <Link href="/login" className="flex h-11 items-center justify-center rounded-[10px] bg-primary text-[15px] font-semibold text-primary-foreground">
+        <Link href="/login" className="flex h-11 items-center justify-center rounded-lg bg-primary text-[15px] font-semibold text-primary-foreground">
           Go to log in
         </Link>
       </div>

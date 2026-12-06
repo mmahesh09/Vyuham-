@@ -81,6 +81,28 @@ export async function getPost(slug: string): Promise<Post | null> {
   return (await loadAll()).find((p) => p.slug === slug) ?? null;
 }
 
+/**
+ * Posts to read next: ranked by how many tags they share with `slug`, then newest first. Fills up with the
+ * newest other posts when too few share a tag, so a post always links onward.
+ */
+export async function getRelatedPosts(slug: string, limit = 2): Promise<PostMeta[]> {
+  const all = await getAllPosts();
+  const current = all.find((p) => p.slug === slug);
+  const tags = new Set(current?.tags ?? []);
+  return all
+    .filter((p) => p.slug !== slug)
+    .map((p, newest) => ({ p, newest, shared: p.tags.filter((t) => tags.has(t)).length }))
+    .sort((a, b) => b.shared - a.shared || a.newest - b.newest)
+    .slice(0, limit)
+    .map(({ p }) => p);
+}
+
+/** A tag slug as a label: "data-engineering" → "Data engineering". */
+export function tagLabel(tag: string): string {
+  const words = tag.replace(/-/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function formatDate(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }

@@ -8,7 +8,7 @@ import Link from "next/link";
  * so posts look right in both themes without a typography plugin.
  */
 
-const p = "text-[16.5px] leading-[1.8] text-muted";
+const p = "max-w-[65ch] text-[17px] leading-[1.75] text-muted";
 
 function A({ href = "", children, ...rest }: ComponentPropsWithoutRef<"a">) {
   const cls = "font-medium text-highlight underline decoration-highlight/35 underline-offset-[3px] hover:decoration-highlight";
@@ -30,7 +30,7 @@ function A({ href = "", children, ...rest }: ComponentPropsWithoutRef<"a">) {
 function Callout({ title, children, tone = "tip" }: { title?: string; children: ReactNode; tone?: "tip" | "warning" }) {
   const edge = tone === "warning" ? "border-l-accent" : "border-l-highlight";
   return (
-    <aside className={`my-2 rounded-[14px] border border-line border-l-4 ${edge} bg-surface px-5 py-4`}>
+    <aside className={`my-2 rounded-[6px] border border-line border-l-4 ${edge} bg-bg-alt px-5 py-4`}>
       {title && <p className="mb-1.5 text-sm font-semibold text-text">{title}</p>}
       <div className="flex flex-col gap-3 text-[15.5px] leading-[1.7] text-muted [&_p]:text-[15.5px]">{children}</div>
     </aside>
@@ -46,7 +46,7 @@ function Figure({ src, alt, width, height, caption }: { src: string; alt: string
     <figure className="my-2 flex flex-col gap-2">
       {/* Opens the full-size image, so detailed diagrams stay readable on a phone. */}
       <a href={src} target="_blank" rel="noopener noreferrer" aria-label={`Open full-size image: ${caption ?? alt}`}>
-        <Image src={src} alt={alt} width={Number(width)} height={Number(height)} sizes="(min-width: 768px) 720px, 100vw" className="h-auto w-full rounded-[14px] border border-line" />
+        <Image src={src} alt={alt} width={Number(width)} height={Number(height)} sizes="(min-width: 768px) 720px, 100vw" className="h-auto w-full rounded-[6px] border border-line" />
       </a>
       {caption && <figcaption className="text-center text-[13px] text-faint">{caption}</figcaption>}
     </figure>
@@ -67,30 +67,30 @@ export const mdxComponents = {
   ol: (props: ComponentPropsWithoutRef<"ol">) => <ol {...props} className={`flex list-decimal flex-col gap-2 pl-6 marker:text-faint ${p}`} />,
   li: (props: ComponentPropsWithoutRef<"li">) => <li {...props} className="pl-1" />,
   blockquote: (props: ComponentPropsWithoutRef<"blockquote">) => (
-    <blockquote {...props} className="border-l-2 border-line-strong pl-5 italic [&_p]:text-text/80" />
+    <blockquote {...props} className="border-l-2 border-primary pl-5 [&_p]:text-text" />
   ),
   hr: () => <hr className="my-4 border-line" />,
   code: (props: ComponentPropsWithoutRef<"code">) => (
-    <code {...props} className="rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-[0.88em] text-text" />
+    <code {...props} className="rounded-[4px] border border-line bg-bg-alt px-1.5 py-0.5 font-mono text-[0.86em] text-text" />
   ),
   // Shiki has already coloured the code; this is the frame. Inline-code styling is undone inside it.
   pre: (props: ComponentPropsWithoutRef<"pre">) => (
     <pre
       {...props}
-      className={`${props.className ?? ""} my-1 overflow-x-auto rounded-[14px] border border-line p-4 font-mono text-[13.5px] leading-[1.65] [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]`}
+      className={`${props.className ?? ""} my-1 overflow-x-auto rounded-[6px] border border-line p-4 font-mono text-[13.5px] leading-[1.65] [&_code]:border-0 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]`}
     />
   ),
   table: (props: ComponentPropsWithoutRef<"table">) => (
-    <div className="my-1 overflow-x-auto rounded-[14px] border border-line">
+    <div className="my-1 overflow-x-auto rounded-[6px] border border-line">
       <table {...props} className="w-full border-collapse text-left text-[14.5px]" />
     </div>
   ),
-  th: (props: ComponentPropsWithoutRef<"th">) => <th {...props} className="border-b border-line bg-surface-2 px-4 py-2.5 font-semibold text-text" />,
+  th: (props: ComponentPropsWithoutRef<"th">) => <th {...props} className="border-b border-line bg-bg-alt px-4 py-2.5 font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-faint" />,
   td: (props: ComponentPropsWithoutRef<"td">) => <td {...props} className="border-b border-line px-4 py-2.5 align-top text-muted" />,
   // Plain Markdown images (no known size). Prefer <Figure> for anything large.
   img: ({ alt = "", ...props }: ComponentPropsWithoutRef<"img">) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img {...props} alt={alt} loading="lazy" className="my-1 h-auto max-w-full rounded-[14px] border border-line" />
+    <img {...props} alt={alt} loading="lazy" className="my-1 h-auto max-w-full rounded-[6px] border border-line" />
   ),
   Callout,
   Figure,

@@ -48,7 +48,7 @@ export function DataPreviewTable({ columns, rows }: { columns: ColumnProfile[]; 
   return (
     <div
       ref={scrollRef}
-      data-lenis-prevent
+     
       tabIndex={0}
       aria-label="Data preview, scrollable"
       className="h-[min(560px,65vh)] overflow-auto overscroll-contain rounded-[12px] border border-line bg-black/40 font-mono text-[12.5px] focus-visible:outline-highlight"

@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -28,94 +27,103 @@ export default async function HelpIndex({ searchParams }: Props) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
+    <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-[860px] flex-1 px-5 pb-24 pt-14">
-        <div className="flex flex-col gap-4 pb-8">
-          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-faint">Help center</p>
-          <h1 className="font-display text-[clamp(34px,5vw,48px)] font-semibold leading-[1.05] tracking-tight text-text">
-            {topic ? topic.title : "How can we help?"}
-          </h1>
-          <p className="max-w-[60ch] text-[16.5px] leading-[1.7] text-muted">
-            {topic ? topic.text : "Every answer here started as a real question from a customer."} If yours isn&apos;t covered,{" "}
-            <Link href="/support-center#contact" className="text-highlight hover:underline">
-              send us a request
-            </Link>
-            .
-          </p>
-          <HelpSearch />
-        </div>
-
-        <nav aria-label="Help topics" className="mb-10 flex flex-wrap gap-2">
-          <TopicChip href="/help" active={!topic}>
-            All
-          </TopicChip>
-          {HELP_TOPICS.map((t) => (
-            <TopicChip key={t.id} href={`/help?topic=${t.id}`} active={topic?.id === t.id}>
-              {t.title}
-            </TopicChip>
-          ))}
-        </nav>
-
-        {articles.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-line-strong px-6 py-12 text-center text-muted">
-            {topic ? (
-              <>
-                <p>No articles in this topic yet.</p>
-                <p className="mt-2">
-                  <Link href="/help" className="inline-flex items-center gap-1 text-highlight hover:underline">
-                    <ArrowLeft className="size-3.5" aria-hidden /> All articles
-                  </Link>{" "}
-                  ·{" "}
-                  <Link href="/support-center#contact" className="text-highlight hover:underline">
-                    Ask us directly
-                  </Link>
-                </p>
-              </>
-            ) : (
-              <p>
-                The first articles are being written.{" "}
-                <Link href="/support-center#contact" className="text-highlight hover:underline">
-                  Ask us directly
-                </Link>{" "}
-                in the meantime.
+      <main className="flex-1">
+        <header className="s-hero">
+          <div className="s-container s-grid items-end">
+            <div className="col-span-12 lg:col-span-7 s-stack-lg">
+              <h1 className="s-h1 s-h1--s">{topic ? topic.title : "How can we help?"}</h1>
+              <p className="s-lead">
+                {topic ? topic.text : "Every answer here started as a real question from a customer."} If yours isn&apos;t
+                covered,{" "}
+                <Link href="/support-center#contact" className="s-link">
+                  send us a request
+                </Link>
+                .
               </p>
-            )}
+            </div>
+            <div className="col-span-12 lg:col-start-9 lg:col-span-4">
+              <HelpSearch />
+            </div>
           </div>
-        ) : (
-          <div className="grid gap-10 sm:grid-cols-2">
-            {[...groups.entries()].map(([tag, list]) => (
-              <section key={tag} id={tag} className="flex scroll-mt-24 flex-col gap-3">
-                <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-faint">{tag}</h2>
-                <ul className="flex flex-col gap-2.5">
-                  {list.map((a) => (
-                    <li key={a.id}>
-                      <Link href={`/help/${a.slug}`} className="group flex flex-col">
-                        <span className="text-[15.5px] font-medium text-text group-hover:text-highlight">{a.title}</span>
-                        {a.summary && <span className="text-[13.5px] leading-relaxed text-muted">{a.summary}</span>}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-        )}
+        </header>
 
-        <aside className="mt-16 flex flex-wrap items-center justify-between gap-4 rounded-[18px] border border-line bg-surface p-6">
-          <div>
-            <p className="font-medium text-text">Something not working right now?</p>
-            <p className="text-[14px] text-muted">Check the live system status before you dig in.</p>
-          </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <Link href="/status" className="inline-flex min-h-11 items-center text-[14px] font-medium text-highlight hover:underline">
-              System status →
-            </Link>
-            <Link href="/support-center" className="inline-flex min-h-11 items-center text-[14px] font-medium text-highlight hover:underline">
-              Support center →
-            </Link>
-          </div>
-        </aside>
+        <div className="s-container s-section--s s-rule">
+          <nav aria-label="Help topics" className="s-gap-head flex flex-wrap gap-[var(--space-xs)]">
+            <TopicChip href="/help" active={!topic}>
+              All
+            </TopicChip>
+            {HELP_TOPICS.map((t) => (
+              <TopicChip key={t.id} href={`/help?topic=${t.id}`} active={topic?.id === t.id}>
+                {t.title}
+              </TopicChip>
+            ))}
+          </nav>
+
+          {articles.length === 0 ? (
+            <div className="s-one items-start">
+              {topic ? (
+                <>
+                  <p className="s-body">No articles in this topic yet.</p>
+                  <p className="s-body">
+                    <Link href="/help" className="s-link">
+                      See all articles
+                    </Link>{" "}
+                    or{" "}
+                    <Link href="/support-center#contact" className="s-link">
+                      ask us directly
+                    </Link>
+                    .
+                  </p>
+                </>
+              ) : (
+                <p className="s-body">
+                  The first articles are being written.{" "}
+                  <Link href="/support-center#contact" className="s-link">
+                    Ask us directly
+                  </Link>{" "}
+                  in the meantime.
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="s-cols">
+              {[...groups.entries()].map(([tag, list]) => (
+                <section key={tag} id={tag} className="s-anchor s-stack-md">
+                  <h2 className="s-h3">{tag.charAt(0).toUpperCase() + tag.slice(1)}</h2>
+                  <ul className="s-list s-list--plain">
+                    {list.map((a) => (
+                      <li key={a.id}>
+                        <div className="s-stack-2xs">
+                          <Link href={`/help/${a.slug}`} className="s-item s-link-quiet">
+                            {a.title}
+                          </Link>
+                          {a.summary && <p className="s-body">{a.summary}</p>}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+
+          <aside className="s-mt-3xl s-one flex-row flex-wrap items-center justify-between">
+            <div className="s-stack-2xs">
+              <p className="s-item">Something not working right now?</p>
+              <p className="s-body">Check the live system status before you dig in.</p>
+            </div>
+            <div className="s-actions">
+              <Link href="/status" className="s-btn s-btn--ghost">
+                Check system status
+              </Link>
+              <Link href="/support-center" className="s-btn s-btn--ghost">
+                Open the support center
+              </Link>
+            </div>
+          </aside>
+        </div>
       </main>
       <SiteFooter />
     </div>
@@ -124,15 +132,7 @@ export default async function HelpIndex({ searchParams }: Props) {
 
 function TopicChip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
   return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={
-        active
-          ? "inline-flex min-h-9 items-center rounded-full border border-highlight/50 bg-highlight/10 px-3.5 text-[13.5px] font-medium text-highlight"
-          : "inline-flex min-h-9 items-center rounded-full border border-line px-3.5 text-[13.5px] text-muted hover:border-line-strong hover:text-text"
-      }
-    >
+    <Link href={href} aria-current={active ? "page" : undefined} className="s-chip">
       {children}
     </Link>
   );

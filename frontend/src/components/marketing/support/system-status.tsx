@@ -29,13 +29,12 @@ export function StatusPill({ status, className }: { status: StatusSummary | null
     <Link
       href="/status"
       className={cn(
-        "group inline-flex min-h-10 max-w-full items-center gap-2.5 rounded-full border px-4 text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight",
+        "group inline-flex min-h-11 max-w-full items-center gap-2.5 rounded-full border px-4 text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight",
         !status || healthy ? "border-white/10 bg-white/[0.03] text-white/75 hover:border-white/25" : "border-warning/40 bg-warning/[0.08] text-white hover:border-warning/70",
         className,
       )}
     >
       <span className="relative flex size-2.5 shrink-0" aria-hidden>
-        {healthy && <span className="absolute inset-0 animate-ping rounded-full bg-success/60 motion-reduce:hidden" />}
         <span className={cn("relative size-2.5 rounded-full", status ? STATE_DOT[incident ? "degraded" : status.overall] : "bg-white/30")} />
       </span>
       <span className="truncate">{label}</span>

@@ -1,8 +1,8 @@
 import { CITIES } from "./map-data";
 import { CITY_POSITIONS, WORLD_DOTS_PATH, WORLD_HEIGHT, WORLD_WIDTH } from "./world-dots";
 
-const DOT_COLOR = "rgba(255,179,122,0.4)";
-const MARKER_COLOR = "#f2545b";
+const DOT_COLOR = "rgba(255,154,61,0.4)";
+const MARKER_COLOR = "#f0646d";
 
 /**
  * The dotted world map with revenue hot-spots. The dots are precomputed (scripts/world-dots.mjs), so
@@ -34,8 +34,8 @@ export default function DottedWorldMap() {
                   stroke="rgba(255,255,255,0.15)"
                   strokeWidth={0.15}
                 />
-                <text x={x + r + 2.6} y={y + 0.9} fontSize={2.4} fill="#ffffff" style={{ fontFamily: "var(--font-outfit), sans-serif" }}>
-                  {c.city} <tspan fill="#ffb37a">{c.share}%</tspan>
+                <text x={x + r + 2.6} y={y + 0.9} fontSize={2.4} fill="#ffffff" style={{ fontFamily: "var(--font-display-face), sans-serif" }}>
+                  {c.city} <tspan fill="#ff9a3d">{c.share}%</tspan>
                 </text>
               </g>
             )}

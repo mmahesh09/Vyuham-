@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 
 import { useIslandTheme } from "@/lib/use-island-theme";
 
-import { lightColors } from "./brand";
+import { recolor, type ChartMode } from "./brand";
 import { echarts } from "./echarts-setup";
 
 type Props = {
@@ -60,13 +60,17 @@ export function EChart({ option, label, height = 220, className, onPick, selecte
   const staticCharts = useContext(StaticChartsContext);
   const [reduced, setReduced] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const mode = useIslandTheme(box);
+  const islandMode = useIslandTheme(box);
+  // Inside the signed-in app (anywhere on the page, so charts in dialogs too) charts use the app palette.
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => setInApp(!!document.querySelector(".app-shell") && !box.current?.closest(".theme-dark")), []);
+  const mode: ChartMode = inApp ? (islandMode === "light" ? "app-light" : "app-dark") : islandMode;
   useEffect(() => {
     setReduced(staticCharts || window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, [staticCharts]);
 
   const themed = useMemo(() => {
-    const base = mode === "light" ? lightColors(option) : option;
+    const base = recolor(option, mode);
     return selected ? dimExcept(base, selected) : base;
   }, [mode, option, selected]);
   const pick = useRef(onPick);
@@ -88,7 +92,7 @@ export function EChart({ option, label, height = 220, className, onPick, selecte
         // A theme change needs a fresh chart instance.
         key={mode}
         echarts={echarts}
-        theme={mode === "light" ? "brand-light" : "brand"}
+        theme={mode === "light" ? "brand-light" : mode === "dark" ? "brand" : mode}
         option={{ animation: !(reduced || staticCharts), animationDuration: 500, ...themed }}
         style={{ height, width: "100%" }}
         opts={{ renderer: "canvas" }}

@@ -6,6 +6,7 @@ import { Topbar } from "@/components/layout/topbar";
 import { VerifyEmailBanner } from "@/features/auth/verify-email-banner";
 import { getSession } from "@/lib/api/server";
 import { AppProviders } from "@/providers/app-providers";
+import { AppTheme } from "@/providers/app-theme";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
@@ -15,17 +16,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { user } = session;
 
   return (
-    <AppProviders user={user}>
-      <div className="flex min-h-screen">
-        <Sidebar workspaceName={user.workspace.name} userName={user.name} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Topbar workspaceName={user.workspace.name} userName={user.name} />
-          <main className="flex-1 px-[clamp(16px,4vw,48px)] pb-20 pt-8">
-            <VerifyEmailBanner />
-            {children}
-          </main>
+    <AppTheme>
+      <AppProviders user={user}>
+        {/* .app-shell switches the whole document (portals included) to the app's tokens: see globals.css. */}
+        <div className="app-shell flex min-h-screen bg-bg text-text">
+          <Sidebar workspaceName={user.workspace.name} userName={user.name} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Topbar workspaceName={user.workspace.name} userName={user.name} />
+            {/* Workbench pages (SQL, pipeline canvas) opt out of this padding with PageContainer width="bleed". */}
+            <main className="relative isolate flex flex-1 flex-col px-4 py-5 sm:px-6">
+              <div className="app-glow" aria-hidden />
+              <VerifyEmailBanner />
+              {children}
+            </main>
+          </div>
         </div>
-      </div>
-    </AppProviders>
+      </AppProviders>
+    </AppTheme>
   );
 }

@@ -13,7 +13,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -39,23 +39,14 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class PipelineIn(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
-    description: str | None = Field(default=None, max_length=4000)
-    graph: dict[str, Any] = Field(default_factory=lambda: {"nodes": [], "edges": []})
-    schedule: Literal["manual", "hourly", "daily", "weekly"] = "manual"
+class ScheduleIn(BaseModel):
+    """When a pipeline runs. `interval_minutes` is for "interval", `cron` (5 fields, in `timezone`) for "cron"."""
+    schedule: Literal["manual", "hourly", "daily", "weekly", "interval", "cron"] = "manual"
     hour: int = Field(default=6, ge=0, le=23)
     weekday: int = Field(default=0, ge=0, le=6)
     timezone: str = Field(default="UTC", max_length=64)
-    enabled: bool = True
-    notify_on_failure: bool = True
-    notify_on_success: bool = False
-    project_id: str | None = None
-    # Set when the graph came from the AI (a draft or a suggested fix): the pipeline then needs approval.
-    ai_action_id: str | None = None
-    # Save and publish (the default, so a save takes effect as before), or keep the change as a draft.
-    publish: bool = True
-    version_note: str | None = Field(default=None, max_length=500)
+    interval_minutes: int | None = None
+    cron: str | None = Field(default=None, max_length=100)
 
     @field_validator("timezone")
     @classmethod
@@ -68,6 +59,31 @@ class PipelineIn(BaseModel):
             raise ValueError("Unknown time zone") from None
         return v
 
+    @model_validator(mode="after")
+    def _schedule(self) -> "ScheduleIn":
+        problem = engine.schedule_problem(self.schedule, self.interval_minutes, self.cron)
+        if problem:
+            raise ValueError(problem)
+        # Keep only the fields this kind of schedule uses.
+        self.interval_minutes = self.interval_minutes if self.schedule == "interval" else None
+        self.cron = " ".join(self.cron.split()) if self.schedule == "cron" and self.cron else None
+        return self
+
+
+class PipelineIn(ScheduleIn):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=4000)
+    graph: dict[str, Any] = Field(default_factory=lambda: {"nodes": [], "edges": []})
+    enabled: bool = True
+    notify_on_failure: bool = True
+    notify_on_success: bool = False
+    project_id: str | None = None
+    # Set when the graph came from the AI (a draft or a suggested fix): the pipeline then needs approval.
+    ai_action_id: str | None = None
+    # Save and publish (the default, so a save takes effect as before), or keep the change as a draft.
+    publish: bool = True
+    version_note: str | None = Field(default=None, max_length=500)
+
 
 class PipelineOut(BaseModel):
     model_config = {"from_attributes": True}
@@ -79,6 +95,9 @@ class PipelineOut(BaseModel):
     hour: int
     weekday: int
     timezone: str
+    interval_minutes: int | None = None
+    cron: str | None = None
+    next_runs: list[UtcDatetime] = []
     enabled: bool
     notify_on_failure: bool
     notify_on_success: bool = False
@@ -151,6 +170,7 @@ def _out(db: Session, p: Pipeline, datasets: list[Dataset]) -> PipelineOut:
     published = db.get(PipelineVersion, p.published_version_id) if p.published_version_id else None
     out.published_version = published.number if published else None
     out.has_unpublished_changes = published is None or not history.same_graph(published.graph, p.graph)
+    out.next_runs = engine.next_runs(p, datetime.now(timezone.utc))
     return out
 
 
@@ -183,6 +203,27 @@ def step_types(member: WorkspaceMember = Depends(current_membership)):
     return steps.catalog()
 
 
+class SchedulePreviewOut(BaseModel):
+    next_runs: list[UtcDatetime]
+    runs_per_day: float | None = None
+
+
+@router.post("/schedule-preview", response_model=SchedulePreviewOut)
+def schedule_preview(body: ScheduleIn, member: WorkspaceMember = Depends(current_membership)):
+    """The next 3 times a schedule would run, so people can check what they typed. A bad schedule is a 422."""
+    from types import SimpleNamespace
+
+    p = SimpleNamespace(**body.model_dump(), enabled=True)
+    per_day = {"hourly": 24.0, "daily": 1.0, "weekly": 1 / 7}.get(body.schedule)
+    if body.schedule == "interval" and body.interval_minutes:
+        per_day = float(-(-1440 // body.interval_minutes))  # the count restarts at midnight
+    elif body.schedule == "cron":
+        now = datetime.now(timezone.utc)
+        week = engine.next_runs(p, now, count=2016)  # at most every 5 minutes, so a week fits in 2016
+        per_day = round(sum(1 for t in week if (t - now).days < 7) / 7, 1)
+    return SchedulePreviewOut(next_runs=engine.next_runs(p, datetime.now(timezone.utc)), runs_per_day=per_day)
+
+
 @router.get("", response_model=list[PipelineOut])
 def list_pipelines(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     ds = _datasets(db, member)
@@ -198,6 +239,7 @@ def create_pipeline(body: PipelineIn, member: WorkspaceMember = Depends(current_
     action = _ai_action(db, member, body.ai_action_id)
     p = Pipeline(workspace_id=member.workspace_id, name=body.name.strip(), description=body.description, graph=_clean_graph(body.graph),
                  schedule=body.schedule, hour=body.hour, weekday=body.weekday, timezone=body.timezone, enabled=body.enabled,
+                 interval_minutes=body.interval_minutes, cron=body.cron,
                  notify_on_failure=body.notify_on_failure, notify_on_success=body.notify_on_success,
                  project_id=check_project(db, member, body.project_id), generated_by_ai=action is not None, created_by=member.user_id)
     db.add(p)
@@ -226,6 +268,7 @@ def update_pipeline(pid: str, body: PipelineIn, member: WorkspaceMember = Depend
     action = _ai_action(db, member, body.ai_action_id)
     p.name, p.description, p.graph = body.name.strip(), body.description, _clean_graph(body.graph)
     p.schedule, p.hour, p.weekday, p.timezone, p.enabled = body.schedule, body.hour, body.weekday, body.timezone, body.enabled
+    p.interval_minutes, p.cron = body.interval_minutes, body.cron
     p.notify_on_failure, p.notify_on_success = body.notify_on_failure, body.notify_on_success
     p.project_id = check_project(db, member, body.project_id)
     if action is not None:  # an AI change needs a fresh approval

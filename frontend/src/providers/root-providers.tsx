@@ -1,20 +1,16 @@
 "use client";
 
 import { QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "next-themes";
 import { useState } from "react";
 
 import { makeQueryClient } from "@/lib/query-client";
-import { SmoothScroll } from "@/providers/smooth-scroll";
 
-/** Providers for every page: theme (dark by default; light and system on request), server state and smooth scrolling. */
+/**
+ * Providers for every page: server state only. The theme is per tree, because the marketing site
+ * and the app default differently: `SiteProviders` (dark, smooth scroll) and `AppTheme` (light).
+ * next-themes ignores a nested provider, so each tree mounts exactly one.
+ */
 export function RootProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(makeQueryClient);
-  return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
-      <QueryClientProvider client={queryClient}>
-        <SmoothScroll>{children}</SmoothScroll>
-      </QueryClientProvider>
-    </ThemeProvider>
-  );
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }

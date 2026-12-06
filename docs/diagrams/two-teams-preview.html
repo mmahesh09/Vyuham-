@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview: Two teams, one copy of the data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Site tokens, copied from src/app/globals.css */
+  :root, [data-theme="dark"] {
+    --bg: #0c0a09; --bg-alt: #13110f; --surface: #181513; --surface-2: #1f1b18;
+    --line: #2a2522; --line-strong: #3a3430;
+    --accent: #f0646d; --highlight: #ff9a3d;
+    --white: #f5f2ee; --muted: #aaa29b; --faint: #8a827b;
+  }
+  [data-theme="light"] {
+    --bg: #faf8f5; --bg-alt: #f3f0eb; --surface: #ffffff; --surface-2: #f3f0eb;
+    --line: #e7e2db; --line-strong: #d6cfc6;
+    --accent: #c8323c; --highlight: #b4400a;
+    --white: #1c1917; --muted: #57514b; --faint: #6b645d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--muted); font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; transition: background .25s; }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); }
+  .hl { color: var(--highlight); }
+
+  /* Preview toolbar (not part of the section) */
+  .toolbar { position: sticky; top: 0; z-index: 10; display: flex; gap: 8px; align-items: center; justify-content: space-between;
+    padding: 10px clamp(20px,5vw,48px); background: var(--surface); border-bottom: 1px solid var(--line); }
+  .toolbar button { font: 500 13px Inter, sans-serif; color: var(--white); background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  .toolbar button:hover { border-color: var(--highlight); }
+
+  /* Neighbouring sections, shown faded so the placement reads */
+  .ghost { padding: 56px 0; opacity: .35; }
+
+  .container { max-width: 1240px; margin: 0 auto; padding: 0 clamp(20px,5vw,48px); }
+  section.band { background: var(--bg-alt); border-block: 1px solid var(--line); padding: clamp(72px,12vw,160px) 0; }
+
+  /* Section head: same 12-col layout as SectionHead in page.tsx */
+  .head { display: grid; gap: 24px; border-top: 1px solid var(--line); padding-top: 32px; margin-bottom: 56px; }
+  .head h2 { color: var(--white); font-size: clamp(34px,4.6vw,60px); font-weight: 600; line-height: 1.04; letter-spacing: -0.04em; text-wrap: balance; }
+  .head h2 .q { color: var(--faint); }
+  .head p { font-size: 17px; line-height: 1.7; max-width: 46ch; }
+  @media (min-width: 1024px) {
+    .head { grid-template-columns: repeat(12, 1fr); align-items: end; }
+    .head > div { grid-column: span 7; display: flex; flex-direction: column; gap: 24px; }
+    .head > p { grid-column: 9 / span 4; }
+  }
+  @media (max-width: 1023px) { .head > div { display: flex; flex-direction: column; gap: 24px; } }
+
+  /* ---------- The diagram ---------- */
+  .diagram { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--line); display: grid; gap: 1px; }
+  .lane { display: grid; gap: 1px; grid-template-columns: 200px repeat(4, 1fr); background: var(--line); }
+  .lane-head { background: var(--bg); padding: 28px 24px; display: flex; flex-direction: column; gap: 10px; }
+  .lane-head h3 { color: var(--white); font-size: 26px; font-weight: 600; letter-spacing: -0.025em; }
+  .lane-head .who { font-size: 14px; color: var(--muted); }
+  .lane-head .tag { align-self: flex-start; border: 1px solid var(--line-strong); border-radius: 4px; padding: 2px 8px; }
+
+  .step { position: relative; background: var(--bg); padding: 28px 24px; display: flex; flex-direction: column; gap: 10px; min-height: 172px; }
+  .step h4 { color: var(--white); font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
+  .step p { font-size: 14px; line-height: 1.6; }
+  /* arrow chip sitting on the border between two steps */
+  .step:not(:last-child)::after {
+    content: ""; position: absolute; right: -12px; top: 30px; z-index: 2; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a827b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/12px no-repeat;
+    border: 1px solid var(--line-strong);
+  }
+
+  /* the quality gate */
+  .step.gate { background: color-mix(in srgb, var(--accent) 6%, var(--bg)); }
+  .gate-note { margin-top: auto; display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--accent); }
+  .gate-note svg { flex: none; }
+
+  /* the shared strip */
+  .shared { display: grid; grid-template-columns: 200px repeat(4, 1fr); gap: 1px; background: var(--line); }
+  .shared-head { background: color-mix(in srgb, var(--highlight) 8%, var(--bg-alt)); padding: 20px 24px; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+  .shared-head strong { color: var(--white); font-size: 16px; font-weight: 600; }
+  .shared-body { grid-column: span 4; position: relative; background: color-mix(in srgb, var(--highlight) 8%, var(--bg-alt));
+    display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; padding: 20px 0; }
+  .chips { grid-column: 2 / span 2; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid color-mix(in srgb, var(--highlight) 45%, var(--line-strong)); background: var(--bg);
+    border-radius: 4px; padding: 6px 10px; font-size: 13px; font-weight: 500; color: var(--white); }
+  .chip svg { color: var(--highlight); }
+  /* vertical connectors: Kaveri writes (col 4, from above), Vyuham reads (col 1, going below) */
+  .flow { display: flex; align-items: center; gap: 8px; padding: 0 24px; }
+  .flow.write { grid-column: 4; grid-row: 1; justify-content: flex-start; }
+  .flow.read { grid-column: 1; grid-row: 1; }
+  .flow .line { width: 2px; height: 44px; background: linear-gradient(var(--highlight), var(--highlight)) ; border-radius: 1px; position: relative; }
+  .flow .line::after { content: ""; position: absolute; left: 50%; bottom: -2px; translate: -50% 0; border: 6px solid transparent; border-top-color: var(--highlight); border-bottom: 0; }
+
+  /* Outcomes under the diagram */
+  .outcomes { margin-top: 72px; display: grid; gap: 48px; }
+  @media (min-width: 900px) { .outcomes { grid-template-columns: 1fr 1fr; gap: 64px; } }
+  .outcomes h3 { color: var(--white); font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin: 12px 0 8px; }
+  .outcomes ul { list-style: none; border-top: 1px solid var(--line); }
+  .outcomes li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.65; }
+  .outcomes li b { color: var(--white); font-weight: 600; }
+  .outcomes li .n { padding-top: 3px; }
+
+  .cta { margin-top: 56px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; background: var(--highlight); color: #1c1006; font-weight: 600; font-size: 15px;
+    padding: 12px 20px; border-radius: 8px; text-decoration: none; transition: transform .2s cubic-bezier(.25,1,.5,1), box-shadow .2s; }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px color-mix(in srgb, var(--highlight) 25%, transparent); }
+  .cta small { font-size: 14px; color: var(--faint); }
+
+  /* ---------- Mobile: lanes stack, arrows turn downward ---------- */
+  @media (max-width: 899px) {
+    .lane, .shared { grid-template-columns: 1fr; }
+    .shared-body { grid-column: auto; grid-template-columns: 1fr; gap: 16px; padding: 20px 24px; }
+    .chips { grid-column: auto; justify-content: flex-start; }
+    .flow.write, .flow.read { grid-column: auto; grid-row: auto; padding: 0; }
+    .flow.read { order: 3; }
+    .step { min-height: 0; }
+    .step:not(:last-child)::after { right: auto; left: 24px; top: auto; bottom: -12px; transform: rotate(90deg); }
+  }
+
+  /* Reveal */
+  [data-animate] { opacity: 0; transform: translateY(24px); transition: opacity .6s cubic-bezier(.16,1,.3,1), transform .6s cubic-bezier(.16,1,.3,1); transition-delay: var(--d, 0ms); }
+  [data-animate].in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { [data-animate] { opacity: 1; transform: none; transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="mono">Preview · new homepage section between #product and #databases</span>
+  <button id="theme" type="button">Switch to light</button>
+</div>
+
+<div class="ghost"><div class="container"><span class="mono">↑ #product — What you can do in Vyuham</span></div></div>
+
+<section class="band" id="teams" aria-labelledby="teams-title">
+  <div class="container">
+
+    <div class="head" data-animate>
+      <div>
+        <span class="mono">Two teams</span>
+        <h2 id="teams-title">Engineers build the tables. <span class="q">Analysts ask them questions.</span></h2>
+      </div>
+      <p>Kaveri is where data engineers clean and check the data. Vyuham is where analysts read it. Both work from the same Gold tables, under the same masking rules.</p>
+    </div>
+
+    <!-- The diagram: engineering lane, shared strip, analytics lane -->
+    <figure class="diagram" aria-label="How data engineers and analysts share one copy of the data">
+
+      <ol class="lane" data-animate aria-label="Engineering, in Kaveri">
+        <li class="lane-head">
+          <span class="mono"><span class="hl">01</span> — Engineering</span>
+          <h3>Kaveri</h3>
+          <span class="who">For data engineers</span>
+        </li>
+        <li class="step">
+          <span class="mono">Connect</span>
+          <h4>Read-only sources</h4>
+          <p>Excel, CSV, PostgreSQL or MySQL. Only the tables you pick come in.</p>
+        </li>
+        <li class="step">
+          <span class="mono">Build</span>
+          <h4>Pipeline steps</h4>
+          <p>Draw the steps, or let the AI Data Engineer draft them. A person approves before anything runs.</p>
+        </li>
+        <li class="step gate">
+          <span class="mono">Check</span>
+          <h4>Quality gate</h4>
+          <p>Rules on every table, with a quality score.</p>
+          <span class="gate-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
+            A failed check stops the rows here
+          </span>
+        </li>
+        <li class="step">
+          <span class="mono">Publish</span>
+          <h4>Gold tables</h4>
+          <p>Dynamic tables refresh on schedule, upstream tables first.</p>
+        </li>
+      </ol>
+
+      <div class="shared" data-animate style="--d:120ms">
+        <div class="shared-head">
+          <span class="mono hl">Shared</span>
+          <strong>One copy of the data</strong>
+        </div>
+        <div class="shared-body">
+          <div class="flow write" aria-hidden="true"><span class="line"></span><span class="mono">Kaveri writes</span></div>
+          <div class="chips">
+            <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Gold tables</span>
+            <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>One masking policy</span>
+            <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Quality score</span>
+          </div>
+          <div class="flow read" aria-hidden="true"><span class="line"></span><span class="mono">Vyuham reads</span></div>
+        </div>
+      </div>
+
+      <ol class="lane" data-animate style="--d:240ms" aria-label="Analytics, in Vyuham">
+        <li class="lane-head">
+          <span class="mono"><span class="hl">02</span> — Analytics</span>
+          <h3>Vyuham</h3>
+          <span class="who">For analysts</span>
+        </li>
+        <li class="step">
+          <span class="mono">Ask</span>
+          <h4>Plain English</h4>
+          <p>Type “Revenue by month”. A real query runs on the Gold tables.</p>
+        </li>
+        <li class="step">
+          <span class="mono">Answer</span>
+          <h4>One line and a chart</h4>
+          <p>The answer comes with the chart that backs it up.</p>
+        </li>
+        <li class="step">
+          <span class="mono">Watch</span>
+          <h4>Dashboards</h4>
+          <p>Each chart opens with a sentence on what changed. One date filter moves them all.</p>
+        </li>
+        <li class="step">
+          <span class="mono">Share</span>
+          <h4>A link</h4>
+          <p>Send the board update as a link. Masked columns stay masked in it.</p>
+        </li>
+      </ol>
+    </figure>
+
+    <!-- What each team gets: 4 outcomes each -->
+    <div class="outcomes">
+      <div data-animate>
+        <span class="mono"><span class="hl">01</span> — For data engineers</span>
+        <h3>Build once. Fix only what broke.</h3>
+        <ul>
+          <li><span class="mono n">a</span><span><b>Steps on a canvas or in SQL.</b> The AI Data Engineer drafts from your real tables, and nothing runs until a person approves it.</span></li>
+          <li><span class="mono n">b</span><span><b>A log for every step.</b> A failed step shows its log and retries alone.</span></li>
+          <li><span class="mono n">c</span><span><b>Dynamic tables.</b> Save a query and it refreshes on schedule, upstream tables first.</span></li>
+          <li><span class="mono n">d</span><span><b>A gate before the dashboard.</b> When a check fails, bad rows never reach an analyst.</span></li>
+        </ul>
+      </div>
+      <div data-animate style="--d:120ms">
+        <span class="mono"><span class="hl">02</span> — For analysts</span>
+        <h3>Ask the question. Skip the ticket.</h3>
+        <ul>
+          <li><span class="mono n">a</span><span><b>Plain-English questions.</b> A one-line answer and the chart, worked out by a real query.</span></li>
+          <li><span class="mono n">b</span><span><b>Charts that explain themselves.</b> Each opens with a sentence saying what changed.</span></li>
+          <li><span class="mono n">c</span><span><b>One filter for the whole board.</b> Change the date once and every chart follows.</span></li>
+          <li><span class="mono n">d</span><span><b>Numbers with one source.</b> Every chart reads the same Gold tables the engineers checked.</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="cta" data-animate>
+      <a class="btn" href="#">Start building free
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <small>Both workspaces come with every plan, including Free.</small>
+    </div>
+  </div>
+</section>
+
+<div class="ghost"><div class="container"><span class="mono">↓ #databases — Works with the files and databases you already use</span></div></div>
+
+<script>
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.15 });
+  document.querySelectorAll("[data-animate]").forEach((el) => io.observe(el));
+  const btn = document.getElementById("theme");
+  btn.addEventListener("click", () => {
+    const root = document.documentElement;
+    const light = root.dataset.theme !== "light";
+    root.dataset.theme = light ? "light" : "dark";
+    btn.textContent = light ? "Switch to dark" : "Switch to light";
+  });
+</script>
+</body>
+</html>

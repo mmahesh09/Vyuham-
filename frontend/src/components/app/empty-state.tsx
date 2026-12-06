@@ -19,15 +19,18 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <Empty className={cn("border border-dashed border-line-strong", compact ? "py-8" : "py-14", className)}>
-      <EmptyHeader>
+    <Empty className={cn("gap-3 rounded-lg border border-dashed border-line-strong", compact ? "py-6" : "py-12", className)}>
+      <EmptyHeader className="gap-1.5">
         {icon && (
-          <EmptyMedia variant="icon" className="size-10 rounded-lg bg-line text-highlight [&_svg:not([class*='size-'])]:size-5">
+          <EmptyMedia
+            variant="icon"
+            className="mb-1 size-9 rounded-full border border-primary/30 bg-primary/10 text-primary shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--primary)_70%,transparent)] [&_svg:not([class*='size-'])]:size-4"
+          >
             {icon}
           </EmptyMedia>
         )}
-        <EmptyTitle className="text-[15px] font-semibold text-text">{title}</EmptyTitle>
-        {description && <EmptyDescription className="text-muted">{description}</EmptyDescription>}
+        <EmptyTitle className="text-[14px] font-semibold text-text">{title}</EmptyTitle>
+        {description && <EmptyDescription className="max-w-[46ch] text-[13px] text-muted">{description}</EmptyDescription>}
       </EmptyHeader>
       {action && <EmptyContent>{action}</EmptyContent>}
     </Empty>

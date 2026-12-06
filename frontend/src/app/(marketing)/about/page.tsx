@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { BlogHero } from "@/components/marketing/blog-hero";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 
@@ -32,66 +31,106 @@ const LIMITS = [
 
 export default function AboutPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
+    <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <BlogHero column="max-w-[860px]" variant="amber">
-        <p className="font-mono text-[11px] uppercase tracking-[0.16em]">About Vyuham</p>
-        <h1 className="font-display text-[clamp(34px,5vw,56px)] font-semibold leading-[1.05] tracking-tight">
-          The people who ask and the people who build, on the same data.
-        </h1>
-        <p className="max-w-[60ch] text-[16.5px] leading-[1.7]">
-          In most companies the numbers pass through a spreadsheet, a script, a pipeline tool and a BI tool before anyone reads
-          them. Each step keeps its own copy and its own access rules. Vyuham puts the asking and the building in one
-          workspace, so a question and the pipeline that answers it read the same tables.
-        </p>
-      </BlogHero>
-      <main className="mx-auto w-full max-w-[860px] flex-1 px-5 pb-24 pt-14">
-        <section className="flex flex-col gap-3">
-          <h2 className="text-[20px] font-semibold text-text">Who it&apos;s for</h2>
-          <p className="max-w-[65ch] text-[16px] leading-[1.75] text-muted">
-            Growing companies where some people need answers and someone prepares the data. Founders, owners and managers ask
-            questions and read dashboards. Analysts and data engineers build pipelines, SQL and dynamic tables. In a small team,
-            that can be the same person on the same afternoon.
-          </p>
+      <main className="flex-1">
+        <section aria-labelledby="about-title" className="s-hero">
+          <div className="s-container s-stack-xl">
+            <h1 id="about-title" className="s-h1 s-h1--s">
+              The people who ask and the people who build, on the same data.
+            </h1>
+            <div className="s-grid">
+              <p className="s-lead col-span-12 lg:col-span-6">
+                In most companies the numbers pass through a spreadsheet, a script, a pipeline tool and a BI tool before
+                anyone reads them.
+              </p>
+              <p className="s-body col-span-12 lg:col-start-8 lg:col-span-5">
+                Each step keeps its own copy and its own access rules. Vyuham puts the asking and the building in one
+                workspace, so a question and the pipeline that answers it read the same tables.
+              </p>
+            </div>
+          </div>
         </section>
 
-        <section className="mt-12 flex flex-col gap-3">
-          <h2 className="text-[20px] font-semibold text-text">How we&apos;re different</h2>
-          <ul className="flex flex-col">
-            {DIFFERENCES.map(([title, text]) => (
-              <li key={title} className="border-t border-line py-4">
-                <p className="text-[15.5px] font-medium text-text">{title}</p>
-                <p className="mt-1 text-[15.5px] leading-[1.7] text-muted">{text}</p>
-              </li>
-            ))}
-          </ul>
+        <section aria-labelledby="for-title" className="s-section--s s-rule">
+          <div className="s-container s-head s-head--flush">
+            <h2 id="for-title" className="s-h2">
+              Who it&apos;s for
+            </h2>
+            <p className="s-lead">
+              Growing companies where some people need answers and someone prepares the data. Founders, owners and managers
+              ask questions and read dashboards. Analysts and data engineers build pipelines, SQL and dynamic tables. In a
+              small team, that can be the same person on the same afternoon.
+            </p>
+          </div>
         </section>
 
-        <section className="mt-12 flex flex-col gap-3">
-          <h2 className="text-[20px] font-semibold text-text">What it doesn&apos;t do yet</h2>
-          <ul className="flex max-w-[65ch] list-disc flex-col gap-2 pl-5 text-[16px] leading-[1.75] text-muted">
-            {LIMITS.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ul>
-          <p className="max-w-[65ch] text-[16px] leading-[1.75] text-muted">
-            If you need custom data models across many systems or a large orchestration platform, tools like Power BI and Airflow
-            go deeper. Vyuham connects to them where it can: a refresh hook lets Airflow, Airbyte or cron trigger its refreshes.
-          </p>
+        <section aria-labelledby="diff-title" className="s-section s-rule">
+          <div className="s-container">
+            <h2 id="diff-title" className="s-h2 s-gap-head">
+              How we&apos;re different
+            </h2>
+            <dl className="s-rows">
+              {DIFFERENCES.map(([title, text]) => (
+                <div key={title}>
+                  <dt>{title}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </section>
 
-        <section className="mt-12 flex flex-col gap-3">
-          <h2 className="text-[20px] font-semibold text-text">The name</h2>
-          <p className="max-w-[65ch] text-[16px] leading-[1.75] text-muted">
-            <em>Vyuham</em> comes from the Sanskrit <em>vyūha</em>, a formation or arrangement. For us it means scattered data
-            lined up around the one answer that matters. The logo is the same idea, three pieces forming around an open centre.
-          </p>
+        <section aria-labelledby="limits-title" className="s-section s-rule">
+          <div className="s-container s-grid">
+            <h2 id="limits-title" className="s-h2 col-span-12 lg:col-span-4">
+              What it doesn&apos;t do yet
+            </h2>
+            <div className="col-span-12 lg:col-start-6 lg:col-span-7 s-stack-xl">
+              <ul className="s-rows">
+                {LIMITS.map((l) => (
+                  <li key={l}>
+                    <p className="s-rows__d s-rows__d--full">
+                      {l}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <p className="s-body">
+                If you need custom data models across many systems or a large orchestration platform, tools like Power BI and
+                Airflow go deeper. Vyuham connects to them where it can: a refresh hook lets Airflow, Airbyte or cron trigger
+                its refreshes.
+              </p>
+            </div>
+          </div>
         </section>
 
-        <p className="mt-14 text-[15.5px] text-muted">
-          <Link href="/blog/what-is-vyuham" className="font-medium text-highlight hover:underline">Read the full guide to Vyuham</Link>, or{" "}
-          <Link href="/signup" className="font-medium text-highlight hover:underline">create a free account</Link>. It&apos;s free during the beta, and you won&apos;t need a card.
-        </p>
+        <section aria-labelledby="name-title" className="s-section s-rule">
+          <div className="s-container s-stack-xl">
+            <h2 id="name-title" className="s-h3 s-quiet">
+              The name
+            </h2>
+            <p className="s-statement">
+              Vyuham comes from the Sanskrit vyūha, a formation or arrangement.
+            </p>
+            <div className="s-grid">
+              <p className="s-lead col-span-12 lg:col-span-6">
+                For us it means scattered data lined up around the one answer that matters. The logo is the same idea, three
+                pieces forming around an open centre.
+              </p>
+              <p className="s-body col-span-12 lg:col-start-8 lg:col-span-5">
+                <Link href="/blog/what-is-vyuham" className="s-link">
+                  Read the full guide to Vyuham
+                </Link>
+                , or{" "}
+                <Link href="/signup" className="s-link">
+                  create a free account
+                </Link>
+                . It&apos;s free during the beta, and you won&apos;t need a card.
+              </p>
+            </div>
+          </div>
+        </section>
       </main>
       <SiteFooter />
     </div>

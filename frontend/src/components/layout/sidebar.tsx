@@ -1,12 +1,15 @@
 "use client";
 
 import {
-  CreditCard,
   BellRing,
+  Cable,
+  ChevronRight,
   Code2,
   Compass,
+  CreditCard,
   Database,
   FileText,
+  Gauge,
   House,
   LayoutDashboard,
   LayoutGrid,
@@ -17,20 +20,19 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Presentation,
+  RefreshCcwDot,
+  ShieldCheck,
   Sigma,
   UserRound,
   Users,
-  type LucideIcon,
-  Gauge,
-  RefreshCcwDot,
-  ShieldCheck,
   Workflow,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { Logo, LogoMark } from "@/components/layout/logo";
+import { LogoMark } from "@/components/layout/logo";
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useLogout } from "@/features/auth/hooks";
@@ -41,56 +43,93 @@ import { useTour } from "@/features/tour/guided-tour";
 import { cn } from "@/lib/utils";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; external?: boolean };
+type NavGroup = { label?: string; items: NavItem[]; /** Folded away under a disclosure ("More"). */ secondary?: boolean };
 
-/** Grouped by what people are doing: look at answers, build them, send them out, work together. */
-export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
+/** Grouped by the work: find data, build on it, trust it, run the workspace. Rarely used pages fold under More. */
+export const NAV_GROUPS: NavGroup[] = [
   {
     items: [
-      { href: "/home", label: "Home", icon: House },
-      { href: "/dashboards", label: "Dashboards", icon: LayoutDashboard },
-      { href: "/data", label: "Data", icon: Database },
-      { href: "/templates", label: "Templates", icon: LayoutTemplate },
+      { href: "/home", label: "Overview", icon: House },
+      { href: "/data", label: "Datasets", icon: Database },
+      { href: "/connections", label: "Connections", icon: Cable },
     ],
   },
   {
     label: "Build",
     items: [
-      { href: "/metrics", label: "Metrics", icon: Sigma },
       { href: "/sql", label: "SQL Workbench", icon: Code2 },
       { href: "/pipelines", label: "Pipelines", icon: Workflow },
       { href: "/dynamic-tables", label: "Dynamic tables", icon: RefreshCcwDot },
-      { href: "/lab", label: "Dashboard Lab", icon: LayoutGrid },
+      { href: "/dashboards", label: "Dashboards", icon: LayoutDashboard },
+      { href: "/metrics", label: "Metrics", icon: Sigma },
     ],
   },
   {
-    label: "Share",
+    label: "Trust",
+    items: [{ href: "/governance", label: "Governance", icon: ShieldCheck }],
+  },
+  {
+    label: "Workspace",
+    items: [{ href: "/team", label: "Team", icon: Users }],
+  },
+  {
+    label: "More",
+    secondary: true,
     items: [
       { href: "/alerts", label: "Alerts", icon: BellRing },
       { href: "/reports", label: "Reports", icon: FileText },
+      { href: "/templates", label: "Templates", icon: LayoutTemplate },
+      { href: "/lab", label: "Dashboard Lab", icon: LayoutGrid },
       // The open-slide deck app (my-deck/): a separate static app, so a full page load, not <Link>.
       { href: "/decks", label: "Decks", icon: Presentation, external: true },
-    ],
-  },
-  {
-    label: "Govern",
-    items: [
-      { href: "/governance", label: "Governance", icon: ShieldCheck },
       { href: "/usage", label: "Workload & cost", icon: Gauge },
+      { href: "/billing", label: "Billing", icon: CreditCard },
+      { href: "/support", label: "Help & support", icon: LifeBuoy },
     ],
   },
-  {
-    label: "Team",
-    items: [
-      { href: "/team", label: "Team", icon: Users },
-      { href: "/billing", label: "Billing & usage", icon: CreditCard },
-    ],
-  },
-  { label: "Help", items: [{ href: "/support", label: "Help & support", icon: LifeBuoy }] },
 ];
 
 const COLLAPSE_KEY = "vyuham:sidebar-collapsed";
+const MORE_KEY = "vyuham:sidebar-more";
 
-/** Links and workspace card. Used by the desktop sidebar and the mobile drawer. */
+const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+function NavLink({ item, active, collapsed, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; onNavigate?: () => void }) {
+  const { href, label, icon: Icon, external } = item;
+  const className = cn(
+    "group relative flex h-[30px] items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors duration-100",
+    collapsed && "justify-center px-0",
+    active ? "bg-sidebar-accent text-text" : "text-muted hover:bg-sidebar-accent/70 hover:text-text",
+  );
+  const content = (
+    <>
+      <Icon className={cn("size-4 shrink-0", active ? "text-primary" : "text-faint group-hover:text-muted")} strokeWidth={1.75} aria-hidden />
+      {collapsed ? <span className="sr-only">{label}</span> : <span className="truncate">{label}</span>}
+    </>
+  );
+  return (
+    <li>
+      {external ? (
+        <a href={href} data-tour={`nav-${href}`} className={className} title={collapsed ? label : undefined}>
+          {content}
+        </a>
+      ) : (
+        <Link
+          href={href}
+          data-tour={`nav-${href}`}
+          aria-current={active ? "page" : undefined}
+          className={className}
+          title={collapsed ? label : undefined}
+          onClick={onNavigate}
+        >
+          {content}
+        </Link>
+      )}
+    </li>
+  );
+}
+
+/** Links and the account row. Used by the desktop sidebar and the mobile drawer. */
 export function SidebarNav({
   workspaceName,
   userName,
@@ -106,64 +145,68 @@ export function SidebarNav({
   const pathname = usePathname();
   const logout = useLogout();
   const startTour = useTour((s) => s.start);
+  const touring = useTour((s) => s.open);
+
+  // "More" stays open when you're on one of its pages, during the tour, or when you left it open.
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    try {
+      setMoreOpen(localStorage.getItem(MORE_KEY) === "1");
+    } catch {
+      /* storage blocked: start folded */
+    }
+  }, []);
+  const toggleMore = () =>
+    setMoreOpen((o) => {
+      try {
+        localStorage.setItem(MORE_KEY, o ? "0" : "1");
+      } catch {
+        /* not remembered */
+      }
+      return !o;
+    });
 
   return (
     <>
-      <div className="flex flex-1 flex-col gap-5 overflow-y-auto py-1">
-        {NAV_GROUPS.map((group, gi) => (
-          <div key={gi} className="flex flex-col gap-0.5">
-            {group.label && group.items.length > 1 && !collapsed && (
-              <p className="px-3 pb-1 text-[12px] font-medium text-faint">{group.label}</p>
-            )}
-            {group.label && collapsed && gi > 0 && <div className="mx-3 mb-1 border-t border-line" aria-hidden />}
-            <ul className="flex flex-col gap-0.5">
-              {group.items.map(({ href, label, icon: Icon, external }) => {
-                const active = pathname === href || pathname.startsWith(`${href}/`);
-                const className = cn(
-                  "group flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-150",
-                  collapsed && "justify-center px-0",
-                  active ? "bg-line font-semibold text-text" : "font-medium text-muted hover:bg-surface hover:text-text",
-                );
-                const content = (
-                  <>
-                    <Icon className={cn("size-[18px] shrink-0", active ? "text-highlight" : "text-faint group-hover:text-muted")} strokeWidth={1.8} aria-hidden />
-                    {collapsed ? <span className="sr-only">{label}</span> : label}
-                  </>
-                );
-                return (
-                  <li key={href}>
-                    {external ? (
-                      <a href={href} data-tour={`nav-${href}`} className={className} title={collapsed ? label : undefined}>
-                        {content}
-                      </a>
-                    ) : (
-                      <Link
-                        href={href}
-                        data-tour={`nav-${href}`}
-                        aria-current={active ? "page" : undefined}
-                        className={className}
-                        title={collapsed ? label : undefined}
-                        onClick={onNavigate}
-                      >
-                        {content}
-                      </Link>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+      <div className="-mx-1 flex flex-1 flex-col gap-4 overflow-y-auto px-1 py-1">
+        {NAV_GROUPS.map((group, gi) => {
+          const hasActive = group.items.some((i) => isActive(pathname, i.href));
+          const open = !group.secondary || collapsed || moreOpen || hasActive || touring;
+          return (
+            <div key={gi} className="flex flex-col gap-px">
+              {group.label && !collapsed && (
+                group.secondary ? (
+                  <button
+                    type="button"
+                    onClick={toggleMore}
+                    aria-expanded={open}
+                    className="flex h-6 items-center gap-1 rounded px-2.5 text-left text-[11.5px] font-medium text-faint transition-colors hover:text-muted"
+                  >
+                    {group.label}
+                    <ChevronRight className={cn("size-3 transition-transform duration-100", open && "rotate-90")} aria-hidden />
+                  </button>
+                ) : (
+                  <p className="flex h-6 items-center px-2.5 text-[11.5px] font-medium text-faint">{group.label}</p>
+                )
+              )}
+              {group.label && collapsed && gi > 0 && <div className="mx-2 my-1 border-t border-sidebar-border" aria-hidden />}
+              {open && (
+                <ul className="flex flex-col gap-px">
+                  {group.items.map((item) => (
+                    <NavLink key={item.href} item={item} active={isActive(pathname, item.href)} collapsed={collapsed} onNavigate={onNavigate} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
       </div>
 
-      <div
-        data-tour="workspace"
-        className={cn("flex items-center gap-2.5 rounded-xl border border-line bg-surface/60", collapsed ? "flex-col p-2" : "p-2.5")}
-      >
+      <div data-tour="workspace" className={cn("flex items-center gap-2 border-t border-sidebar-border pt-3", collapsed && "flex-col")}>
         <StatusMenu initials={initials(userName)} />
         {!collapsed && (
-          <div className="flex min-w-0 flex-1 flex-col">
-            <WorkspaceSwitcher workspaceName={workspaceName} />
+          <div className="flex min-w-0 flex-1 flex-col leading-tight">
+            <span className="truncate text-[13px] font-medium text-text">{userName}</span>
             <TeamStatusPopover className="truncate text-left text-[12px] text-faint hover:text-text" />
           </div>
         )}
@@ -173,7 +216,7 @@ export function SidebarNav({
               <button
                 type="button"
                 aria-label="Account and workspace menu"
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg text-faint transition-colors hover:bg-surface-2 hover:text-text"
+                className="flex size-7 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-sidebar-accent hover:text-text"
               />
             }
           >
@@ -181,8 +224,8 @@ export function SidebarNav({
           </DropdownMenuTrigger>
           <DropdownMenuContent side={collapsed ? "right" : "top"} align="end" className="w-56">
             <div className="px-2 py-1.5">
-              <p className="truncate text-sm font-medium text-text">{userName}</p>
-              <p className="truncate text-xs text-faint">{workspaceName} · Free beta</p>
+              <p className="truncate text-[13px] font-medium text-text">{userName}</p>
+              <p className="truncate text-[12px] text-faint">{workspaceName} · Free beta</p>
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem render={<Link href="/profile" onClick={onNavigate} />}>
@@ -199,6 +242,18 @@ export function SidebarNav({
         </DropdownMenu>
       </div>
     </>
+  );
+}
+
+/** The mark (links to the overview) and the workspace switcher, at the top of the sidebar and the mobile drawer. */
+export function WorkspaceBadge({ workspaceName, collapsed = false }: { workspaceName: string; collapsed?: boolean }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <Link href="/home" aria-label={`${workspaceName}, overview`} className="shrink-0 rounded-md">
+        <LogoMark className="size-6" />
+      </Link>
+      {!collapsed && <WorkspaceSwitcher workspaceName={workspaceName} />}
+    </div>
   );
 }
 
@@ -227,28 +282,35 @@ export function Sidebar({ workspaceName, userName }: { workspaceName: string; us
     <nav
       aria-label="Main"
       className={cn(
-        "sticky top-0 hidden h-screen shrink-0 flex-col gap-6 border-r border-line bg-bg px-3 py-5 transition-[width] duration-200 ease-[var(--ease-out-quart)] lg:flex",
-        collapsed ? "w-[68px]" : "w-[240px]",
+        "sticky top-0 hidden h-screen shrink-0 flex-col gap-4 border-r border-sidebar-border bg-sidebar px-2.5 pb-3 pt-3 lg:flex",
+        collapsed ? "w-[56px]" : "w-[212px]",
       )}
     >
-      <div className={cn("flex items-center", collapsed ? "flex-col gap-3" : "justify-between pr-1")}>
-        {collapsed ? (
-          <Link href="/home" aria-label="Vyuham home" className="rounded-lg">
-            <LogoMark />
-          </Link>
-        ) : (
-          <Logo href="/home" />
+      <div className={cn("flex h-7 items-center gap-2", collapsed ? "flex-col justify-center" : "justify-between pl-1.5")}>
+        <WorkspaceBadge workspaceName={workspaceName} collapsed={collapsed} />
+        {!collapsed && (
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label="Collapse sidebar"
+            aria-expanded
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-sidebar-accent hover:text-text"
+          >
+            <PanelLeftClose className="size-4" aria-hidden />
+          </button>
         )}
+      </div>
+      {collapsed && (
         <button
           type="button"
           onClick={toggle}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-expanded={!collapsed}
-          className="flex size-8 items-center justify-center rounded-lg text-faint transition-colors hover:bg-surface hover:text-text"
+          aria-label="Expand sidebar"
+          aria-expanded={false}
+          className="mx-auto flex size-8 items-center justify-center rounded-md text-faint transition-colors hover:bg-sidebar-accent hover:text-text"
         >
-          {collapsed ? <PanelLeftOpen className="size-4" aria-hidden /> : <PanelLeftClose className="size-4" aria-hidden />}
+          <PanelLeftOpen className="size-4" aria-hidden />
         </button>
-      </div>
+      )}
       <SidebarNav workspaceName={workspaceName} userName={userName} collapsed={collapsed} />
     </nav>
   );

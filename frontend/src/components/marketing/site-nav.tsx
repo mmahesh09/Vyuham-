@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Fragment, useState } from "react";
 
 import { Logo } from "@/components/layout/logo";
+import { TrackedLink } from "@/components/marketing/tracked-link";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,7 @@ export const PRODUCTS: Product[] = [
     icon: BarChart3,
   },
   {
-    href: "/#pipelines",
+    href: "/#engineering",
     name: "Kaveri",
     kind: "Engineering platform",
     text: "Pipelines, the AI Data Engineer, SQL Workbench, dynamic tables and governance.",
@@ -46,7 +47,7 @@ export const NAV: NavLink[] = [
 ];
 
 /** Desktop "Products" button and menu: Vyuham, Kaveri, and the sample-data demo. */
-function ProductsMenu({ overlay, active }: { overlay: boolean; active: boolean }) {
+function ProductsMenu({ active }: { active: boolean }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -54,38 +55,31 @@ function ProductsMenu({ overlay, active }: { overlay: boolean; active: boolean }
           <button
             type="button"
             className={cn(
-              "group flex min-h-9 items-center gap-1 whitespace-nowrap rounded-full px-4 text-[14px] transition-colors",
-              overlay
-                ? active
-                  ? "bg-white/15 text-white"
-                  : "text-white/75 hover:text-white data-[popup-open]:text-white"
-                : active
-                  ? "bg-surface-2 text-text"
-                  : "text-muted hover:text-text data-[popup-open]:text-text",
+              "s-nav__link group gap-1 data-[popup-open]:text-text",
+              active && "text-text",
             )}
           />
         }
       >
-        Products
-        <ChevronDown className="size-3.5 transition-transform group-data-[popup-open]:rotate-180" aria-hidden />
+        Product
+        <ChevronDown className="size-3.5 opacity-70 transition-transform duration-200 group-data-[popup-open]:rotate-180 motion-reduce:transition-none" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" sideOffset={10} className="w-[min(340px,90vw)] p-1.5">
+      <DropdownMenuContent align="start" sideOffset={12} className="w-[min(360px,90vw)] p-1.5">
         {PRODUCTS.map(({ href, name, kind, text, icon: Icon }) => (
-          <DropdownMenuItem key={name} render={<Link href={href} />} className="items-start gap-3 rounded-lg p-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary/15 text-highlight">
-              <Icon className="size-4" aria-hidden />
-            </span>
+          <DropdownMenuItem key={name} render={<Link href={href} />} className="items-start gap-3 rounded-md p-3">
+            <Icon className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-[14px] font-semibold text-text">
-                {name} <span className="font-normal text-faint">· {kind}</span>
+              <span className="text-[14px] font-medium text-text">
+                {name}
               </span>
+              <span className="text-[13px] text-faint">{kind}</span>
               <span className="text-[13px] leading-snug text-muted">{text}</span>
             </span>
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link href={TRY.href} />} className="gap-2 rounded-lg px-3 py-2.5 text-[13px] text-muted">
-          <MousePointerClick className="size-4 text-highlight" aria-hidden />
+        <DropdownMenuItem render={<Link href={TRY.href} />} className="gap-3 rounded-md px-3 py-2.5 text-[12.5px] text-muted">
+          <MousePointerClick className="size-4 text-faint" aria-hidden />
           {TRY.label}
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -94,8 +88,10 @@ function ProductsMenu({ overlay, active }: { overlay: boolean; active: boolean }
 }
 
 /**
- * The marketing navbar: Home · Products (Vyuham, Kaveri) · About · Blog · Support, plus log in and
- * the beta CTA. `overlay` sits inside the dark hero panel; `bar` is a sticky bar for content pages.
+ * The marketing navbar: logo · Product (Vyuham, Kaveri) · Pricing · About · Blog · Support, then log in
+ * and the free-account action. `bar` sticks to the top with a solid ground and a hairline; `overlay`
+ * is the same bar without the stickiness, ground or hairline (and a pill action), for pages that place it over
+ * their own first section.
  * Below lg the links move into a slide-in sheet, where the products are listed under their own heading.
  */
 export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
@@ -109,16 +105,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
         key={l.href}
         href={l.href}
         aria-current={active ? "page" : undefined}
-        className={cn(
-          "flex min-h-9 items-center whitespace-nowrap rounded-full px-4 text-[14px] transition-colors",
-          overlay
-            ? active
-              ? "bg-white/15 text-white"
-              : "text-white/75 hover:text-white"
-            : active
-              ? "bg-surface-2 text-text"
-              : "text-muted hover:text-text",
-        )}
+        className="s-nav__link"
       >
         {l.label}
       </Link>
@@ -126,54 +113,33 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
   };
 
   return (
-    <header
-      className={cn(
-        "z-30",
-        overlay ? "relative" : "sticky top-0 border-b border-line bg-bg/80 backdrop-blur-md",
-      )}
-    >
-      <div
-        className={cn(
-          "relative flex items-center justify-between gap-4",
-          overlay ? "px-4 py-4 sm:px-8 sm:py-6" : "mx-auto max-w-[1200px] px-[clamp(16px,5vw,48px)] py-3.5",
-        )}
-      >
-        <Logo href="/" />
+    <header className={cn("z-30", overlay ? "relative" : "sticky top-0 border-b border-line bg-bg")}>
+      <div className="s-container flex h-[72px] items-center justify-between gap-6">
+        <div className="flex items-center gap-6">
+          <Logo href="/" />
+          <nav aria-label="Main" className="hidden items-center lg:flex">
+            <ProductsMenu active={productsActive(pathname)} />
+            {NAV.slice(1).map(link)}
+          </nav>
+        </div>
 
-        <nav
-          aria-label="Main"
-          className={cn(
-            "absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 rounded-full border p-1 backdrop-blur-md lg:flex",
-            overlay ? "border-white/10 bg-white/[0.06]" : "border-line bg-surface/70",
-          )}
-        >
-          {NAV.slice(0, 1).map(link)}
-          <ProductsMenu overlay={overlay} active={productsActive(pathname)} />
-          {NAV.slice(1).map(link)}
-        </nav>
-
-        <div className="flex items-center gap-1">
-          <Link
-            href="/login"
-            className={cn(
-              "hidden min-h-11 items-center px-3 text-[14px] sm:flex",
-              overlay ? "text-white/75 hover:text-white" : "text-muted hover:text-text",
-            )}
-          >
+        <div className="flex items-center gap-2">
+          <Link href="/login" className="s-nav__link max-sm:hidden">
             Log in
           </Link>
-          <Link href="/signup" className="btn-ghost hidden min-h-10 items-center rounded-full px-5 text-[14px] font-semibold sm:flex">
-            Start free
-          </Link>
+          <TrackedLink
+            place="nav"
+            href="/signup"
+            className="s-btn s-btn--primary s-btn--s max-sm:hidden"
+          >
+            Start for free
+          </TrackedLink>
           <button
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Open menu"
             aria-expanded={open}
-            className={cn(
-              "flex size-11 items-center justify-center rounded-full transition-colors lg:hidden",
-              overlay ? "text-white/85 hover:bg-white/10" : "text-muted hover:bg-surface hover:text-text",
-            )}
+            className="-mr-2 flex size-11 items-center justify-center rounded-full text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-highlight lg:hidden"
           >
             <Menu className="size-5" aria-hidden />
           </button>
@@ -196,15 +162,15 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
                     onClick={() => setOpen(false)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex min-h-12 items-center rounded-xl px-4 text-[16px] transition-colors",
+                      "flex min-h-12 items-center rounded-md px-3 text-[16px] transition-colors",
                       active ? "bg-surface-2 font-medium text-text" : "text-muted hover:bg-surface hover:text-text",
                     )}
                   >
                     {l.label}
                   </Link>
                   {i === 0 && (
-                    <div className="my-1 flex flex-col gap-1 rounded-xl border border-line p-1.5" role="group" aria-label="Products">
-                      <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">Products</p>
+                    <div className="my-1 flex flex-col gap-1 rounded-md border border-line p-1.5" role="group" aria-label="Products">
+                      <p className="px-3 pb-0.5 pt-1.5 text-[12px] font-medium text-faint">Product</p>
                       {PRODUCTS.map(({ href, name, kind, icon: Icon }) => (
                         <Link
                           key={name}
@@ -212,9 +178,9 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
                           onClick={() => setOpen(false)}
                           className="flex min-h-12 items-center gap-3 rounded-lg px-3 text-[15px] text-muted transition-colors hover:bg-surface hover:text-text"
                         >
-                          <Icon className="size-4 shrink-0 text-highlight" aria-hidden />
+                          <Icon className="size-4 shrink-0 text-faint" aria-hidden />
                           <span>
-                            <span className="font-medium text-text">{name}</span> <span className="text-[13px] text-faint">· {kind}</span>
+                            <span className="font-medium text-text">{name}</span>{" "}<span className="text-[13px] text-faint">({kind})</span>
                           </span>
                         </Link>
                       ))}
@@ -227,7 +193,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
                           productsActive(pathname) ? "bg-surface-2 text-text" : "text-muted hover:bg-surface hover:text-text",
                         )}
                       >
-                        <MousePointerClick className="size-4 shrink-0 text-highlight" aria-hidden />
+                        <MousePointerClick className="size-4 shrink-0 text-faint" aria-hidden />
                         {TRY.label}
                       </Link>
                     </div>
@@ -240,16 +206,16 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
             <Link
               href="/login"
               onClick={() => setOpen(false)}
-              className="flex min-h-12 items-center justify-center rounded-full border border-line-strong text-[15px] text-text"
+              className="btn-ghost flex min-h-12 items-center justify-center rounded-lg text-[15px] text-text"
             >
               Log in
             </Link>
             <Link
               href="/signup"
               onClick={() => setOpen(false)}
-              className="btn-primary flex min-h-12 items-center justify-center gap-2 rounded-full text-[15px] font-semibold"
+              className="btn-primary flex min-h-12 items-center justify-center gap-2 rounded-lg text-[15px] font-medium"
             >
-              Start free <ArrowRight className="size-4" aria-hidden />
+              Start for free <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>
         </SheetContent>

@@ -33,7 +33,7 @@ export function PasskeyButton() {
         type="button"
         onClick={() => passkey.mutate(undefined)}
         disabled={busy}
-        className="flex h-11 w-full items-center justify-center gap-2.5 rounded-[10px] border border-line bg-surface text-[15px] font-medium text-text transition-[background-color,border-color] duration-200 hover:border-[#704a31] hover:bg-surface-2 disabled:cursor-wait disabled:opacity-70"
+        className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-line bg-surface text-[15px] font-medium text-text transition-[background-color,border-color] duration-200 hover:border-line-strong hover:bg-surface-2 disabled:cursor-wait disabled:opacity-70"
       >
         <Fingerprint className="size-5" aria-hidden />
         {busy ? "Waiting for your passkey…" : "Log in with a passkey"}

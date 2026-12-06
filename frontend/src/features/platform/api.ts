@@ -105,12 +105,18 @@ export type Pipeline = {
   name: string;
   description: string | null;
   graph: PGraph;
-  schedule: "manual" | "hourly" | "daily" | "weekly";
+  schedule: "manual" | "hourly" | "daily" | "weekly" | "interval" | "cron";
   /** For daily and weekly runs, in `timezone`. */
   hour: number;
   /** 0 = Monday, for weekly runs. */
   weekday: number;
   timezone: string;
+  /** "interval": every N minutes (5 to 1440), counted from local midnight. */
+  interval_minutes: number | null;
+  /** "cron": a 5-field expression in `timezone`. */
+  cron: string | null;
+  /** The next scheduled run times (UTC ISO), empty for manual pipelines. */
+  next_runs: string[];
   enabled: boolean;
   /** A failed run notifies the workspace in the app and emails the pipeline's creator. */
   notify_on_failure: boolean;
@@ -248,6 +254,8 @@ export type PipelineBody = {
   ai_action_id?: string | null;
   weekday?: number;
   timezone?: string;
+  interval_minutes?: number | null;
+  cron?: string | null;
   notify_on_failure?: boolean;
   notify_on_success?: boolean;
   /** Save and publish (default), or keep the change as a draft. */
@@ -341,6 +349,11 @@ export const previewStep = (graph: PGraph, node_id: string) =>
   api<Preview>("/pipelines/preview", { method: "POST", body: JSON.stringify({ graph, node_id }) });
 export const checkGraph = (graph: PGraph) =>
   api<{ problems: string[]; steps: Record<string, string> }>("/pipelines/check", { method: "POST", body: JSON.stringify({ graph }) });
+export type SchedulePreview = { next_runs: string[]; runs_per_day: number | null };
+export type ScheduleFields = Pick<Pipeline, "schedule" | "hour" | "weekday" | "timezone" | "interval_minutes" | "cron">;
+/** The next run times for a schedule, worked out by the server (the same rules the scheduler uses). */
+export const schedulePreview = (s: ScheduleFields) =>
+  api<SchedulePreview>("/pipelines/schedule-preview", { method: "POST", body: JSON.stringify(s) });
 export const planPipeline = (request: string) => api<Plan>("/pipelines/ai/plan", { method: "POST", body: JSON.stringify({ request }) });
 
 /* ---------------- dynamic tables ---------------- */

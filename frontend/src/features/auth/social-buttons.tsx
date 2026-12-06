@@ -31,8 +31,19 @@ const PROVIDERS: { id: SocialProvider; label: string; mark: React.ReactNode }[] 
   { id: "apple", label: "Apple", mark: <AppleMark /> },
 ];
 
-/** "Log in with Google / Apple". A provider without credentials stays visible and says so when clicked. */
-export function SocialButtons({ verb, enabled }: { verb: "Log in" | "Sign up"; enabled: Record<SocialProvider, boolean> }) {
+/**
+ * "Log in with Google / Apple". A provider without credentials stays visible and says so when clicked.
+ * `inline` sets the buttons side by side, labelled with just the provider; the accessible name keeps the verb.
+ */
+export function SocialButtons({
+  verb,
+  enabled,
+  inline = false,
+}: {
+  verb: "Log in" | "Sign up";
+  enabled: Record<SocialProvider, boolean>;
+  inline?: boolean;
+}) {
   const social = useSocialSignIn();
   const [notReady, setNotReady] = useState<string | null>(null);
   // isSuccess too: the browser is navigating away to the provider.
@@ -50,18 +61,21 @@ export function SocialButtons({ verb, enabled }: { verb: "Log in" | "Sign up"; e
 
   return (
     <div className="flex flex-col gap-3">
-      {PROVIDERS.map(({ id, label, mark }) => (
-        <button
-          key={id}
-          type="button"
-          onClick={() => start(id, label)}
-          disabled={pendingProvider !== undefined}
-          className="flex h-11 w-full items-center justify-center gap-2.5 rounded-[10px] border border-line bg-surface text-[15px] font-medium text-text transition-[background-color,border-color] duration-200 hover:border-[#704a31] hover:bg-surface-2 disabled:cursor-wait disabled:opacity-70"
-        >
-          {mark}
-          {pendingProvider === id ? `Opening ${label}…` : `${verb} with ${label}`}
-        </button>
-      ))}
+      <div className={inline ? "grid grid-cols-2 gap-3" : "flex flex-col gap-3"}>
+        {PROVIDERS.map(({ id, label, mark }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => start(id, label)}
+            aria-label={inline ? `${verb} with ${label}` : undefined}
+            disabled={pendingProvider !== undefined}
+            className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-line bg-surface text-[15px] font-medium text-text transition-[background-color,border-color] duration-200 hover:border-line-strong hover:bg-surface-2 disabled:cursor-wait disabled:opacity-70"
+          >
+            {mark}
+            {pendingProvider === id ? `Opening ${label}…` : inline ? label : `${verb} with ${label}`}
+          </button>
+        ))}
+      </div>
       <FormError message={notReady ?? social.error?.message} />
     </div>
   );

@@ -19,6 +19,7 @@ import { CATALOG, dataInputs, inputProblems, slug, typeOf } from "./graph";
 import { PipelineCanvas } from "./pipeline-canvas";
 import { RunsPanel } from "./runs-panel";
 import { DAYS, localZone } from "./schedule";
+import { EveryField, SchedulePreviewLine } from "./schedule-fields";
 import { StepInspector } from "./step-forms";
 import { useHistory } from "./use-history";
 import { VersionsPanel } from "./versions-panel";
@@ -29,7 +30,13 @@ type Props = {
   draft?: { name: string; graph: PGraph; schedule: Pipeline["schedule"]; hour: number; actionId?: string | null };
 };
 
-type Settings = { name: string; schedule: Pipeline["schedule"]; hour: number; weekday: number; timezone: string; notify: boolean; notifySuccess: boolean };
+type Settings = {
+  name: string; schedule: Pipeline["schedule"]; hour: number; weekday: number; timezone: string;
+  /** For "interval" and "cron"; kept while switching kinds so nothing typed is lost. */
+  intervalMinutes: number; cron: string;
+  notify: boolean; notifySuccess: boolean;
+};
+const DEFAULT_CRON = "0 9 * * 1-5";
 
 /** Saved form: every step has a type and (except start/write) a name other steps can read it by. */
 function normalize(g: PGraph): PGraph {
@@ -54,7 +61,8 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
   const history = useHistory<PGraph>({ nodes: [], edges: [] });
   const graph = history.value;
   const [settings, setSettings] = useState<Settings>({
-    name: draft?.name ?? "", schedule: draft?.schedule ?? "manual", hour: draft?.hour ?? 6, weekday: 0, timezone: "UTC", notify: true, notifySuccess: false,
+    name: draft?.name ?? "", schedule: draft?.schedule ?? "manual", hour: draft?.hour ?? 6, weekday: 0, timezone: "UTC",
+    intervalMinutes: 60, cron: DEFAULT_CRON, notify: true, notifySuccess: false,
   });
   const [savedKey, setSavedKey] = useState<string | null>(null);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -74,7 +82,8 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
     const g = normalize(source.graph);
     history.reset(g);
     const s: Settings = p
-      ? { name: p.name, schedule: p.schedule, hour: p.hour, weekday: p.weekday, timezone: p.timezone, notify: p.notify_on_failure, notifySuccess: p.notify_on_success }
+      ? { name: p.name, schedule: p.schedule, hour: p.hour, weekday: p.weekday, timezone: p.timezone, intervalMinutes: p.interval_minutes ?? 60,
+          cron: p.cron ?? DEFAULT_CRON, notify: p.notify_on_failure, notifySuccess: p.notify_on_success }
       : { ...settings, timezone: localZone() }; // a new pipeline runs on the creator's clock
     setSettings(s);
     setSavedKey(p ? keyOf(g, s) : null);
@@ -99,7 +108,8 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
 
   const body = (publish: boolean) => ({
     name: settings.name.trim() || "Untitled pipeline", graph: normalize(graph), schedule: settings.schedule, hour: settings.hour, weekday: settings.weekday,
-    timezone: settings.timezone, enabled: true, notify_on_failure: settings.notify, notify_on_success: settings.notifySuccess, ai_action_id: aiActionId, publish,
+    timezone: settings.timezone, interval_minutes: settings.schedule === "interval" ? settings.intervalMinutes : null,
+    cron: settings.schedule === "cron" ? settings.cron : null, enabled: true, notify_on_failure: settings.notify, notify_on_success: settings.notifySuccess, ai_action_id: aiActionId, publish,
   });
   const doSave = (publish: boolean) =>
     save.mutate(body(publish), {
@@ -139,8 +149,17 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
           Runs
           <NativeSelect value={settings.schedule} onChange={(e) => set("schedule", e.target.value as Pipeline["schedule"])}>
             <option value="manual">When I start it</option><option value="hourly">Every hour</option><option value="daily">Every day</option><option value="weekly">Every week</option>
+            <option value="interval">Every… (minutes or hours)</option><option value="cron">Custom (cron)</option>
           </NativeSelect>
         </label>
+        {settings.schedule === "interval" && <EveryField minutes={settings.intervalMinutes} onChange={(m) => set("intervalMinutes", m)} />}
+        {settings.schedule === "cron" && (
+          <label className="flex w-[180px] flex-col gap-1 text-[12px] text-faint">
+            Cron (minute hour day month weekday)
+            <Input value={settings.cron} onChange={(e) => set("cron", e.target.value)} placeholder={DEFAULT_CRON} maxLength={100}
+              className="font-mono" spellCheck={false} aria-describedby="schedule-preview" />
+          </label>
+        )}
         {settings.schedule === "weekly" && (
           <label className="flex flex-col gap-1 text-[12px] text-faint">
             On
@@ -163,6 +182,7 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
             <Input value={settings.timezone} onChange={(e) => set("timezone", e.target.value)} placeholder="Asia/Kolkata" maxLength={64} />
           </label>
         )}
+        {settings.schedule !== "manual" && <SchedulePreviewLine settings={settings} />}
         <div className="flex flex-col gap-1 self-center text-[12px] text-muted">
           <label className="flex items-center gap-2" title="Tells the workspace in the app and emails whoever made the pipeline.">
             <input type="checkbox" checked={settings.notify} onChange={(e) => set("notify", e.target.checked)} className="size-4 accent-[var(--primary)]" /> Notify on failure
