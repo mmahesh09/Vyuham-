@@ -1,18 +1,22 @@
 "use client";
 
 import { format, formatDistanceToNowStrict, parseISO } from "date-fns";
-import { Check, ChevronRight, FileSpreadsheet, LayoutDashboard, Users } from "lucide-react";
+import { Cable, Check, ChevronRight, Code2, FileSpreadsheet, LayoutDashboard, Upload, Users } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useSyncExternalStore } from "react";
+import { Suspense, useMemo, useSyncExternalStore } from "react";
 
 import { DataTable, type Column } from "@/components/app/data-table";
+import { PageHeader } from "@/components/app/page-header";
 import { Panel, PanelHeader } from "@/components/app/panel";
 import { StatStrip } from "@/components/app/stat-strip";
 import { Status, toneOf, type StatusTone } from "@/components/app/status";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAlerts, useUnreadCount } from "@/features/alerts/api";
 import { useMe } from "@/features/auth/hooks";
 import { formatNumber } from "@/features/charts/build-option";
+import { AskBox } from "@/features/command/ask-box";
+import type { DashboardSummary } from "@/features/dashboards/api";
 import { useDashboards } from "@/features/dashboards/hooks";
 import { useDatasets, type Dataset } from "@/features/datasets/api";
 import { freshnessOf } from "@/features/datasets/freshness";
@@ -26,7 +30,7 @@ import { cn } from "@/lib/utils";
 const noop = () => () => {};
 
 /** Today's date in the viewer's own time zone (rendered on the client so the server's zone can't leak in). */
-export function TodayLabel() {
+function TodayLabel() {
   const label = useSyncExternalStore(noop, () => format(new Date(), "EEEE, d MMMM"), () => "");
   return label ? <span>{label}</span> : null;
 }
@@ -54,7 +58,7 @@ function behind(t: DynamicTable, now = Date.now()) {
  * First-run checklist: add data → build a dashboard → invite a teammate. One compact row with the
  * three steps inline; hidden once all are done.
  */
-export function GettingStarted() {
+function GettingStarted() {
   const { data: datasets } = useDatasets();
   const { data: dashboards } = useDashboards();
   const { data: members } = useMembers();
@@ -165,7 +169,8 @@ function useIssues() {
     return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
   }, [datasets.data, pipelines.data, dynamic.data, alerts.data, tasks.data, me?.id]);
 
-  return { issues, loading: datasets.isPending || pipelines.isPending || dynamic.isPending };
+  const sources = [datasets, pipelines, dynamic, alerts, tasks];
+  return { issues, loading: sources.some((s) => s.isPending), incomplete: sources.some((s) => s.isError) };
 }
 
 const ISSUE_COLUMNS: Column<Issue>[] = [
@@ -178,38 +183,28 @@ const ISSUE_COLUMNS: Column<Issue>[] = [
 
 /* ------------------------------------------------------------------ overview */
 
-/** Workspace health in numbers. */
-function HealthStrip({ issues }: { issues: Issue[] }) {
+/** Four numbers: what the workspace holds, and how much of it needs a look. */
+function SummaryStrip({ issues, loading, incomplete }: { issues: Issue[]; loading: boolean; incomplete: boolean }) {
   const datasets = useDatasets();
-  const pipelines = usePipelines();
-  const dynamic = useDynamicTables();
+  const dashboards = useDashboards();
   const rows = (datasets.data ?? []).reduce((n, d) => n + d.row_count, 0);
   const bytes = (datasets.data ?? []).reduce((n, d) => n + d.file_size, 0);
-  const failing = issues.filter((i) => i.kind === "Pipeline" && i.tone === "failed").length;
-  const stale = issues.filter((i) => i.kind === "Dataset").length;
-  const tablesBehind = issues.filter((i) => i.kind === "Dynamic table").length;
-  const scheduled = (pipelines.data ?? []).filter((p) => p.enabled && p.schedule !== "manual").length;
+  const failed = issues.filter((i) => i.tone === "failed").length;
 
   return (
     <StatStrip
-      loading={datasets.isPending}
+      className="sm:grid-cols-2"
+      loading={datasets.isPending || dashboards.isPending || loading}
       stats={[
-        { label: "Datasets", value: formatNumber(datasets.data?.length ?? 0), hint: formatBytes(bytes), href: "/data" },
-        { label: "Rows managed", value: formatNumber(rows), hint: "Across all datasets" },
+        { label: "Datasets", value: datasets.data ? formatNumber(datasets.data.length) : "–", hint: datasets.data && formatBytes(bytes), href: "/data" },
+        { label: "Rows managed", value: datasets.data ? formatNumber(rows) : "–", hint: "Across all datasets" },
+        { label: "Dashboards", value: dashboards.data ? formatNumber(dashboards.data.length) : "–", href: "/dashboards" },
         {
-          label: "Failing pipelines",
-          value: pipelines.isError ? "–" : failing,
-          hint: pipelines.data ? `${pipelines.data.length} total · ${scheduled} scheduled` : undefined,
-          tone: failing ? "bad" : "default",
-          href: "/pipelines",
-        },
-        { label: "Stale or failed sources", value: stale, hint: "Synced datasets past their schedule", tone: stale ? "warn" : "default", href: "/data" },
-        {
-          label: "Dynamic tables behind",
-          value: dynamic.isError ? "–" : tablesBehind,
-          hint: dynamic.data ? `${dynamic.data.length} total` : undefined,
-          tone: tablesBehind ? "warn" : "default",
-          href: "/dynamic-tables",
+          label: "Needs attention",
+          // A count that is missing a source can't honestly say zero.
+          value: incomplete && !issues.length ? "–" : issues.length,
+          hint: failed ? `${failed} failed` : incomplete ? "Some checks didn't load" : issues.length ? "Late or waiting" : "All healthy",
+          tone: failed ? "bad" : issues.length ? "warn" : "default",
         },
       ]}
     />
@@ -228,6 +223,12 @@ const PIPELINE_COLUMNS: Column<Pipeline>[] = [
   { id: "status", header: "Last run", width: "w-28", cell: (p) => <Status tone={p.last_status ? toneOf(p.last_status) : "idle"} /> },
   { id: "schedule", header: "Schedule", width: "w-24", hideBelow: "md", cell: (p) => <span className="capitalize text-muted">{p.enabled ? p.schedule : "Paused"}</span> },
   { id: "at", header: "Ran", align: "right", width: "w-32", hideBelow: "sm", cell: (p) => <span className="text-faint">{since(p.last_run_at)}</span>, sortValue: (p) => (p.last_run_at ? -Date.parse(p.last_run_at) : null) },
+];
+
+const DASHBOARD_COLUMNS: Column<DashboardSummary>[] = [
+  { id: "name", header: "Name", cell: (d) => <span className="block max-w-[280px] truncate font-medium">{d.name}</span>, sortValue: (d) => d.name },
+  { id: "charts", header: "Charts", align: "right", mono: true, width: "w-20", cell: (d) => d.chart_count, sortValue: (d) => d.chart_count },
+  { id: "updated", header: "Updated", align: "right", width: "w-32", hideBelow: "md", cell: (d) => <span className="text-faint">{since(d.updated_at)}</span>, sortValue: (d) => -Date.parse(d.updated_at) },
 ];
 
 function ActivityFeed() {
@@ -281,15 +282,20 @@ function SectionHead({ title, count, href, linkLabel }: { title: string; count?:
   );
 }
 
-/** The operational home: health numbers, what needs attention, recent data and runs, and team activity. */
-export function Overview() {
-  const { issues, loading } = useIssues();
+/** The operational home: key numbers, what needs attention, recent work and team activity. */
+function Overview({ canAdd }: { canAdd: boolean }) {
+  const { issues, loading, incomplete } = useIssues();
   const datasets = useDatasets();
+  const dashboards = useDashboards();
   const pipelines = usePipelines();
 
   const recentDatasets = useMemo(
-    () => [...(datasets.data ?? [])].sort((a, b) => (b.updated_at ?? b.created_at).localeCompare(a.updated_at ?? a.created_at)).slice(0, 8),
+    () => [...(datasets.data ?? [])].sort((a, b) => (b.updated_at ?? b.created_at).localeCompare(a.updated_at ?? a.created_at)).slice(0, 6),
     [datasets.data],
+  );
+  const recentDashboards = useMemo(
+    () => [...(dashboards.data ?? [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 6),
+    [dashboards.data],
   );
   const recentRuns = useMemo(
     () => [...(pipelines.data ?? [])].filter((p) => p.last_run_at).sort((a, b) => b.last_run_at!.localeCompare(a.last_run_at!)).slice(0, 6),
@@ -298,21 +304,29 @@ export function Overview() {
 
   return (
     <>
-      <HealthStrip issues={issues} />
-      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <SummaryStrip issues={issues} loading={loading} incomplete={incomplete} />
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-5">
           <section className="flex flex-col gap-2" aria-label="Needs attention">
-            <SectionHead title="Needs attention" count={loading ? undefined : issues.length} />
-            <DataTable
-              caption="Needs attention"
-              columns={ISSUE_COLUMNS}
-              rows={loading ? undefined : issues}
-              loading={loading}
-              rowKey={(i) => i.key}
-              href={(i) => i.href}
-              empty="Nothing is failing or late. Pipelines, syncs, dynamic tables and alerts are all healthy."
-              maxHeight="360px"
-            />
+            <SectionHead title="Needs attention" count={loading || (incomplete && !issues.length) ? undefined : issues.length} />
+            {!loading && !issues.length ? (
+              <Panel className="px-4 py-3">
+                <Status
+                  tone={incomplete ? "warning" : "success"}
+                  label={incomplete ? "Some checks couldn't be loaded. Refresh to try again." : "Nothing is failing or late."}
+                />
+              </Panel>
+            ) : (
+              <DataTable
+                caption="Needs attention"
+                columns={ISSUE_COLUMNS}
+                rows={loading ? undefined : issues}
+                loading={loading}
+                rowKey={(i) => i.key}
+                href={(i) => i.href}
+                maxHeight="360px"
+              />
+            )}
           </section>
           <div className="grid min-w-0 gap-5 2xl:grid-cols-2">
             <section className="flex min-w-0 flex-col gap-2" aria-label="Recent datasets">
@@ -325,37 +339,36 @@ export function Overview() {
                 error={datasets.isError ? datasets.error.message : undefined}
                 rowKey={(d) => d.id}
                 href={(d) => `/data/${d.id}`}
-                empty={
-                  <>
-                    No datasets yet.{" "}
-                    <Link href="/data" className="text-highlight hover:underline">
-                      Add data
-                    </Link>
-                  </>
-                }
+                empty={canAdd ? <EmptyLink text="No datasets yet." href="/data" label="Add data" /> : "No datasets yet."}
               />
             </section>
+            <section className="flex min-w-0 flex-col gap-2" aria-label="Recent dashboards">
+              <SectionHead title="Recent dashboards" href="/dashboards" />
+              <DataTable
+                caption="Recent dashboards"
+                columns={DASHBOARD_COLUMNS}
+                rows={dashboards.data && recentDashboards}
+                loading={dashboards.isPending}
+                error={dashboards.isError ? dashboards.error.message : undefined}
+                rowKey={(d) => d.id}
+                href={(d) => `/dashboards/${d.id}`}
+                empty={<EmptyLink text="No dashboards yet." href="/dashboards" label="See dashboards" />}
+              />
+            </section>
+          </div>
+          {(recentRuns.length > 0 || pipelines.isError) && (
             <section className="flex min-w-0 flex-col gap-2" aria-label="Recent pipeline runs">
               <SectionHead title="Recent pipeline runs" href="/pipelines" />
               <DataTable
                 caption="Recent pipeline runs"
                 columns={PIPELINE_COLUMNS}
                 rows={pipelines.data && recentRuns}
-                loading={pipelines.isPending}
                 error={pipelines.isError ? pipelines.error.message : undefined}
                 rowKey={(p) => p.id}
                 href={(p) => `/pipelines/${p.id}`}
-                empty={
-                  <>
-                    No pipeline has run yet.{" "}
-                    <Link href="/pipelines" className="text-highlight hover:underline">
-                      Build a pipeline
-                    </Link>
-                  </>
-                }
               />
             </section>
-          </div>
+          )}
         </div>
         <ActivityFeed />
       </div>
@@ -363,8 +376,151 @@ export function Overview() {
   );
 }
 
+function EmptyLink({ text, href, label }: { text: string; href: string; label: string }) {
+  return (
+    <>
+      {text}{" "}
+      <Link href={href} className="text-highlight hover:underline">
+        {label}
+      </Link>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ first run */
+
+function StartCard({ href, icon: Icon, title, hint, primary }: { href: string; icon: typeof Upload; title: string; hint: string; primary?: boolean }) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "group flex items-center gap-4 rounded-lg border p-5 transition-colors",
+        primary ? "border-primary/50 bg-primary/10 hover:border-primary" : "border-line bg-surface hover:border-line-strong",
+      )}
+    >
+      <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", primary ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted")}>
+        <Icon className="size-5" aria-hidden />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-[15px] font-semibold text-text">{title}</span>
+        <span className="text-[13px] text-muted">{hint}</span>
+      </span>
+      <ChevronRight className="ml-auto size-4 shrink-0 text-faint group-hover:text-text" aria-hidden />
+    </Link>
+  );
+}
+
+/** A workspace with nothing in it yet: one obvious way in, and what comes after. */
+function StartHere({ isOwner, teamInvited }: { isOwner: boolean; teamInvited: boolean }) {
+  const next = [
+    { title: "Build a dashboard", hint: "Turn your data into charts", href: "/dashboards", icon: LayoutDashboard, done: false },
+    ...(isOwner ? [{ title: "Invite your team", hint: "Share and assign data tasks", href: "/team", icon: Users, done: teamInvited }] : []),
+  ];
+  return (
+    <section aria-labelledby="start-here" className="mt-3 flex flex-col gap-3">
+      <h2 id="start-here" className="text-[14px] font-semibold text-text">
+        Start here
+      </h2>
+      <div className="grid gap-3 md:grid-cols-2">
+        <StartCard primary href="/data" icon={Upload} title="Add your data" hint="Upload an Excel or CSV file" />
+        <StartCard href="/connections" icon={Cable} title="Connect a database" hint="PostgreSQL or MySQL" />
+      </div>
+      <ol start={2} className="flex flex-wrap gap-x-8 gap-y-1">
+        {next.map((s, i) => (
+          <li key={s.title}>
+            <Link href={s.href} className="group flex items-center gap-2.5 py-2">
+              <span
+                className={cn("flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold", s.done ? "bg-success text-bg" : "border border-line-strong text-faint")}
+                aria-hidden
+              >
+                {s.done ? <Check className="size-3" strokeWidth={3} /> : i + 2}
+              </span>
+              <span className="text-[13px] font-medium text-muted group-hover:text-text">{s.title}</span>
+              <span className="text-[12.5px] text-faint">{s.done ? "Done" : s.hint}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ screen */
+
+/** /home. A new workspace gets a way in; once there is anything to report, it gets the overview. */
+export function HomeScreen() {
+  const { data: me, errorUpdateCount: meErrors } = useMe();
+  const datasets = useDatasets();
+  const dashboards = useDashboards();
+  const pipelines = usePipelines();
+  const { data: members } = useMembers();
+
+  const lists = [datasets, dashboards, pipelines];
+  // Decide only once all three have answered, so neither layout flashes before the other. A list that
+  // failed to load doesn't count as empty: the overview shows its error.
+  // Not `isPending`: a panel mounting below refetches a failed list, which would read as loading again,
+  // unmount that panel and repeat for ever. A list that has answered or failed once is settled.
+  const loading = (!me && !meErrors) || lists.some((q) => !q.data && !q.errorUpdateCount);
+  const isNew = !loading && lists.every((q) => q.data?.length === 0);
+  const canAdd = !!me && me.role !== "viewer";
+  const firstName = me?.name.trim().split(/\s+/)[0];
+
+  return (
+    <>
+      <PageHeader
+        title={isNew ? (firstName ? `Welcome, ${firstName}` : "Welcome") : "Overview"}
+        crumb="Overview"
+        description={isNew ? (canAdd ? "Bring in your data and ask your first question." : "There's no data here yet.") : undefined}
+        meta={
+          <>
+            <TodayLabel />
+            <UnreadLink />
+          </>
+        }
+        actions={
+          !loading && !isNew && canAdd ? (
+            <>
+              <Button variant="outline" nativeButton={false} render={<Link href="/sql" />}>
+                <Code2 aria-hidden /> New query
+              </Button>
+              <Button nativeButton={false} render={<Link href="/data" />}>
+                <Upload aria-hidden /> Add data
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
+      {/* Same place in both layouts, so a typed question survives the switch.
+          useSearchParams (?q= from the command menu) needs a Suspense boundary. */}
+      <div>
+        <Suspense fallback={<div className="h-10 rounded-lg border border-line-strong bg-surface" />}>
+          <AskBox />
+        </Suspense>
+      </div>
+      {loading ? (
+        <div className="flex flex-col gap-5" role="status" aria-busy="true">
+          <span className="sr-only">Loading your workspace…</span>
+          <Skeleton className="h-24" />
+          <Skeleton className="h-64" />
+        </div>
+      ) : isNew ? (
+        canAdd ? (
+          <StartHere isOwner={me?.role === "owner"} teamInvited={(members?.length ?? 0) > 1} />
+        ) : (
+          <Panel className="px-4 py-6 text-center text-[13px] text-muted">Ask a workspace admin to add data. It will show up here.</Panel>
+        )
+      ) : (
+        <>
+          {canAdd && <GettingStarted />}
+          <Overview canAdd={canAdd} />
+        </>
+      )}
+    </>
+  );
+}
+
 /** Unread notifications, for the header line. */
-export function UnreadLink() {
+function UnreadLink() {
   const { data } = useUnreadCount();
   const n = data?.count ?? 0;
   if (!n) return null;
