@@ -10,11 +10,12 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.governance import column_method, member_access
 from app.governance import connect_as
 from app.audit import log_query
 from app.db import get_db
 from app.models import Automation, Dataset, Project, SavedQuery, SavedQueryComment, SavedQueryStar, SqlHistory, WorkspaceMember
-from app.query import MAX_ROWS, QueryError, connect, explain_sql, run_sql, table_names, validate_select
+from app.query import MAX_ROWS, QUERY_SLOTS, QUERY_WAIT_SECONDS, QueryError, connect, explain_sql, run_sql, stream_rows, table_names, validate_select
 from app.routers.datasets import CAN_UPLOAD
 from app.schemas import ColumnOut, SqlParam, UtcDatetime
 from app.sharing import ensure_visible, set_visibility, touched, visible_clause
@@ -234,7 +235,14 @@ def schema_joins(member: WorkspaceMember = Depends(current_membership), db: Sess
     from app.joins import find_joins
 
     _editor(member)
-    return [h.as_dict() for h in find_joins(member.workspace_id, _datasets(db, member))]
+    datasets = _datasets(db, member)
+    access = member_access(db, member)
+    hints = find_joins(member.workspace_id, datasets)
+    if access:  # a hint's overlap is measured on real values, so none about restricted columns
+        names = table_names(datasets)
+        restricted = {(names[d.id], c["name"]) for d in datasets for c in d.columns if column_method(access, d.id, c["name"])}
+        hints = [h for h in hints if (h.left_table, h.left_column) not in restricted and (h.right_table, h.right_column) not in restricted]
+    return [h.as_dict() for h in hints]
 
 
 # Running SQL Workbench queries by run id, so "Cancel" can interrupt one. Per API process: with several
@@ -317,18 +325,28 @@ class ExportIn(RunIn):
 
 @router.post("/export")
 def export(body: ExportIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    """Run the query and return its rows as CSV. Recorded in the audit log (who exported what, and when)."""
-    import csv
-    import io
-
+    """Run the query and return all its rows as CSV or Excel. Recorded in the audit log (who exported what, and when)."""
     from app.audit import record_action
+    from app.config import get_settings
+    from app.reports import tabular
 
     _editor(member)
     datasets = _datasets(db, member)
-    con = connect_as(db, member, datasets)
+    cap = get_settings().report_max_rows
+    if body.format == "xlsx":
+        cap = min(cap, tabular.XLSX_MAX_ROWS)
     started = time.perf_counter()
+    con = connect_as(db, member, datasets)
     try:
-        rows = run_sql(con, *bind(body.sql, body.params))
+        sql, params = bind(body.sql, body.params)
+        validate_select(sql)
+        if not QUERY_SLOTS.acquire(timeout=QUERY_WAIT_SECONDS):
+            raise QueryError("Vyuham is busy right now. Try again in a moment.")
+        try:
+            columns, batches = stream_rows(con, sql, params, max_rows=cap)
+            content, count = tabular.export_bytes(body.format, columns, batches)
+        finally:
+            QUERY_SLOTS.release()
     except QueryError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     finally:
@@ -336,30 +354,11 @@ def export(body: ExportIn, member: WorkspaceMember = Depends(current_membership)
     from app.materialize import referenced
 
     read = referenced(bind(body.sql, body.params)[0], datasets)
-    log_query(db, member.workspace_id, member.user_id, "sql", started, rows=len(rows), sql=body.sql, datasets=datasets)
-    record_action(db, member, "data.export", "query", body.saved_id, {"rows": len(rows), "format": body.format, "datasets": [d.id for d in read]})
+    log_query(db, member.workspace_id, member.user_id, "sql", started, rows=count, sql=body.sql, datasets=datasets)
+    record_action(db, member, "data.export", "query", body.saved_id, {"rows": count, "format": body.format, "datasets": [d.id for d in read]})
     db.commit()
-    if body.format == "xlsx":
-        from openpyxl import Workbook
-
-        wb = Workbook(write_only=True)
-        ws = wb.create_sheet("Results")
-        if rows:
-            cols = list(rows[0].keys())
-            ws.append(cols)
-            for r in rows:
-                ws.append([r[c] if isinstance(r[c], (int, float, str, bool)) or r[c] is None else str(r[c]) for c in cols])
-        out = io.BytesIO()
-        wb.save(out)
-        return Response(out.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        headers={"Content-Disposition": 'attachment; filename="query.xlsx"'})
-    buf = io.StringIO()
-    if rows:
-        w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        w.writerows(rows)
-    return Response("﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": 'attachment; filename="query.csv"'})
+    media = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if body.format == "xlsx" else "text/csv; charset=utf-8")
+    return Response(content, media_type=media, headers={"Content-Disposition": f'attachment; filename="query.{body.format}"'})
 
 
 # ---------- projects ----------
@@ -509,6 +508,10 @@ def _saved(db: Session, member: WorkspaceMember, qid: str) -> SavedQuery:
 def update_saved(qid: str, body: SavedIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     _editor(member)
     q = _saved(db, member, qid)
+    if (body.sql, _params(body)) != (q.sql, q.params):
+        schedule = _schedules(db, member.workspace_id).get(q.id)
+        if schedule is not None:
+            schedule.created_by = member.user_id  # never run someone's new SQL with the scheduler's wider access
     q.name, q.sql, q.params, q.builder_state = body.name.strip(), body.sql, _params(body), body.builder_state
     q.project_id, q.folder = check_project(db, member, body.project_id), _folder(body.folder)
     q.tags = body.tags or None
@@ -722,6 +725,7 @@ def put_schedule(
     a.name = q.name[:200]
     a.schedule, a.hour, a.weekday, a.timezone, a.enabled = body.schedule, body.hour, body.weekday, body.timezone, body.enabled
     a.options = {"format": body.format, "only_if_rows": body.only_if_rows}
+    a.created_by = member.user_id
     a.channels = stored
     db.commit()
     db.refresh(a)

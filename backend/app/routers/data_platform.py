@@ -12,6 +12,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import plans
+from app.governance import member_access
+from app.quality import redact
 from app.governance import connect_as
 from app.audit import record_action
 from app.config import get_settings
@@ -53,7 +55,7 @@ def dataset_profile(dataset_id: str, member: WorkspaceMember = Depends(current_m
 
 @router.get("/datasets/{dataset_id}/lineage")
 def dataset_lineage(dataset_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    return lineage_for(db, owned_dataset(db, member, dataset_id))
+    return lineage_for(db, owned_dataset(db, member, dataset_id), member_access(db, member))
 
 
 # ---------- quality ----------
@@ -114,6 +116,11 @@ def _rule(db: Session, ds: Dataset, rule_id: str) -> QualityRule:
     return r
 
 
+def _run_out(run: QualityRun, access: dict) -> RunOut:
+    out = RunOut.model_validate(run, from_attributes=True)
+    return out.model_copy(update={"results": redact(out.results, run.dataset_id, access)})
+
+
 @router.get("/datasets/{dataset_id}/quality", response_model=dict)
 def quality_overview(dataset_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     """Rules, the last 20 runs, and suggestions read off the profile."""
@@ -131,7 +138,7 @@ def quality_overview(dataset_id: str, member: WorkspaceMember = Depends(current_
     latest = runs[0] if runs else None
     return {
         "rules": [_rule_out(r).model_dump(mode="json") for r in rules],
-        "runs": [RunOut.model_validate(r, from_attributes=True).model_dump(mode="json") for r in runs],
+        "runs": [_run_out(r, member_access(db, member)).model_dump(mode="json") for r in runs],
         "score": latest.score if latest else None,
         "column_scores": (latest.column_scores or {}) if latest else {},
         "blocked": bool(latest and latest.blocked),
@@ -185,11 +192,12 @@ def delete_rule(dataset_id: str, rule_id: str, member: WorkspaceMember = Depends
 
 @router.post("/datasets/{dataset_id}/quality/run", response_model=RunOut)
 def run_quality(dataset_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    require_editor(member)
     ds = owned_dataset(db, member, dataset_id)
     run = run_checks(db, ds, "manual")
     if run is None:
         raise _unprocessable("Add a check first.")
-    return RunOut.model_validate(run, from_attributes=True)
+    return _run_out(run, member_access(db, member))
 
 
 @router.post("/datasets/{dataset_id}/quality/test")

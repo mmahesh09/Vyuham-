@@ -19,6 +19,8 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import signing
+from app.governance import access_for, covers, member_access, role_for_user
+from app.permissions import FULL_ACCESS
 from app.config import get_settings
 from app.db import get_db
 from app.models import Dashboard, Dataset, Report, ReportRun, SavedQuery, WorkspaceMember
@@ -197,9 +199,24 @@ def _report_out(db: Session, r: Report, member: WorkspaceMember) -> ReportOut:
     )
 
 
+def _may_see(db: Session, member: WorkspaceMember, run: ReportRun) -> bool:
+    """A file holds what its requester could see. Others may have it only if that is no more than they
+    can see themselves, and the report and its source are visible to them."""
+    if run.requested_by == member.user_id or member.role in FULL_ACCESS:
+        return True
+    try:
+        if run.report_id:
+            _report(db, member, run.report_id)
+        _source_name(db, member, run.source, run.source_id)
+    except HTTPException:
+        return False
+    built_as = (run.options or {}).get("built_as") or role_for_user(db, run.workspace_id, run.requested_by)
+    return covers(access_for(db, run.workspace_id, built_as), member_access(db, member))
+
+
 def _run(db: Session, member: WorkspaceMember, run_id: str) -> ReportRun:
     run = db.get(ReportRun, run_id)
-    if run is None or run.workspace_id != member.workspace_id:
+    if run is None or run.workspace_id != member.workspace_id or not _may_see(db, member, run):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Report file not found")
     return run
 
@@ -302,7 +319,7 @@ def list_runs(report_id: str | None = None, limit: int = Query(50, ge=1, le=200)
     q = select(ReportRun).where(ReportRun.workspace_id == member.workspace_id)
     if report_id:
         q = q.where(ReportRun.report_id == report_id)
-    return db.scalars(q.order_by(ReportRun.created_at.desc()).limit(limit)).all()
+    return [r for r in db.scalars(q.order_by(ReportRun.created_at.desc()).limit(limit)) if _may_see(db, member, r)]
 
 
 @router.get("/report-runs/{run_id}", response_model=ReportRunOut)
@@ -367,7 +384,7 @@ def print_view(token: str, db: Session = Depends(get_db)):
     d, data = _printed(db, token)
     date_from = date.fromisoformat(data["from"]) if data.get("from") else None
     date_to = date.fromisoformat(data["to"]) if data.get("to") else None
-    out = _view(db, d, date_from, date_to, data.get("f") or {})
+    out = _view(db, d, date_from, date_to, data.get("f") or {}, role=data.get("r") or "viewer")
     return {**out.model_dump(mode="json"), "label": runner.period_label(date_from, date_to)}
 
 

@@ -161,6 +161,7 @@ def update_alert(aid: str, body: AlertIn, member: WorkspaceMember = Depends(curr
     for k, v in _validate_alert(db, member, body, user).items():
         setattr(a, k, v)
     a.state, a.last_error = "ok", None  # a changed rule starts fresh
+    a.created_by = member.user_id  # and is checked with the access of whoever wrote it
     db.commit()
     db.refresh(a)
     return a
@@ -272,6 +273,7 @@ def update_automation(aid: str, body: AutomationIn, member: WorkspaceMember = De
     a = _automation(db, member, aid)
     for k, v in _validate_automation(db, member, body, user).items():
         setattr(a, k, v)
+    a.created_by = member.user_id  # digests are built with the access of whoever last set them up
     db.commit()
     db.refresh(a)
     return a

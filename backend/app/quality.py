@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.governance import access_of_user
 from app.models import Dataset, QualityRule, QualityRun
 from app.query import QueryError, _run, connect, quote, records, validate_select, view_name
 
@@ -396,8 +397,8 @@ def blocked_datasets(db: Session, dataset_ids) -> dict[str, str]:
         if run is None or not run.blocked:
             continue
         ds = db.get(Dataset, ds_id)
-        failed = [r["description"] for r in run.results or [] if r.get("blocking") and r.get("status") == "fail"]
-        out[ds_id] = (f"Quality gate: “{ds.name if ds else ds_id}” failed a blocking check ({'; '.join(failed[:3])}). "
+        failed = [r["description"] for r in run.results or [] if r.get("blocking") and r.get("status") != "pass"]
+        out[ds_id] = (f"Quality gate: “{ds.name if ds else ds_id}” didn't pass a blocking check ({'; '.join(failed[:3]) or 'the checks could not run'}). "
                       "Fix the data or the check, then run its quality checks again.")
     return out
 
@@ -409,18 +410,30 @@ def run_checks(db: Session, ds: Dataset, trigger: str = "manual", now: datetime 
         return None
     now = now or datetime.now(timezone.utc)
     baselines = _baselines(db, ds.id)
-    con = connect(ds.workspace_id, _readable(db, ds, rules))
+    readable = _readable(db, ds, rules)
+    con = connect(ds.workspace_id, readable)
+    authored: dict[str | None, Any] = {}  # custom rules read only what their author may see
     try:
         rows = int(_run(con, f"SELECT COUNT(*) FROM {view_name(ds.id)}", [], op="quality")[1][0][0])  # nosec B608
-        results = [run_rule(con, r, ds, rows, now.date(), baselines.get(r.id)) for r in rules]
+        results = []
+        for r in rules:
+            use = con
+            if r.kind in ("sql", "references"):
+                if r.created_by not in authored:
+                    authored[r.created_by] = connect(ds.workspace_id, readable, access=access_of_user(db, ds.workspace_id, r.created_by))
+                use = authored[r.created_by]
+            results.append(run_rule(use, r, ds, rows, now.date(), baselines.get(r.id)))
     except (QueryError, duckdb.Error) as e:
+        # Nothing could be checked, so nothing passed: a blocking rule keeps holding the data back.
         run = QualityRun(workspace_id=ds.workspace_id, dataset_id=ds.id, trigger=trigger, status="error",
-                         results=[{"status": "error", "message": str(e)[:200]}], row_count=None, created_at=now)
+                         results=[{"status": "error", "message": str(e)[:200]}], row_count=None, created_at=now,
+                         blocked=any(r.blocking for r in rules))
         db.add(run)
         db.commit()
         return run
     finally:
-        con.close()
+        for c in (con, *authored.values()):
+            c.close()
     failed = [r for r in results if r["status"] == "fail"]
     if any(r["severity"] == "error" for r in failed):
         status = "fail"
@@ -429,7 +442,7 @@ def run_checks(db: Session, ds: Dataset, trigger: str = "manual", now: datetime 
     else:
         status = "pass"
     total, columns = score(results)
-    blocked = any(r.get("blocking") and r["status"] == "fail" for r in results)
+    blocked = any(r.get("blocking") and r["status"] != "pass" for r in results)  # a check that errored hasn't passed
     run = QualityRun(workspace_id=ds.workspace_id, dataset_id=ds.id, trigger=trigger, status=status, results=results, row_count=rows,
                      score=total, column_scores=columns or None, blocked=blocked, created_at=now)
     db.add(run)
@@ -451,6 +464,18 @@ def _baselines(db: Session, dataset_id: str) -> dict[str, dict]:
             if r.get("kind") == "distribution" and r.get("baseline") and r.get("rule_id") not in out:
                 out[r["rule_id"]] = r["baseline"]
     return out
+
+
+def redact(results: list[dict] | None, dataset_id: str, access: dict) -> list[dict]:
+    """Stored results hold real rows. Someone with restrictions gets the counts without the examples."""
+    results = results or []
+    if not access:
+        return results
+    return [
+        {**r, "sample": [], "message": "" if dataset_id in access else r.get("message", "")}
+        if dataset_id in access or r.get("kind") in ("sql", "references") else r
+        for r in results
+    ]
 
 
 def _readable(db: Session, ds: Dataset, rules: list[QualityRule]) -> list[Dataset]:

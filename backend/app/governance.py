@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 import duckdb
 from sqlalchemy import select
@@ -119,6 +120,45 @@ def role_for_user(db: Session, workspace_id: str, user_id: str | None) -> str:
     from app.tenancy import effective_role
 
     return effective_role(db, user_id, workspace_id) or "viewer"
+
+
+def access_of_user(db: Session, workspace_id: str, user_id: str | None) -> Access:
+    """What work done later on someone's behalf (schedules, refreshes, alerts) may read: their access now."""
+    return access_for(db, workspace_id, role_for_user(db, workspace_id, user_id))
+
+
+def covers(access: Access, other: Access) -> bool:
+    """True when `access` restricts at least everything `other` does, so what was built under it can be shown."""
+    for ds_id, theirs in other.items():
+        mine = access.get(ds_id, DatasetAccess())
+        if mine.hidden:
+            continue
+        if theirs.hidden:
+            return False
+        for column, method in theirs.columns.items():
+            have = mine.columns.get(column) or mine.columns.get("*")
+            if have is None or _STRENGTH[have] < _STRENGTH[method]:
+                return False
+    return True
+
+
+def governed_copies(datasets: list[Dataset], access: Access) -> list:
+    """Read-only stand-ins for code that works from dataset metadata (names, column lists, examples):
+    hidden datasets and columns are left out and masked columns have no example values."""
+    if not access:
+        return datasets
+    out = []
+    for d in datasets:
+        if access.get(d.id, DatasetAccess()).hidden:
+            continue
+        cols = []
+        for c in d.columns:
+            method = column_method(access, d.id, c["name"])
+            if method == "hide":
+                continue
+            cols.append({**c, "examples": [], "unreadable_examples": []} if method else c)
+        out.append(SimpleNamespace(**{**{k: getattr(d, k) for k in d.__table__.columns.keys()}, "columns": cols}))
+    return out
 
 
 def visible_datasets(db: Session, member: WorkspaceMember | None, datasets: list[Dataset], access: Access | None = None) -> list[Dataset]:

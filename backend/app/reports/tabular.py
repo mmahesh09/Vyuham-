@@ -15,6 +15,7 @@ import csv
 import io
 import math
 import os
+import tempfile
 import re
 import zipfile
 from collections.abc import Iterable
@@ -51,7 +52,7 @@ class Built:
 # ---------- dashboards ----------
 
 
-def dashboard_tables(db: Session, d: Dashboard, date_from: date | None, date_to: date | None, equals: dict[str, str], role: str = "owner") -> tuple[list[Table], list[str]]:
+def dashboard_tables(db: Session, d: Dashboard, date_from: date | None, date_to: date | None, equals: dict[str, str], role: str) -> tuple[list[Table], list[str]]:
     """(one table per chart, the dashboard's headline sentences)."""
     from app.routers.dashboards import _view  # local import: the router imports app modules at load
 
@@ -100,6 +101,26 @@ def _write_csv(path: str, columns: list[str], batches: Iterable[Iterable]) -> in
                 w.writerow(["" if v is None else _safe_text(to_json(v)) for v in row])
                 n += 1
     return n
+
+
+def export_bytes(fmt: str, columns: list[str], batches: Iterable[Iterable]) -> tuple[bytes, int]:
+    """(file content, rows written) for a result that is downloaded straight away rather than stored."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, f"query.{fmt}")
+        if fmt == "csv":
+            rows = _write_csv(path, columns, batches)
+        else:
+            wb = Workbook(write_only=True)
+            ws = wb.create_sheet("Results")
+            ws.append([_safe_text(c) for c in columns])
+            rows = 0
+            for batch in batches:
+                for row in batch:
+                    ws.append([_excel_value(v) for v in row])
+                    rows += 1
+            wb.save(path)
+        with open(path, "rb") as f:
+            return f.read(), rows
 
 
 def dashboard_csv(tables: list[Table], name: str, out_dir: str) -> Built:
@@ -207,7 +228,7 @@ def _query_source(db: Session, source: str, source_id: str, workspace_id: str) -
     return f"SELECT * FROM {view_name(ds.id)}", [], [ds], ds.name
 
 
-def query_export(db: Session, source: str, source_id: str, workspace_id: str, fmt: str, out_dir: str, name: str | None = None, role: str = "owner") -> Built:
+def query_export(db: Session, source: str, source_id: str, workspace_id: str, fmt: str, out_dir: str, name: str | None, role: str) -> Built:
     sql, params, datasets, default_name = _query_source(db, source, source_id, workspace_id)
     base = safe_name(name or default_name)
     cap = get_settings().report_max_rows

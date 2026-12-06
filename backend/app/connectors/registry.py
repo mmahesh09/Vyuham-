@@ -57,6 +57,12 @@ class Connector:
     listed: bool = True  # offered in the connect dialog (test-only connectors set False)
     sql_states: dict[str, str] = {}
     error_numbers: dict[int, str] = {}
+    stream_results: bool = True  # read through a server-side cursor
+    savepoints: bool = True  # a failed optional query can be rolled back without losing the transaction
+    # Added to the shared checks on synced queries (app/connectors/extract.py).
+    blocked_schemas: frozenset[str] = frozenset()
+    blocked_functions: frozenset[str] = frozenset()
+    blocked_prefixes: tuple[str, ...] = ()
 
     def validate(self, spec: ConnSpec) -> None:
         """Raise ConnectorError for details that can't work with this database."""
@@ -75,6 +81,51 @@ class Connector:
 
     def list_schemas(self, inspector) -> list[str | None]:
         return [None]
+
+    def list_tables(self, conn: SAConnection) -> list[tuple[str | None, str, str]]:
+        """(schema, name, "table" | "view") for everything this user can see."""
+        from sqlalchemy import inspect
+
+        insp = inspect(conn)
+        return [
+            (schema, name, kind)
+            for schema in self.list_schemas(insp)
+            for kind, names in (("table", insp.get_table_names(schema=schema)), ("view", insp.get_view_names(schema=schema)))
+            for name in names
+        ]
+
+    def list_columns(self, conn: SAConnection, schema: str | None, name: str) -> list[dict]:
+        """[{"name", "type", "nullable", "primary_key"}] in table order, with the database's own type names."""
+        from sqlalchemy import inspect
+
+        insp = inspect(conn)
+        columns = insp.get_columns(name, schema=schema)
+        try:
+            key = set(insp.get_pk_constraint(name, schema=schema).get("constrained_columns") or [])
+        except Exception:  # a view, or no right to read constraints
+            key = set()
+        out = []
+        for c in columns:
+            try:
+                kind = c["type"].compile(dialect=conn.dialect)
+            except Exception:  # a type SQLAlchemy doesn't know
+                kind = "other"
+            out.append({"name": c["name"], "type": str(kind), "nullable": bool(c.get("nullable", True)), "primary_key": c["name"] in key})
+        return out
+
+    def message_key(self, message: str) -> str | None:
+        """For drivers whose codes mislead: the kind of failure read off the message, checked before the codes."""
+        return None
+
+    def check_query(self, root: exp.Expression) -> None:
+        """Refuse query shapes this database can't run inside our wrapper."""
+
+    def wrap_query(self, sql: str, columns: str = "*", where: str = "", order: str = "", limit: int | None = None) -> str:
+        """Select from a checked query. Every argument is built by us; `sql` passed validate_query."""
+        out = f"SELECT {columns} FROM ({sql}) AS vyuham_query"  # nosec B608
+        out += f" WHERE {where}" if where else ""
+        out += f" ORDER BY {order}" if order else ""
+        return out + (f" LIMIT {int(limit)}" if limit is not None else "")
 
     def row_estimates(self, conn: SAConnection) -> dict[str, int]:
         """Row estimates by table key; empty when the database doesn't say. Must not raise for missing rights."""

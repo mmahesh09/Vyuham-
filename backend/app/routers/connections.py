@@ -1,9 +1,10 @@
-"""Customer database connections (PostgreSQL, MySQL) and the datasets synced from them.
+"""Customer database connections (app/connectors) and the datasets synced from them.
 
 Connections are managed by admins and owners (and analysts when the workspace allows); analysts can import from them: viewers see the datasets, not the database behind them. The
 password is write-only, and a saved one is only ever sent to the server it was entered for: changing
 the host, port or type, or lowering the SSL protection, needs the password again. Creating datasets
-runs their first sync straight away, so the new dataset is ready to chart when the request returns.
+checks each table or query can be read, then copies the data in the background (poll the dataset for
+`last_synced_at` or `sync_error`).
 """
 
 from __future__ import annotations
@@ -15,8 +16,8 @@ from collections.abc import Iterator
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import delete, func, select
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -24,25 +25,25 @@ from app import plans
 from app.audit import record_action
 from app.config import get_settings
 from app.connectors.base import ConnectorError, ConnSpec, spec_for
-from app.connectors.extract import validate_query
-from app.connectors.introspect import list_tables, preview
+from app.connectors.extract import source_columns, validate_query
+from app.connectors.introspect import list_columns, list_tables, preview
 from app.crypto import SecretError, encrypt
 from app.db import get_db
-from app.models import Connection, Dataset, SyncRun, WorkspaceMember
-from app.routers.datasets import _unique_name, check_quota, parquet_path, require_editor, require_sources
+from app.models import Connection, Dataset, WorkspaceMember
+from app.routers.datasets import _unique_name, check_quota, queue_sync, require_editor, require_sources
 from app.schemas import (
+    ColumnInfoOut,
     ConnectionIn,
     ConnectionOut,
     ConnectionPatch,
     ConnectionTestIn,
     ConnectionTestOut,
-    PreviewOut,
+    TablePreviewOut,
     SyncCreatedOut,
     SyncDatasetsIn,
     TableOut,
 )
 from app.security import current_membership
-from app.sync import SyncError, sync_dataset
 
 router = APIRouter(prefix="/connections", tags=["connections"])
 log = logging.getLogger("app.connections")
@@ -54,6 +55,7 @@ PER_WORKSPACE_CONNECTOR_CALLS = 2
 _ALL_CONNECTOR_CALLS = threading.BoundedSemaphore(12)
 _slots: dict[str, threading.BoundedSemaphore] = {}
 _slots_lock = threading.Lock()
+DISABLED = "This connection is turned off. Turn it on to use it."
 PASSWORD_NEEDED = "Enter the password again to use it with a different host, port, database type or a lower SSL setting."
 
 
@@ -107,6 +109,8 @@ def _fail(e: Exception) -> HTTPException:
 
 def _spec(db: Session, member: WorkspaceMember, conn_id: str) -> tuple[Connection, ConnSpec]:
     conn = _owned(db, member, conn_id)
+    if conn.disabled_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, DISABLED)
     try:
         spec = spec_for(conn)
     except (ConnectorError, SecretError) as e:
@@ -175,8 +179,9 @@ def create_connection(body: ConnectionIn, member: WorkspaceMember = Depends(curr
         secret_enc=encrypt(body.password), ssl_mode=body.ssl_mode, status="ok", last_checked_at=datetime.now(timezone.utc),
     )
     db.add(conn)
-    record_action(db, member, "connection.create", "connection", None, {"kind": body.kind})
     try:
+        db.flush()  # for its id
+        record_action(db, member, "connection.create", "connection", conn.id, {"kind": body.kind})
         db.commit()
     except IntegrityError as e:
         db.rollback()
@@ -212,12 +217,64 @@ def update_connection(
         conn.name = body.name.strip()
     if changes or body.password:
         conn.status, conn.last_error, conn.last_checked_at = "ok", None, datetime.now(timezone.utc)
+    changed = sorted([*changes, *(["password"] if body.password else []), *(["name"] if body.name is not None else [])])
+    record_action(db, member, "connection.update", "connection", conn.id, {"fields": changed})  # names, never values
     try:
         db.commit()
     except IntegrityError as e:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "A connection with this name already exists.") from e
     return _out(db, conn)
+
+
+def _switch(db: Session, member: WorkspaceMember, connection_id: str, off: bool) -> ConnectionOut:
+    require_sources(member)
+    conn = _owned(db, member, connection_id)
+    if (conn.disabled_at is not None) != off:
+        conn.disabled_at = datetime.now(timezone.utc) if off else None
+        record_action(db, member, "connection.disable" if off else "connection.enable", "connection", conn.id)
+        db.commit()
+    return _out(db, conn)
+
+
+@router.post("/{connection_id}/disable", response_model=ConnectionOut)
+def disable_connection(connection_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Stop using it without losing it: no syncs, previews or imports until it's turned on again."""
+    return _switch(db, member, connection_id, True)
+
+
+@router.post("/{connection_id}/enable", response_model=ConnectionOut)
+def enable_connection(connection_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    return _switch(db, member, connection_id, False)
+
+
+@router.post("/{connection_id}/check", response_model=ConnectionOut, dependencies=[Depends(connector_slot)])
+def check_connection(connection_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Try the saved details now and record the result on the connection."""
+    require_sources(member)
+    conn, spec = _spec(db, member, connection_id)
+    error = None
+    try:
+        list_tables(spec)
+    except ConnectorError as e:
+        error = str(e)[:500]
+    conn = _owned(db, member, connection_id)
+    conn.status, conn.last_error, conn.last_checked_at = "error" if error else "ok", error, datetime.now(timezone.utc)
+    db.commit()
+    return _out(db, conn)
+
+
+@router.get("/{connection_id}/columns", response_model=list[ColumnInfoOut], dependencies=[Depends(connector_slot)])
+def connection_columns(
+    connection_id: str, table: str = Query(min_length=1, max_length=255),
+    member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db),
+):
+    require_editor(member)
+    _, spec = _spec(db, member, connection_id)
+    try:
+        return list_columns(spec, table)
+    except ConnectorError as e:
+        raise _fail(e) from e
 
 
 @router.delete("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -257,7 +314,7 @@ def _cell(v):
     return str(v)
 
 
-@router.get("/{connection_id}/preview", response_model=PreviewOut, dependencies=[Depends(connector_slot)])
+@router.get("/{connection_id}/preview", response_model=TablePreviewOut, dependencies=[Depends(connector_slot)])
 def connection_preview(
     connection_id: str, table: str = Query(min_length=1, max_length=255),
     member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db),
@@ -268,23 +325,16 @@ def connection_preview(
         frame = preview(spec, table)
     except ConnectorError as e:
         raise _fail(e) from e
-    return PreviewOut(columns=[str(c) for c in frame.columns], rows=[[_cell(v) for v in row] for row in frame.itertuples(index=False)])
-
-
-def _discard(db: Session, ds: Dataset) -> None:
-    """Remove a dataset whose first sync failed."""
-    db.rollback()
-    parquet_path(ds.workspace_id, ds.id).unlink(missing_ok=True)
-    db.execute(delete(SyncRun).where(SyncRun.dataset_id == ds.id))  # SQLite doesn't cascade
-    db.delete(ds)
-    db.commit()
+    return TablePreviewOut(columns=[str(c) for c in frame.columns], rows=[[_cell(v) for v in row] for row in frame.itertuples(index=False)])
 
 
 @router.post("/{connection_id}/datasets", response_model=SyncCreatedOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(connector_slot)])
 def create_synced_datasets(
-    connection_id: str, body: SyncDatasetsIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)
+    connection_id: str, body: SyncDatasetsIn, background: BackgroundTasks,
+    member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db),
 ):
-    """One dataset per table (or one for the query), each synced now. Tables that fail are reported, not created."""
+    """One dataset per table (or one for the query). Each is checked now with a read of no rows; the ones that
+    fail are reported, not created. The data itself is copied in the background."""
     require_editor(member)
     conn, spec = _spec(db, member, connection_id)
     if body.query:
@@ -296,10 +346,21 @@ def create_synced_datasets(
     else:
         sources = [(t.split(".")[-1].replace("_", " ").strip().capitalize() or t, t, None) for t in dict.fromkeys(body.tables)]
     check_quota(db, member.workspace_id, new_datasets=len(sources))
+    db.commit()  # nothing stays open on our database while we wait on theirs
+
+    readable, errors = [], {}
+    for base, table, query in sources:
+        try:
+            source_columns(spec, table=table, query=query)
+        except ConnectorError as e:
+            errors[table or base] = str(e)
+        else:
+            readable.append((base, table, query))
+    if not readable and errors:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, next(iter(errors.values())))
 
     created: list[Dataset] = []
-    errors: dict[str, str] = {}
-    for base, table, query in sources:
+    for base, table, query in readable:
         ds = Dataset(
             workspace_id=member.workspace_id, created_by=member.user_id,
             name=_unique_name(db, member.workspace_id, base[:190]),
@@ -308,15 +369,11 @@ def create_synced_datasets(
             connection_id=conn.id, source_table=table, source_query=query, refresh=body.refresh,
         )
         db.add(ds)
+        db.flush()
+        record_action(db, member, "dataset.create", "dataset", ds.id, {"source": conn.kind, "connection": conn.id})
         db.commit()
-        try:
-            created.append(sync_dataset(db, ds, trigger="create"))
-        except SyncError as e:
-            errors[table or ds.name] = str(e)
-            _discard(db, ds)
-        except Exception:  # never leave an empty dataset behind
-            _discard(db, ds)
-            raise
-    if not created and errors:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, next(iter(errors.values())))
-    return SyncCreatedOut(datasets=created, errors=errors)
+        created.append(ds)
+    result = SyncCreatedOut(datasets=created, errors=errors)  # read before the copies start changing them
+    for ds in created:
+        queue_sync(db, ds, background, first=True)
+    return result
