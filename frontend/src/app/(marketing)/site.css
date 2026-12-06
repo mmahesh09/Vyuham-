@@ -352,3 +352,6 @@ html, body { overflow-x: clip; }
 
 /* The cookie notice sits outside .site; its button stands at the marketing height */
 .cookie-notice .ui-nsc__btn { min-height: 44px; }
+
+/* SmoothCursor draws its own arrow: hide the system one everywhere while it is on, links included. */
+html.smooth-cursor, html.smooth-cursor * { cursor: none !important; }

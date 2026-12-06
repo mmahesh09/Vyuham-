@@ -1,6 +1,7 @@
 import Image from "next/image";
 
 import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
+import { PointerHighlight } from "@/components/ui/pointer-highlight";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 
@@ -15,7 +16,10 @@ export function Hero() {
       <section id="top" aria-labelledby="hero-title" className="s-hero">
         <div className="s-container">
           <h1 id="hero-title" className="s-h1">
-            One copy of your data. <span className="s-quiet">Two teams working on it.</span>
+            <PointerHighlight rectangleClassName="border-primary/70 dark:border-primary/70" pointerClassName="text-primary">
+              One copy
+            </PointerHighlight>{" "}
+            of your data. <span className="s-quiet">Two teams working on it.</span>
           </h1>
 
           <div className="s-grid s-hero__row">

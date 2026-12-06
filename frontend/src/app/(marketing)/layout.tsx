@@ -1,5 +1,6 @@
 import { CookieNotice } from "@/components/marketing/cookie-notice";
 import { ParticlesBackground } from "@/components/marketing/particles-background";
+import { SmoothCursor } from "@/components/ui/smooth-cursor";
 import { SiteProviders } from "@/providers/site-providers";
 
 import "./site.css";
@@ -25,6 +26,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         {children}
       </div>
       <CookieNotice />
+      {/* An orange arrow that trails the pointer; mouse and trackpad only, off with reduced motion. */}
+      <SmoothCursor />
     </SiteProviders>
   );
 }
