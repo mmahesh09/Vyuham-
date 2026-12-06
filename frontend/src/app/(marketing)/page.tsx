@@ -297,14 +297,23 @@ export default function LandingPage() {
               caption="A pipeline on the canvas: read orders, remove duplicates, keep paid orders, check quality, then write a Gold table."
             />
             <Facts points={ENGINEERING} />
+            <p className="s-body s-mt-xl">
+              <Link href="/product/data-engineering" className="s-link">
+                More about Kaveri for data engineering
+              </Link>{" "}
+              or{" "}
+              <Link href="/integrations" className="s-link">
+                the databases it connects to
+              </Link>
+            </p>
 
             <div className="s-figs s-mt-3xl" data-animate data-stagger>
               <IsoFigure
                 name="pipeline"
                 fig="Fig 1"
-                title="Bronze to Gold"
-                keys={[{ lit: true, label: "The Gold table" }, { label: "Presses and the gate: pipeline steps" }]}
-                caption="Rows arrive ragged, get cleaned, wait at a quality gate, and only then are written as Gold."
+                title="The medallion layers"
+                keys={[{ lit: true, label: "The layer being written" }, { label: "The gate: quality checks before Gold" }]}
+                caption="Databases and files land in Bronze, are cleaned into Silver, pass a quality gate, and become the Gold tables that dashboards and exports read."
               />
               <IsoFigure
                 name="connections"
@@ -371,6 +380,11 @@ export default function LandingPage() {
               />
             </div>
             <Facts points={ANALYTICS} />
+            <p className="s-body s-mt-xl">
+              <Link href="/product/analytics" className="s-link">
+                More about Vyuham for analytics
+              </Link>
+            </p>
           </div>
         </section>
 

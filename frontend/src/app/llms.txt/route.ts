@@ -13,11 +13,11 @@ export async function GET() {
 
   const body = `# ${SITE_NAME}
 
-> ${SITE_NAME} is a web app for business analytics and data engineering. You upload spreadsheets or connect a PostgreSQL or MySQL database, ask questions in plain English, build dashboards, and build SQL pipelines and self-refreshing tables on the same data. It is free during the beta.
+> ${SITE_NAME} is a web app for business analytics and data engineering. You upload spreadsheets or connect a PostgreSQL, MySQL, SQL Server or Amazon Redshift database, ask questions in plain English, build dashboards, and build SQL pipelines and self-refreshing tables on the same data. It is free during the beta.
 
 Key facts:
 - File uploads: CSV, Excel (.xlsx), JSON and Parquet, up to 10 MB per file during the beta.
-- Database connections: PostgreSQL and MySQL, read-only. Vyuham never writes to a connected database.
+- Database connections: PostgreSQL, MySQL (and MariaDB), SQL Server (and Azure SQL Database) and Amazon Redshift, read-only. Vyuham never writes to a connected database.
 - Analytics: plain-English questions, dashboards, a SQL Workbench, metrics, alerts and scheduled reports.
 - Data engineering: pipelines of SQL steps, dynamic tables that refresh on a schedule, data quality rules and lineage.
 - Governance: roles per workspace, column masking and hidden columns, enforced inside the query engine.
@@ -28,6 +28,9 @@ Key facts:
 - [Pricing](${u("/pricing")}): plans, limits, AI credits and a feature comparison
 - [Try with sample data](${u("/try")}): ask questions about a sample dataset without signing up
 - [About](${u("/about")}): why it exists and what it doesn't do yet
+- [Analytics](${u("/product/analytics")}): plain-English questions, dashboards, templates, alerts and share links
+- [Data engineering](${u("/product/data-engineering")}): incremental sync, Bronze to Gold pipelines, quality gates, SQL and dynamic tables
+- [Integrations](${u("/integrations")}): PostgreSQL, MySQL, SQL Server, Amazon Redshift and file uploads, with a page for each database
 
 ## Help
 - [Support center](${u("/support-center")}): help topics and how to reach support
