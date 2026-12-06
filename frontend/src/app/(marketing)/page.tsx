@@ -20,11 +20,11 @@ import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { FactRows, Facts, Shot, ShippedIndex, type Shipped } from "@/components/marketing/product-story";
 import { Hero } from "@/components/marketing/hero";
 import { HostingGlobe } from "@/components/marketing/hosting-globe";
-import { ProblemDiagram } from "@/components/marketing/problem-diagram";
+import { IsoFigure } from "@/components/marketing/iso/iso-figure";
+import { Reveal } from "@/components/marketing/reveal";
 import { MaskedTable } from "@/components/marketing/product-cards";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { TextFlow } from "@/blocks/wispr-flow-text-animation";
 import { DarkGrid, type GridFeature } from "@/components/ui/dark-grid";
 import { LogoCloud } from "@/components/ui/logo-cloud-2";
 import { PricingSection } from "@/components/ui/pricing-section";
@@ -35,7 +35,7 @@ const SITE_NAME = "Vyuham";
 /** The plans shown on the homepage; /pricing shows all of them. */
 const FEATURED_PLANS = ["free", "starter", "pro"];
 const DESCRIPTION =
-  "Vyuham is an analytics and data engineering platform. Ask your data in plain English, build pipelines in SQL and mask sensitive columns. Free in beta.";
+  "Vyuham is an analytics and data engineering platform. Connect PostgreSQL, MySQL, SQL Server or Redshift, build pipelines, ask in plain English and mask sensitive columns. Free in beta.";
 
 export const metadata: Metadata = {
   title: "Analytics and Data Engineering Platform",
@@ -66,7 +66,7 @@ const FEATURES = [
 ];
 
 const ENGINEERING = [
-  { title: "Connect and sync", text: "PostgreSQL and MySQL, read-only. Incremental syncs bring across only the rows that changed." },
+  { title: "Connect and sync", text: "PostgreSQL, MySQL, SQL Server and Amazon Redshift, read-only. Incremental syncs bring across only the rows that changed." },
   { title: "Pipelines, Bronze to Gold", text: "Read, join, clean and check on a canvas, then write a managed table on a schedule." },
   { title: "Quality gates", text: "Not-null, unique, range and pattern rules. A failed check stops bad rows before a dashboard sees them." },
 ];
@@ -127,7 +127,7 @@ const KAVERI_FEATURES: GridFeature[] = [
   {
     title: "Incremental sync",
     icon: RefreshCw,
-    desc: "Connect PostgreSQL or MySQL read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table.",
+    desc: "Connect PostgreSQL, MySQL, SQL Server or Amazon Redshift read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table.",
   },
   {
     title: "Pipelines, Bronze to Gold",
@@ -191,9 +191,6 @@ const VYUHAM_FEATURES: GridFeature[] = [
   },
 ];
 
-const MESSY_QUESTION =
-  "umm so can you pull up how we did last month, revenue i mean, split by where the orders came from, like direct versus ads versus email? the the numbers in the sheet from friday looked a bit off to me and i’m not sure which tab is the latest one, so just give me the one chart i can send to the team…";
-
 /** `text` is the plain-text answer used for the FAQPage structured data. */
 const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
   {
@@ -223,11 +220,12 @@ const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
   },
   {
     q: "Which databases can I connect?",
-    text: "PostgreSQL and MySQL, including MariaDB through the MySQL option. Hosted databases work when they accept connections from the internet. Pick the tables you want and refresh them every hour or every day.",
+    text: "PostgreSQL, MySQL, SQL Server and Amazon Redshift, with MariaDB through the MySQL option. Connections are read-only. Hosted databases work when they accept connections from the internet. Pick the tables you want and refresh them every hour or every day.",
     a: (
       <>
-        PostgreSQL and MySQL, including MariaDB through the MySQL option. Hosted databases work when they
-        accept connections from the internet. Pick the tables you want and refresh them every hour or every day.
+        PostgreSQL, MySQL, SQL Server and Amazon Redshift, with MariaDB through the MySQL option. Connections are
+        read-only. Hosted databases work when they accept connections from the internet. Pick the tables you want and
+        refresh them every hour or every day.
       </>
     ),
   },
@@ -306,30 +304,12 @@ export default function LandingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
       />
       <main>
+        <Reveal />
         <Hero />
-
-        {/* The problem the product exists for, before any feature. */}
-        <section id="why" aria-labelledby="why-title" className="s-section--l s-anchor">
-          <div className="s-container s-split">
-            <div className="s-split__text s-stack-lg">
-              <h2 id="why-title" className="s-h2">
-                A number passes through four tools
-              </h2>
-              <p className="s-lead">Before anyone reads it, each step keeps its own copy and its own access rules.</p>
-              <p className="s-body">
-                Vyuham puts the asking and the building in one workspace, so a question and the pipeline that answers it
-                read the same tables.
-              </p>
-            </div>
-            <div className="s-split__media">
-              <ProblemDiagram />
-            </div>
-          </div>
-        </section>
 
         <section id="engineering" aria-labelledby="engineering-title" className="s-section s-rule s-anchor">
           <div className="s-container">
-            <div className="s-head">
+            <div className="s-head" data-animate>
               <h2 id="engineering-title" className="s-h2">
                 Build the tables everyone trusts.
               </h2>
@@ -346,6 +326,23 @@ export default function LandingPage() {
               caption="A pipeline on the canvas: read orders, remove duplicates, keep paid orders, check quality, then write a Gold table."
             />
             <Facts points={ENGINEERING} />
+
+            <div className="s-figs s-mt-3xl" data-animate data-stagger>
+              <IsoFigure
+                name="pipeline"
+                fig="Fig 1"
+                title="Bronze to Gold"
+                keys={[{ lit: true, label: "The Gold table" }, { label: "Presses and the gate: pipeline steps" }]}
+                caption="Rows arrive ragged, get cleaned, wait at a quality gate, and only then are written as Gold."
+              />
+              <IsoFigure
+                name="connections"
+                fig="Fig 2"
+                title="Four databases, one workspace"
+                keys={[{ lit: true, label: "The source syncing now" }, { label: "Conduits run one way: read-only" }]}
+                caption="Each database keeps its own read-only connection. Only rows that changed come across."
+              />
+            </div>
 
             <div id="workbench" className="s-split s-mt-3xl s-anchor">
               <div className="s-split__text s-stack-md">
@@ -368,13 +365,13 @@ export default function LandingPage() {
             <div id="hosting" className="s-split s-split--rev s-mt-3xl s-anchor">
               <figure className="s-figure s-split__media">
                 <HostingGlobe />
-                <figcaption className="s-caption">Orange marks common cloud regions, not customers.</figcaption>
+                <figcaption className="s-caption s-center">Orange marks common cloud regions, not customers.</figcaption>
               </figure>
               <div className="s-split__text s-stack-md">
                 <h3 className="s-h3">Connect it wherever it’s hosted</h3>
                 <p className="s-body">
-                  PostgreSQL and MySQL, read-only, on Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway, Vultr
-                  or your own server. MariaDB works through the MySQL option.
+                  Read-only connections to databases on Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway,
+                  Vultr or your own server. Pick a region to turn the globe there.
                 </p>
               </div>
             </div>
@@ -403,23 +400,35 @@ export default function LandingPage() {
               />
             </div>
             <Facts points={ANALYTICS} />
-            <figure className="s-figure s-mt-3xl" aria-label="A rambling question turned into one answer">
-              <TextFlow text={MESSY_QUESTION} className="mx-auto max-w-[1048px]">
-                <div className="absolute bottom-[4%] right-0 w-[min(340px,70%)] rounded-[14px] border border-line-strong bg-surface p-5 max-sm:static max-sm:mt-4 max-sm:w-full">
-                  <p className="text-[14px] text-faint">revenue by channel</p>
-                  <p className="mt-1 font-display text-[20px] font-semibold leading-snug tracking-[-0.01em] text-text">
-                    Direct leads with 41% of total revenue.
-                  </p>
-                </div>
-              </TextFlow>
-              <figcaption className="s-caption">Ask it the way you’d say it. Vyuham turns it into one query and one answer.</figcaption>
-            </figure>
+          </div>
+        </section>
+
+        <section id="one-copy" aria-labelledby="one-copy-title" className="s-section s-rule s-anchor">
+          <div className="s-container s-split s-split--wide">
+            <div className="s-split__text s-stack-lg" data-animate>
+              <h2 id="one-copy-title" className="s-h2">
+                Kaveri writes it. Vyuham reads it.
+              </h2>
+              <p className="s-lead">No export between the two teams.</p>
+              <p className="s-body">
+                When a pipeline writes a Gold table, the next question asked in Vyuham reads those same rows, under the
+                same access rules.
+              </p>
+            </div>
+            <div className="s-split__media" data-animate>
+              <IsoFigure
+                name="oneCopy"
+                fig="Fig 3"
+                title="One copy, two teams"
+                keys={[{ lit: true, label: "The level both sides read" }, { label: "Pump: Kaveri. Dial: Vyuham" }]}
+              />
+            </div>
           </div>
         </section>
 
         <section id="governance" aria-labelledby="governance-title" className="s-section s-rule s-anchor">
           <div className="s-container">
-            <div className="s-head">
+            <div className="s-head" data-animate>
               <h2 id="governance-title" className="s-h2">
                 One set of rules for both teams.
               </h2>
@@ -442,15 +451,26 @@ export default function LandingPage() {
                 <figcaption className="s-caption">What an analyst sees</figcaption>
               </figure>
             </div>
-            <div className="s-mt-2xl">
-              <FactRows points={SHARED} />
+            <div className="s-split s-mt-3xl">
+              <div className="s-split__text" data-animate>
+                <FactRows points={SHARED} />
+              </div>
+              <div className="s-split__media" data-animate>
+                <IsoFigure
+                  name="masking"
+                  fig="Fig 4"
+                  title="Masked by role"
+                  keys={[{ lit: true, label: "Sensitive values" }, { label: "Shutter: the masking policy" }]}
+                  caption="The same rule holds in queries, exports, dashboards, share links and AI requests."
+                />
+              </div>
             </div>
           </div>
         </section>
 
         <section id="grow" aria-labelledby="grow-title" className="s-section s-rule s-anchor">
           <div className="s-container">
-            <div className="s-head">
+            <div className="s-head" data-animate>
               <h2 id="grow-title" className="s-h2">
                 Grows with your organisation
               </h2>
@@ -459,7 +479,7 @@ export default function LandingPage() {
                 grows, and keep everything you have built.
               </p>
             </div>
-            <ol className="s-steps">
+            <ol className="s-steps" data-animate data-stagger>
               {GROWTH.map((g) => (
                 <li key={g.stage}>
                   <h3 className="s-h3">{g.title}</h3>
@@ -522,7 +542,7 @@ export default function LandingPage() {
 
         <section id="partners" aria-labelledby="partners-title" className="s-section s-rule s-anchor">
           <div className="s-container">
-            <div className="s-head">
+            <div className="s-head" data-animate>
               <h2 id="partners-title" className="s-h2">
                 Your logo could be here.
               </h2>

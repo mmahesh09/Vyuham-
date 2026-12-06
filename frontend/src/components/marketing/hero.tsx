@@ -56,18 +56,24 @@ export function Hero() {
             </div>
             <figcaption id="databases" className="s-works s-anchor">
               <p className="s-caption">
-                Upload Excel or CSV, or connect PostgreSQL or MySQL wherever it’s hosted (MariaDB through the MySQL option). Hosts are examples, not partners.
+                Upload Excel or CSV, or connect PostgreSQL, MySQL, SQL Server or Amazon Redshift wherever it’s hosted. Hosts are examples, not partners.
               </p>
-              <ul aria-label="Databases and hosts Vyuham connects to">
-                {DATABASE_LOGOS.map((l) => (
-                  <li key={l.name}>
-                    <svg viewBox="0 0 24 24" aria-hidden>
-                      <path d={l.path} fill="currentColor" />
-                    </svg>
-                    {l.name}
-                  </li>
-                ))}
-              </ul>
+              <div className="s-marquee" role="region" aria-label="Databases and hosts Vyuham connects to" tabIndex={0}>
+                <div className="s-marquee__track">
+                  {[0, 1].map((copy) => (
+                    <ul key={copy} aria-hidden={copy === 1 || undefined}>
+                      {DATABASE_LOGOS.map((l) => (
+                        <li key={l.name}>
+                          <svg viewBox="0 0 24 24" aria-hidden>
+                            <path d={l.path} fill="currentColor" />
+                          </svg>
+                          {l.name}
+                        </li>
+                      ))}
+                    </ul>
+                  ))}
+                </div>
+              </div>
             </figcaption>
           </figure>
         </div>

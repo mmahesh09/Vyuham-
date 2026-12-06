@@ -1,5 +1,41 @@
 [
  {
+  "shape": "Workbench",
+  "theme": "brand",
+  "axes": "dark/grotesk-sans/warm",
+  "hero": "Banner",
+  "nav": "edge-aligned",
+  "footer": "mast",
+  "imagery": "product captures + isometric figures",
+  "photos": 0,
+  "entry": "redesign",
+  "fingerprint": "homepage-v4",
+  "sections": [
+   "hero",
+   "engineering",
+   "analytics",
+   "one-copy",
+   "governance",
+   "grow",
+   "pricing",
+   "details",
+   "partners",
+   "faq"
+  ],
+  "signature": "the real Sales dashboard under the hero",
+  "waived": [
+   "29",
+   "44c",
+   "79",
+   "82",
+   "38iii",
+   "80"
+  ],
+  "prompt": "homepage v4: remove cursor, problem section and text flow; scrolling database logos; richer globe; four isometric figures",
+  "date": "2026-12-06",
+  "mode": "build"
+ },
+ {
   "mode": "redesign",
   "depth": "full",
   "scope": "site",

@@ -24,13 +24,13 @@ export function DarkGrid({
 }) {
   return (
     <div className={cn("w-full", className)}>
-      {label && <p className="text-[15px] text-muted">{label}</p>}
       <h3
         id={titleId}
-        className="mt-2 max-w-[24ch] font-display text-[clamp(26px,2.2vw,36px)] font-semibold leading-[1.1] tracking-[-0.02em] text-text"
+        className="max-w-[24ch] text-balance font-display text-[clamp(26px,2.2vw,36px)] font-semibold leading-[1.1] tracking-[-0.02em] text-text"
       >
         {title}
       </h3>
+      {label && <p className="mt-2 text-[15px] text-muted">{label}</p>}
 
       <ul className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {items.map(({ title: name, icon: Icon, desc, badge }) => (
