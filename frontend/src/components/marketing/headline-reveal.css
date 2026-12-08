@@ -1,0 +1,31 @@
+/* Section headlines sweep in line by line: a soft mask edge travels down the heading, so each line
+ * appears after the one above it, while the heading settles from a slight drop and blur. */
+.hr-wait { opacity: 0; }
+
+.hr-in {
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 55%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 55%);
+  -webkit-mask-size: 100% 300%;
+  mask-size: 100% 300%;
+  animation: hr-sweep 1.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes hr-sweep {
+  from {
+    -webkit-mask-position: 0 100%;
+    mask-position: 0 100%;
+    transform: translateY(0.3em);
+    filter: blur(6px);
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+    transform: none;
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hr-wait { opacity: 1; }
+  .hr-in { animation: none; -webkit-mask-image: none; mask-image: none; }
+}

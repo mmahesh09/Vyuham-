@@ -1,4 +1,6 @@
 import { CookieNotice } from "@/components/marketing/cookie-notice";
+import { HeadlineReveal } from "@/components/marketing/headline-reveal";
+import { SmoothScroll } from "@/components/marketing/smooth-scroll";
 import { SiteProviders } from "@/providers/site-providers";
 
 import "./site.css";
@@ -12,6 +14,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         {children}
       </div>
       <CookieNotice />
+      <SmoothScroll />
+      <HeadlineReveal />
     </SiteProviders>
   );
 }
