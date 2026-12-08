@@ -20,6 +20,7 @@ import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { FactRows, Facts, Shot, ShippedIndex, type Shipped } from "@/components/marketing/product-story";
 import { Hero } from "@/components/marketing/hero";
 import { HostingGlobe } from "@/components/marketing/hosting-globe";
+import { IsoFigure } from "@/components/marketing/iso/iso-figure";
 import { ProblemDiagram } from "@/components/marketing/problem-diagram";
 import { MaskedTable } from "@/components/marketing/product-cards";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
@@ -66,7 +67,7 @@ const FEATURES = [
 ];
 
 const ENGINEERING = [
-  { title: "Connect and sync", text: "PostgreSQL and MySQL, read-only. Incremental syncs bring across only the rows that changed." },
+  { title: "Connect and sync", text: "PostgreSQL, MySQL, SQL Server and Amazon Redshift, read-only. Incremental syncs bring across only the rows that changed." },
   { title: "Pipelines, Bronze to Gold", text: "Read, join, clean and check on a canvas, then write a managed table on a schedule." },
   { title: "Quality gates", text: "Not-null, unique, range and pattern rules. A failed check stops bad rows before a dashboard sees them." },
 ];
@@ -127,7 +128,7 @@ const KAVERI_FEATURES: GridFeature[] = [
   {
     title: "Incremental sync",
     icon: RefreshCw,
-    desc: "Connect PostgreSQL or MySQL read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table.",
+    desc: "Connect PostgreSQL, MySQL, SQL Server or Redshift read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table.",
   },
   {
     title: "Pipelines, Bronze to Gold",
@@ -223,10 +224,10 @@ const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
   },
   {
     q: "Which databases can I connect?",
-    text: "PostgreSQL and MySQL, including MariaDB through the MySQL option. Hosted databases work when they accept connections from the internet. Pick the tables you want and refresh them every hour or every day.",
+    text: "PostgreSQL, MySQL, SQL Server and Amazon Redshift, with MariaDB through the MySQL option. Hosted databases work when they accept connections from the internet. Pick the tables you want and refresh them every hour or every day.",
     a: (
       <>
-        PostgreSQL and MySQL, including MariaDB through the MySQL option. Hosted databases work when they
+        PostgreSQL, MySQL, SQL Server and Amazon Redshift, with MariaDB through the MySQL option. Hosted databases work when they
         accept connections from the internet. Pick the tables you want and refresh them every hour or every day.
       </>
     ),
@@ -347,6 +348,23 @@ export default function LandingPage() {
             />
             <Facts points={ENGINEERING} />
 
+            <div className="s-figs s-mt-3xl">
+              <IsoFigure
+                name="pipeline"
+                fig="Fig 1"
+                title="Bronze to Gold"
+                keys={[{ lit: true, label: "The layer being written" }, { label: "The gate: quality checks before Gold" }]}
+                caption="Databases and files land in Bronze, are cleaned into Silver, pass a quality gate, and become the Gold tables that dashboards and exports read."
+              />
+              <IsoFigure
+                name="connections"
+                fig="Fig 2"
+                title="Four databases, one workspace"
+                keys={[{ lit: true, label: "The source syncing now" }, { label: "Check valves: rows only come in" }]}
+                caption="Each database keeps its own read-only connection and a checkpoint per table, so only the rows that changed come across."
+              />
+            </div>
+
             <div id="workbench" className="s-split s-mt-3xl s-anchor">
               <div className="s-split__text s-stack-md">
                 <h3 className="s-h3">SQL that stays fresh</h3>
@@ -373,7 +391,7 @@ export default function LandingPage() {
               <div className="s-split__text s-stack-md">
                 <h3 className="s-h3">Connect it wherever it’s hosted</h3>
                 <p className="s-body">
-                  PostgreSQL and MySQL, read-only, on Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway, Vultr
+                  PostgreSQL, MySQL, SQL Server and Redshift, read-only, on Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway, Vultr
                   or your own server. MariaDB works through the MySQL option.
                 </p>
               </div>
@@ -403,6 +421,23 @@ export default function LandingPage() {
               />
             </div>
             <Facts points={ANALYTICS} />
+
+            <div className="s-figs s-mt-3xl">
+              <IsoFigure
+                name="ask"
+                fig="Fig 3"
+                title="A question, worked out"
+                keys={[{ lit: true, label: "What the step uses" }, { label: "Windows: how the question was read" }]}
+                caption="The question is read as a metric, a group and a period, answered by one real query, and checked: the bars add up to the total."
+              />
+              <IsoFigure
+                name="alerts"
+                fig="Fig 4"
+                title="Tell me when it drops"
+                keys={[{ lit: true, label: "The reading, and where it goes" }, { label: "The pin: your threshold" }]}
+                caption="An alert checks a metric hourly, daily or weekly, and when it crosses your threshold it tells you in the app, by email or on a webhook."
+              />
+            </div>
             <figure className="s-figure s-mt-3xl" aria-label="A rambling question turned into one answer">
               <TextFlow text={MESSY_QUESTION} className="mx-auto max-w-[1048px]">
                 <div className="absolute bottom-[4%] right-0 w-[min(340px,70%)] rounded-[14px] border border-line-strong bg-surface p-5 max-sm:static max-sm:mt-4 max-sm:w-full">
@@ -444,6 +479,22 @@ export default function LandingPage() {
             </div>
             <div className="s-mt-2xl">
               <FactRows points={SHARED} />
+            </div>
+            <div className="s-figs s-mt-3xl">
+              <IsoFigure
+                name="masking"
+                fig="Fig 5"
+                title="Masked by role"
+                keys={[{ lit: true, label: "Sensitive values" }, { label: "Shutter: the masking policy" }]}
+                caption="The same rule holds in queries, exports, dashboards, share links and AI requests."
+              />
+              <IsoFigure
+                name="oneCopy"
+                fig="Fig 6"
+                title="One copy, two teams"
+                keys={[{ lit: true, label: "The level both sides read" }, { label: "Pump: Kaveri. Dial: Vyuham" }]}
+                caption="Engineers fill the table and analysts read it. Both work on the same copy, under the same rules."
+              />
             </div>
           </div>
         </section>

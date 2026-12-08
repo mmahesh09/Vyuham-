@@ -17,7 +17,7 @@ export async function GET() {
 
 Key facts:
 - File uploads: CSV, Excel (.xlsx), JSON and Parquet, up to 10 MB per file during the beta.
-- Database connections: PostgreSQL and MySQL, read-only. Vyuham never writes to a connected database.
+- Database connections: PostgreSQL, MySQL, SQL Server and Amazon Redshift, read-only. Vyuham never writes to a connected database.
 - Analytics: plain-English questions, dashboards, a SQL Workbench, metrics, alerts and scheduled reports.
 - Data engineering: pipelines of SQL steps, dynamic tables that refresh on a schedule, data quality rules and lineage.
 - Governance: roles per workspace, column masking and hidden columns, enforced inside the query engine.

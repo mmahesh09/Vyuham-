@@ -355,3 +355,117 @@ html, body { overflow-x: clip; }
 
 /* SmoothCursor draws its own arrow: hide the system one everywhere while it is on, links included. */
 html.smooth-cursor, html.smooth-cursor * { cursor: none !important; }
+
+/* Two isometric figures side by side; one column on narrow screens. */
+.s-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-columns); align-items: start; }
+@media (max-width: 900px) { .s-figs { grid-template-columns: minmax(0, 1fr); } }
+
+/* The card around each isometric figure, in the site's tokens. The kit's own palette (iso.css) is retuned
+   here so its paper matches the card and its one lit accent is the brand orange. */
+.iso-figure {
+  --anatomy-card: var(--surface);
+  --anatomy-paper: var(--surface);
+  --anatomy-lit: var(--primary);
+  --anatomy-lit-top: color-mix(in oklch, var(--primary) 34%, var(--surface));
+  --anatomy-lit-shade: color-mix(in oklch, var(--primary) 20%, var(--surface));
+  --anatomy-halo: var(--bg);
+  margin: 0;
+  min-width: 0;
+}
+
+.iso-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-md, 16px);
+  padding: 20px 20px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  transition: border-color 200ms ease;
+}
+.iso-card:hover { border-color: var(--line-strong); }
+
+.iso-card__fig, .iso-card__title, .iso-card__hint, .iso-card__readout {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.iso-card__fig { color: var(--faint); }
+.iso-card__title { color: var(--muted); text-align: right; }
+.iso-card__hint { color: var(--faint); align-self: end; }
+.iso-card__readout {
+  color: var(--text);
+  text-align: right;
+  align-self: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.iso-stage {
+  grid-column: 1 / -1;
+  margin: 8px -8px;
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.iso-still { display: block; width: 100%; height: auto; }
+.iso-still[hidden] { display: none; }
+.iso-stage:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.iso-stage [data-part] {
+  transition:
+    transform 900ms var(--anatomy-ease),
+    opacity 450ms ease,
+    d 900ms var(--anatomy-ease);
+}
+
+.iso-steps {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.iso-steps button {
+  position: relative;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.iso-steps button::after {
+  content: "";
+  position: absolute;
+  inset: 10px 6px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  transition: background-color 200ms ease, transform 200ms ease;
+}
+.iso-steps button:hover::after { background: var(--muted); }
+.iso-steps button[aria-current]::after { background: var(--primary); }
+.iso-steps button:active::after { transform: scaleY(1.8); }
+.iso-stage:active { opacity: 0.92; }
+.iso-steps button:focus-visible { outline: 2px solid var(--primary); outline-offset: 0; border-radius: 4px; }
+
+.iso-figure__under { margin-top: 12px; display: grid; gap: 8px; }
+.iso-keys { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.iso-keys li { display: flex; align-items: center; gap: 8px; }
+.iso-keys li::before { content: ""; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--line-strong); background: var(--surface-2); }
+.iso-keys li[data-lit]::before { border-color: var(--primary); background: color-mix(in oklch, var(--primary) 34%, var(--surface)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .iso-stage [data-part] { transition: none; }
+}
+
+@media (max-width: 520px) {
+  .iso-card { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 12px; }
+  .iso-card__title, .iso-card__readout { text-align: left; }
+  .iso-card__title { order: -1; margin-top: 2px; }
+  .iso-card__fig { order: -2; }
+  .iso-card__hint { order: 2; }
+}
+.iso-face-text[data-tone="lit"] { fill: var(--anatomy-lit); }
