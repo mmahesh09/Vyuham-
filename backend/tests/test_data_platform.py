@@ -141,6 +141,24 @@ def test_save_query_as_dataset_with_lineage_and_rebuild(client, engine):
     assert client.get(f"/datasets/{gold['id']}/lineage").json() == {"upstream": [], "downstream": []}
 
 
+def test_workspace_lineage_links_datasets_and_dashboards(client, engine):
+    from tests.test_dashboards import add, new_dashboard, spec
+
+    sign_in(client, engine)
+    sales = upload(client)
+    gold = client.post("/datasets/derived", json={"name": "By region", "layer": "gold", "sql": "SELECT Region, SUM(Amount) AS Amount FROM sales GROUP BY 1"}).json()
+    d = new_dashboard(client)
+    add(client, d, spec=spec(gold["id"]))
+    add(client, d, spec=spec(gold["id"], chartType="kpi"), kind="kpi")
+
+    g = client.get("/lineage").json()
+    assert {x["id"] for x in g["datasets"]} == {sales["id"], gold["id"]}
+    assert g["dashboards"] == [{"id": d["id"], "name": d["name"]}]
+    assert sorted((e["from"], e["to"], e["via"]) for e in g["edges"]) == sorted([
+        (sales["id"], gold["id"], "sql"), (gold["id"], d["id"], "chart"),
+    ])
+
+
 def test_bad_queries_are_refused(client, engine):
     sign_in(client, engine)
     upload(client)

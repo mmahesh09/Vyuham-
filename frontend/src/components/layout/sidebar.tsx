@@ -17,6 +17,7 @@ import {
   LifeBuoy,
   LogOut,
   MoreHorizontal,
+  Network,
   PanelLeftClose,
   PanelLeftOpen,
   Presentation,
@@ -66,7 +67,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Trust",
-    items: [{ href: "/governance", label: "Governance", icon: ShieldCheck }],
+    items: [
+      { href: "/lineage", label: "Lineage", icon: Network },
+      { href: "/governance", label: "Governance", icon: ShieldCheck },
+    ],
   },
   {
     label: "Workspace",

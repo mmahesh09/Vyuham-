@@ -83,6 +83,17 @@ export type QualityPoint = { id: string; created_at: string; status: QualityRun[
 export type LineageRef = { id: string; name: string; layer: Layer | null; source_kind: string };
 export type Lineage = { upstream: LineageRef[]; downstream: LineageRef[] };
 
+/** Mirrors GET /lineage: the whole workspace as one graph. */
+export type WorkspaceLineage = {
+  datasets: (LineageRef & { row_count: number })[];
+  dashboards: { id: string; name: string }[];
+  edges: { from: string; to: string; via: string | null }[];
+};
+
+export function useWorkspaceLineage() {
+  return useQuery({ queryKey: ["lineage"], queryFn: () => api<WorkspaceLineage>("/lineage") });
+}
+
 const keys = {
   profile: (id: string) => [...datasetKeys.detail(id), "profile"] as const,
   quality: (id: string) => [...datasetKeys.detail(id), "quality"] as const,

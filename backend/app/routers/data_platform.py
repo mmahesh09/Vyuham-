@@ -9,10 +9,10 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app import plans
-from app.governance import member_access
+from app.governance import member_access, visible_datasets
 from app.quality import redact
 from app.governance import connect_as
 from app.audit import record_action
@@ -20,7 +20,8 @@ from app.config import get_settings
 from app.db import get_db
 from app.ingest import IngestError, ingest, write_parquet
 from app.materialize import MaterializeError, build, lineage_for
-from app.models import Dataset, QualityRule, QualityRun, WorkspaceMember
+from app.models import Dashboard, Dataset, LineageEdge, QualityRule, QualityRun, WorkspaceMember
+from app.sharing import visible_clause
 from app.profile import profile_dataset
 from app.quality import LABEL, LIBRARY, MAX_RULES, SCORE_DOC, RuleIn, check_columns, check_reference, describe, run_checks, run_rule, suggest
 from app.query import QueryError, connect
@@ -56,6 +57,33 @@ def dataset_profile(dataset_id: str, member: WorkspaceMember = Depends(current_m
 @router.get("/datasets/{dataset_id}/lineage")
 def dataset_lineage(dataset_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     return lineage_for(db, owned_dataset(db, member, dataset_id), member_access(db, member))
+
+
+@router.get("/lineage")
+def workspace_lineage(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """The whole workspace as one graph: datasets, what each is built from, and the dashboards that chart them.
+    Hidden datasets and dashboards this member can't see are left out, along with their edges."""
+    datasets = visible_datasets(db, member, list(db.scalars(select(Dataset).where(Dataset.workspace_id == member.workspace_id))))
+    ids = {d.id for d in datasets}
+    edges = [
+        {"from": e.from_id, "to": e.to_id, "via": e.via}
+        for e in db.scalars(select(LineageEdge).where(
+            LineageEdge.workspace_id == member.workspace_id, LineageEdge.from_kind == "dataset", LineageEdge.to_kind == "dataset"))
+        if e.from_id in ids and e.to_id in ids
+    ]
+    dashboards = []
+    for d in db.scalars(
+        select(Dashboard)
+        .where(Dashboard.workspace_id == member.workspace_id, visible_clause(Dashboard, member))
+        .options(selectinload(Dashboard.charts))
+    ):
+        dashboards.append({"id": d.id, "name": d.name})
+        edges += [{"from": i, "to": d.id, "via": "chart"} for i in sorted({c.dataset_id for c in d.charts if c.dataset_id in ids})]
+    return {
+        "datasets": [{"id": d.id, "name": d.name, "layer": d.layer, "source_kind": d.source_kind, "row_count": d.row_count} for d in datasets],
+        "dashboards": dashboards,
+        "edges": edges,
+    }
 
 
 # ---------- quality ----------
