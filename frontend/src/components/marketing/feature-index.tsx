@@ -1,18 +1,18 @@
-import type { LucideIcon } from "lucide-react";
-
-export type IndexItem = { icon: LucideIcon; title: string; text: string };
+export type IndexItem = { title: string; text: string };
 
 /** The details index: two columns of features, one per team, parted by hairlines only. */
-export function FeatureIndex({ columns }: { columns: { title: string; items: IndexItem[] }[] }) {
+export function FeatureIndex({ columns }: { columns: { title: string; lead?: string; items: IndexItem[] }[] }) {
   return (
     <div className="s-cols">
       {columns.map((col) => (
         <div key={col.title} className="s-stack-md">
-          <h3 className="s-h3">{col.title}</h3>
-          <ul className="s-list">
-            {col.items.map(({ icon: Icon, title, text }) => (
+          <div className="s-stack-2xs">
+            <h3 className="s-h3">{col.title}</h3>
+            {col.lead && <p className="s-body">{col.lead}</p>}
+          </div>
+          <ul className="s-list s-list--plain">
+            {col.items.map(({ title, text }) => (
               <li key={title}>
-                <Icon strokeWidth={1.5} aria-hidden />
                 <div className="s-stack-2xs">
                   <p className="s-item">{title}</p>
                   <p className="s-body">{text}</p>

@@ -17,7 +17,7 @@ const DIFFERENCES = [
   ["Data work you can see", "Pipelines are steps on a canvas with a log for each one, and dynamic tables keep a history of every refresh."],
   ["The AI shows its work and waits", "It drafts SQL and pipelines from your real tables, checks them first, and nothing it writes runs until a person approves it."],
   ["Access rules hold everywhere", "Masking and column access are applied in the query engine, so they cover queries, exports, shared links and AI requests."],
-  ["Your database stays yours", "PostgreSQL and MySQL connections run in read-only sessions. What Vyuham builds lives in your workspace."],
+  ["Your database stays yours", "PostgreSQL, MySQL, SQL Server and Redshift are read, never written to. What Vyuham builds lives in your workspace."],
   ["One price per company", "Paid plans will be flat, so the people who ask and the people who build never add to the bill."],
 ];
 

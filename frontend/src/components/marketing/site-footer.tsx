@@ -21,10 +21,13 @@ const COLUMNS: { title: string; links: LinkList }[] = [
   {
     title: "Platform",
     links: [
-      ["Vyuham: ask and dashboards", "/#analytics"],
-      ["Kaveri: pipelines", "/#engineering"],
-      ["Kaveri: SQL and dynamic tables", "/#workbench"],
-      ["Kaveri: governance and cost", "/#governance"],
+      ["Vyuham: ask and dashboards", "/product/analytics"],
+      ["Kaveri: pipelines and SQL", "/product/data-engineering"],
+      ["Integrations", "/integrations"],
+      ["PostgreSQL", "/integrations/postgresql"],
+      ["MySQL and MariaDB", "/integrations/mysql"],
+      ["SQL Server", "/integrations/sql-server"],
+      ["Amazon Redshift", "/integrations/redshift"],
     ],
   },
   {

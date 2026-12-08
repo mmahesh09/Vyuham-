@@ -17,14 +17,14 @@ type Product = { href: string; name: string; kind: string; text: string; icon: L
 /** The two products in the "Products" menu: Vyuham for analytics, Kaveri for data engineering. */
 export const PRODUCTS: Product[] = [
   {
-    href: "/#analytics",
+    href: "/product/analytics",
     name: "Vyuham",
     kind: "Analytics",
     text: "Ask in plain English, dashboards, metrics, alerts and share links.",
     icon: BarChart3,
   },
   {
-    href: "/#engineering",
+    href: "/product/data-engineering",
     name: "Kaveri",
     kind: "Engineering platform",
     text: "Pipelines, the AI Data Engineer, SQL Workbench, dynamic tables and governance.",

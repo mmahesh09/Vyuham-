@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 
+import { INTEGRATIONS } from "@/components/marketing/integrations";
 import { getAllPosts } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 
@@ -16,6 +17,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.6,
     })),
     { url: `${SITE_URL}/try`, lastModified, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/product/analytics`, lastModified, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${SITE_URL}/product/data-engineering`, lastModified, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${SITE_URL}/integrations`, lastModified, changeFrequency: "monthly", priority: 0.8 },
+    ...INTEGRATIONS.map((i) => ({
+      url: `${SITE_URL}/integrations/${i.slug}`,
+      lastModified,
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+    })),
     { url: `${SITE_URL}/pricing`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/about`, lastModified, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/support-center`, lastModified, changeFrequency: "weekly", priority: 0.6 },

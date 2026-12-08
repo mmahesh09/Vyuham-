@@ -2,7 +2,8 @@
  * paper: oklch(14.5% 0.002 286) · accent: oklch(68.5% 0.19 44) · display: Inter Tight 600 · body: Inter · hero: Banner · nav: edge-aligned · footer: mast · signature: the real Sales dashboard, flat across the container under the hero, captioned with the databases it reads
  * axes: dark/grotesk-sans/warm · posture: Restrained · contrast: pass · fold: pass · draw: e2ad1e (Stat-Led swapped for Workbench: no figures given) · job: sign up · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V3 · weakest: V, the story keeps v3's order; changed every composition instead (Banner hero, captions under the captures, rows, steps, an index of releases) */
-/* Hallmark · waive 29 · the page-glow radial at the top of each marketing page · the owner asked for this lit sky across the Vyuham site */
+/* Hallmark · waive 29 · a faint page-glow radial at the top of each marketing page, a third of its old strength · the owner asked for this lit sky across the Vyuham site */
+/* Hallmark · dropped "Your logo could be here." and its eight empty partner slots (now one line with the same link), the particle field and the pointer box on "One copy" · unslop pass: decoration that said nothing about Vyuham */
 /* Hallmark · waive 44c · hero: Banner, 58% of the screen, the dashboard section showing above the fold · Vyuham's Banner hero hands the fold to the real Sales capture */
 /* Hallmark · waive 79 · the space under the Banner hero is the Sales dashboard capture in its own section · the capture is the signature and starts at y 524 */
 /* Hallmark · dismissed 59 · the homepage counts ten: the Banner hero and its capture band are one opening, and pricing follows the growth steps it prices */
@@ -11,6 +12,12 @@
 /* Hallmark · waive 82 · the status page's 90 daily uptime bars, each coloured by that day's uptime · it is Vyuham's real uptime chart, so the marks differ when a day goes down */
 /* Hallmark · waive 78 · section heads at the title size on /privacy, /cookies and /terms, a Long Document shape · Vyuham's privacy, cookie and terms pages are legal documents read top to bottom */
 /* Hallmark · waive 38iii · the hero's quieter second clause in --color-muted · Vyuham's two-tone headline is the signature the owner picked, kept to the hero */
+/* Hallmark · waive 80 · four isometric figures (Bronze to Gold, four databases, one copy, masked by role) · the owner asked for isometric diagrams; each is a mechanism you step through, next to the real captures, never in place of them */
+/* Hallmark · dropped why · the problem section is gone; no link on the site points at it */
+/* Hallmark · dropped why-title · went with the problem section */
+/* Hallmark · reworded the twelve feature-card h4 titles to items of the details index · unslop pass: the same titles and text, without the card grid */
+/* Hallmark · dropped "A number passes through four tools" · the owner removed the problem section, nothing replaces it */
+/* Hallmark · dropped 41% · the text-flow figure ("Direct leads with 41% of total revenue") went with the Wispr text animation; the same answer stays in the Ask capture */
 
 /* The marketing system. Tokens alias the product's own (globals.css: --bg, --text, --primary...) so the light
  * theme keeps working, and live on .site so the app and auth screens never move. */
@@ -158,7 +165,19 @@ html, body { overflow-x: clip; }
 
 /* Works-with row under the hero capture */
 .s-works { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-lg) var(--space-xl); padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
-.s-works ul { display: flex; flex-wrap: wrap; gap: var(--space-md) var(--space-xl); margin: 0; padding: 0; list-style: none; }
+.s-works ul { display: flex; flex-wrap: nowrap; flex-shrink: 0; gap: var(--space-xl); margin: 0; padding: 0 var(--space-xl) 0 0; list-style: none; }
+/* The hosts scroll past in a loop: two copies of the list, the track moved by exactly one copy. Hover or focus pauses it. */
+.s-marquee { position: relative; flex: 1 1 100%; min-width: 0; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, var(--bg) 8%, var(--bg) 92%, transparent); mask-image: linear-gradient(90deg, transparent, var(--bg) 8%, var(--bg) 92%, transparent); border-radius: 4px; }
+.s-marquee:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
+.s-marquee__track { display: flex; width: max-content; animation: s-marquee 38s linear infinite; }
+.s-marquee:hover .s-marquee__track, .s-marquee:focus-within .s-marquee__track { animation-play-state: paused; }
+@keyframes s-marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .s-marquee { -webkit-mask-image: none; mask-image: none; }
+  .s-marquee__track { animation: none; width: auto; }
+  .s-marquee__track ul { flex-wrap: wrap; row-gap: var(--space-md); }
+  .s-marquee__track ul[aria-hidden] { display: none; }
+}
 .s-works li { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2); }
 .s-works svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--color-ink-2); }
 
@@ -169,6 +188,10 @@ html, body { overflow-x: clip; }
 @media (max-width: 60rem) { .s-head > :first-child, .s-head > :nth-child(2) { grid-column: 1 / -1; } }
 
 /* Split: text on one side, a capture on the other */
+/* Two isometric figures side by side; one column on narrow screens. */
+.s-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-columns); align-items: start; }
+@media (max-width: 900px) { .s-figs { grid-template-columns: minmax(0, 1fr); } }
+.s-center { text-align: center; }
 .s-split { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap-columns); row-gap: var(--space-xl); align-items: center; }
 .s-split__text { grid-column: 1 / span 4; }
 .s-split__media { grid-column: 6 / span 7; }
@@ -353,5 +376,111 @@ html, body { overflow-x: clip; }
 /* The cookie notice sits outside .site; its button stands at the marketing height */
 .cookie-notice .ui-nsc__btn { min-height: 44px; }
 
-/* SmoothCursor draws its own arrow: hide the system one everywhere while it is on, links included. */
-html.smooth-cursor, html.smooth-cursor * { cursor: none !important; }
+/* The card around each isometric figure, in the site's tokens. The kit's own palette (iso.css) is retuned
+   here so its paper matches the card and its one lit accent is the brand orange. */
+.iso-figure {
+  --anatomy-card: var(--surface);
+  --anatomy-paper: var(--surface);
+  --anatomy-lit: var(--primary);
+  --anatomy-lit-top: color-mix(in oklch, var(--primary) 34%, var(--surface));
+  --anatomy-lit-shade: color-mix(in oklch, var(--primary) 20%, var(--surface));
+  --anatomy-halo: var(--bg);
+  margin: 0;
+  min-width: 0;
+}
+
+.iso-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-md, 16px);
+  padding: 20px 20px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  transition: border-color 200ms ease;
+}
+.iso-card:hover { border-color: var(--line-strong); }
+
+.iso-card__fig, .iso-card__title, .iso-card__hint, .iso-card__readout {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.iso-card__fig { color: var(--faint); }
+.iso-card__title { color: var(--muted); text-align: right; }
+.iso-card__hint { color: var(--faint); align-self: end; }
+.iso-card__readout {
+  color: var(--text);
+  text-align: right;
+  align-self: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.iso-stage {
+  grid-column: 1 / -1;
+  margin: 8px -8px;
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.iso-still { display: block; width: 100%; height: auto; }
+.iso-still[hidden] { display: none; }
+.iso-stage:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.iso-stage [data-part] {
+  transition:
+    transform 900ms var(--anatomy-ease),
+    opacity 450ms ease,
+    d 900ms var(--anatomy-ease);
+}
+
+.iso-steps {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.iso-steps button {
+  position: relative;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.iso-steps button::after {
+  content: "";
+  position: absolute;
+  inset: 10px 6px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  transition: background-color 200ms ease, transform 200ms ease;
+}
+.iso-steps button:hover::after { background: var(--muted); }
+.iso-steps button[aria-current]::after { background: var(--primary); }
+.iso-steps button:active::after { transform: scaleY(1.8); }
+.iso-stage:active { opacity: 0.92; }
+.iso-steps button:focus-visible { outline: 2px solid var(--primary); outline-offset: 0; border-radius: 4px; }
+
+.iso-figure__under { margin-top: 12px; display: grid; gap: 8px; }
+.iso-keys { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.iso-keys li { display: flex; align-items: center; gap: 8px; }
+.iso-keys li::before { content: ""; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--line-strong); background: var(--surface-2); }
+.iso-keys li[data-lit]::before { border-color: var(--primary); background: color-mix(in oklch, var(--primary) 34%, var(--surface)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .iso-stage [data-part] { transition: none; }
+}
+
+@media (max-width: 520px) {
+  .iso-card { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 12px; }
+  .iso-card__title, .iso-card__readout { text-align: left; }
+  .iso-card__title { order: -1; margin-top: 2px; }
+  .iso-card__fig { order: -2; }
+  .iso-card__hint { order: 2; }
+}

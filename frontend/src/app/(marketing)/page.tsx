@@ -1,32 +1,17 @@
-import {
-  Bell,
-  BookOpen,
-  Gauge,
-  LayoutDashboard,
-  LayoutTemplate,
-  Link2,
-  MessageSquareText,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Webhook,
-  Workflow,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { FactRows, Facts, Shot, ShippedIndex, type Shipped } from "@/components/marketing/product-story";
+import { FeatureIndex, type IndexItem } from "@/components/marketing/feature-index";
 import { Hero } from "@/components/marketing/hero";
 import { HostingGlobe } from "@/components/marketing/hosting-globe";
-import { ProblemDiagram } from "@/components/marketing/problem-diagram";
+import { IsoFigure } from "@/components/marketing/iso/iso-figure";
+import { Reveal } from "@/components/marketing/reveal";
 import { MaskedTable } from "@/components/marketing/product-cards";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { TextFlow } from "@/blocks/wispr-flow-text-animation";
-import { DarkGrid, type GridFeature } from "@/components/ui/dark-grid";
-import { LogoCloud } from "@/components/ui/logo-cloud-2";
 import { PricingSection } from "@/components/ui/pricing-section";
 import { PLAN_CONFIG } from "@/features/billing/plans";
 import { PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
@@ -35,7 +20,7 @@ const SITE_NAME = "Vyuham";
 /** The plans shown on the homepage; /pricing shows all of them. */
 const FEATURED_PLANS = ["free", "starter", "pro"];
 const DESCRIPTION =
-  "Vyuham is an analytics and data engineering platform. Ask your data in plain English, build pipelines in SQL and mask sensitive columns. Free in beta.";
+  "Vyuham is an analytics and data engineering platform. Connect PostgreSQL, MySQL, SQL Server or Redshift, build pipelines, ask in plain English and mask sensitive columns. Free in beta.";
 
 export const metadata: Metadata = {
   title: "Analytics and Data Engineering Platform",
@@ -66,7 +51,7 @@ const FEATURES = [
 ];
 
 const ENGINEERING = [
-  { title: "Connect and sync", text: "PostgreSQL and MySQL, read-only. Incremental syncs bring across only the rows that changed." },
+  { title: "Connect and sync", text: "PostgreSQL, MySQL, SQL Server and Amazon Redshift, read-only. Incremental syncs bring across only the rows that changed." },
   { title: "Pipelines, Bronze to Gold", text: "Read, join, clean and check on a canvas, then write a managed table on a schedule." },
   { title: "Quality gates", text: "Not-null, unique, range and pattern rules. A failed check stops bad rows before a dashboard sees them." },
 ];
@@ -123,76 +108,59 @@ const GROWTH = [
   },
 ];
 
-const KAVERI_FEATURES: GridFeature[] = [
+const KAVERI_FEATURES: IndexItem[] = [
   {
     title: "Incremental sync",
-    icon: RefreshCw,
-    desc: "Connect PostgreSQL or MySQL read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table.",
+    text: "Connect PostgreSQL, MySQL, SQL Server or Amazon Redshift read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table.",
   },
   {
     title: "Pipelines, Bronze to Gold",
-    icon: Workflow,
-    badge: "New",
-    desc: "Read, join, clean and check on a canvas, then write a managed table on a schedule. Compare and restore versions, run backfills and watch run metrics.",
+    text: "Read, join, clean and check on a canvas, then write a managed table on a schedule. Compare and restore versions, run backfills and watch run metrics.",
   },
   {
     title: "Quality gates",
-    icon: ShieldCheck,
-    desc: "Not-null, unique, range and pattern rules, a quality score per table and drift detection. A failed check stops bad rows before a dashboard sees them.",
+    text: "Not-null, unique, range and pattern rules, a quality score per table and drift detection. A failed check stops bad rows before a dashboard sees them.",
   },
   {
     title: "SQL performance advisor",
-    icon: Gauge,
-    desc: "Findings from the query and its plan, with the rewrite run next to yours and both times shown. Join hints spot columns that match across tables.",
+    text: "Findings from the query and its plan, with the rewrite run next to yours and both times shown. Join hints spot columns that match across tables.",
   },
   {
     title: "AI Data Engineer",
-    icon: Sparkles,
-    desc: "Drafts a pipeline from your real tables and checks it first. Nothing runs until a person approves it.",
+    text: "Drafts a pipeline from your real tables and checks it first. Nothing runs until a person approves it.",
   },
   {
     title: "Refresh hooks and cost",
-    icon: Webhook,
-    desc: "Airflow, Airbyte or cron call one secret URL to refresh your datasets. Workload reports price compute, rows, storage and AI use at your own rates.",
+    text: "Airflow, Airbyte or cron call one secret URL to refresh your datasets. Workload reports price compute, rows, storage and AI use at your own rates.",
   },
 ];
 
-const VYUHAM_FEATURES: GridFeature[] = [
+const VYUHAM_FEATURES: IndexItem[] = [
   {
     title: "Ask in plain English",
-    icon: MessageSquareText,
-    desc: "Type “revenue by month” and get the chart with a one-line headline. Every number in the sentence comes from a real query you can open.",
+    text: "Type “revenue by month” and get the chart with a one-line headline. Every number in the sentence comes from a real query you can open.",
   },
   {
     title: "Dashboards that explain",
-    icon: LayoutDashboard,
-    badge: "New",
-    desc: "Every chart opens with a sentence saying what changed, and one date filter moves them all. Variables, auto-refresh, annotations and pivot tables come built in.",
+    text: "Every chart opens with a sentence saying what changed, and one date filter moves them all. Variables, auto-refresh, annotations and pivot tables come built in.",
   },
   {
     title: "Templates",
-    icon: LayoutTemplate,
-    desc: "Sales, startup metrics and expenses. Map your columns once and get the whole dashboard, then lay it out freely in Dashboard Lab.",
+    text: "Sales, startup metrics and expenses. Map your columns once and get the whole dashboard, then lay it out freely in Dashboard Lab.",
   },
   {
     title: "Metrics catalog",
-    icon: BookOpen,
-    desc: "Agreed definitions your whole workspace can rely on, with search, tags, usage and lineage, and a guard against duplicate definitions.",
+    text: "Agreed definitions your whole workspace can rely on, with search, tags, usage and lineage, and a guard against duplicate definitions.",
   },
   {
     title: "Alerts and reports",
-    icon: Bell,
-    desc: "“Tell me when revenue over the last 7 days drops below 50,000.” Dashboard PDFs and Excel or CSV exports go out on a schedule.",
+    text: "“Tell me when revenue over the last 7 days drops below 50,000.” Dashboard PDFs and Excel or CSV exports go out on a schedule.",
   },
   {
     title: "Share links",
-    icon: Link2,
-    desc: "Send a read-only dashboard to people outside the workspace. Masked columns stay masked, and you can turn a link off at any time.",
+    text: "Send a read-only dashboard to people outside the workspace. Masked columns stay masked, and you can turn a link off at any time.",
   },
 ];
-
-const MESSY_QUESTION =
-  "umm so can you pull up how we did last month, revenue i mean, split by where the orders came from, like direct versus ads versus email? the the numbers in the sheet from friday looked a bit off to me and i’m not sure which tab is the latest one, so just give me the one chart i can send to the team…";
 
 /** `text` is the plain-text answer used for the FAQPage structured data. */
 const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
@@ -223,11 +191,12 @@ const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
   },
   {
     q: "Which databases can I connect?",
-    text: "PostgreSQL and MySQL, including MariaDB through the MySQL option. Hosted databases work when they accept connections from the internet. Pick the tables you want and refresh them every hour or every day.",
+    text: "PostgreSQL, MySQL, SQL Server and Amazon Redshift, with MariaDB through the MySQL option. Connections are read-only. Hosted databases work when they accept connections from the internet. Pick the tables you want and refresh them every hour or every day.",
     a: (
       <>
-        PostgreSQL and MySQL, including MariaDB through the MySQL option. Hosted databases work when they
-        accept connections from the internet. Pick the tables you want and refresh them every hour or every day.
+        PostgreSQL, MySQL, SQL Server and Amazon Redshift, with MariaDB through the MySQL option. Connections are
+        read-only. Hosted databases work when they accept connections from the internet. Pick the tables you want and
+        refresh them every hour or every day.
       </>
     ),
   },
@@ -306,30 +275,12 @@ export default function LandingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
       />
       <main>
+        <Reveal />
         <Hero />
-
-        {/* The problem the product exists for, before any feature. */}
-        <section id="why" aria-labelledby="why-title" className="s-section--l s-anchor">
-          <div className="s-container s-split">
-            <div className="s-split__text s-stack-lg">
-              <h2 id="why-title" className="s-h2">
-                A number passes through four tools
-              </h2>
-              <p className="s-lead">Before anyone reads it, each step keeps its own copy and its own access rules.</p>
-              <p className="s-body">
-                Vyuham puts the asking and the building in one workspace, so a question and the pipeline that answers it
-                read the same tables.
-              </p>
-            </div>
-            <div className="s-split__media">
-              <ProblemDiagram />
-            </div>
-          </div>
-        </section>
 
         <section id="engineering" aria-labelledby="engineering-title" className="s-section s-rule s-anchor">
           <div className="s-container">
-            <div className="s-head">
+            <div className="s-head" data-animate>
               <h2 id="engineering-title" className="s-h2">
                 Build the tables everyone trusts.
               </h2>
@@ -346,6 +297,32 @@ export default function LandingPage() {
               caption="A pipeline on the canvas: read orders, remove duplicates, keep paid orders, check quality, then write a Gold table."
             />
             <Facts points={ENGINEERING} />
+            <p className="s-body s-mt-xl">
+              <Link href="/product/data-engineering" className="s-link">
+                More about Kaveri for data engineering
+              </Link>{" "}
+              or{" "}
+              <Link href="/integrations" className="s-link">
+                the databases it connects to
+              </Link>
+            </p>
+
+            <div className="s-figs s-mt-3xl" data-animate data-stagger>
+              <IsoFigure
+                name="pipeline"
+                fig="Fig 1"
+                title="The medallion layers"
+                keys={[{ lit: true, label: "The layer being written" }, { label: "The gate: quality checks before Gold" }]}
+                caption="Databases and files land in Bronze, are cleaned into Silver, pass a quality gate, and become the Gold tables that dashboards and exports read."
+              />
+              <IsoFigure
+                name="connections"
+                fig="Fig 2"
+                title="Four databases, one workspace"
+                keys={[{ lit: true, label: "The source syncing now" }, { label: "Conduits run one way: read-only" }]}
+                caption="Each database keeps its own read-only connection. Only rows that changed come across."
+              />
+            </div>
 
             <div id="workbench" className="s-split s-mt-3xl s-anchor">
               <div className="s-split__text s-stack-md">
@@ -368,13 +345,13 @@ export default function LandingPage() {
             <div id="hosting" className="s-split s-split--rev s-mt-3xl s-anchor">
               <figure className="s-figure s-split__media">
                 <HostingGlobe />
-                <figcaption className="s-caption">Orange marks common cloud regions, not customers.</figcaption>
+                <figcaption className="s-caption s-center">Orange marks common cloud regions, not customers.</figcaption>
               </figure>
               <div className="s-split__text s-stack-md">
                 <h3 className="s-h3">Connect it wherever it’s hosted</h3>
                 <p className="s-body">
-                  PostgreSQL and MySQL, read-only, on Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway, Vultr
-                  or your own server. MariaDB works through the MySQL option.
+                  Read-only connections to databases on Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway,
+                  Vultr or your own server. Pick a region to turn the globe there.
                 </p>
               </div>
             </div>
@@ -403,23 +380,40 @@ export default function LandingPage() {
               />
             </div>
             <Facts points={ANALYTICS} />
-            <figure className="s-figure s-mt-3xl" aria-label="A rambling question turned into one answer">
-              <TextFlow text={MESSY_QUESTION} className="mx-auto max-w-[1048px]">
-                <div className="absolute bottom-[4%] right-0 w-[min(340px,70%)] rounded-[14px] border border-line-strong bg-surface p-5 max-sm:static max-sm:mt-4 max-sm:w-full">
-                  <p className="text-[14px] text-faint">revenue by channel</p>
-                  <p className="mt-1 font-display text-[20px] font-semibold leading-snug tracking-[-0.01em] text-text">
-                    Direct leads with 41% of total revenue.
-                  </p>
-                </div>
-              </TextFlow>
-              <figcaption className="s-caption">Ask it the way you’d say it. Vyuham turns it into one query and one answer.</figcaption>
-            </figure>
+            <p className="s-body s-mt-xl">
+              <Link href="/product/analytics" className="s-link">
+                More about Vyuham for analytics
+              </Link>
+            </p>
+          </div>
+        </section>
+
+        <section id="one-copy" aria-labelledby="one-copy-title" className="s-section s-rule s-anchor">
+          <div className="s-container s-split s-split--wide">
+            <div className="s-split__text s-stack-lg" data-animate>
+              <h2 id="one-copy-title" className="s-h2">
+                Kaveri writes it. Vyuham reads it.
+              </h2>
+              <p className="s-lead">No export between the two teams.</p>
+              <p className="s-body">
+                When a pipeline writes a Gold table, the next question asked in Vyuham reads those same rows, under the
+                same access rules.
+              </p>
+            </div>
+            <div className="s-split__media" data-animate>
+              <IsoFigure
+                name="oneCopy"
+                fig="Fig 3"
+                title="One copy, two teams"
+                keys={[{ lit: true, label: "The level both sides read" }, { label: "Pump: Kaveri. Dial: Vyuham" }]}
+              />
+            </div>
           </div>
         </section>
 
         <section id="governance" aria-labelledby="governance-title" className="s-section s-rule s-anchor">
           <div className="s-container">
-            <div className="s-head">
+            <div className="s-head" data-animate>
               <h2 id="governance-title" className="s-h2">
                 One set of rules for both teams.
               </h2>
@@ -442,15 +436,26 @@ export default function LandingPage() {
                 <figcaption className="s-caption">What an analyst sees</figcaption>
               </figure>
             </div>
-            <div className="s-mt-2xl">
-              <FactRows points={SHARED} />
+            <div className="s-split s-mt-3xl">
+              <div className="s-split__text" data-animate>
+                <FactRows points={SHARED} />
+              </div>
+              <div className="s-split__media" data-animate>
+                <IsoFigure
+                  name="masking"
+                  fig="Fig 4"
+                  title="Masked by role"
+                  keys={[{ lit: true, label: "Sensitive values" }, { label: "Shutter: the masking policy" }]}
+                  caption="The same rule holds in queries, exports, dashboards, share links and AI requests."
+                />
+              </div>
             </div>
           </div>
         </section>
 
         <section id="grow" aria-labelledby="grow-title" className="s-section s-rule s-anchor">
           <div className="s-container">
-            <div className="s-head">
+            <div className="s-head" data-animate>
               <h2 id="grow-title" className="s-h2">
                 Grows with your organisation
               </h2>
@@ -459,7 +464,7 @@ export default function LandingPage() {
                 grows, and keep everything you have built.
               </p>
             </div>
-            <ol className="s-steps">
+            <ol className="s-steps" data-animate data-stagger>
               {GROWTH.map((g) => (
                 <li key={g.stage}>
                   <h3 className="s-h3">{g.title}</h3>
@@ -498,15 +503,12 @@ export default function LandingPage() {
             <h2 id="details-title" className="s-h2 s-gap-head">
               Built for the details both teams notice.
             </h2>
-            <div className="s-stack-xl">
-              <DarkGrid label="Kaveri, for engineering teams" title="Pipelines you can see and trust." items={KAVERI_FEATURES} />
-              <DarkGrid
-                className="s-mt-2xl"
-                label="Vyuham, for analytics teams"
-                title="Answers that show their working."
-                items={VYUHAM_FEATURES}
-              />
-            </div>
+            <FeatureIndex
+              columns={[
+                { title: "Pipelines you can see and trust", lead: "Kaveri, for engineering teams", items: KAVERI_FEATURES },
+                { title: "Answers that show their working", lead: "Vyuham, for analytics teams", items: VYUHAM_FEATURES },
+              ]}
+            />
             <div className="s-mt-3xl s-stack-lg">
               <h3 className="s-h3">Recently shipped</h3>
               <ShippedIndex
@@ -520,20 +522,14 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="partners" aria-labelledby="partners-title" className="s-section s-rule s-anchor">
+        <section id="partners" aria-labelledby="partners-title" className="s-section--s s-rule s-anchor">
           <div className="s-container">
-            <div className="s-head">
-              <h2 id="partners-title" className="s-h2">
-                Your logo could be here.
-              </h2>
-              <p className="s-lead">
-                Vyuham is in beta. Partner with us and we’ll put your logo on this page.{" "}
-                <Link href="/support-center#contact" className="s-link s-nowrap">
-                  Talk to us about partnering
-                </Link>
-              </p>
-            </div>
-            <LogoCloud className="s-mt-2xl" aria-label="Partner logos: all eight places are open" />
+            <p id="partners-title" className="s-lead">
+              Vyuham is in beta, so there are no partner logos here yet.{" "}
+              <Link href="/support-center#contact" className="s-link s-nowrap">
+                Talk to us about partnering
+              </Link>
+            </p>
           </div>
         </section>
 
