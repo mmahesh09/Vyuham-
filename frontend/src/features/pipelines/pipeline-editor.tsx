@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Lightbulb, Loader2, Rocket, Save, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -114,6 +115,9 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
   const doSave = (publish: boolean) =>
     save.mutate(body(publish), {
       onSuccess: (saved) => {
+        if (publish && process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) {
+          posthog.capture("pipeline_published", { schedule: settings.schedule, step_count: graph.nodes.length, ai_draft: Boolean(aiActionId) });
+        }
         setAiActionId(null);
         setSavedKey(keyOf(graph, settings));
         if (!pipelineId) router.push(`/pipelines/${saved.id}`);

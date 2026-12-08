@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, CircleAlert, Database, Eye, LoaderCircle, Search, ShieldCheck } from "lucide-react";
+import posthog from "posthog-js";
 import { useEffect, useMemo, useState } from "react";
 
 import { InlineAlert } from "@/components/app/inline-alert";
@@ -179,6 +180,9 @@ export function ConnectDatabaseDialog({
       { ...fields, name: form.name.trim() || `${KIND_LABEL[form.kind]} · ${fields.database}`, password: form.password },
       {
         onSuccess: (c) => {
+          if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) {
+            posthog.capture("database_connection_created", { connection_kind: fields.kind, ssl_mode: fields.ssl_mode });
+          }
           setConnectionId(c.id);
           setStep(1);
         },
@@ -194,6 +198,13 @@ export function ConnectDatabaseDialog({
     const body = mode === "tables" ? { tables: picked, refresh } : { query, name: queryName.trim() || "Query", refresh };
     sync.mutate(body, {
       onSuccess: (r) => {
+        if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) {
+          posthog.capture("datasets_sync_started", {
+            sync_mode: mode,
+            selected_table_count: mode === "tables" ? picked.length : undefined,
+            refresh_frequency: refresh,
+          });
+        }
         setResult(r);
         setStep(2);
       },

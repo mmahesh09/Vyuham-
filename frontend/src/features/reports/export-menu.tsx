@@ -2,6 +2,7 @@
 
 import { Download, FileSpreadsheet, FileText, LoaderCircle, Sheet } from "lucide-react";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,15 @@ export function ExportMenu({ source, sourceId, options, disabled }: Props) {
   const busy = exp.isPending || (!!run.data && isActive(run.data)) || (!!runId && run.isPending);
   const start = (format: ReportFormat) => {
     setRunId(null);
-    exp.mutate({ source, source_id: sourceId, format, options: { ...DEFAULT_OPTIONS, ...options } }, { onSuccess: (r) => setRunId(r.id) });
+    exp.mutate(
+      { source, source_id: sourceId, format, options: { ...DEFAULT_OPTIONS, ...options } },
+      {
+        onSuccess: (r) => {
+          if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) posthog.capture("dashboard_export_requested", { source, format });
+          setRunId(r.id);
+        },
+      },
+    );
   };
   const status = exp.error?.message ?? (run.data?.status === "failed" ? run.data.error : null);
 

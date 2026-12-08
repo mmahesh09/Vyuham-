@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 
 import { api, ApiError, type User } from "@/lib/api/client";
 import { authClient } from "@/lib/auth-client";
@@ -136,6 +137,10 @@ export function useLogout() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => unwrap(authClient.signOut()),
+    // Clear the persisted identity only after Better Auth has ended the authenticated session.
+    onSuccess: () => {
+      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) posthog.reset();
+    },
     onSettled: () => {
       queryClient.clear();
       router.replace("/login");

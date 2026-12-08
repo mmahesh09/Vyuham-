@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Loader2 } from "lucide-react";
+import posthog from "posthog-js";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -86,6 +87,15 @@ export function ScheduleDialog({ open, onOpenChange, savedId, name }: { open: bo
         }),
       }),
     onSuccess: () => {
+      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) {
+        posthog.capture("sql_query_schedule_saved", {
+          schedule_frequency: schedule,
+          format,
+          in_app_delivery: inapp,
+          email_recipient_count: emails.split(/[,\s]+/).filter(Boolean).length,
+          only_if_rows: onlyIfRows,
+        });
+      }
       done();
       onOpenChange(false);
     },
