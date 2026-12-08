@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { INTEGRATIONS } from "@/components/marketing/integrations";
-import { IsoFigure } from "@/components/marketing/iso/iso-figure";
 import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
@@ -47,8 +46,8 @@ export default function IntegrationsPage() {
       <SiteHeader />
       <main className="flex-1">
         <section aria-labelledby="int-title" className="s-hero">
-          <div className="s-container s-split s-split--wide">
-            <div className="s-split__text s-stack-lg">
+          <div className="s-container">
+            <div className="s-stack-lg s-measure">
               <h1 id="int-title" className="s-h1 s-h1--s">
                 Four databases and your spreadsheets, read-only.
               </h1>
@@ -56,9 +55,6 @@ export default function IntegrationsPage() {
                 Connect where your data already lives. Vyuham reads it, never writes to it, and syncs only the rows that
                 changed.
               </p>
-            </div>
-            <div className="s-split__media">
-              <IsoFigure name="connections" fig="Fig 1" title="Four databases, one workspace" />
             </div>
           </div>
         </section>

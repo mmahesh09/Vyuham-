@@ -1,8 +1,6 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 
-import { IsoFigure } from "@/components/marketing/iso/iso-figure";
-import type { FigureName } from "@/components/marketing/iso/figures.generated";
 import { JsonLd, breadcrumbs, faqPage } from "@/components/marketing/json-ld";
 import { Shot } from "@/components/marketing/product-story";
 import { Reveal } from "@/components/marketing/reveal";
@@ -19,7 +17,7 @@ export type ProductPageContent = {
   headline: string;
   lead: string;
   shot: { src: string; width: number; height: number; alt: string; caption: string };
-  figure: { name: FigureName; title: string; text: string; heading: string };
+  figure: { text: string; heading: string };
   featuresTitle: string;
   features: [string, string][];
   limits: string[];
@@ -88,15 +86,12 @@ export function ProductPage({ c, description }: { c: ProductPageContent; descrip
         </section>
 
         <section aria-labelledby="how-title" className="s-section s-rule">
-          <div className="s-container s-split s-split--wide">
-            <div className="s-split__text s-stack-lg" data-animate>
+          <div className="s-container">
+            <div className="s-stack-lg s-measure" data-animate>
               <h2 id="how-title" className="s-h2">
                 {c.figure.heading}
               </h2>
               <p className="s-body">{c.figure.text}</p>
-            </div>
-            <div className="s-split__media" data-animate>
-              <IsoFigure name={c.figure.name} fig="Fig 1" title={c.figure.title} />
             </div>
           </div>
         </section>

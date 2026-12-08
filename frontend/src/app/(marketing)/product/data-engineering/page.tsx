@@ -29,8 +29,6 @@ const CONTENT: ProductPageContent = {
     caption: "Read orders, remove duplicates, keep paid orders, check quality, then write a Gold table.",
   },
   figure: {
-    name: "pipeline",
-    title: "The medallion layers",
     heading: "Bronze to Gold, with a gate in between",
     text: "Bronze is the data as it arrived. Silver is the same rows cleaned: duplicates out, types fixed. Gold is the table people read. Between Silver and Gold a quality gate runs your checks, and if one fails the run stops before a dashboard sees a bad row.",
   },

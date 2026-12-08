@@ -39,10 +39,14 @@ export type ChapterPoint = { title: string; text: string };
 /** A recent release, from the repository history: an ISO date and what shipped. */
 export type Shipped = { date: string; title: string; text: string };
 
-/** Three facts across, under a hairline. */
-export function Facts({ points, className }: { points: ChapterPoint[]; className?: string }) {
+/** Three facts across, under a hairline. `animate` fades them up one after another as they scroll in (Reveal). */
+export function Facts({ points, className, animate }: { points: ChapterPoint[]; className?: string; animate?: boolean }) {
   return (
-    <dl className={cn("s-facts", className)}>
+    <dl
+      className={cn("s-facts", className)}
+      data-animate={animate ? "" : undefined}
+      data-stagger={animate ? "" : undefined}
+    >
       {points.map((p) => (
         <div key={p.title}>
           <dt>{p.title}</dt>

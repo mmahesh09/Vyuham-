@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-/* Shared marketing layout + type tokens (direction C, 8px grid). Inter Tight headings, Inter text. */
+/* Shared marketing layout + type tokens (direction C, 8px grid). Montserrat headings, Inter text. */
 export const container = "mx-auto w-full max-w-[1200px] px-[clamp(16px,4vw,32px)]";
 export const sectionY = "py-[clamp(64px,8vw,112px)]";
 export const h1 = "font-display text-balance text-[clamp(44px,7vw,84px)] font-semibold leading-[1.02] tracking-[-0.035em] text-text";

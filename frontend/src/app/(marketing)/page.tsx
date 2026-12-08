@@ -3,16 +3,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
-import { FactRows, Facts, Shot, ShippedIndex, type Shipped } from "@/components/marketing/product-story";
-import { FeatureIndex, type IndexItem } from "@/components/marketing/feature-index";
+import { FactRows, Facts, Shot, ShippedIndex, type ChapterPoint, type Shipped } from "@/components/marketing/product-story";
+import { DatabaseSection } from "@/components/marketing/database-section";
 import { Hero } from "@/components/marketing/hero";
-import { HostingGlobe } from "@/components/marketing/hosting-globe";
-import { IsoFigure } from "@/components/marketing/iso/iso-figure";
+import { ProblemSolution } from "@/components/marketing/problem-solution";
 import { Reveal } from "@/components/marketing/reveal";
+import { RevealWords } from "@/components/marketing/reveal-words";
 import { MaskedTable } from "@/components/marketing/product-cards";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 import { PricingSection } from "@/components/ui/pricing-section";
+import { StatsBand } from "@/components/ui/stats-band";
 import { PLAN_CONFIG } from "@/features/billing/plans";
 import { PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
 
@@ -48,18 +49,6 @@ const FEATURES = [
   "Dashboards",
   "Data quality checks",
   "Access rules and masking",
-];
-
-const ENGINEERING = [
-  { title: "Connect and sync", text: "PostgreSQL, MySQL, SQL Server and Amazon Redshift, read-only. Incremental syncs bring across only the rows that changed." },
-  { title: "Pipelines, Bronze to Gold", text: "Read, join, clean and check on a canvas, then write a managed table on a schedule." },
-  { title: "Quality gates", text: "Not-null, unique, range and pattern rules. A failed check stops bad rows before a dashboard sees them." },
-];
-
-const ANALYTICS = [
-  { title: "Answers that show their working", text: "Every number in the sentence comes from a real query, and you can open how it was worked out." },
-  { title: "Dashboards that explain", text: "Every chart opens with a sentence saying what changed. One date filter moves them all." },
-  { title: "Alerts and reports", text: "Get told when a number moves, and send the dashboard to people on a schedule." },
 ];
 
 const SHARED = [
@@ -108,7 +97,8 @@ const GROWTH = [
   },
 ];
 
-const KAVERI_FEATURES: IndexItem[] = [
+/** The full feature list of each product, shown in that product's own section. */
+const KAVERI_FEATURES: ChapterPoint[] = [
   {
     title: "Incremental sync",
     text: "Connect PostgreSQL, MySQL, SQL Server or Amazon Redshift read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table.",
@@ -135,7 +125,7 @@ const KAVERI_FEATURES: IndexItem[] = [
   },
 ];
 
-const VYUHAM_FEATURES: IndexItem[] = [
+const VYUHAM_FEATURES: ChapterPoint[] = [
   {
     title: "Ask in plain English",
     text: "Type “revenue by month” and get the chart with a one-line headline. Every number in the sentence comes from a real query you can open.",
@@ -276,17 +266,26 @@ export default function LandingPage() {
       />
       <main>
         <Reveal />
+        {/* 1. Hero */}
         <Hero />
+
+        {/* 2. Databases */}
+        <DatabaseSection />
+
+        {/* 3. The problem, and how Vyuham solves it */}
+        <ProblemSolution />
+
+        {/* 4. Features: Kaveri, Vyuham and the governance both share */}
 
         <section id="engineering" aria-labelledby="engineering-title" className="s-section s-rule s-anchor">
           <div className="s-container">
             <div className="s-head" data-animate>
-              <h2 id="engineering-title" className="s-h2">
-                Build the tables everyone trusts.
-              </h2>
+              <RevealWords id="engineering-title" className="s-h2" text="Turn raw tables into Gold tables, on a schedule." />
               <p className="s-lead">
-                <b>Kaveri, for engineering teams.</b> Connect a database or upload a file, clean it on a canvas, and write
-                Gold tables on a schedule.
+                <b>
+                  <span className="s-shine">Kaveri</span>, for engineering teams.
+                </b> Connect a database or upload a file, clean it step by step on a
+                canvas, and let quality checks stop bad rows before a dashboard reads them.
               </p>
             </div>
             <Shot
@@ -296,7 +295,7 @@ export default function LandingPage() {
               alt="A pipeline on the Vyuham canvas: read orders, remove duplicates, keep paid orders, a quality gate, daily revenue, then write a Gold table."
               caption="A pipeline on the canvas: read orders, remove duplicates, keep paid orders, check quality, then write a Gold table."
             />
-            <Facts points={ENGINEERING} />
+            <Facts points={KAVERI_FEATURES} animate />
             <p className="s-body s-mt-xl">
               <Link href="/product/data-engineering" className="s-link">
                 More about Kaveri for data engineering
@@ -306,23 +305,6 @@ export default function LandingPage() {
                 the databases it connects to
               </Link>
             </p>
-
-            <div className="s-figs s-mt-3xl" data-animate data-stagger>
-              <IsoFigure
-                name="pipeline"
-                fig="Fig 1"
-                title="The medallion layers"
-                keys={[{ lit: true, label: "The layer being written" }, { label: "The gate: quality checks before Gold" }]}
-                caption="Databases and files land in Bronze, are cleaned into Silver, pass a quality gate, and become the Gold tables that dashboards and exports read."
-              />
-              <IsoFigure
-                name="connections"
-                fig="Fig 2"
-                title="Four databases, one workspace"
-                keys={[{ lit: true, label: "The source syncing now" }, { label: "Conduits run one way: read-only" }]}
-                caption="Each database keeps its own read-only connection. Only rows that changed come across."
-              />
-            </div>
 
             <div id="workbench" className="s-split s-mt-3xl s-anchor">
               <div className="s-split__text s-stack-md">
@@ -341,20 +323,6 @@ export default function LandingPage() {
                 sizes="(min-width: 1440px) 760px, 100vw"
               />
             </div>
-
-            <div id="hosting" className="s-split s-split--rev s-mt-3xl s-anchor">
-              <figure className="s-figure s-split__media">
-                <HostingGlobe />
-                <figcaption className="s-caption s-center">Orange marks common cloud regions, not customers.</figcaption>
-              </figure>
-              <div className="s-split__text s-stack-md">
-                <h3 className="s-h3">Connect it wherever it’s hosted</h3>
-                <p className="s-body">
-                  Read-only connections to databases on Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway,
-                  Vultr or your own server. Pick a region to turn the globe there.
-                </p>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -362,12 +330,16 @@ export default function LandingPage() {
           <div className="s-container">
             <div className="s-split s-split--rev">
               <div className="s-split__text s-stack-lg">
-                <h2 id="analytics-title" className="s-h2">
-                  Ask in plain English. Share the answer.
-                </h2>
+                <RevealWords
+                  id="analytics-title"
+                  className="s-h2"
+                  text="Type a question. Get the chart and the query behind it."
+                />
                 <p className="s-body">
-                  <b>Vyuham, for analytics teams.</b> Type a question and get a one-line answer and the chart, worked out
-                  by a real query on your data.
+                  <b>
+                    <span className="s-shine">Vyuham</span>, for analytics teams.
+                  </b> Every number in the answer comes from a real query on your data,
+                  and anyone can open that query to check it.
                 </p>
               </div>
               <Shot
@@ -379,7 +351,7 @@ export default function LandingPage() {
                 sizes="(min-width: 1440px) 864px, 100vw"
               />
             </div>
-            <Facts points={ANALYTICS} />
+            <Facts points={VYUHAM_FEATURES} animate />
             <p className="s-body s-mt-xl">
               <Link href="/product/analytics" className="s-link">
                 More about Vyuham for analytics
@@ -388,38 +360,15 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="one-copy" aria-labelledby="one-copy-title" className="s-section s-rule s-anchor">
-          <div className="s-container s-split s-split--wide">
-            <div className="s-split__text s-stack-lg" data-animate>
-              <h2 id="one-copy-title" className="s-h2">
-                Kaveri writes it. Vyuham reads it.
-              </h2>
-              <p className="s-lead">No export between the two teams.</p>
-              <p className="s-body">
-                When a pipeline writes a Gold table, the next question asked in Vyuham reads those same rows, under the
-                same access rules.
-              </p>
-            </div>
-            <div className="s-split__media" data-animate>
-              <IsoFigure
-                name="oneCopy"
-                fig="Fig 3"
-                title="One copy, two teams"
-                keys={[{ lit: true, label: "The level both sides read" }, { label: "Pump: Kaveri. Dial: Vyuham" }]}
-              />
-            </div>
-          </div>
-        </section>
-
         <section id="governance" aria-labelledby="governance-title" className="s-section s-rule s-anchor">
           <div className="s-container">
             <div className="s-head" data-animate>
               <h2 id="governance-title" className="s-h2">
-                One set of rules for both teams.
+                Mask a column once. It stays masked everywhere.
               </h2>
               <p className="s-lead">
-                <b>Governance, where both teams meet.</b> Find columns with emails or phone numbers and mask them per role.
-                The rule holds in queries, exports, dashboards, share links and AI requests.
+                <b>Governance, for both teams.</b> The scanner finds emails, phone numbers and IDs, and you choose what
+                each role sees. The rule holds in queries, exports, dashboards, share links and AI requests.
               </p>
             </div>
             <div className="grid items-start gap-[var(--gap-columns)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
@@ -436,32 +385,52 @@ export default function LandingPage() {
                 <figcaption className="s-caption">What an analyst sees</figcaption>
               </figure>
             </div>
-            <div className="s-split s-mt-3xl">
-              <div className="s-split__text" data-animate>
-                <FactRows points={SHARED} />
-              </div>
-              <div className="s-split__media" data-animate>
-                <IsoFigure
-                  name="masking"
-                  fig="Fig 4"
-                  title="Masked by role"
-                  keys={[{ lit: true, label: "Sensitive values" }, { label: "Shutter: the masking policy" }]}
-                  caption="The same rule holds in queries, exports, dashboards, share links and AI requests."
-                />
-              </div>
+            <div className="s-mt-3xl" data-animate>
+              <FactRows points={SHARED} />
             </div>
           </div>
         </section>
 
+        <section id="details" aria-labelledby="details-title" className="s-section s-rule s-anchor">
+          <div className="s-container">
+            <h2 id="details-title" className="s-h2 s-gap-head">
+              Recently shipped
+            </h2>
+            <ShippedIndex
+              groups={[
+                { product: "Kaveri", items: KAVERI_SHIPPED },
+                { product: "Vyuham", items: VYUHAM_SHIPPED },
+                { product: "Platform", items: PLATFORM_SHIPPED },
+              ]}
+            />
+          </div>
+        </section>
+
+        {/* 5. Statistics */}
+        <section id="numbers" aria-labelledby="numbers-title" className="s-section s-rule s-anchor">
+          <div className="s-container">
+            <div className="s-head" data-animate>
+              <h2 id="numbers-title" className="s-h2">
+                What you get on the first day
+              </h2>
+              <p className="s-lead">Counted from the product as it ships today, not from usage.</p>
+            </div>
+            <StatsBand layout="divided" />
+          </div>
+        </section>
+
+        {/* 6. Reserved for the components the owner is sending */}
+
+        {/* 7. Pricing */}
         <section id="grow" aria-labelledby="grow-title" className="s-section s-rule s-anchor">
           <div className="s-container">
             <div className="s-head" data-animate>
               <h2 id="grow-title" className="s-h2">
-                Grows with your organisation
+                Start with one spreadsheet. Add the team later.
               </h2>
               <p className="s-lead">
-                From one spreadsheet to every team. Start alone on Free, add people, workspaces and rules as the team
-                grows, and keep everything you have built.
+                Start alone on Free, then add people, workspaces and access rules as the team grows. Everything you
+                have built stays where it is.
               </p>
             </div>
             <ol className="s-steps" data-animate data-stagger>
@@ -498,41 +467,6 @@ export default function LandingPage() {
           />
         </section>
 
-        <section id="details" aria-labelledby="details-title" className="s-section s-rule s-anchor">
-          <div className="s-container">
-            <h2 id="details-title" className="s-h2 s-gap-head">
-              Built for the details both teams notice.
-            </h2>
-            <FeatureIndex
-              columns={[
-                { title: "Pipelines you can see and trust", lead: "Kaveri, for engineering teams", items: KAVERI_FEATURES },
-                { title: "Answers that show their working", lead: "Vyuham, for analytics teams", items: VYUHAM_FEATURES },
-              ]}
-            />
-            <div className="s-mt-3xl s-stack-lg">
-              <h3 className="s-h3">Recently shipped</h3>
-              <ShippedIndex
-                groups={[
-                  { product: "Kaveri", items: KAVERI_SHIPPED },
-                  { product: "Vyuham", items: VYUHAM_SHIPPED },
-                  { product: "Platform", items: PLATFORM_SHIPPED },
-                ]}
-              />
-            </div>
-          </div>
-        </section>
-
-        <section id="partners" aria-labelledby="partners-title" className="s-section--s s-rule s-anchor">
-          <div className="s-container">
-            <p id="partners-title" className="s-lead">
-              Vyuham is in beta, so there are no partner logos here yet.{" "}
-              <Link href="/support-center#contact" className="s-link s-nowrap">
-                Talk to us about partnering
-              </Link>
-            </p>
-          </div>
-        </section>
-
         <section id="faq" aria-labelledby="faq-title" className="s-section s-rule s-anchor">
           <div className="s-container s-grid">
             <h2 id="faq-title" className="s-h2 col-span-12 lg:col-span-4">
@@ -553,6 +487,7 @@ export default function LandingPage() {
         </section>
       </main>
 
+      {/* 8. Footer */}
       {/* The close: the idea behind the name (vyuha, a formation), and one action. */}
       <SiteFooter
         close={<FooterCta id="final-cta" place="closing" title="Your data, lined up around the answer that matters." />}

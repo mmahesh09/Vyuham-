@@ -29,8 +29,6 @@ const CONTENT: ProductPageContent = {
     caption: "“Revenue by channel”, answered with a headline and the chart.",
   },
   figure: {
-    name: "masking",
-    title: "Masked by role",
     heading: "Everyone asks. Not everyone sees everything.",
     text: "Owners always see full values. Masking policies set what other roles and shared links see of columns such as emails and phone numbers, and they hold in answers, dashboards, exports and AI requests alike, because they are applied inside the query engine.",
   },

@@ -1,9 +1,9 @@
-import { Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Montserrat } from "next/font/google";
 
 // Inter: body text everywhere (site, auth, app).
 export const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
-// Inter Tight (OFL): headings, with a true italic for the slanted accent line.
-export const displayFont = Inter_Tight({
+// Montserrat (OFL): headings, with a true italic for the slanted accent line.
+export const displayFont = Montserrat({
   variable: "--font-display-face",
   subsets: ["latin"],
   style: ["normal", "italic"],

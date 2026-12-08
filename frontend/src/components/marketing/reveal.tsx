@@ -28,7 +28,7 @@ export function Reveal() {
         const kids = Array.from(el.children) as HTMLElement[];
         kids.forEach((k) => (k.style.opacity = "0"));
         el.classList.add("is-visible");
-        animate(kids, { opacity: [0, 1], y: [20, 0], duration: 700, ease: EASE, delay: stagger(70, { start: delay }) });
+        animate(kids, { opacity: [0, 1], y: [14, 0], duration: 900, ease: EASE, delay: stagger(60, { start: delay }) });
         return;
       }
       el.style.opacity = "0";

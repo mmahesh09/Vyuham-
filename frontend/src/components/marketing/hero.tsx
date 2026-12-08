@@ -1,12 +1,27 @@
 import Image from "next/image";
 
-import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 
+const HEADLINE = ["Engineers build the tables.", "Analysts ask them in plain English."] as const;
+
+/** One headline clause, word by word: each word rises out of its mask 55ms after the one before (see .s-mw). */
+function Words({ text, from }: { text: string; from: number }) {
+  return text.split(" ").map((word, i) => (
+    <span key={i} aria-hidden>
+      {i > 0 && " "}
+      <span className="s-mw">
+        <span className="s-rise" style={{ "--i": from + i } as React.CSSProperties}>
+          {word}
+        </span>
+      </span>
+    </span>
+  ));
+}
+
 /**
  * Homepage hero (Banner): the two-tone headline, one sentence and the two actions, then the real Sales
- * dashboard across the container, starting above the fold. Its caption names the databases it reads.
+ * dashboard across the container, starting above the fold.
  */
 export function Hero() {
   return (
@@ -14,15 +29,20 @@ export function Hero() {
       <SiteNav variant="overlay" />
       <section id="top" aria-labelledby="hero-title" className="s-hero">
         <div className="s-container">
-          <h1 id="hero-title" className="s-h1">
-            Engineers build the tables. <span className="s-quiet">Analysts ask them in plain English.</span>
+          <h1 id="hero-title" className="s-h1 s-h1--s"aria-label={`${HEADLINE[0]} ${HEADLINE[1]}`}>
+            <Words text={HEADLINE[0]} from={0} />{" "}
+            <span className="s-quiet">
+              <Words text={HEADLINE[1]} from={HEADLINE[0].split(" ").length} />
+            </span>
           </h1>
 
           <div className="s-grid s-hero__row">
-            <p className="s-lead s-hero__lead">
-              Connect PostgreSQL, MySQL, SQL Server or Redshift, clean the data in pipelines, and share dashboards. Both teams work on one copy, with emails, phone numbers and IDs masked by role.
+            <p className="s-lead s-hero__lead s-rise" style={{ "--i": 11 } as React.CSSProperties}>
+              Vyuham brings data engineering and analytics together on one copy of your data. Engineers connect
+              databases and build pipelines with quality checks. Analysts ask questions in plain English and share
+              dashboards, with sensitive columns masked by role.
             </p>
-            <div className="s-hero__act">
+            <div className="s-hero__act s-rise" style={{ "--i": 13 } as React.CSSProperties}>
               <div className="s-actions">
                 <TrackedLink place="hero" href="/signup" className="s-btn s-btn--primary">
                   Start for free
@@ -50,27 +70,6 @@ export function Hero() {
                 sizes="(min-width: 1440px) 1312px, 100vw"
               />
             </div>
-            <figcaption id="databases" className="s-works s-anchor">
-              <p className="s-caption">
-                Upload Excel or CSV, or connect PostgreSQL, MySQL, SQL Server or Amazon Redshift wherever it’s hosted. Hosts are examples, not partners.
-              </p>
-              <div className="s-marquee" role="region" aria-label="Databases and hosts Vyuham connects to" tabIndex={0}>
-                <div className="s-marquee__track">
-                  {[0, 1].map((copy) => (
-                    <ul key={copy} aria-hidden={copy === 1 || undefined}>
-                      {DATABASE_LOGOS.map((l) => (
-                        <li key={l.name}>
-                          <svg viewBox="0 0 24 24" aria-hidden>
-                            <path d={l.path} fill="currentColor" />
-                          </svg>
-                          {l.name}
-                        </li>
-                      ))}
-                    </ul>
-                  ))}
-                </div>
-              </div>
-            </figcaption>
           </figure>
         </div>
       </section>
