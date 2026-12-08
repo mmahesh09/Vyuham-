@@ -1,5 +1,7 @@
 import { Check, Workflow } from "lucide-react";
 
+import { AuthQuote } from "./auth-quote";
+
 /**
  * Right-hand panel of the auth screens (direction C): one plain promise and one real-looking piece of the
  * product, a pipeline run with its steps and timings, over the homepage's orange horizon. Static markup; no
@@ -25,7 +27,7 @@ export function AuthVisual({ className = "" }: { className?: string }) {
       <div className="hero-aurora" />
       <div className="flex w-full max-w-[520px] flex-col gap-7">
         <p className="font-display text-[clamp(26px,2.4vw,32px)] font-bold leading-[1.15] tracking-[-0.035em] text-text">
-          Every run shows its steps, its log and the rows it wrote.
+          <AuthQuote />
         </p>
 
         <div className="overflow-hidden rounded-2xl border border-line bg-bg">
