@@ -514,7 +514,9 @@ def write_parquet(frame: pd.DataFrame, path: Path, metadata: dict[str, str] | No
             pq.write_table(table.replace_schema_metadata(merged), tmp)
         else:
             frame.to_parquet(tmp, index=False)
-        os.replace(tmp, path)
+        from app.versions import replace  # keeps the old file as a version (time travel)
+
+        replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
     return path.stat().st_size

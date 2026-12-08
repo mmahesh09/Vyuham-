@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     # What one workspace may keep on the shared data volume, so one customer can't fill it for everyone.
     max_workspace_datasets: int = 200
     max_workspace_bytes: int = 2 * 1024 * 1024 * 1024
+    # Earlier versions kept per dataset (time travel, app/versions.py). 0 turns keeping them off.
+    dataset_versions_kept: int = 5
     # DuckDB queries running at once in one API process (each may use up to 512 MB). With several
     # processes (WEB_CONCURRENCY), the server-wide limit is processes × this.
     max_concurrent_queries: int = 4

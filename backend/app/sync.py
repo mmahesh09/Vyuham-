@@ -14,7 +14,6 @@ backoff inside the attempt; other customer-fixable problems fail the sync straig
 from __future__ import annotations
 
 import logging
-import os
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -36,6 +35,7 @@ from app.incremental import (
 from app.ingest import IngestError, clean_headers, profile_frame, write_parquet
 from app.models import Connection, Dataset, SyncRun
 from app.telemetry import count, span
+from app.versions import replace as replace_file
 
 log = logging.getLogger("app.sync")
 
@@ -244,7 +244,7 @@ def _incremental(db, ds_columns: list[dict], spec, plan: Plan, state: dict, tabl
         columns.append({**base, "empty_ratio": empty_ratio, "examples": examples or base.get("examples", [])})
 
     def write(target: Path) -> int:
-        os.replace(out, target)
+        replace_file(out, target)  # keeps the old file as a version (app/versions.py)
         return target.stat().st_size
 
     return _Outcome(

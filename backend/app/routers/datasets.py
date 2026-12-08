@@ -283,6 +283,9 @@ def delete_dataset(dataset_id: str, member: WorkspaceMember = Depends(current_me
     db.delete(dataset)
     db.commit()
     path.unlink(missing_ok=True)
+    from app.versions import remove_all
+
+    remove_all(path)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -386,3 +389,148 @@ def queue_sync(db: Session, dataset: Dataset, background: BackgroundTasks, first
     else:
         background.add_task(_run_job_inline, db.get_bind(), run.id)
     return True
+
+
+# ---------- versions (time travel) and clones ----------
+
+
+def _version_columns(db: Session, member: WorkspaceMember, ds: Dataset, versions: list[dict]) -> list[dict]:
+    """Leave out columns this member's role may not see, as everywhere else."""
+    from app.governance import member_access
+
+    access = member_access(db, member).get(ds.id)
+    hide = {c for c, how in access.columns.items() if how == "hide"} if access else set()
+    return [{**v, "columns": [c for c in v["columns"] if c not in hide]} for v in versions]
+
+
+@router.get("/{dataset_id}/versions")
+def list_dataset_versions(dataset_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """The current data and the earlier versions kept of it (app/versions.py), newest first."""
+    from app.versions import list_versions
+
+    require_editor(member)
+    dataset = owned_dataset(db, member, dataset_id)
+    return _version_columns(db, member, dataset, list_versions(parquet_path(member.workspace_id, dataset.id)))
+
+
+def _columns_for(ds: Dataset, f: Path) -> tuple[list[dict], int]:
+    """Column profiles for the data in file `f`, keeping the dataset's settings (types) for columns it still has."""
+    import pandas as pd
+
+    from app.ingest import profile_frame
+
+    frame = pd.read_parquet(f)
+    existing = {c["name"]: c for c in ds.columns or []}
+    profiled = [c.as_dict() for c in profile_frame(frame, max_rows=max(len(frame), 1)).columns]
+    cols = [
+        {**existing[c["name"]], "empty_ratio": c["empty_ratio"], "examples": c["examples"]} if c["name"] in existing else c
+        for c in profiled
+    ]
+    return cols, len(frame)
+
+
+def _link(src: Path, dst: Path) -> None:
+    """Make `dst` the same file as `src` without copying where the filesystem allows."""
+    import os
+    import shutil
+
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+
+
+@router.post("/{dataset_id}/versions/{version_id}/restore", response_model=DatasetOut)
+def restore_version(
+    dataset_id: str, version_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db),
+):
+    """Make an earlier version the current data. The data it replaces is kept as a version, so this can be undone."""
+    import uuid
+
+    from app.audit import record_action
+    from app.incremental import file_checkpoint
+    from app.versions import replace, version_file
+
+    require_editor(member)
+    dataset = owned_dataset(db, member, dataset_id)
+    path = parquet_path(member.workspace_id, dataset.id)
+    f = version_file(path, version_id)
+    if f is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That version isn't kept any more.")
+    from app.sync import sync_in_progress
+
+    if sync_in_progress(dataset):
+        raise HTTPException(status.HTTP_409_CONFLICT, "A refresh is running. Restore when it has finished.")
+    columns, rows = _columns_for(dataset, f)
+    tmp = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
+    try:
+        _link(f, tmp)
+        replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+    dataset.columns, dataset.row_count, dataset.file_size = columns, rows, path.stat().st_size
+    if dataset.sync_strategy and dataset.sync_strategy != "full" and not file_checkpoint(path):
+        # The restored file holds no sync checkpoint: the next sync re-reads everything rather than skip rows.
+        dataset.sync_state = {**(dataset.sync_state or {}), "backfill": True}
+    refresh_calculated(db, dataset)
+    record_action(db, member, "dataset.restore", "dataset", dataset.id, {"version": version_id, "rows": rows})
+    db.commit()
+    db.refresh(dataset)
+    from app.quality import run_checks
+
+    run_checks(db, dataset, "refresh")
+    db.refresh(dataset)
+    return _governed(db, member, dataset)
+
+
+@router.post("/{dataset_id}/clone", response_model=DatasetOut, status_code=status.HTTP_201_CREATED)
+def clone_dataset(
+    dataset_id: str, version: str | None = Query(None, max_length=40),
+    member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db),
+):
+    """A new dataset with the same data (or an earlier version's), for trying changes safely.
+
+    It shares the file instead of copying it where the filesystem allows. Column classifications and access
+    rules come along, so a clone never shows anyone more than the original does. It doesn't refresh.
+    """
+    from app.audit import record_action
+    from app.materialize import record_lineage
+    from app.models import AccessGrant, ColumnClassification
+    from app.versions import version_file
+
+    require_editor(member)
+    src = owned_dataset(db, member, dataset_id)
+    path = parquet_path(member.workspace_id, src.id)
+    f = version_file(path, version) if version else (path if path.exists() else None)
+    if f is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That version isn't kept any more." if version else "This dataset has no data yet.")
+    check_quota(db, member.workspace_id, new_datasets=1, new_bytes=f.stat().st_size)
+    columns, rows = _columns_for(src, f) if version else (list(src.columns or []), src.row_count)
+    clone = Dataset(
+        workspace_id=member.workspace_id, created_by=member.user_id,
+        name=_unique_name(db, member.workspace_id, f"{src.name} (copy)"[:190]),
+        source_filename=src.source_filename, source_kind=src.source_kind, sheet=src.sheet,
+        row_count=rows, columns=columns, file_size=f.stat().st_size, layer=src.layer, description=src.description,
+        origin={"kind": "clone", "from": src.id, **({"version": version} if version else {})},
+    )
+    db.add(clone)
+    db.flush()
+    for c in db.scalars(select(ColumnClassification).where(ColumnClassification.dataset_id == src.id)):
+        db.add(ColumnClassification(
+            workspace_id=c.workspace_id, dataset_id=clone.id, column=c.column, label=c.label, pii_type=c.pii_type,
+            source=c.source, confidence=c.confidence, matched=c.matched, sampled=c.sampled, status=c.status, updated_by=c.updated_by,
+        ))
+    for g in db.scalars(select(AccessGrant).where(AccessGrant.dataset_id == src.id)):
+        db.add(AccessGrant(workspace_id=g.workspace_id, dataset_id=clone.id, column=g.column, role=g.role, access=g.access, created_by=member.user_id))
+    record_lineage(db, clone, [src], "clone")
+    target = parquet_path(member.workspace_id, clone.id)
+    try:
+        _link(f, target)
+        record_action(db, member, "dataset.clone", "dataset", clone.id, {"from": src.id, "version": version})
+        db.commit()
+    except Exception:
+        db.rollback()
+        target.unlink(missing_ok=True)
+        raise
+    db.refresh(clone)
+    return _governed(db, member, clone)
