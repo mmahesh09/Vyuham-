@@ -15,12 +15,12 @@ export function Hero() {
       <section id="top" aria-labelledby="hero-title" className="s-hero">
         <div className="s-container">
           <h1 id="hero-title" className="s-h1">
-            One copy of your data. <span className="s-quiet">Two teams working on it.</span>
+            Engineers build the tables. <span className="s-quiet">Analysts ask them in plain English.</span>
           </h1>
 
           <div className="s-grid s-hero__row">
             <p className="s-lead s-hero__lead">
-              Engineers build the tables and analysts ask the questions, under one set of access rules.
+              Connect PostgreSQL, MySQL, SQL Server or Redshift, clean the data in pipelines, and share dashboards. Both teams work on one copy, with emails, phone numbers and IDs masked by role.
             </p>
             <div className="s-hero__act">
               <div className="s-actions">
