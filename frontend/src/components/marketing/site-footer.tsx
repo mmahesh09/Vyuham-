@@ -1,4 +1,4 @@
-import { Linkedin } from "lucide-react";
+import { ArrowUpRight, Linkedin } from "lucide-react";
 import Link from "next/link";
 
 import { LogoMark } from "@/components/layout/logo";
@@ -7,25 +7,18 @@ import { LINKEDIN_URL, SITE_NAME } from "@/lib/site";
 
 type LinkList = [label: string, href: string][];
 
+const PRODUCTS: { name: string; line: string; href: string }[] = [
+  { name: "Vyuham", line: "Ask questions, build dashboards", href: "/product/analytics" },
+  { name: "Kaveri", line: "Pipelines and SQL", href: "/product/data-engineering" },
+];
+
 const COLUMNS: { title: string; links: LinkList }[] = [
   {
-    title: "Product",
+    title: "Get started",
     links: [
       ["Try Vyuham", "/try"],
       ["Pricing", "/pricing"],
       ["Log in", "/login"],
-    ],
-  },
-  {
-    title: "Platform",
-    links: [
-      ["Vyuham: ask and dashboards", "/product/analytics"],
-      ["Kaveri: pipelines and SQL", "/product/data-engineering"],
-      ["Integrations", "/integrations"],
-      ["PostgreSQL", "/integrations/postgresql"],
-      ["MySQL and MariaDB", "/integrations/mysql"],
-      ["SQL Server", "/integrations/sql-server"],
-      ["Amazon Redshift", "/integrations/redshift"],
     ],
   },
   {
@@ -34,6 +27,7 @@ const COLUMNS: { title: string; links: LinkList }[] = [
       ["About", "/about"],
       ["Blog", "/blog"],
       ["Documentation", "/docs"],
+      ["Integrations", "/integrations"],
     ],
   },
   {
@@ -86,7 +80,8 @@ export function FooterCta({
 }
 
 /**
- * The site footer for every marketing page: the closing ask, then the brand and the link columns side by side,
+ * The site footer for every marketing page: the closing ask, the two products as a numbered ledger, the brand and
+ * the link columns side by side,
  * the wordmark set large and fading into the page, and the legal row. A page that ends on its own close passes
  * `showCta={false}` and renders <FooterCta> itself.
  */
@@ -97,6 +92,21 @@ export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close
         {close ?? (showCta && <FooterCta />)}
 
         <nav aria-label="Footer" className="s-foot">
+          <div className="s-foot__products">
+            <h2>Products</h2>
+            <ol>
+              {PRODUCTS.map((p, i) => (
+                <li key={p.name}>
+                  <Link href={p.href} className="s-foot__product">
+                    <span className="s-foot__product-num">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="s-foot__product-name">{p.name}</span>
+                    <span className="s-foot__product-line">{p.line}</span>
+                    <ArrowUpRight className="s-foot__product-arrow" strokeWidth={1.5} aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </div>
           <div className="s-foot__about">
             <Link href="/" aria-label={`${SITE_NAME} home`} className="s-foot__brand">
               <LogoMark />
