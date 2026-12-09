@@ -11,7 +11,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 
 import { useUploadDataset, type Dataset, type Layer } from "./api";
 import { LAYERS, useImportUrl } from "./platform-api";
-import { ACCEPTED_DIRECT, MAX_FILE_BYTES } from "./types";
+import { ACCEPTED_DIRECT, MAX_FILE_BYTES, isWizardFile } from "./types";
 
 const card =
   "group flex min-w-0 items-start gap-3 rounded-[8px] border border-line bg-surface p-3.5 text-left transition-colors hover:border-line-strong disabled:opacity-60";
@@ -101,7 +101,16 @@ function ImportLinkDialog({ open, onOpenChange, onDone }: { open: boolean; onOpe
  * The other ways in, beside the CSV/Excel drop zone: a link, a JSON or Parquet file (sent straight
  * to the server, which types it), and a SQL query over data already here.
  */
-export function AddDataOptions({ onSaved, onError }: { onSaved: (d: Dataset) => void; onError: (message: string) => void }) {
+export function AddDataOptions({
+  onSaved,
+  onError,
+  onFile,
+}: {
+  onSaved: (d: Dataset) => void;
+  onError: (message: string) => void;
+  /** Parquet and partitioned zips go to the upload wizard, when there is one. */
+  onFile?: (file: File) => void;
+}) {
   const [linkOpen, setLinkOpen] = useState(false);
   const upload = useUploadDataset();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -109,6 +118,7 @@ export function AddDataOptions({ onSaved, onError }: { onSaved: (d: Dataset) => 
   const sendFile = (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_FILE_BYTES) return onError("This file is over 10 MB, the beta limit.");
+    if (onFile && isWizardFile(file.name)) return onFile(file);
     upload.mutate({ file }, { onSuccess: onSaved, onError: (e) => onError(e.message) });
   };
 
@@ -129,7 +139,7 @@ export function AddDataOptions({ onSaved, onError }: { onSaved: (d: Dataset) => 
         </span>
         <span className="flex min-w-0 flex-col">
           <span className="text-[14px] font-medium text-text">{upload.isPending ? "Uploading…" : "Upload JSON or Parquet"}</span>
-          <span className="text-[12.5px] text-faint">Arrays of objects, JSON Lines or Parquet files</span>
+          <span className="text-[12.5px] text-faint">JSON, JSON Lines, Parquet, or a zip of partitioned Parquet</span>
         </span>
       </button>
       <Link href="/sql" className={card}>

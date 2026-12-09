@@ -98,7 +98,8 @@ def _known_kind(kind: str) -> str:
 
 
 ConnectionKind = Annotated[str, StringConstraints(min_length=1, max_length=16), AfterValidator(_known_kind)]
-SslMode = Literal["require", "verify-full", "disable"]
+SslMode = Literal["require", "verify-ca", "verify-full", "disable"]
+MAX_PEM = 32_768
 Refresh = Literal["manual", "hourly", "daily"]
 
 
@@ -109,6 +110,11 @@ class ConnectionFields(BaseModel):
     database: str = Field(min_length=1, max_length=255)
     username: str = Field(min_length=1, max_length=255)
     ssl_mode: SslMode = "require"
+    # PEM text, write-only (never returned): the server's CA, and a client certificate with its key.
+    # On a test of a saved connection, empty means "use the stored one".
+    ssl_ca: str | None = Field(default=None, max_length=MAX_PEM, repr=False)
+    ssl_cert: str | None = Field(default=None, max_length=MAX_PEM, repr=False)
+    ssl_key: str | None = Field(default=None, max_length=MAX_PEM, repr=False)
 
     @field_validator("host", "database", "username")
     @classmethod
@@ -136,6 +142,10 @@ class ConnectionPatch(BaseModel):
     # Omitted = keep the stored one, unless the host, port, type or SSL protection changes (routers/connections.py).
     password: str | None = Field(default=None, min_length=1, max_length=1000, repr=False)
     ssl_mode: SslMode | None = None
+    # Omitted = keep the stored one; "" = remove it.
+    ssl_ca: str | None = Field(default=None, max_length=MAX_PEM, repr=False)
+    ssl_cert: str | None = Field(default=None, max_length=MAX_PEM, repr=False)
+    ssl_key: str | None = Field(default=None, max_length=MAX_PEM, repr=False)
 
     @field_validator("host", "database", "username")
     @classmethod
@@ -161,6 +171,9 @@ class ConnectionOut(BaseModel):
     disabled_at: UtcDatetime | None = None
     created_at: UtcDatetime
     dataset_count: int = 0
+    # Whether certificates are stored; the certificates themselves are never returned.
+    has_ssl_ca: bool = False
+    has_client_cert: bool = False
 
 
 class ColumnInfoOut(BaseModel):
@@ -174,6 +187,35 @@ class ConnectionTestOut(BaseModel):
     ok: bool
     message: str
     table_count: int | None = None
+    view_count: int | None = None
+    schema_count: int | None = None
+    latency_ms: int | None = None
+    server_version: str | None = None
+
+
+class CatalogSchemaOut(BaseModel):
+    name: str  # "" for a database without schemas
+    table_count: int
+    view_count: int
+
+
+class CatalogTableOut(BaseModel):
+    key: str
+    schema_name: str = ""
+    name: str
+    kind: str
+    rows: int | None = None
+    columns: list[ColumnInfoOut] | None = None  # None until someone has opened the table
+    columns_at: UtcDatetime | None = None
+
+
+class CatalogOut(BaseModel):
+    """What discovery found in a connection's database, as of `discovered_at` (None: never discovered)."""
+
+    connection_id: str
+    discovered_at: UtcDatetime | None = None
+    schemas: list[CatalogSchemaOut]
+    tables: list[CatalogTableOut]
 
 
 class TableOut(BaseModel):

@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import URL
-from sqlalchemy.pool import NullPool
-
-from app.connectors.base import CONNECT_TIMEOUT, STATEMENT_TIMEOUT_MS, ca_file
+from app.connectors.base import CONNECT_TIMEOUT, STATEMENT_TIMEOUT_MS, ca_file, pem_file, pool_args
 from app.connectors.registry import Capabilities, Connector, register
 
 
@@ -15,7 +13,7 @@ class Postgres(Connector):
     label = "PostgreSQL"
     default_port = 5432
     dialect = "postgres"
-    capabilities = Capabilities(schemas=True)
+    capabilities = Capabilities(schemas=True, ssl_modes=("require", "verify-ca", "verify-full", "disable"), client_certificates=True)
     system_schemas = frozenset({"information_schema", "pg_catalog"})
     sql_states = {
         "28P01": "auth", "3D000": "no_database", "57014": "slow", "25006": "read_only", "42501": "denied",
@@ -23,7 +21,7 @@ class Postgres(Connector):
         "57P01": "lost", "57P02": "lost", "57P03": "lost",
     }
 
-    def create_engine(self, spec, address, on_connect):
+    def create_engine(self, spec, address, on_connect, pooled=False):
         url = URL.create(
             "postgresql+psycopg", username=spec.username, password=spec.password,
             host=spec.host, port=spec.port, database=spec.database,
@@ -35,9 +33,13 @@ class Postgres(Connector):
             "keepalives": 1, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3,
             "tcp_user_timeout": 60_000,
         }
-        if spec.ssl_mode == "verify-full" and (ca := ca_file()):
+        if spec.ssl_ca:  # the customer's own CA: verify-ca checks the chain, verify-full the host name too
+            args["sslrootcert"] = pem_file(spec.ssl_ca)
+        elif spec.ssl_mode == "verify-full" and (ca := ca_file()):
             args["sslrootcert"] = ca
-        engine = create_engine(url, poolclass=NullPool, connect_args=args)
+        if spec.ssl_cert and spec.ssl_key:
+            args["sslcert"], args["sslkey"] = pem_file(spec.ssl_cert), pem_file(spec.ssl_key)
+        engine = create_engine(url, connect_args=args, **pool_args(pooled))
 
         @event.listens_for(engine, "do_connect")
         def _watch(dialect, _record, cargs, cparams):  # before SQLAlchemy's own first queries

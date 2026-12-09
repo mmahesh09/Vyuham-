@@ -163,7 +163,7 @@ def test_profile_frame_row_cap():
 def test_test_endpoint_reports_without_saving(client, engine, fake_db):
     sign_in(client, engine)
     bad = client.post("/connections/test", json={**PG, "password": "wrong"}).json()
-    assert bad == {"ok": False, "message": "The username or password was rejected.", "table_count": None}
+    assert bad["ok"] is False and bad["message"] == "The username or password was rejected." and bad["table_count"] is None
     good = client.post("/connections/test", json={**PG, "password": "s3cret"}).json()
     assert good["ok"] and good["table_count"] == 2
     assert client.get("/connections").json() == []

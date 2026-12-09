@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { ACCEPTED } from "./types";
+import { ACCEPTED, WIZARD_FORMATS } from "./types";
 
 export function UploadDropzone({ onFile, compact = false }: { onFile: (file: File) => void; compact?: boolean }) {
   const [dragging, setDragging] = useState(false);
@@ -38,13 +38,13 @@ export function UploadDropzone({ onFile, compact = false }: { onFile: (file: Fil
         </span>
       )}
       <span className="flex flex-col gap-0.5">
-        <span className="text-[13.5px] font-medium text-text">{compact ? "Choose another file" : "Drop an Excel or CSV file here"}</span>
-        {!compact && <span className="text-[12.5px] text-faint">CSV or Excel up to 10 MB, or click to browse. Nothing is saved until you press Save.</span>}
+        <span className="text-[13.5px] font-medium text-text">{compact ? "Choose another file" : "Drop a CSV, Excel or Parquet file here"}</span>
+        {!compact && <span className="text-[12.5px] text-faint">CSV, Excel or Parquet up to 10 MB, or click to browse. Nothing is saved until you press Save.</span>}
       </span>
       <input
         id="dataset-file"
         type="file"
-        accept={ACCEPTED.join(",")}
+        accept={[...new Set([...ACCEPTED, ...WIZARD_FORMATS])].join(",")}
         className="sr-only"
         onChange={(e) => {
           const file = e.target.files?.[0];

@@ -8,9 +8,8 @@ import ssl
 import pymysql
 from pymysql.constants import CLIENT
 from sqlalchemy import create_engine, event, text
-from sqlalchemy.pool import NullPool
 
-from app.connectors.base import CONNECT_TIMEOUT, STATEMENT_TIMEOUT_MS, ConnectorError, ca_file
+from app.connectors.base import CONNECT_TIMEOUT, STATEMENT_TIMEOUT_MS, ConnectorError, ca_file, pool_args
 from app.connectors.registry import Capabilities, Connector, register
 
 SYSTEM_DATABASES = {"information_schema", "mysql", "performance_schema", "sys"}
@@ -72,8 +71,8 @@ class MySQL(Connector):
         if spec.database.lower() in SYSTEM_DATABASES:
             raise ConnectorError("Connect to the database that holds your data, not a MySQL system database.")
 
-    def create_engine(self, spec, address, on_connect):
-        engine = create_engine("mysql+pymysql://", poolclass=NullPool, creator=lambda: on_connect(_connect(spec, address)))
+    def create_engine(self, spec, address, on_connect, pooled=False):
+        engine = create_engine("mysql+pymysql://", **pool_args(pooled), creator=lambda: on_connect(_connect(spec, address)))
 
         @event.listens_for(engine, "connect")
         def _read_only(dbapi_conn, _record):  # before any transaction starts

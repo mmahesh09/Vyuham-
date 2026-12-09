@@ -63,6 +63,17 @@ class IngestResult:
     columns: list[ColumnProfile]
     sheets: list[str]
     sheet: str | None
+    # How the file was read (CSV: delimiter, encoding, header, set-aside rows; Parquet: schema and statistics).
+    report: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class UploadOptions:
+    """Choices from the upload wizard. Empty means "work it out", which is what a plain upload gets."""
+
+    csv: object | None = None  # app.connectors.files.CsvOptions
+    mapping: tuple = ()  # app.connectors.files.ColumnMapping, applied after the header row is read
+    columns: tuple[str, ...] | None = None  # Parquet: read only these columns
 
 
 # ---------- reading ----------
@@ -106,22 +117,15 @@ def _decode(raw: bytes) -> str:
     return raw.decode("latin-1")
 
 
-def _read_csv(raw: bytes) -> pd.DataFrame:
-    text = _decode(raw)
-    if not text.strip():
-        raise IngestError("This file is empty.")
+def _read_csv(raw: bytes, options=None) -> tuple[pd.DataFrame, dict]:
+    """Cells as text with the header row first (blank names when the file has none), and how it was read."""
+    from app.connectors.files import FileSourceError, read_csv_grid
+
     try:
-        delimiter = csv.Sniffer().sniff(text[:65536], delimiters=CANDIDATE_DELIMITERS).delimiter
-    except csv.Error:
-        delimiter = ","
-    try:
-        return pd.read_csv(
-            io.StringIO(text), sep=delimiter, header=None, dtype=str, keep_default_na=False, skip_blank_lines=True
-        )
-    except pd.errors.ParserError as e:
-        line = re.search(r"line (\d+)", str(e))
-        where = f" on line {line.group(1)}" if line else ""
-        raise IngestError(f"A row{where} has more cells than the header row. Check for stray commas.") from e
+        grid = read_csv_grid(raw, options)
+    except FileSourceError as e:
+        raise IngestError(str(e)) from e
+    return pd.DataFrame([grid.headers, *grid.rows], dtype=str), grid.report()
 
 
 MAX_XLSX_ENTRIES = 2_000
@@ -195,12 +199,14 @@ def _date_format(values: list[str]) -> str | None:
     return None
 
 
-def _infer(sample: list[str], total_non_empty: int) -> tuple[str, str | None]:
+def _infer(sample: list[str], total_non_empty: int, retype: bool = True) -> tuple[str, str | None]:
+    """The column's type from a sample of its text. `retype=False` (text a typed source already called
+    text, e.g. a Parquet string column) only chooses between category and text."""
     if not sample:
         return "text", None
-    if all(_normalise_number(v) is not None for v in sample):
+    if retype and all(_normalise_number(v) is not None for v in sample):
         return "number", None
-    fmt = _date_format(sample)
+    fmt = _date_format(sample) if retype else None
     if fmt:
         return "date", fmt
     distinct = len({v.strip().lower() for v in sample})
@@ -227,14 +233,16 @@ def _convert(values: pd.Series, kind: str, fmt: str | None) -> pd.Series:
 # ---------- entry point ----------
 
 
-def ingest(raw: bytes, filename: str, sheet: str | None = None, max_rows: int = 1_000_000) -> IngestResult:
+def ingest(
+    raw: bytes, filename: str, sheet: str | None = None, max_rows: int = 1_000_000, options: UploadOptions | None = None
+) -> IngestResult:
     """Parse and type an uploaded file. Traced as `vyuham.ingest`: file kind, size, rows and columns only."""
     from app.telemetry import count, span
 
     kind = Path(filename).suffix.lower().lstrip(".") or "unknown"
     with span("vyuham.ingest", **{"vyuham.ingest.kind": kind, "vyuham.ingest.bytes": len(raw)}) as s:
         try:
-            result = _ingest(raw, filename, sheet, max_rows)
+            result = _ingest(raw, filename, sheet, max_rows, options or UploadOptions())
         except IngestError:
             count("vyuham.ingest.files", kind=kind, outcome="rejected")
             raise
@@ -273,25 +281,57 @@ def _read_json(raw: bytes) -> pd.DataFrame:
     return frame
 
 
-def _read_parquet(raw: bytes) -> pd.DataFrame:
+def _read_parquet(raw: bytes, columns: tuple[str, ...] | None) -> tuple[pd.DataFrame, dict]:
+    """The file's rows with its own column types, and its footer metadata (schema, statistics)."""
+    from app.connectors.files import FileSourceError, parquet_metadata, read_parquet
+
     try:
-        return pd.read_parquet(io.BytesIO(raw))
-    except Exception as e:  # pyarrow raises many kinds for a bad file
-        raise IngestError("This Parquet file can't be read.") from e
+        report = parquet_metadata(raw)
+        table = read_parquet(raw, list(columns) if columns is not None else None)
+    except FileSourceError as e:
+        raise IngestError(str(e)) from e
+    if table.num_rows > 0 and table.num_columns == 0:
+        raise IngestError("This Parquet file has no columns.")
+    return table.to_pandas(), report
 
 
-def _ingest(raw: bytes, filename: str, sheet: str | None = None, max_rows: int = 1_000_000) -> IngestResult:
+def _read_partitioned(raw: bytes, columns: tuple[str, ...] | None) -> tuple[pd.DataFrame, dict]:
+    """A zipped Hive-partitioned Parquet dataset, unpacked into a private temporary folder."""
+    import tempfile
+
+    from app.config import get_settings
+    from app.connectors.files import FileSourceError, extract_partitioned, partitioned_metadata, read_partitioned
+
+    with tempfile.TemporaryDirectory(prefix="vyuham-parquet-") as tmp:
+        root = Path(tmp)
+        try:
+            extract_partitioned(raw, root, get_settings().max_xlsx_uncompressed_bytes)
+            report = partitioned_metadata(root)
+            table = read_partitioned(root, list(columns) if columns is not None else None)
+        except FileSourceError as e:
+            raise IngestError(str(e)) from e
+        return table.to_pandas(), report
+
+
+def _ingest(
+    raw: bytes, filename: str, sheet: str | None = None, max_rows: int = 1_000_000, options: UploadOptions | None = None
+) -> IngestResult:
+    options = options or UploadOptions()
     ext = Path(filename).suffix.lower()
+    report: dict = {}
     if ext in (".json", ".jsonl", ".ndjson"):
         return profile_frame(_read_json(raw), max_rows)
-    if ext == ".parquet":
-        return profile_frame(_read_parquet(raw), max_rows)
+    if ext in (".parquet", ".zip"):
+        frame, report = (_read_parquet if ext == ".parquet" else _read_partitioned)(raw, options.columns)
+        result = profile_frame(frame, max_rows, retype_text=False)
+        result.report = report
+        return result
     if ext == ".csv":
-        frame, sheets, chosen = _read_csv(raw), [], None
+        (frame, report), sheets, chosen = _read_csv(raw, options.csv), [], None
     elif ext == ".xlsx":
         frame, sheets, chosen = _read_xlsx(raw, sheet)
     else:
-        raise IngestError("Use a .csv, .xlsx, .json or .parquet file.")
+        raise IngestError("Use a .csv, .xlsx, .json or .parquet file, or a .zip of a partitioned Parquet dataset.")
 
     if not len(frame):
         text = frame.astype(str)
@@ -317,12 +357,33 @@ def _ingest(raw: bytes, filename: str, sheet: str | None = None, max_rows: int =
     if len(body) > max_rows:
         raise IngestError(f"This file has {len(body):,} rows. The beta limit is {max_rows:,}.")
 
-    body, total_notes = _drop_total_rows(body[keep])
-    frame, profiles = _profile_text_columns(body)
+    body, forced = _apply_mapping(body[keep], options.mapping)
+    body, total_notes = _drop_total_rows(body)
+    frame, profiles = _profile_text_columns(body, forced)
     for p in profiles:
         if p.name in total_notes:
             p.notes.insert(0, total_notes[p.name])
-    return IngestResult(frame=frame, columns=profiles, sheets=sheets, sheet=chosen)
+    if report and options.mapping:
+        report["mapping"] = [{"source": m.source, "name": m.target, "type": m.type, "skip": m.skip} for m in options.mapping]
+    return IngestResult(frame=frame, columns=profiles, sheets=sheets, sheet=chosen, report=report)
+
+
+def _apply_mapping(body: pd.DataFrame, mapping: tuple) -> tuple[pd.DataFrame, dict[str, str]]:
+    """Rename, drop and fix the type of columns as the person chose. Returns the frame and the forced types
+    by (new) column name."""
+    if not mapping:
+        return body, {}
+    from app.connectors.files import FileSourceError, check_mappings
+
+    try:
+        check_mappings(list(mapping), list(body.columns))
+    except FileSourceError as e:
+        raise IngestError(str(e)) from e
+    by_source = {m.source: m for m in mapping}
+    body = body[[c for c in body.columns if not (c in by_source and by_source[c].skip)]]
+    body = body.rename(columns={m.source: m.target for m in mapping if not m.skip})
+    forced = {m.target: m.type for m in mapping if not m.skip and m.type != "auto"}
+    return body, forced
 
 
 def _quoted(values: list[str], limit: int = 3) -> str:
@@ -352,13 +413,13 @@ def _merge_case_variants(col: pd.Series) -> tuple[pd.Series, str | None]:
     return col.replace(mapping), note
 
 
-def _profile_text_column(name: str, col: pd.Series, rows: int) -> tuple[pd.Series, ColumnProfile]:
+def _profile_text_column(name: str, col: pd.Series, rows: int, retype: bool = True) -> tuple[pd.Series, ColumnProfile]:
     """Type one column of text (as a user would see it) and describe it, saying what was cleaned."""
     col = col.astype(str)
     stripped = col.str.strip()
     non_empty = col[stripped != ""]
     sample = non_empty.iloc[:SAMPLE].tolist()
-    kind, fmt = _infer(sample, len(non_empty))
+    kind, fmt = _infer(sample, len(non_empty), retype)
     notes: list[str] = []
 
     # One "n/a" or "-" shouldn't stop a column of numbers or dates being one. Only when the real values
@@ -366,7 +427,7 @@ def _profile_text_column(name: str, col: pd.Series, rows: int) -> tuple[pd.Serie
     placeholder = stripped.str.lower().isin(PLACEHOLDERS)
     if kind not in ("number", "date") and placeholder.any():
         real = col[(stripped != "") & ~placeholder]
-        relaxed, relaxed_fmt = _infer(real.iloc[:SAMPLE].tolist(), len(real))
+        relaxed, relaxed_fmt = _infer(real.iloc[:SAMPLE].tolist(), len(real), retype)
         if relaxed in ("number", "date") and len(real) >= int(placeholder.sum()):
             kind, fmt, non_empty = relaxed, relaxed_fmt, real
             sample = real.iloc[:SAMPLE].tolist()
@@ -419,13 +480,42 @@ def _drop_total_rows(body: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, str]]:
     return body.iloc[:end].reset_index(drop=True), notes
 
 
-def _profile_text_columns(body: pd.DataFrame) -> tuple[pd.DataFrame, list[ColumnProfile]]:
+def _profile_text_columns(body: pd.DataFrame, forced: dict[str, str] | None = None) -> tuple[pd.DataFrame, list[ColumnProfile]]:
     typed: dict[str, pd.Series] = {}
     profiles: list[ColumnProfile] = []
     for name in body.columns:
-        typed[name], p = _profile_text_column(name, body[name], len(body))
+        if forced and name in forced:
+            typed[name], p = _force_column(name, body[name], forced[name], len(body))
+        else:
+            typed[name], p = _profile_text_column(name, body[name], len(body))
         profiles.append(p)
     return pd.DataFrame(typed), profiles
+
+
+def _force_column(name: str, col: pd.Series, kind: str, rows: int) -> tuple[pd.Series, ColumnProfile]:
+    """A column the person typed themselves. Values that can't be read as that type become empty, and the
+    profile says how many, instead of the upload failing."""
+    col = col.astype(str)
+    stripped = col.str.strip()
+    present = stripped != ""
+    real = present & ~stripped.str.lower().isin(PLACEHOLDERS) if kind in ("number", "date") else present
+    fmt = _date_format(col[real].iloc[:SAMPLE].tolist()) if kind == "date" else None
+    out = _convert(col.where(real, ""), kind, fmt)
+    if kind == "date" and fmt is None:  # mixed formats: parse each value on its own
+        out = pd.to_datetime(stripped.where(real), errors="coerce", format="mixed", dayfirst=False)
+    notes = [f"Typed as {kind} by you."]
+    lost = int((real & out.isna()).sum())
+    if lost:
+        notes.append(f"{lost} {'value' if lost == 1 else 'values'} couldn't be read as {kind}s and were left empty.")
+    sample = col[present].iloc[:SAMPLE].tolist()
+    profile = ColumnProfile(
+        name=name,
+        type=kind,
+        empty_ratio=round(1 - int(out.notna().sum()) / rows, 4) if rows else 1.0,
+        examples=list(dict.fromkeys(sample))[:3],
+        notes=notes,
+    )
+    return out, profile
 
 
 def _native_kind(values: pd.Series) -> str | None:
@@ -451,12 +541,13 @@ def _native_kind(values: pd.Series) -> str | None:
     return None
 
 
-def profile_frame(df: pd.DataFrame, max_rows: int = 1_000_000) -> IngestResult:
+def profile_frame(df: pd.DataFrame, max_rows: int = 1_000_000, retype_text: bool = True) -> IngestResult:
     """Type a table read from a database, with the same column rules as uploads.
 
     Columns the database already types (numbers, dates and timestamps) keep that type; everything else
     is turned into text and profiled exactly like a CSV column, so "paid"/"Paid" and date strings behave
-    the same as in an uploaded file.
+    the same as in an uploaded file. `retype_text=False` keeps text columns as text (category or text),
+    for sources whose column types are already right (Parquet).
     """
     if len(df) > max_rows:
         raise IngestError(f"This table has more than {max_rows:,} rows. The beta limit is {max_rows:,}; add a filter with a query.")
@@ -472,7 +563,7 @@ def profile_frame(df: pd.DataFrame, max_rows: int = 1_000_000) -> IngestResult:
         col = df[name]
         kind = _native_kind(col)
         if kind is None:
-            typed[name], p = _profile_text_column(name, col.map(_cell_text), rows)
+            typed[name], p = _profile_text_column(name, col.map(_cell_text), rows, retype_text)
             profiles.append(p)
             continue
         if kind == "number":

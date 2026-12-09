@@ -17,7 +17,9 @@ import { useDatasets, useUploadDataset, type Dataset } from "./api";
 import { ColumnSummary } from "./column-summary";
 import { DataPreviewTable } from "./data-preview-table";
 import { DatasetsTable } from "./datasets-table";
+import { isWizardFile } from "./types";
 import { UploadDropzone } from "./upload-dropzone";
+import { UploadWizard } from "./upload-wizard";
 import { useParsedFile } from "./use-parsed-file";
 
 const nf = new Intl.NumberFormat("en-US");
@@ -31,6 +33,7 @@ export function DataScreen() {
   const [saved, setSaved] = useState<Dataset | null>(null);
   const [otherError, setOtherError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [wizardFile, setWizardFile] = useState<File | null>(null);
   const canSave = me?.role !== "viewer";
 
   // An empty workspace starts with the add-data panel open: there is nothing else to look at.
@@ -55,7 +58,19 @@ export function DataScreen() {
   function pick(file: File) {
     setSaved(null);
     upload.reset();
-    parse(file);
+    if (isWizardFile(file.name)) {
+      reset();
+      setWizardFile(file); // read on the server, so detection and column choices match what is saved
+    } else {
+      setWizardFile(null);
+      parse(file);
+    }
+  }
+
+  function wizardSaved(dataset: Dataset) {
+    setSaved(dataset);
+    setWizardFile(null);
+    setAdding(false);
   }
 
   const reviewing = state.status === "done";
@@ -115,7 +130,16 @@ export function DataScreen() {
         {state.status === "error" && <InlineAlert>{state.error}</InlineAlert>}
       </div>
 
-      {(adding || reviewing) && canSave && (
+      {wizardFile && canSave && (
+        <Panel variant="flush">
+          <PanelHeader title={wizardFile.name} description="Check how the file was read, then save it" />
+          <div className="p-4">
+            <UploadWizard key={`${wizardFile.name}-${wizardFile.lastModified}`} file={wizardFile} onSaved={wizardSaved} onCancel={() => setWizardFile(null)} />
+          </div>
+        </Panel>
+      )}
+
+      {!wizardFile && (adding || reviewing) && canSave && (
         <Panel variant="flush">
           <PanelHeader
             title={reviewing ? state.result.fileName : "Add data"}
@@ -168,7 +192,7 @@ export function DataScreen() {
                 </section>
               </>
             ) : (
-              <AddDataOptions onSaved={(d) => (setOtherError(null), setSaved(d), setAdding(false))} onError={setOtherError} />
+              <AddDataOptions onSaved={(d) => (setOtherError(null), setSaved(d), setAdding(false))} onError={setOtherError} onFile={pick} />
             )}
           </div>
         </Panel>

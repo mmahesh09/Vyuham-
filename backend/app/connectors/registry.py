@@ -5,7 +5,8 @@ introspect.py and extract.py, so adding a database never touches sync or ingesti
 
     validate(spec)          reject details that can't work, before any network traffic
     resolve(spec)           the checked address to connect to (public addresses only, by default)
-    create_engine(...)      a single-use SQLAlchemy engine with TLS, timeouts and keepalives
+    create_engine(...)      a SQLAlchemy engine with TLS, timeouts and keepalives: single-use, or the
+                            small interactive pool when `pooled` (pass base.pool_args(pooled) through)
     begin(conn)             the first statements of every transaction: read-only, statement timeout
     list_schemas / row_estimates    the schema browser
     (shared) stream rows in batches, preview, count, read keys — all read-only
@@ -39,11 +40,12 @@ class Capabilities:
     delete_detection: bool = True  # can list every primary key cheaply enough to find deleted rows
     cdc: bool = False  # change data capture from the database's log (none yet: needs replication rights)
     ssl_modes: tuple[str, ...] = ("require", "verify-full", "disable")
+    client_certificates: bool = False  # takes a CA certificate and a client certificate + key (ConnSpec.ssl_*)
 
     def as_dict(self) -> dict:
         return {
             "schemas": self.schemas, "incremental": self.incremental, "delete_detection": self.delete_detection,
-            "cdc": self.cdc, "ssl_modes": list(self.ssl_modes),
+            "cdc": self.cdc, "ssl_modes": list(self.ssl_modes), "client_certificates": self.client_certificates,
         }
 
 
@@ -72,7 +74,7 @@ class Connector:
 
         return resolve_public(spec.host)
 
-    def create_engine(self, spec: ConnSpec, address: str, on_connect: Callable) -> Engine:
+    def create_engine(self, spec: ConnSpec, address: str, on_connect: Callable, pooled: bool = False) -> Engine:
         raise NotImplementedError
 
     def begin(self, conn: SAConnection) -> None:

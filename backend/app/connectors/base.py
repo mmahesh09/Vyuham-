@@ -11,16 +11,28 @@ Safety rules, in order:
 - Every session is read-only with a statement timeout (see `session`), on top of the advice to use a
   read-only database user.
 - Errors are turned into short messages a customer can act on; they never include the password.
+- Interactive calls (listing tables, columns, previews) reuse a small pool per connection (`POOL_*`),
+  keyed by every detail including the password, so changed details never reuse an old connection, and
+  idle pools are closed after `POOL_IDLE_SECONDS`. Syncs always use a connection of their own.
+- Certificates for verify-ca/verify-full and client authentication are written, only while needed, to
+  a private folder readable by this process alone (`pem_file`), named by their content.
 """
 
 from __future__ import annotations
 
+import atexit
+import hashlib
 import ipaddress
 import logging
+import os
 import re
+import shutil
 import socket
 import ssl
+import tempfile
 import threading
+import time
+from collections import OrderedDict
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -34,7 +46,15 @@ from app.connectors import registry
 
 log = logging.getLogger("app.connectors")
 
-SSL_MODES = ("require", "verify-full", "disable")
+SSL_MODES = ("require", "verify-ca", "verify-full", "disable")
+MAX_PEM_BYTES = 32_768
+PEM_RE = re.compile(r"^\s*-----BEGIN [A-Z0-9 ]+-----[\s\S]+-----END [A-Z0-9 ]+-----\s*$")
+# Interactive pools: small, short-lived, checked before use.
+POOL_SIZE = 1
+POOL_OVERFLOW = 1
+POOL_WAIT_SECONDS = 5
+POOL_IDLE_SECONDS = 120
+MAX_POOLS = 64
 CONNECT_TIMEOUT = 10
 STATEMENT_TIMEOUT_MS = 60_000
 # A customer's server enforces the statement timeout only if it is honest and alive, so we keep our own clock.
@@ -79,12 +99,30 @@ class ConnSpec:
     username: str
     password: str = field(repr=False)  # kept out of logs, tracebacks and error reports
     ssl_mode: str = "require"
+    # PEM text, write-only like the password: the server's CA (verify-ca / verify-full against a private
+    # CA) and a client certificate and key (servers that authenticate clients by certificate).
+    ssl_ca: str | None = field(default=None, repr=False)
+    ssl_cert: str | None = field(default=None, repr=False)
+    ssl_key: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         connector = registry.get(self.kind)  # ConnectorError naming the supported databases
         modes = connector.capabilities.ssl_modes
         if self.ssl_mode not in modes:
             raise ConnectorError(f"SSL must be {', '.join(modes[:-1])} or {modes[-1]}.")
+        certs = {"CA certificate": self.ssl_ca, "client certificate": self.ssl_cert, "client key": self.ssl_key}
+        if any(certs.values()):
+            if not connector.capabilities.client_certificates:
+                raise ConnectorError(f"{connector.label} connections don't take certificates here. Leave them empty.")
+            if self.ssl_mode == "disable":
+                raise ConnectorError("Certificates need SSL. Choose an SSL mode other than Off.")
+            for label, pem in certs.items():
+                if pem and (len(pem) > MAX_PEM_BYTES or not PEM_RE.match(pem)):
+                    raise ConnectorError(f"The {label} must be PEM text, starting with -----BEGIN.")
+            if bool(self.ssl_cert) != bool(self.ssl_key):
+                raise ConnectorError("Add both the client certificate and its key, or neither.")
+        if self.ssl_mode == "verify-ca" and not self.ssl_ca:
+            raise ConnectorError("SSL mode “Verify CA” needs the server's CA certificate.")
         if not (0 < self.port < 65536):
             raise ConnectorError("The port must be between 1 and 65535.")
         if any(_has_control_chars(v) for v in (self.host, self.database, self.username)) or "\x00" in self.password:
@@ -97,12 +135,25 @@ class ConnSpec:
 
 
 def spec_for(conn, password: str | None = None) -> ConnSpec:
-    """ConnSpec for a saved Connection; decrypts the stored password unless one is given."""
+    """ConnSpec for a saved Connection; decrypts the stored secrets unless a password is given.
+
+    Secrets live in connection_secrets; rows saved before that table existed are read from the old
+    column on connections, which is still written for them (see app/models.py ConnectionSecret).
+    """
     from app.crypto import decrypt
+
+    secret = getattr(conn, "secret", None)
+    stored = secret.password_enc if secret is not None else conn.secret_enc
+
+    def maybe(value: str | None) -> str | None:
+        return decrypt(value) if value else None
 
     return ConnSpec(
         kind=conn.kind, host=conn.host, port=conn.port, database=conn.database, username=conn.username,
-        password=password if password is not None else decrypt(conn.secret_enc), ssl_mode=conn.ssl_mode,
+        password=password if password is not None else decrypt(stored), ssl_mode=conn.ssl_mode,
+        ssl_ca=maybe(secret.ssl_ca_enc) if secret is not None else None,
+        ssl_cert=maybe(secret.ssl_cert_enc) if secret is not None else None,
+        ssl_key=maybe(secret.ssl_key_enc) if secret is not None else None,
     )
 
 
@@ -151,6 +202,35 @@ def ca_file() -> str | None:
 
 _ca_file = ca_file  # older name
 
+_pem_dir: str | None = None
+_pem_lock = threading.Lock()
+
+
+def _remove_pem_dir() -> None:
+    if _pem_dir:
+        shutil.rmtree(_pem_dir, ignore_errors=True)
+
+
+def pem_file(pem: str) -> str:
+    """The path of a file holding `pem`, in a folder only this process can read (0700, files 0600).
+
+    Named by content, so the same certificate is written once and two connections never collide.
+    The folder is removed when the process exits.
+    """
+    global _pem_dir
+    with _pem_lock:
+        if _pem_dir is None:
+            _pem_dir = tempfile.mkdtemp(prefix="vyuham-certs-")
+            os.chmod(_pem_dir, 0o700)
+            atexit.register(_remove_pem_dir)
+        path = os.path.join(_pem_dir, hashlib.sha256(pem.encode()).hexdigest() + ".pem")
+        if not os.path.exists(path):
+            fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="ascii", errors="strict") as f:
+                f.write(pem.strip() + "\n")
+            os.replace(path + ".tmp", path)
+        return path
+
 
 class _Deadline:
     """Cuts the connection when time is up, so a server that stops answering can't hold a thread forever."""
@@ -188,47 +268,159 @@ def engine_for(spec: ConnSpec, on_connect: Callable = lambda raw: raw) -> Engine
     return connector.create_engine(spec, connector.resolve(spec), on_connect)
 
 
+def pool_args(pooled: bool) -> dict:
+    """create_engine arguments: no pool, or the small interactive pool."""
+    from sqlalchemy.pool import NullPool, QueuePool
+
+    if not pooled:
+        return {"poolclass": NullPool}
+    return {
+        "poolclass": QueuePool, "pool_size": POOL_SIZE, "max_overflow": POOL_OVERFLOW,
+        # No pool_pre_ping: SQLAlchemy pings before any hook runs, so a silent server would hold the thread.
+        # session() pings a reused connection itself, once the deadline is watching it.
+        "pool_timeout": POOL_WAIT_SECONDS, "pool_recycle": POOL_IDLE_SECONDS,
+    }
+
+
+_CURRENT = threading.local()  # the deadline of the session this thread is opening, for pooled connects
+
+
+def _watch_current(raw):
+    """A pooled engine's connect hook: the session borrowing the connection watches it while it is made."""
+    _CURRENT.fresh = True
+    clock = getattr(_CURRENT, "clock", None)
+    return clock.watch(raw) if clock is not None else raw
+
+
+def _alive(engine: Engine, raw) -> bool:
+    try:
+        return engine.dialect.do_ping(raw) is not False
+    except Exception:  # noqa: BLE001 - any failure means the pooled connection is unusable
+        return False
+
+
+def _pool_key(spec: ConnSpec) -> str:
+    raw = "\x00".join(str(v) for v in (
+        spec.kind, spec.host.strip().lower(), spec.port, spec.database, spec.username, spec.password,
+        spec.ssl_mode, spec.ssl_ca, spec.ssl_cert, spec.ssl_key,
+    ))
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+class _Pools:
+    """Pooled engines for interactive calls, newest last; idle ones are closed on the next lookup."""
+
+    def __init__(self) -> None:
+        self._engines: OrderedDict[str, tuple[Engine, float]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, spec: ConnSpec) -> Engine:
+        key = _pool_key(spec)
+        now = time.monotonic()
+        stale: list[Engine] = []
+        with self._lock:
+            for k, (eng, used) in list(self._engines.items()):
+                if now - used > POOL_IDLE_SECONDS:
+                    stale.append(eng)
+                    del self._engines[k]
+            hit = self._engines.pop(key, None)
+            engine = hit[0] if hit else None
+        for eng in stale:
+            eng.dispose()
+        if engine is None:
+            connector = spec.connector
+            # The address is checked once per pool; a pooled connection keeps the address it was made with.
+            engine = connector.create_engine(spec, connector.resolve(spec), _watch_current, pooled=True)
+        with self._lock:
+            self._engines[key] = (engine, now)
+            evicted = []
+            while len(self._engines) > MAX_POOLS:
+                evicted.append(self._engines.popitem(last=False)[1][0])
+        for eng in evicted:
+            eng.dispose()
+        return engine
+
+    def drop(self, spec: ConnSpec) -> None:
+        with self._lock:
+            hit = self._engines.pop(_pool_key(spec), None)
+        if hit:
+            hit[0].dispose()
+
+    def clear(self) -> None:
+        with self._lock:
+            engines = [e for e, _ in self._engines.values()]
+            self._engines.clear()
+        for eng in engines:
+            eng.dispose()
+
+    def __len__(self) -> int:
+        return len(self._engines)
+
+
+POOLS = _Pools()
+
+
+def forget(spec: ConnSpec) -> None:
+    """Close the interactive pool for these details (the connection was changed, turned off or deleted)."""
+    POOLS.drop(spec)
+
+
 @contextmanager
-def session(spec: ConnSpec, deadline: float | None = None) -> Iterator[SAConnection]:
+def session(spec: ConnSpec, deadline: float | None = None, pooled: bool = False) -> Iterator[SAConnection]:
     """A read-only transaction on the customer's database, closed (and rolled back) afterwards.
 
     Failures become a ConnectorError. Once the session is open they are a QueryProblem, because the
-    connection itself worked.
+    connection itself worked. `pooled` borrows a connection from the interactive pool instead of
+    opening one of its own; a pooled connection that failed or ran out of time is thrown away.
     """
     engine: Engine | None = None
     opened = False
     connector = spec.connector
     clock = _Deadline(SESSION_DEADLINE if deadline is None else deadline, connector.interrupt)
     clock.timer.start()
+    broken = False
+    if pooled:
+        _CURRENT.clock, _CURRENT.fresh = clock, False
     try:
-        engine = engine_for(spec, clock.watch)
+        engine = POOLS.get(spec) if pooled else engine_for(spec, clock.watch)
         with engine.connect() as conn:
+            raw = clock.watch(conn.connection.dbapi_connection)  # pooled: covers a connection made earlier
+            if pooled and not _CURRENT.fresh and not _alive(engine, raw):
+                conn.invalidate()  # died while pooled; the next use makes (and watches) a fresh one
+                clock.watch(conn.connection.dbapi_connection)
             with conn.begin() as tx:
                 connector.begin(conn)
                 opened = True
                 yield conn
                 tx.rollback()  # nothing to keep: read-only
     except ConnectorError:
+        broken = True
         raise
     except SQLAlchemyError as e:
+        broken = True
         _log_failure(spec, e, opened)
         cls = QueryProblem if opened else ConnectorError
         if clock.fired:
             raise _failure(cls, TOO_SLOW, True) from e
         raise _failure(cls, friendly_error(e, spec), error_key(e, spec) in TRANSIENT_ERRORS) from e
     except (OSError, EOFError, UnicodeError, OverflowError) as e:  # the network, or a value the driver can't decode
+        broken = True
         _log_failure(spec, e, opened)
         message = TOO_SLOW if clock.fired else "The connection to the database failed while reading. Try again in a moment."
         raise _failure(QueryProblem if opened else ConnectorError, message, isinstance(e, (OSError, EOFError))) from e
     finally:
         clock.timer.cancel()
-        if engine is not None:
+        if pooled:
+            _CURRENT.clock = None
+        if engine is not None and not pooled:
             engine.dispose()
+        elif pooled and (broken or clock.fired):
+            POOLS.drop(spec)  # don't hand a cut or failing connection to the next request
 
 
 def interactive_session(spec: ConnSpec):
-    """A session for something a person is waiting on."""
-    return session(spec, deadline=INTERACTIVE_DEADLINE)
+    """A session for something a person is waiting on, from the connection's interactive pool."""
+    return session(spec, deadline=INTERACTIVE_DEADLINE, pooled=True)
 
 
 def _codes(e: BaseException) -> tuple[BaseException | None, str | None, int | None]:

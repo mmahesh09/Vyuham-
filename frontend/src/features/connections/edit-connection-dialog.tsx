@@ -10,13 +10,28 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 
 import { KIND_LABEL, SSL_LABEL, useConnectionSettings, useTestConnection, useUpdateConnection, type Connection, type SslMode } from "./api";
+import { CertificateFields, NO_CERTIFICATES, certificatePayload, certificateProblem, type Certificates } from "./certificate-fields";
 
-const SSL_STRENGTH: Record<SslMode, number> = { disable: 0, require: 1, "verify-full": 2 };
+const SSL_STRENGTH: Record<SslMode, number> = { disable: 0, require: 1, "verify-ca": 2, "verify-full": 3 };
 
-type Form = { name: string; host: string; port: string; database: string; username: string; password: string; ssl_mode: SslMode };
+type Form = {
+  name: string;
+  host: string;
+  port: string;
+  database: string;
+  username: string;
+  password: string;
+  ssl_mode: SslMode;
+  certs: Certificates;
+  removeCa: boolean;
+  removeClient: boolean;
+};
 
 function formFor(c: Connection): Form {
-  return { name: c.name, host: c.host, port: String(c.port), database: c.database, username: c.username, password: "", ssl_mode: c.ssl_mode };
+  return {
+    name: c.name, host: c.host, port: String(c.port), database: c.database, username: c.username, password: "", ssl_mode: c.ssl_mode,
+    certs: NO_CERTIFICATES, removeCa: false, removeClient: false,
+  };
 }
 
 function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
@@ -45,6 +60,9 @@ export function EditConnectionDialog({
   const update = useUpdateConnection(connection.id);
   const database = useConnectionSettings().data?.databases.find((d) => d.kind === connection.kind);
   const sslModes = database?.capabilities.ssl_modes ?? [connection.ssl_mode];
+  const takesCertificates = Boolean(database?.capabilities.client_certificates) && form.ssl_mode !== "disable";
+  const storedCa = connection.has_ssl_ca && !form.removeCa;
+  const storedClient = connection.has_client_cert && !form.removeClient;
 
   useEffect(() => {
     if (!open) return;
@@ -74,7 +92,16 @@ export function EditConnectionDialog({
     fields.host.toLowerCase() !== connection.host.toLowerCase() ||
     fields.port !== connection.port ||
     SSL_STRENGTH[fields.ssl_mode] < SSL_STRENGTH[connection.ssl_mode];
-  const complete = Boolean(form.name.trim() && fields.host && fields.port && fields.database && fields.username && (form.password || !passwordRequired));
+  const certProblem = takesCertificates ? certificateProblem(form.certs, form.ssl_mode, storedCa) : null;
+  const complete = Boolean(form.name.trim() && fields.host && fields.port && fields.database && fields.username && (form.password || !passwordRequired)) && !certProblem;
+  // New certificates replace stored ones; "" asks the server to remove one.
+  const certChanges = takesCertificates
+    ? {
+        ...(form.removeCa ? { ssl_ca: "" } : {}),
+        ...(form.removeClient ? { ssl_cert: "", ssl_key: "" } : {}),
+        ...certificatePayload(form.certs),
+      }
+    : {};
 
   function save() {
     update.mutate(
@@ -85,6 +112,7 @@ export function EditConnectionDialog({
         database: fields.database,
         username: fields.username,
         ssl_mode: fields.ssl_mode,
+        ...certChanges,
         ...(form.password ? { password: form.password } : {}),
       },
       { onSuccess: () => onOpenChange(false) },
@@ -141,6 +169,26 @@ export function EditConnectionDialog({
           {form.ssl_mode === "disable" && (
             <p className="text-[13px] text-accent">With SSL off, your password and data travel unencrypted.</p>
           )}
+          {takesCertificates && (
+            <>
+              <CertificateFields value={form.certs} onChange={(next) => set("certs", next)} storedCa={storedCa} storedClient={storedClient} />
+              {(storedCa || storedClient) && (
+                <div className="flex flex-wrap gap-2">
+                  {storedCa && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => set("removeCa", true)}>
+                      Remove stored CA certificate
+                    </Button>
+                  )}
+                  {storedClient && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => set("removeClient", true)}>
+                      Remove stored client certificate
+                    </Button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+          {certProblem && <p className="text-[13px] text-accent">{certProblem}</p>}
         </div>
 
         <div aria-live="polite" className="empty:hidden">
@@ -152,7 +200,7 @@ export function EditConnectionDialog({
         <DialogFooter className="gap-2 sm:justify-between">
           <Button
             variant="outline"
-            onClick={() => test.mutate({ ...fields, password: form.password, connection_id: connection.id })}
+            onClick={() => test.mutate({ ...fields, ...certificatePayload(form.certs), password: form.password, connection_id: connection.id })}
             disabled={!complete || test.isPending}
           >
             {test.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : null}

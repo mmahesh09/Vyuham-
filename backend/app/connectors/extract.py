@@ -23,7 +23,7 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from app.connectors.base import ConnectorError, ConnSpec, QueryProblem, session
-from app.connectors.introspect import SYSTEM_SCHEMAS, find_table, table_ref
+from app.connectors.introspect import SYSTEM_SCHEMAS, find_on, table_ref
 
 CHUNK = 50_000
 MAX_QUERY_CHARS = 20_000
@@ -134,8 +134,8 @@ def extract(
     if columns:
         return _drain(stream(spec, table=table, query=query, columns=columns, limit=limit), max_rows)
     if table is not None:
-        stmt = select(text("*")).select_from(table_ref(find_table(spec, table))).limit(limit)
         with session(spec) as conn:
+            stmt = select(text("*")).select_from(table_ref(find_on(conn, spec, table))).limit(limit)
             with conn.execution_options(stream_results=spec.connector.stream_results).execute(stmt) as result:
                 return _read_frames(result, max_rows)
 
@@ -184,7 +184,7 @@ def stream(
     budget = READ_DEADLINE_SECONDS if deadline is None else deadline
     with session(spec) as conn:
         if table is not None:
-            stmt = select(*_columns(columns)).select_from(table_ref(find_table(spec, table)))
+            stmt = select(*_columns(columns)).select_from(table_ref(find_on(conn, spec, table)))
             if cursor is not None and after is not None:
                 c = column(cursor)
                 stmt = stmt.where(c >= bindparam("after", after) if inclusive else c > bindparam("after", after))
@@ -229,7 +229,7 @@ def source_columns(spec: ConnSpec, *, table: str | None = None, query: str | Non
     """The source's column names, in order, without reading any rows."""
     with session(spec) as conn:
         if table is not None:
-            stmt = select(text("*")).select_from(table_ref(find_table(spec, table))).limit(0)
+            stmt = select(text("*")).select_from(table_ref(find_on(conn, spec, table))).limit(0)
             return list(conn.execute(stmt).keys())
         sql = spec.connector.wrap_query(validate_query(query or "", spec.kind), limit=0)
         return list(conn.execution_options(no_parameters=True).exec_driver_sql(sql).keys())
@@ -239,6 +239,6 @@ def count_rows(spec: ConnSpec, *, table: str | None = None, query: str | None = 
     """Rows at the source now, for reconciliation."""
     with session(spec) as conn:
         if table is not None:
-            return int(conn.execute(select(func.count()).select_from(table_ref(find_table(spec, table)))).scalar_one())
+            return int(conn.execute(select(func.count()).select_from(table_ref(find_on(conn, spec, table)))).scalar_one())
         sql = spec.connector.wrap_query(validate_query(query or "", spec.kind), columns="COUNT(*)")
         return int(conn.execution_options(no_parameters=True).exec_driver_sql(sql).scalar_one())

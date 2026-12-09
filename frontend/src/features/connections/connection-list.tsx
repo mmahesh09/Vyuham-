@@ -1,7 +1,8 @@
 "use client";
 
 import { formatDistanceToNow } from "date-fns";
-import { Database, Pencil, Plus, Power, RefreshCw, Trash2 } from "lucide-react";
+import { Database, FolderTree, Pencil, Plus, Power, RefreshCw, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import {
@@ -51,7 +52,7 @@ export function ConnectionList({ canEdit, onAddTables }: { canEdit: boolean; onA
                 <Database className="size-[18px]" aria-hidden />
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <p className="truncate font-medium text-text">{c.name}</p>
+                <Link href={`/connections/${c.id}`} className="truncate font-medium text-text hover:underline">{c.name}</Link>
                 <p className="truncate text-[12.5px] text-faint">
                   {KIND_LABEL[c.kind]} · {c.host}/{c.database}
                 </p>
@@ -79,6 +80,9 @@ export function ConnectionList({ canEdit, onAddTables }: { canEdit: boolean; onA
                     <>
                       <Button variant="outline" size="sm" onClick={() => onAddTables(c.id)}>
                         <Plus aria-hidden /> Add tables
+                      </Button>
+                      <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={`/connections/${c.id}`} />}>
+                        <FolderTree aria-hidden /> Browse
                       </Button>
                       <Button variant="ghost" size="icon-sm" aria-label={`Check ${c.name} now`} title="Check now" disabled={check.isPending && check.variables === c.id} onClick={() => check.mutate(c.id)}>
                         <RefreshCw className={cn(check.isPending && check.variables === c.id && "animate-spin")} aria-hidden />

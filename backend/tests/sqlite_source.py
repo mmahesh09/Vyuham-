@@ -12,8 +12,8 @@ import sqlite3
 from datetime import datetime
 
 from sqlalchemy import create_engine
-from sqlalchemy.pool import NullPool
 
+from app.connectors.base import pool_args
 from app.connectors.registry import Capabilities, Connector
 
 KIND = "sqlite_test"
@@ -34,11 +34,11 @@ class SQLiteSource(Connector):
     def resolve(self, spec) -> str:
         return spec.database  # the file path; no network
 
-    def create_engine(self, spec, address, on_connect):
+    def create_engine(self, spec, address, on_connect, pooled=False):
         def connect():
             return on_connect(sqlite3.connect(address, check_same_thread=False, detect_types=sqlite3.PARSE_DECLTYPES))
 
-        return create_engine("sqlite://", poolclass=NullPool, creator=connect)
+        return create_engine("sqlite://", **pool_args(pooled), creator=connect)
 
     def begin(self, conn) -> None:
         conn.exec_driver_sql("PRAGMA query_only = ON")  # read-only, like every other connector

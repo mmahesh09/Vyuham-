@@ -12,9 +12,8 @@ from sqlalchemy import create_engine, event, text
 from sqlalchemy.dialects import registry as dialects
 from sqlalchemy.dialects.postgresql.psycopg import PGDialect_psycopg
 from sqlalchemy.engine import URL
-from sqlalchemy.pool import NullPool
 
-from app.connectors.base import CONNECT_TIMEOUT, STATEMENT_TIMEOUT_MS, ca_file
+from app.connectors.base import CONNECT_TIMEOUT, STATEMENT_TIMEOUT_MS, ca_file, pool_args
 from app.connectors.postgres import Postgres
 from app.connectors.registry import Capabilities, register
 
@@ -46,7 +45,7 @@ class Redshift(Postgres):
     savepoints = False
     blocked_prefixes = ("stl_", "stv_", "svl_", "svv_")  # system views, where other people's query text lives
 
-    def create_engine(self, spec, address, on_connect):
+    def create_engine(self, spec, address, on_connect, pooled=False):
         url = URL.create(
             "postgresql+vyuhamredshift", username=spec.username, password=spec.password,
             host=spec.host, port=spec.port, database=spec.database,
@@ -58,7 +57,7 @@ class Redshift(Postgres):
         }
         if spec.ssl_mode == "verify-full" and (ca := ca_file()):
             args["sslrootcert"] = ca
-        engine = create_engine(url, poolclass=NullPool, connect_args=args)
+        engine = create_engine(url, **pool_args(pooled), connect_args=args)
 
         @event.listens_for(engine, "do_connect")
         def _watch(dialect, _record, cargs, cparams):

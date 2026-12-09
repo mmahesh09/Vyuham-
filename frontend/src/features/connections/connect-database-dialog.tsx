@@ -33,6 +33,7 @@ import {
   type Refresh,
   type SslMode,
 } from "./api";
+import { CertificateFields, NO_CERTIFICATES, certificatePayload, certificateProblem, type Certificates } from "./certificate-fields";
 import { CopyStatus } from "./copy-status";
 
 const nf = new Intl.NumberFormat("en-US");
@@ -48,9 +49,10 @@ type Form = {
   username: string;
   password: string;
   ssl_mode: SslMode;
+  certs: Certificates;
 };
 
-const EMPTY: Form = { kind: "postgres", name: "", host: "", port: "5432", database: "", username: "", password: "", ssl_mode: "require" };
+const EMPTY: Form = { kind: "postgres", name: "", host: "", port: "5432", database: "", username: "", password: "", ssl_mode: "require", certs: NO_CERTIFICATES };
 
 function Label({ children, htmlFor }: { children: React.ReactNode; htmlFor: string }) {
   return (
@@ -150,11 +152,15 @@ export function ConnectDatabaseDialog({
     username: form.username.trim(),
     ssl_mode: form.ssl_mode,
   };
-  const detailsComplete = Boolean(fields.host && fields.database && fields.username && form.password);
+  const certProblem = form.ssl_mode === "disable" ? null : certificateProblem(form.certs, form.ssl_mode);
+  const detailsComplete = Boolean(fields.host && fields.database && fields.username && form.password) && !certProblem;
 
   // The server's list, so a database added there shows up here; the built-in list until it answers.
-  const databases = settings.data?.databases ?? (Object.keys(KIND_LABEL) as ConnectionKind[]).map((kind) => ({ kind, label: KIND_LABEL[kind], default_port: DEFAULT_PORT[kind], capabilities: { ssl_modes: ["require", "verify-full", "disable"] as SslMode[] } }));
-  const sslModes = databases.find((d) => d.kind === form.kind)?.capabilities.ssl_modes ?? ["require", "disable"];
+  const databases = settings.data?.databases ?? (Object.keys(KIND_LABEL) as ConnectionKind[]).map((kind) => ({ kind, label: KIND_LABEL[kind], default_port: DEFAULT_PORT[kind], capabilities: { ssl_modes: ["require", "verify-full", "disable"] as SslMode[], client_certificates: false } }));
+  const capabilities = databases.find((d) => d.kind === form.kind)?.capabilities;
+  const sslModes = capabilities?.ssl_modes ?? ["require", "disable"];
+  const takesCertificates = Boolean(capabilities?.client_certificates) && form.ssl_mode !== "disable";
+  const certs = takesCertificates ? certificatePayload(form.certs) : {};
   const schemas = useMemo(() => [...new Set((tables.data ?? []).flatMap((t) => (t.schema ? [t.schema] : [])))], [tables.data]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -177,7 +183,7 @@ export function ConnectDatabaseDialog({
 
   function connect() {
     create.mutate(
-      { ...fields, name: form.name.trim() || `${KIND_LABEL[form.kind]} · ${fields.database}`, password: form.password },
+      { ...fields, ...certs, name: form.name.trim() || `${KIND_LABEL[form.kind]} · ${fields.database}`, password: form.password },
       {
         onSuccess: (c) => {
           if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) {
@@ -310,6 +316,18 @@ export function ConnectDatabaseDialog({
             </div>
             {form.ssl_mode === "disable" && (
               <p className="text-[13px] text-accent">With SSL off, your password and data travel unencrypted.</p>
+            )}
+            {takesCertificates && (
+              <CertificateFields
+                value={form.certs}
+                onChange={(next) => {
+                  setForm((f) => ({ ...f, certs: next }));
+                  test.reset();
+                }}
+              />
+            )}
+            {certProblem && (form.certs.ssl_ca || form.certs.ssl_cert || form.certs.ssl_key || form.ssl_mode === "verify-ca") && (
+              <p className="text-[13px] text-accent">{certProblem}</p>
             )}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="db-label">Name in Vyuham (optional)</Label>
@@ -522,7 +540,7 @@ export function ConnectDatabaseDialog({
         <DialogFooter className="gap-2 sm:justify-between">
           {step === 0 && (
             <>
-              <Button variant="outline" onClick={() => test.mutate({ ...fields, password: form.password })} disabled={!detailsComplete || test.isPending}>
+              <Button variant="outline" onClick={() => test.mutate({ ...fields, ...certs, password: form.password })} disabled={!detailsComplete || test.isPending}>
                 {test.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : null}
                 {test.isPending ? "Testing…" : "Test connection"}
               </Button>

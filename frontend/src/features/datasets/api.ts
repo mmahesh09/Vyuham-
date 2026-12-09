@@ -84,16 +84,81 @@ export function useDatasets() {
   });
 }
 
+/** What the upload wizard lets a person correct (backend UploadOptionsIn); anything left out is detected. */
+export type ColumnMapping = { source: string; name?: string; type?: "auto" | "number" | "date" | "text" | "category"; skip?: boolean };
+export type UploadOptions = {
+  delimiter?: "," | ";" | "\t" | "|";
+  encoding?: string;
+  header?: boolean;
+  mapping?: ColumnMapping[];
+  columns?: string[];
+};
+
+export type BadRow = { line: number; cells: string[]; reason: string };
+export type CsvReport = {
+  format: "csv";
+  delimiter: string;
+  delimiter_name: string;
+  encoding: string;
+  header: boolean;
+  rows: number;
+  bad_row_count: number;
+  bad_rows: BadRow[];
+};
+export type ParquetColumnStats = {
+  name: string;
+  type: string;
+  nullable: boolean;
+  min?: string | number | boolean | null; // absent for partitioned files
+  max?: string | number | boolean | null;
+  null_count?: number | null;
+  compressed_bytes?: number;
+  partition: boolean;
+};
+export type ParquetReport = {
+  format: "parquet";
+  rows: number;
+  row_groups?: number;
+  created_by?: string | null;
+  partitioned?: boolean;
+  files?: number;
+  partition_columns?: string[];
+  columns: ParquetColumnStats[];
+};
+export type InspectResult = {
+  filename: string;
+  source_kind: string;
+  bytes: number;
+  rows: number;
+  sheets: string[];
+  sheet: string | null;
+  report: Partial<CsvReport> | Partial<ParquetReport> | Record<string, never>;
+  columns: { name: string; type: string; empty_ratio: number; examples: string[]; notes?: string[] }[];
+  preview: Record<string, string | number | boolean | null>[];
+};
+
+function uploadBody(file: File, sheet?: string | null, options?: UploadOptions) {
+  const body = new FormData();
+  body.append("file", file);
+  if (sheet) body.append("sheet", sheet);
+  if (options && Object.keys(options).length) body.append("options", JSON.stringify(options));
+  return body;
+}
+
+/** Read a file the way an upload would, saving nothing, so the wizard can show and correct the result. */
+export function useInspectUpload() {
+  return useMutation({
+    mutationFn: ({ file, sheet, options }: { file: File; sheet?: string | null; options?: UploadOptions }) =>
+      api<InspectResult>("/datasets/inspect", { method: "POST", body: uploadBody(file, sheet, options) }),
+  });
+}
+
 /** Sends the original file; the server re-reads it, types the columns and stores Parquet. */
 export function useUploadDataset() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, sheet }: { file: File; sheet?: string | null }) => {
-      const body = new FormData();
-      body.append("file", file);
-      if (sheet) body.append("sheet", sheet);
-      return api<Dataset>("/datasets", { method: "POST", body });
-    },
+    mutationFn: ({ file, sheet, options }: { file: File; sheet?: string | null; options?: UploadOptions }) =>
+      api<Dataset>("/datasets", { method: "POST", body: uploadBody(file, sheet, options) }),
     onSuccess: (dataset) => {
       queryClient.setQueryData<Dataset[]>(datasetKeys.all, (old) => [dataset, ...(old ?? []).filter((d) => d.id !== dataset.id)]);
     },

@@ -2,7 +2,10 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const PREVIEW_ROWS = 5000;
 export const ACCEPTED = [".csv", ".xlsx"] as const;
 /** Uploaded straight to the server (no preview in the browser). */
-export const ACCEPTED_DIRECT = [".json", ".jsonl", ".ndjson", ".parquet"] as const;
+export const ACCEPTED_DIRECT = [".json", ".jsonl", ".ndjson", ".parquet", ".zip"] as const;
+/** Read on the server by the upload wizard, which shows how the file was read before saving. */
+export const WIZARD_FORMATS = [".csv", ".parquet", ".zip"] as const;
+export const isWizardFile = (name: string) => WIZARD_FORMATS.some((ext) => name.toLowerCase().endsWith(ext));
 
 export type ColumnType = "number" | "date" | "category" | "text";
 

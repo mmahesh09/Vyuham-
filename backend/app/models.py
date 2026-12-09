@@ -156,6 +156,88 @@ class Connection(Base):
     # Turned off by someone: kept with its credentials, but nothing connects to it until turned on again.
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # The encrypted credentials (password, certificates). `secret_enc` above is the password's old home: it is
+    # still written while connection_secrets is new, so a rollback to the previous release keeps working.
+    secret: Mapped["ConnectionSecret | None"] = relationship(
+        back_populates="connection", uselist=False, lazy="selectin", cascade="all, delete-orphan"
+    )
+
+
+class ConnectionSecret(Base):
+    """A connection's credentials, encrypted with app/crypto.py and never returned by the API."""
+
+    __tablename__ = "connection_secrets"
+
+    connection_id: Mapped[str] = mapped_column(ForeignKey("connections.id", ondelete="CASCADE"), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    password_enc: Mapped[str] = mapped_column(Text)
+    ssl_ca_enc: Mapped[str | None] = mapped_column(Text)  # PEM: the server's CA
+    ssl_cert_enc: Mapped[str | None] = mapped_column(Text)  # PEM: a client certificate
+    ssl_key_enc: Mapped[str | None] = mapped_column(Text)  # PEM: the client certificate's key
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+    connection: Mapped[Connection] = relationship(back_populates="secret")
+
+
+class ConnectionSchema(Base):
+    """A schema found in a connection's database the last time it was discovered (app/connectors/source.py)."""
+
+    __tablename__ = "connection_schemas"
+    __table_args__ = (UniqueConstraint("connection_id", "name"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    connection_id: Mapped[str] = mapped_column(ForeignKey("connections.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(255))  # "" for databases without schemas (MySQL: the database itself)
+    table_count: Mapped[int] = mapped_column(Integer, default=0)
+    view_count: Mapped[int] = mapped_column(Integer, default=0)
+    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ConnectionTable(Base):
+    """A table or view found by discovery, with its columns once someone has looked at them."""
+
+    __tablename__ = "connection_tables"
+    __table_args__ = (UniqueConstraint("connection_id", "schema_name", "name"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    connection_id: Mapped[str] = mapped_column(ForeignKey("connections.id", ondelete="CASCADE"), index=True)
+    schema_name: Mapped[str] = mapped_column(String(255), default="")
+    name: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(8), default="table")  # table | view
+    row_estimate: Mapped[int | None] = mapped_column(BigInteger)  # the database's own estimate; None when it doesn't say
+    columns: Mapped[list | None] = mapped_column(JSON)  # [{"name", "type", "nullable", "primary_key"}]
+    columns_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    @property
+    def key(self) -> str:
+        return f"{self.schema_name}.{self.name}" if self.schema_name else self.name
+
+
+class UploadedFile(Base):
+    """An uploaded file as it arrived, kept so a dataset can be re-read (new options, replay into Bronze).
+
+    The bytes are at <data_dir>/<workspace_id>/_uploads/<id><suffix>; `storage_key` is that path relative
+    to the data directory, built only from ids. The newest UPLOADS_KEPT per dataset are kept.
+    """
+
+    __tablename__ = "uploaded_files"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"), index=True)
+    uploaded_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    filename: Mapped[str] = mapped_column(String(255))  # the name it had on the uploader's computer, for display only
+    format: Mapped[str] = mapped_column(String(16))  # csv | xlsx | json | parquet | zip
+    bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    storage_key: Mapped[str] = mapped_column(String(255))
+    options: Mapped[dict] = mapped_column(JSON, default=dict)  # what the person chose (delimiter, mapping, columns)
+    report: Mapped[dict] = mapped_column(JSON, default=dict)  # what was detected (encoding, header, set-aside rows, schema)
+    rows: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
 
 class Dataset(Base):

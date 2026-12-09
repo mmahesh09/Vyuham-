@@ -7,7 +7,7 @@ import { datasetKeys, type Dataset } from "@/features/datasets/api";
 
 /** Mirrors backend/app/schemas.py. The password is write-only: it is never returned. */
 export type ConnectionKind = "postgres" | "mysql" | "sqlserver" | "redshift";
-export type SslMode = "require" | "verify-full" | "disable";
+export type SslMode = "require" | "verify-ca" | "verify-full" | "disable";
 export type Refresh = "manual" | "hourly" | "daily";
 
 export type ConnectionFields = {
@@ -19,6 +19,9 @@ export type ConnectionFields = {
   ssl_mode: SslMode;
 };
 
+/** PEM text, write-only like the password. On an update, "" removes a stored certificate. */
+export type CertificateFields = { ssl_ca?: string; ssl_cert?: string; ssl_key?: string };
+
 export type Connection = ConnectionFields & {
   id: string;
   name: string;
@@ -28,15 +31,46 @@ export type Connection = ConnectionFields & {
   disabled_at: string | null;
   created_at: string;
   dataset_count: number;
+  has_ssl_ca: boolean;
+  has_client_cert: boolean;
 };
 
 export type DbTable = { key: string; schema: string | null; name: string; kind: "table" | "view"; rows: number | null };
-export type TestResult = { ok: boolean; message: string; table_count: number | null };
+export type TestResult = {
+  ok: boolean;
+  message: string;
+  table_count: number | null;
+  view_count?: number | null;
+  schema_count?: number | null;
+  latency_ms?: number | null;
+};
+
+/** What discovery recorded (connection_schemas / connection_tables). Mirrors CatalogOut. */
+export type CatalogTable = {
+  key: string;
+  schema_name: string;
+  name: string;
+  kind: "table" | "view";
+  rows: number | null;
+  columns: ColumnInfo[] | null;
+  columns_at: string | null;
+};
+export type Catalog = {
+  connection_id: string;
+  discovered_at: string | null;
+  schemas: { name: string; table_count: number; view_count: number }[];
+  tables: CatalogTable[];
+};
 export type TablePreview = { columns: string[]; rows: (string | number | boolean | null)[][] };
 
 export type ColumnInfo = { name: string; type: string; nullable: boolean; primary_key: boolean };
 /** What the server says about each database it can connect to (Connector.describe). */
-export type DatabaseInfo = { kind: ConnectionKind; label: string; default_port: number; capabilities: { ssl_modes: SslMode[] } };
+export type DatabaseInfo = {
+  kind: ConnectionKind;
+  label: string;
+  default_port: number;
+  capabilities: { ssl_modes: SslMode[]; client_certificates?: boolean };
+};
 
 export const KIND_LABEL: Record<ConnectionKind, string> = { postgres: "PostgreSQL", mysql: "MySQL", sqlserver: "SQL Server", redshift: "Amazon Redshift" };
 export const DEFAULT_PORT: Record<ConnectionKind, number> = { postgres: 5432, mysql: 3306, sqlserver: 1433, redshift: 5439 };
@@ -47,7 +81,12 @@ export const KIND_TINT: Record<ConnectionKind, string> = {
   sqlserver: "bg-rose-500/15 text-rose-400",
   redshift: "bg-violet-500/15 text-violet-400",
 };
-export const SSL_LABEL: Record<SslMode, string> = { require: "Require (recommended)", "verify-full": "Verify certificate", disable: "Off" };
+export const SSL_LABEL: Record<SslMode, string> = {
+  require: "Require (recommended)",
+  "verify-ca": "Verify CA",
+  "verify-full": "Verify certificate and host",
+  disable: "Off",
+};
 const URL_SCHEMES: Record<string, ConnectionKind> = { postgres: "postgres", postgresql: "postgres", mysql: "mysql", mariadb: "mysql", sqlserver: "sqlserver", mssql: "sqlserver", redshift: "redshift" };
 
 export const connectionKeys = {
@@ -56,6 +95,7 @@ export const connectionKeys = {
   tables: (id: string) => ["connections", id, "tables"] as const,
   preview: (id: string, table: string) => ["connections", id, "preview", table] as const,
   columns: (id: string, table: string) => ["connections", id, "columns", table] as const,
+  catalog: (id: string) => ["connections", id, "catalog"] as const,
 };
 
 /** Editors and owners only: the API doesn't show database details to viewers. */
@@ -73,7 +113,7 @@ export function useConnectionSettings() {
 
 export function useTestConnection() {
   return useMutation({
-    mutationFn: (body: ConnectionFields & { password: string; connection_id?: string }) =>
+    mutationFn: (body: ConnectionFields & CertificateFields & { password: string; connection_id?: string }) =>
       api<TestResult>("/connections/test", { method: "POST", body: JSON.stringify(body) }),
   });
 }
@@ -81,7 +121,7 @@ export function useTestConnection() {
 export function useCreateConnection() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: ConnectionFields & { name: string; password: string }) =>
+    mutationFn: (body: ConnectionFields & CertificateFields & { name: string; password: string }) =>
       api<Connection>("/connections", { method: "POST", body: JSON.stringify(body) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: connectionKeys.all }),
   });
@@ -90,7 +130,7 @@ export function useCreateConnection() {
 export function useUpdateConnection(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: Partial<ConnectionFields> & { name?: string; password?: string }) =>
+    mutationFn: (body: Partial<ConnectionFields> & CertificateFields & { name?: string; password?: string }) =>
       api<Connection>(`/connections/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: connectionKeys.all }),
   });
@@ -114,10 +154,36 @@ export function useCheckConnection() {
   });
 }
 
+/** What the last discovery found; nothing is asked of the database. */
+export function useConnectionCatalog(id: string | null) {
+  return useQuery({
+    queryKey: connectionKeys.catalog(id ?? ""),
+    queryFn: () => api<Catalog>(`/connections/${id}/catalog`),
+    enabled: Boolean(id),
+  });
+}
+
+/** Read the database's schemas, tables and views now, and record them. */
+export function useDiscoverConnection(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<Catalog>(`/connections/${id}/discover`, { method: "POST" }),
+    onSuccess: (catalog) => {
+      queryClient.setQueryData(connectionKeys.catalog(id), catalog);
+      queryClient.invalidateQueries({ queryKey: connectionKeys.all });
+    },
+  });
+}
+
 export function useTableColumns(id: string | null, table: string | null) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: connectionKeys.columns(id ?? "", table ?? ""),
-    queryFn: () => api<ColumnInfo[]>(`/connections/${id}/columns?table=${encodeURIComponent(table!)}`),
+    queryFn: async () => {
+      const columns = await api<ColumnInfo[]>(`/connections/${id}/columns?table=${encodeURIComponent(table!)}`);
+      queryClient.invalidateQueries({ queryKey: connectionKeys.catalog(id!) }); // the server kept them on the table
+      return columns;
+    },
     enabled: Boolean(id && table),
     staleTime: 60_000,
   });
@@ -211,7 +277,9 @@ export function parseConnectionUrl(raw: string): (Partial<ConnectionFields> & { 
         ? { ssl_mode: "disable" as const }
         : ssl === "verify-full" || ssl === "verify-identity"
           ? { ssl_mode: "verify-full" as const }
-          : {}),
+          : ssl === "verify-ca"
+            ? { ssl_mode: "verify-ca" as const }
+            : {}),
     };
   } catch {
     return null;

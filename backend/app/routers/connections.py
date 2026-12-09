@@ -1,8 +1,10 @@
 """Customer database connections (app/connectors) and the datasets synced from them.
 
 Connections are managed by admins and owners (and analysts when the workspace allows); analysts can import from them: viewers see the datasets, not the database behind them. The
-password is write-only, and a saved one is only ever sent to the server it was entered for: changing
-the host, port or type, or lowering the SSL protection, needs the password again. Creating datasets
+password and certificates are write-only, and saved ones are only ever sent to the server they were
+entered for: changing the host, port or type, or lowering the SSL protection, needs the password again.
+Discovery (`/discover`) records the schemas and tables it finds in connection_schemas and
+connection_tables, so the schema explorer opens without waiting on the database. Creating datasets
 checks each table or query can be read, then copies the data in the background (poll the dataset for
 `last_synced_at` or `sync_error`).
 """
@@ -12,6 +14,7 @@ from __future__ import annotations
 import logging
 import math
 import threading
+import time
 from collections.abc import Iterator
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -24,15 +27,19 @@ from sqlalchemy.orm import Session
 from app import plans
 from app.audit import record_action
 from app.config import get_settings
-from app.connectors.base import ConnectorError, ConnSpec, spec_for
+from app.connectors.base import ConnectorError, ConnSpec, forget, spec_for
 from app.connectors.extract import source_columns, validate_query
 from app.connectors.introspect import list_columns, list_tables, preview
+from app.connectors.source import DatabaseSource
 from app.crypto import SecretError, encrypt
 from app.product_analytics import track
 from app.db import get_db
-from app.models import Connection, Dataset, WorkspaceMember
+from app.models import Connection, ConnectionSchema, ConnectionSecret, ConnectionTable, Dataset, WorkspaceMember
 from app.routers.datasets import _unique_name, check_quota, queue_sync, require_editor, require_sources
 from app.schemas import (
+    CatalogOut,
+    CatalogSchemaOut,
+    CatalogTableOut,
     ColumnInfoOut,
     ConnectionIn,
     ConnectionOut,
@@ -49,7 +56,9 @@ from app.security import current_membership
 router = APIRouter(prefix="/connections", tags=["connections"])
 log = logging.getLogger("app.connections")
 
-SSL_STRENGTH = {"disable": 0, "require": 1, "verify-full": 2}
+SSL_STRENGTH = {"disable": 0, "require": 1, "verify-ca": 2, "verify-full": 3}
+CERT_FIELDS = ("ssl_ca", "ssl_cert", "ssl_key")
+MAX_CATALOG_TABLES = 5_000
 # Requests that wait on a customer's database. They can be slow through no fault of ours, so one workspace
 # (or a database built to stall) must not tie up the threads every other customer needs.
 PER_WORKSPACE_CONNECTOR_CALLS = 2
@@ -101,7 +110,36 @@ def _owned(db: Session, member: WorkspaceMember, connection_id: str) -> Connecti
 
 def _out(db: Session, conn: Connection) -> ConnectionOut:
     count = db.scalar(select(func.count()).select_from(Dataset).where(Dataset.connection_id == conn.id)) or 0
-    return ConnectionOut.model_validate(conn).model_copy(update={"dataset_count": count})
+    secret = conn.secret
+    return ConnectionOut.model_validate(conn).model_copy(update={
+        "dataset_count": count,
+        "has_ssl_ca": bool(secret and secret.ssl_ca_enc),
+        "has_client_cert": bool(secret and secret.ssl_cert_enc),
+    })
+
+
+def _store_secrets(conn: Connection, spec: ConnSpec) -> None:
+    """Encrypt the password and certificates into connection_secrets.
+
+    The password is also written to the old column (connections.secret_enc) while the previous release
+    may still be running; see migration b2c6d8e0f413.
+    """
+    conn.secret_enc = encrypt(spec.password)
+    if conn.secret is None:
+        conn.secret = ConnectionSecret(workspace_id=conn.workspace_id, password_enc=conn.secret_enc)
+    secret = conn.secret
+    secret.password_enc = conn.secret_enc
+    secret.ssl_ca_enc = encrypt(spec.ssl_ca) if spec.ssl_ca else None
+    secret.ssl_cert_enc = encrypt(spec.ssl_cert) if spec.ssl_cert else None
+    secret.ssl_key_enc = encrypt(spec.ssl_key) if spec.ssl_key else None
+
+
+def _forget(conn: Connection) -> None:
+    """Close the interactive pool for this connection's current details (they're changing or going away)."""
+    try:
+        forget(spec_for(conn))
+    except (ConnectorError, SecretError):
+        pass  # details that never worked have no pool
 
 
 def _fail(e: Exception) -> HTTPException:
@@ -137,23 +175,34 @@ def connection_settings(member: WorkspaceMember = Depends(current_membership)):
 def test_connection(body: ConnectionTestIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     require_sources(member)
     password = body.password
+    certs = {k: getattr(body, k) or None for k in CERT_FIELDS}
     if not password and not body.connection_id:
         return ConnectionTestOut(ok=False, message="Enter the password.")
-    if not password:
+    if body.connection_id:
         saved = _owned(db, member, body.connection_id)
-        if not _may_reuse_password(saved, body.kind, body.host, body.port, body.ssl_mode):
+        reusable = _may_reuse_password(saved, body.kind, body.host, body.port, body.ssl_mode)
+        if not password and not reusable:
             return ConnectionTestOut(ok=False, message=PASSWORD_NEEDED)
-        try:
-            password = spec_for(saved).password
-        except SecretError as e:
-            return ConnectionTestOut(ok=False, message=str(e))
+        if reusable:
+            try:
+                stored = spec_for(saved)
+            except SecretError as e:
+                return ConnectionTestOut(ok=False, message=str(e))
+            password = password or stored.password
+            certs = {k: certs[k] or getattr(stored, k) for k in CERT_FIELDS}
     db.commit()
+    started = time.monotonic()
     try:
-        spec = ConnSpec(body.kind, body.host, body.port, body.database, body.username, password, body.ssl_mode)
+        spec = ConnSpec(body.kind, body.host, body.port, body.database, body.username, password, body.ssl_mode, **certs)
         tables = list_tables(spec)
     except ConnectorError as e:
         return ConnectionTestOut(ok=False, message=str(e))
-    return ConnectionTestOut(ok=True, message=f"Connected. {len(tables)} tables and views found.", table_count=len(tables))
+    views = sum(t.kind == "view" for t in tables)
+    return ConnectionTestOut(
+        ok=True, message=f"Connected. {len(tables)} tables and views found.", table_count=len(tables),
+        view_count=views, schema_count=len({t.schema or "" for t in tables}),
+        latency_ms=int((time.monotonic() - started) * 1000),
+    )
 
 
 @router.get("", response_model=list[ConnectionOut])
@@ -170,19 +219,21 @@ def create_connection(body: ConnectionIn, member: WorkspaceMember = Depends(curr
     require_sources(member)
     plans.require_feature(db, member, "engineering.database_connectors")
     try:
-        spec = ConnSpec(body.kind, body.host, body.port, body.database, body.username, body.password, body.ssl_mode)
+        certs = {k: getattr(body, k) or None for k in CERT_FIELDS}
+        spec = ConnSpec(body.kind, body.host, body.port, body.database, body.username, body.password, body.ssl_mode, **certs)
         list_tables(spec)  # only save connections that work
     except ConnectorError as e:
         raise _fail(e) from e
     conn = Connection(
         workspace_id=member.workspace_id, created_by=member.user_id, name=body.name.strip(), kind=body.kind,
         host=body.host, port=body.port, database=body.database, username=body.username,
-        secret_enc=encrypt(body.password), ssl_mode=body.ssl_mode, status="ok", last_checked_at=datetime.now(timezone.utc),
+        secret_enc="", ssl_mode=body.ssl_mode, status="ok", last_checked_at=datetime.now(timezone.utc),
     )
+    _store_secrets(conn, spec)
     db.add(conn)
     try:
         db.flush()  # for its id
-        record_action(db, member, "connection.create", "connection", conn.id, {"kind": body.kind})
+        record_action(db, member, "connection.create", "connection", conn.id, {"kind": body.kind, "certificates": any(certs.values())})
         db.commit()
     except IntegrityError as e:
         db.rollback()
@@ -200,8 +251,9 @@ def update_connection(
     conn = _owned(db, member, connection_id)
     fields = body.model_dump(exclude_unset=True, exclude={"password", "name"})
     try:
-        # A field sent as null means "leave it as it is".
+        # A field sent as null means "leave it as it is"; a certificate sent as "" means "remove it".
         changes = {k: v for k, v in fields.items() if v is not None}
+        changes.update({k: changes[k] or None for k in CERT_FIELDS if k in changes})
         current = spec_for(conn, password=body.password) if body.password else spec_for(conn)
         spec = ConnSpec(**{**current.__dict__, **changes})
         if not body.password and not _may_reuse_password(conn, spec.kind, spec.host, spec.port, spec.ssl_mode):
@@ -211,10 +263,12 @@ def update_connection(
             list_tables(spec)  # check new details before saving them
     except (ConnectorError, SecretError) as e:
         raise _fail(e) from e
+    if changes or body.password:
+        forget(current)  # the old details' pool must not be reused
     for k in ("host", "port", "database", "username", "ssl_mode"):
         setattr(conn, k, getattr(spec, k))
-    if body.password:
-        conn.secret_enc = encrypt(body.password)
+    if body.password or any(k in changes for k in CERT_FIELDS) or conn.secret is None:
+        _store_secrets(conn, spec)
     if body.name is not None:
         conn.name = body.name.strip()
     if changes or body.password:
@@ -233,6 +287,8 @@ def _switch(db: Session, member: WorkspaceMember, connection_id: str, off: bool)
     require_sources(member)
     conn = _owned(db, member, connection_id)
     if (conn.disabled_at is not None) != off:
+        if off:
+            _forget(conn)
         conn.disabled_at = datetime.now(timezone.utc) if off else None
         record_action(db, member, "connection.disable" if off else "connection.enable", "connection", conn.id)
         db.commit()
@@ -272,11 +328,24 @@ def connection_columns(
     member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db),
 ):
     require_editor(member)
-    _, spec = _spec(db, member, connection_id)
+    conn, spec = _spec(db, member, connection_id)
     try:
-        return list_columns(spec, table)
+        columns = list_columns(spec, table)
     except ConnectorError as e:
         raise _fail(e) from e
+    _remember_columns(db, conn.id, table, columns)
+    return columns
+
+
+def _remember_columns(db: Session, connection_id: str, key: str, columns: list[dict]) -> None:
+    """Keep the columns on the discovered table, so the explorer shows them next time without asking."""
+    schema, _, name = key.rpartition(".")
+    row = db.scalar(select(ConnectionTable).where(
+        ConnectionTable.connection_id == connection_id, ConnectionTable.schema_name == schema, ConnectionTable.name == name,
+    ))
+    if row is not None:
+        row.columns, row.columns_at = columns, datetime.now(timezone.utc)
+        db.commit()
 
 
 @router.delete("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -286,6 +355,10 @@ def delete_connection(connection_id: str, member: WorkspaceMember = Depends(curr
     conn = _owned(db, member, connection_id)
     for ds in db.scalars(select(Dataset).where(Dataset.connection_id == conn.id)).all():
         ds.connection_id, ds.refresh = None, "manual"
+    _forget(conn)
+    for model in (ConnectionTable, ConnectionSchema):  # the foreign keys cascade too; this covers SQLite
+        for row in db.scalars(select(model).where(model.connection_id == conn.id)).all():
+            db.delete(row)
     record_action(db, member, "connection.delete", "connection", conn.id)
     db.delete(conn)
     db.commit()
@@ -379,3 +452,86 @@ def create_synced_datasets(
     for ds in created:
         queue_sync(db, ds, background, first=True)
     return result
+
+
+def _catalog(db: Session, conn: Connection) -> CatalogOut:
+    schemas = db.scalars(select(ConnectionSchema).where(ConnectionSchema.connection_id == conn.id).order_by(ConnectionSchema.name)).all()
+    tables = db.scalars(
+        select(ConnectionTable).where(ConnectionTable.connection_id == conn.id).order_by(ConnectionTable.schema_name, ConnectionTable.name)
+    ).all()
+    discovered = max((s.discovered_at for s in schemas), default=None)
+    return CatalogOut(
+        connection_id=conn.id,
+        discovered_at=discovered,
+        schemas=[CatalogSchemaOut(name=s.name, table_count=s.table_count, view_count=s.view_count) for s in schemas],
+        tables=[
+            CatalogTableOut(
+                key=t.key, schema_name=t.schema_name, name=t.name, kind=t.kind, rows=t.row_estimate,
+                columns=t.columns, columns_at=t.columns_at,
+            )
+            for t in tables
+        ],
+    )
+
+
+@router.get("/{connection_id}/catalog", response_model=CatalogOut)
+def connection_catalog(connection_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """What the last discovery found, without contacting the database."""
+    require_editor(member)
+    return _catalog(db, _owned(db, member, connection_id))
+
+
+@router.post("/{connection_id}/discover", response_model=CatalogOut, dependencies=[Depends(connector_slot)])
+def discover_connection(connection_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Read the database's schemas, tables and views now and record them. Columns already looked at are
+    kept for tables that are still there; tables that are gone are removed."""
+    require_editor(member)
+    conn, spec = _spec(db, member, connection_id)
+    try:
+        with DatabaseSource(spec) as src:
+            schema_names = src.discover_schemas()
+            found = src.discover_tables()
+    except ConnectorError as e:
+        raise _fail(e) from e
+    if len(found) > MAX_CATALOG_TABLES:
+        found = found[:MAX_CATALOG_TABLES]
+    conn = _owned(db, member, connection_id)
+    now = datetime.now(timezone.utc)
+
+    existing = {(t.schema_name, t.name): t for t in db.scalars(select(ConnectionTable).where(ConnectionTable.connection_id == conn.id))}
+    seen = set()
+    counts: dict[str, list[int]] = {n: [0, 0] for n in schema_names}
+    for t in found:
+        key = (t.schema or "", t.name)
+        seen.add(key)
+        counts.setdefault(key[0], [0, 0])[0 if t.kind == "table" else 1] += 1
+        row = existing.get(key)
+        if row is None:
+            db.add(ConnectionTable(
+                workspace_id=conn.workspace_id, connection_id=conn.id, schema_name=key[0], name=t.name,
+                kind=t.kind, row_estimate=t.rows, discovered_at=now,
+            ))
+        else:
+            if row.kind != t.kind:
+                row.columns, row.columns_at = None, None  # a table became a view (or back): look again
+            row.kind, row.row_estimate, row.discovered_at = t.kind, t.rows, now
+    for key, row in existing.items():
+        if key not in seen:
+            db.delete(row)
+
+    old_schemas = {s.name: s for s in db.scalars(select(ConnectionSchema).where(ConnectionSchema.connection_id == conn.id))}
+    for name, (n_tables, n_views) in counts.items():
+        row = old_schemas.pop(name, None)
+        if row is None:
+            db.add(ConnectionSchema(
+                workspace_id=conn.workspace_id, connection_id=conn.id, name=name,
+                table_count=n_tables, view_count=n_views, discovered_at=now,
+            ))
+        else:
+            row.table_count, row.view_count, row.discovered_at = n_tables, n_views, now
+    for row in old_schemas.values():
+        db.delete(row)
+    conn.status, conn.last_error, conn.last_checked_at = "ok", None, now
+    record_action(db, member, "connection.discover", "connection", conn.id, {"tables": len(found)})
+    db.commit()
+    return _catalog(db, conn)

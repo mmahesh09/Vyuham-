@@ -12,6 +12,8 @@ cryptography==50.0.0
 pydantic-settings==2.9.1
 python-multipart==0.0.33
 pandas==3.1.1
+# CSV uploads: guesses multi-byte encodings (Shift-JIS, GB18030, Big5) in app/connectors/files.py.
+charset-normalizer==3.5.2
 pyarrow==26.0.1
 openpyxl==3.1.5
 # openpyxl picks this up on its own: refuses XML entity bombs in uploaded .xlsx files.

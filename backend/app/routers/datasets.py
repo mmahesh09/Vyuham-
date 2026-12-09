@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
@@ -11,8 +12,8 @@ from app.governance import connect_as
 from app.analytics.semantic import refresh_calculated
 from app.config import get_settings
 from app.db import get_db
-from app.ingest import IngestError, ingest, write_parquet
-from app.models import Alert, Dataset, LineageEdge, SyncRun, WorkspaceMember
+from app.ingest import IngestError, UploadOptions, ingest, write_parquet
+from app.models import Alert, Dataset, LineageEdge, SyncRun, UploadedFile, WorkspaceMember
 from app.posthog_logs import get_logger as get_posthog_logger
 from app.product_analytics import track
 from app.query import QueryError, column_readability, connect, distinct_values, page_rows
@@ -61,6 +62,165 @@ def check_quota(db: Session, workspace_id: str, new_datasets: int = 0, new_bytes
         plans.check_quota(db, org, "storage_bytes", new_bytes)
 
 
+class ColumnMappingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: str = Field(max_length=500)
+    name: str | None = Field(None, max_length=200)
+    type: Literal["auto", "number", "date", "text", "category"] = "auto"
+    skip: bool = False
+
+
+class UploadOptionsIn(BaseModel):
+    """What the upload wizard lets a person correct; anything left out is detected."""
+
+    model_config = ConfigDict(extra="forbid")
+    delimiter: Literal[",", ";", "\t", "|"] | None = None
+    encoding: str | None = Field(None, max_length=20)
+    header: bool | None = None
+    mapping: list[ColumnMappingIn] = Field(default_factory=list, max_length=1000)
+    columns: list[str] | None = Field(None, max_length=1000)  # Parquet: read only these
+
+    def to_options(self) -> UploadOptions:
+        from app.connectors.files import ColumnMapping, CsvOptions, FileSourceError
+
+        try:
+            csv_options = CsvOptions(delimiter=self.delimiter, encoding=self.encoding, header=self.header)
+        except FileSourceError as e:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+        return UploadOptions(
+            csv=csv_options,
+            mapping=tuple(ColumnMapping(m.source, m.name, m.type, m.skip) for m in self.mapping),
+            columns=tuple(self.columns) if self.columns is not None else None,
+        )
+
+
+def upload_options(raw: str | None) -> UploadOptions:
+    """The `options` form field (JSON) of an upload, checked; empty means detect everything."""
+    return parse_upload_options(raw)[0]
+
+
+def parse_upload_options(raw: str | None) -> tuple[UploadOptions, dict]:
+    """The checked options, and the same choices as plain JSON to store with the upload."""
+    if not raw:
+        return UploadOptions(), {}
+    try:
+        checked = UploadOptionsIn.model_validate_json(raw)
+        return checked.to_options(), checked.model_dump(exclude_none=True, exclude_defaults=True)
+    except ValidationError as e:
+        first = e.errors()[0]
+        where = ".".join(str(x) for x in first.get("loc", ()))
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"Upload options: {where} {first.get('msg', 'is invalid')}.") from e
+
+
+def source_kind_for(filename: str) -> str:
+    ext = Path(filename).suffix.lower().lstrip(".")
+    return "parquet" if ext == "zip" else ext  # a .zip upload is a partitioned Parquet dataset
+
+
+INSPECT_PREVIEW_ROWS = 50
+UPLOADS_KEPT = 3  # original files kept per dataset, newest first (not counted as storage, like versions)
+UPLOAD_SUFFIXES = {".csv", ".xlsx", ".json", ".jsonl", ".ndjson", ".parquet", ".zip"}
+
+
+def upload_file_path(workspace_id: str, file_id: str, suffix: str) -> Path:
+    """Where an original upload is kept. Built from ids and a suffix from a fixed list, never from a client path."""
+    from app.query import workspace_dir
+
+    return Path(workspace_dir(workspace_id)) / "_uploads" / f"{file_id}{suffix if suffix in UPLOAD_SUFFIXES else ''}"
+
+
+def keep_upload(
+    db: Session, member: WorkspaceMember, dataset: Dataset, raw: bytes, filename: str, options: dict, result
+) -> UploadedFile:
+    """Store the file as it arrived, so the dataset can be re-read with other options or replayed into Bronze."""
+    import hashlib
+    import uuid
+
+    suffix = Path(filename).suffix.lower()
+    row = UploadedFile(
+        id=uuid.uuid4().hex, workspace_id=member.workspace_id, dataset_id=dataset.id, uploaded_by=member.user_id,
+        filename=filename[:255], format=(suffix.lstrip(".") or "unknown")[:16], bytes=len(raw),
+        sha256=hashlib.sha256(raw).hexdigest(), storage_key="", options=options, report=result.report or {},
+        rows=len(result.frame),
+    )
+    path = upload_file_path(member.workspace_id, row.id, suffix)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(raw)
+    tmp.replace(path)
+    from app.config import get_settings as _settings
+
+    row.storage_key = path.relative_to(Path(_settings().data_dir)).as_posix()
+    db.add(row)
+    db.flush()
+    _prune_uploads(db, dataset.id)  # this one is the newest, so it is kept
+    return row
+
+
+def _prune_uploads(db: Session, dataset_id: str, keep_newest: int = UPLOADS_KEPT) -> None:
+    from app.config import get_settings as _settings
+
+    old = db.scalars(
+        select(UploadedFile).where(UploadedFile.dataset_id == dataset_id).order_by(UploadedFile.created_at.desc(), UploadedFile.id)
+    ).all()[keep_newest:]
+    for f in old:
+        (Path(_settings().data_dir) / f.storage_key).unlink(missing_ok=True)
+        db.delete(f)
+
+
+def latest_upload(db: Session, dataset_id: str) -> UploadedFile | None:
+    return db.scalars(
+        select(UploadedFile).where(UploadedFile.dataset_id == dataset_id).order_by(UploadedFile.created_at.desc()).limit(1)
+    ).first()
+
+
+@router.post("/inspect")
+def inspect_upload(
+    file: UploadFile = File(...),
+    sheet: str | None = Form(None),
+    options: str | None = Form(None),
+    member: WorkspaceMember = Depends(current_membership),
+    db: Session = Depends(get_db),
+):
+    """Read a file the way an upload would, without saving anything: how it was read (encoding,
+    delimiter, header, set-aside rows, or Parquet schema and statistics), the column types and the
+    first rows. The upload wizard shows this so a person can correct it before saving."""
+    from app.query import to_json
+
+    require(member, Perm.DATA_WRITE, "Viewers can't add data. Ask an admin for analyst access.")
+    s = get_settings()
+    filename = Path(file.filename or "").name
+    opts = upload_options(options)
+    raw = _read_capped(file, s.max_upload_bytes)
+    db.close()  # parsing takes a while; don't hold a pooled connection
+    try:
+        result = ingest(raw, filename, sheet=sheet or None, max_rows=s.max_upload_rows, options=opts)
+    except IngestError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    head = result.frame.head(INSPECT_PREVIEW_ROWS)
+    return {
+        "filename": filename,
+        "source_kind": source_kind_for(filename),
+        "bytes": len(raw),
+        "rows": len(result.frame),
+        "sheets": result.sheets,
+        "sheet": result.sheet,
+        "report": result.report,
+        "columns": [c.as_dict() for c in result.columns],
+        "preview": [{c: to_json(_plain(v)) for c, v in zip(head.columns, r)} for r in head.itertuples(index=False, name=None)],
+    }
+
+
+def _plain(v):
+    """A pandas/numpy cell as the plain Python value to_json expects; missing values become None."""
+    import numpy as np
+    import pandas as pd
+
+    if v is None or v is pd.NaT or v is pd.NA or (isinstance(v, float) and v != v):
+        return None
+    return v.item() if isinstance(v, np.generic) else v
+
+
 def _unique_name(db: Session, workspace_id: str, base: str) -> str:
     taken = set(db.scalars(select(Dataset.name).where(Dataset.workspace_id == workspace_id)))
     name, n = base, 1
@@ -74,6 +234,7 @@ def _unique_name(db: Session, workspace_id: str, base: str) -> str:
 def upload_dataset(
     file: UploadFile = File(...),
     sheet: str | None = Form(None),
+    options: str | None = Form(None),
     member: WorkspaceMember = Depends(current_membership),
     db: Session = Depends(get_db),
 ):
@@ -81,13 +242,14 @@ def upload_dataset(
     s = get_settings()
     check_quota(db, member.workspace_id, new_datasets=1)
     filename = Path(file.filename or "").name  # never trust a client path
+    opts, opts_json = parse_upload_options(options)
     raw = _read_capped(file, s.max_upload_bytes)
     check_quota(db, member.workspace_id, new_bytes=len(raw))
     # Parsing a big file takes seconds: give the database connection back to the pool meanwhile.
     # The session opens a new one when it's next used; `member` keeps its loaded fields.
     db.close()
     try:
-        result = ingest(raw, filename, sheet=sheet or None, max_rows=s.max_upload_rows)
+        result = ingest(raw, filename, sheet=sheet or None, max_rows=s.max_upload_rows, options=opts)
     except IngestError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
 
@@ -99,7 +261,7 @@ def upload_dataset(
         created_by=member.user_id,
         name=_unique_name(db, member.workspace_id, base),
         source_filename=filename[:255],
-        source_kind=Path(filename).suffix.lower().lstrip("."),
+        source_kind=source_kind_for(filename),
         sheet=result.sheet,
         row_count=len(result.frame),
         columns=[c.as_dict() for c in result.columns],
@@ -108,8 +270,10 @@ def upload_dataset(
     db.add(dataset)
     db.flush()  # assigns the id
     path = parquet_path(member.workspace_id, dataset.id)
+    kept = None
     try:
         dataset.file_size = write_parquet(result.frame, path)
+        kept = keep_upload(db, member, dataset, raw, filename, opts_json, result)
         from app.audit import record_action
 
         record_action(db, member, "dataset.upload", "dataset", dataset.id, {"rows": dataset.row_count, "kind": dataset.source_kind})
@@ -117,9 +281,11 @@ def upload_dataset(
     except Exception:
         db.rollback()
         path.unlink(missing_ok=True)
+        if kept is not None:
+            upload_file_path(member.workspace_id, kept.id, Path(filename).suffix.lower()).unlink(missing_ok=True)
         raise
-    get_posthog_logger().info("dataset upload ingested", extra={"source_kind": Path(filename).suffix.lower().lstrip("."), "row_count": len(result.frame)})
-    track("dataset_uploaded", {"source_kind": Path(filename).suffix.lower().lstrip("."), "row_count": len(result.frame), "file_size_bytes": len(raw)})
+    get_posthog_logger().info("dataset upload ingested", extra={"source_kind": dataset.source_kind, "row_count": len(result.frame)})
+    track("dataset_uploaded", {"source_kind": dataset.source_kind, "row_count": len(result.frame), "file_size_bytes": len(raw)})
     return dataset
 
 
@@ -281,6 +447,7 @@ def delete_dataset(dataset_id: str, member: WorkspaceMember = Depends(current_me
     # Lineage points at ids, not foreign keys: drop the edges into and out of this dataset.
     db.execute(delete(LineageEdge).where(or_(LineageEdge.from_id == dataset.id, LineageEdge.to_id == dataset.id)))
     db.execute(delete(SyncRun).where(SyncRun.dataset_id == dataset.id))  # SQLite doesn't cascade
+    _prune_uploads(db, dataset.id, keep_newest=0)  # the original files go with the dataset
     from app.audit import record_action
 
     record_action(db, member, "dataset.delete", "dataset", dataset.id, {"name": dataset.name})
@@ -298,6 +465,7 @@ def replace_file(
     dataset_id: str,
     file: UploadFile = File(...),
     sheet: str | None = Form(None),
+    options: str | None = Form(None),
     member: WorkspaceMember = Depends(current_membership),
     db: Session = Depends(get_db),
 ):
@@ -310,20 +478,22 @@ def replace_file(
         raise HTTPException(status.HTTP_409_CONFLICT, "A pipeline makes this dataset. Run the pipeline to update it; an upload would be overwritten on its next run.")
     s = get_settings()
     filename = Path(file.filename or "").name
+    opts, opts_json = parse_upload_options(options)
     raw = _read_capped(file, s.max_upload_bytes)
     check_quota(db, member.workspace_id, new_bytes=max(0, len(raw) - (dataset.file_size or 0)))
     db.close()  # don't hold a pooled connection while the file is parsed
     try:
-        result = ingest(raw, filename, sheet=sheet or None, max_rows=s.max_upload_rows)
+        result = ingest(raw, filename, sheet=sheet or None, max_rows=s.max_upload_rows, options=opts)
     except IngestError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     dataset = owned_dataset(db, member, dataset_id)  # closing the session detached it
     dataset.file_size = write_parquet(result.frame, parquet_path(member.workspace_id, dataset.id))
     dataset.source_filename = filename[:255]
-    dataset.source_kind = Path(filename).suffix.lower().lstrip(".")
+    dataset.source_kind = source_kind_for(filename)
     dataset.sheet = result.sheet
     dataset.row_count = len(result.frame)
     dataset.columns = [c.as_dict() for c in result.columns]
+    keep_upload(db, member, dataset, raw, filename, opts_json, result)
     refresh_calculated(db, dataset)
     db.commit()
     db.refresh(dataset)
@@ -538,3 +708,68 @@ def clone_dataset(
         raise
     db.refresh(clone)
     return _governed(db, member, clone)
+
+
+class ReprocessIn(UploadOptionsIn):
+    sheet: str | None = Field(None, max_length=200)
+
+
+@router.post("/{dataset_id}/reprocess", response_model=DatasetOut)
+def reprocess_upload(
+    dataset_id: str, body: ReprocessIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)
+):
+    """Read the dataset's original upload again with different options (delimiter, encoding, header row,
+    column names and types, Parquet columns). The previous data is kept as a version, so this can be undone."""
+    require_editor(member)
+    dataset = owned_dataset(db, member, dataset_id)
+    upload = latest_upload(db, dataset.id)
+    if upload is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This dataset has no stored upload to read again. Upload the file again instead.")
+    s = get_settings()
+    path = Path(s.data_dir) / upload.storage_key
+    try:
+        raw = path.read_bytes()
+    except OSError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The original file is no longer stored. Upload it again.") from e
+    opts = body.to_options()
+    opts_json = body.model_dump(exclude_none=True, exclude_defaults=True, exclude={"sheet"})
+    filename = upload.filename
+    db.commit()  # don't hold a pooled connection while the file is parsed
+    try:
+        result = ingest(raw, filename, sheet=body.sheet or dataset.sheet, max_rows=s.max_upload_rows, options=opts)
+    except IngestError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    dataset = owned_dataset(db, member, dataset_id)
+    upload = db.get(UploadedFile, upload.id)
+    dataset.file_size = write_parquet(result.frame, parquet_path(member.workspace_id, dataset.id))
+    dataset.sheet = result.sheet
+    dataset.row_count = len(result.frame)
+    dataset.columns = [c.as_dict() for c in result.columns]
+    upload.options, upload.report, upload.rows = opts_json, result.report or {}, len(result.frame)
+    refresh_calculated(db, dataset)
+    from app.audit import record_action
+
+    record_action(db, member, "dataset.reprocess", "dataset", dataset.id, {"options": sorted(opts_json)})
+    db.commit()
+    db.refresh(dataset)
+    from app.quality import run_checks
+
+    run_checks(db, dataset, "refresh")
+    db.refresh(dataset)
+    return _governed(db, member, dataset)
+
+
+@router.get("/{dataset_id}/upload")
+def dataset_upload(dataset_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """How the dataset's latest upload was read: the options chosen and what was detected. Editors only: the
+    report names every column and quotes set-aside rows, which masking and hidden columns don't cover."""
+    require_editor(member)
+    dataset = owned_dataset(db, member, dataset_id)
+    upload = latest_upload(db, dataset.id)
+    if upload is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This dataset wasn't uploaded as a file.")
+    return {
+        "id": upload.id, "filename": upload.filename, "format": upload.format, "bytes": upload.bytes,
+        "sha256": upload.sha256, "rows": upload.rows, "options": upload.options, "report": upload.report,
+        "created_at": upload.created_at,
+    }

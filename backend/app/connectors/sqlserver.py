@@ -10,10 +10,10 @@ from __future__ import annotations
 
 import pymssql
 from sqlalchemy import create_engine, text
-from sqlalchemy.pool import NullPool
+
 from sqlglot import exp
 
-from app.connectors.base import CONNECT_TIMEOUT, STATEMENT_TIMEOUT_MS, ConnectorError, QueryProblem
+from app.connectors.base import CONNECT_TIMEOUT, STATEMENT_TIMEOUT_MS, ConnectorError, QueryProblem, pool_args
 from app.connectors.registry import Capabilities, Connector, register
 
 SYSTEM_DATABASES = {"master", "model", "msdb", "tempdb"}
@@ -41,7 +41,7 @@ class SQLServer(Connector):
         if spec.database.lower() in SYSTEM_DATABASES:
             raise ConnectorError("Connect to the database that holds your data, not a SQL Server system database.")
 
-    def create_engine(self, spec, address, on_connect):
+    def create_engine(self, spec, address, on_connect, pooled=False):
         user = spec.username
         host = spec.host.lower().rstrip(".")
         if host.endswith(".database.windows.net") and "@" not in user:
@@ -55,7 +55,7 @@ class SQLServer(Connector):
                 use_datetime2=True, autocommit=False,
             ))
 
-        return create_engine("mssql+pymssql://", poolclass=NullPool, creator=connect)
+        return create_engine("mssql+pymssql://", **pool_args(pooled), creator=connect)
 
     def begin(self, conn):
         conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
