@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vyuham · homepage animation mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+  :root {
+    --paper: oklch(14.5% 0.002 286);
+    --paper-2: oklch(18% 0.003 286);
+    --paper-3: oklch(22% 0.004 286);
+    --ink: oklch(96% 0.003 286);
+    --ink-2: oklch(72% 0.006 286);
+    --muted: oklch(55% 0.006 286);
+    --rule: oklch(26% 0.004 286);
+    --rule-2: oklch(32% 0.005 286);
+    --accent: oklch(68.5% 0.19 44);
+    --accent-dim: oklch(68.5% 0.19 44 / 0.14);
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --display: "Inter Tight", Inter, system-ui, sans-serif;
+    --body: Inter, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px); }
+
+  /* page index */
+  .intro { padding: 72px 0 40px; border-bottom: 1px solid var(--rule); }
+  .intro h1 { font: 600 clamp(28px, 3vw, 40px)/1.1 var(--display); letter-spacing: -0.03em; margin: 0 0 12px; }
+  .intro p { color: var(--ink-2); margin: 0 0 24px; max-width: 62ch; }
+  .toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; padding: 0; margin: 0; list-style: none; }
+  .toc a { display: flex; gap: 12px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; color: var(--ink-2); text-decoration: none; font-size: 14px; transition: border-color .2s, color .2s; }
+  .toc a:hover { border-color: var(--rule-2); color: var(--ink); }
+  .toc b { font: 400 13px var(--mono); color: var(--accent); }
+
+  /* demo sections */
+  .demo { padding: 112px 0; border-bottom: 1px solid var(--rule); }
+  .demo__head { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 40px; }
+  .tag { font: 400 13px var(--mono); color: var(--accent); margin: 0 0 8px; }
+  .demo h2 { font: 600 clamp(26px, 2.6vw, 36px)/1.1 var(--display); letter-spacing: -0.03em; margin: 0 0 8px; }
+  .demo__head p { color: var(--ink-2); margin: 0; max-width: 60ch; }
+  .replay { flex: none; font: 500 14px var(--body); color: var(--ink); background: var(--paper-2); border: 1px solid var(--rule-2); border-radius: 999px; padding: 8px 16px; cursor: pointer; transition: border-color .2s; }
+  .replay:hover { border-color: var(--accent); }
+  .card { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 16px; }
+  .mono { font-family: var(--mono); }
+
+  /* 5 · headline word reveal */
+  .hero { padding: 96px 0 56px; text-align: left; }
+  .hero h1 { font: 600 clamp(44px, 6vw, 80px)/1.02 var(--display); letter-spacing: -0.035em; margin: 0 0 24px; max-width: 16ch; }
+  .hero h1 .q { color: var(--muted); }
+  .hero .lead { color: var(--ink-2); font-size: 19px; max-width: 54ch; margin: 0; }
+  .w { display: inline-block; opacity: 0; filter: blur(10px); transform: translateY(0.25em); }
+  .play .w { animation: word .9s var(--ease-out) forwards; animation-delay: calc(var(--i) * 55ms); }
+  @keyframes word { to { opacity: 1; filter: blur(0); transform: none; } }
+
+  /* 6 · dashboard tilts flat on scroll */
+  .stage { perspective: 1800px; }
+  .shot { transform-origin: 50% 0; transform: rotateX(var(--tilt, 22deg)) scale(var(--sc, .92)); will-change: transform; }
+  @supports (animation-timeline: view()) {
+    .shot { animation: flatten linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+    @keyframes flatten { from { transform: rotateX(22deg) scale(.92); } to { transform: none; } }
+  }
+
+  /* 1 · live dashboard */
+  .dash { padding: 20px; display: grid; gap: 16px; }
+  .dash__bar { display: flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 14px; }
+  .dash__bar strong { color: var(--ink); font: 600 15px var(--display); }
+  .pill { margin-left: auto; font-size: 13px; padding: 4px 10px; border: 1px solid var(--rule-2); border-radius: 999px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpi { background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; }
+  .kpi span { display: block; color: var(--muted); font-size: 13px; }
+  .kpi b { display: block; font: 600 28px/1.2 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .kpi i { font-style: normal; font-size: 13px; color: var(--accent); opacity: 0; transition: opacity .5s .2s; }
+  .kpi.done i { opacity: 1; }
+  .charts { display: grid; grid-template-columns: 1.6fr 1fr; gap: 12px; }
+  .chart { background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; min-height: 260px; }
+  .chart h3 { margin: 0; font: 500 14px var(--body); color: var(--ink-2); }
+  .say { margin: 4px 0 8px; font: 600 17px var(--display); min-height: 1.5em; }
+  .say .caret { display: inline-block; width: 2px; height: 1em; background: var(--accent); vertical-align: -2px; margin-left: 2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .axis text { fill: var(--muted); font: 11px var(--body); }
+  .axis line, .axis path { stroke: var(--rule); }
+  .grid line { stroke: var(--rule); stroke-dasharray: 2 4; }
+
+  /* 2 · ask demo */
+  .ask { display: grid; grid-template-columns: 1fr 1.2fr; gap: 0; overflow: hidden; }
+  .ask__left { padding: 28px; border-right: 1px solid var(--rule); display: grid; gap: 16px; align-content: start; }
+  .prompt { display: flex; align-items: center; gap: 10px; background: var(--paper); border: 1px solid var(--rule-2); border-radius: 12px; padding: 14px 16px; font-size: 17px; min-height: 56px; transition: border-color .3s; }
+  .prompt.focus { border-color: var(--accent); }
+  .prompt .ph { color: var(--muted); }
+  .step { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 14px; opacity: 0; transform: translateY(6px); transition: all .4s var(--ease-out); }
+  .step.on { opacity: 1; transform: none; }
+  .step .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rule-2); flex: none; }
+  .step.ok .dot { background: var(--accent); }
+  .sql { font: 400 13px/1.7 var(--mono); color: var(--ink-2); background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; white-space: pre; overflow: hidden; min-height: 98px; }
+  .sql .k { color: var(--accent); }
+  .ask__right { padding: 28px; }
+  .ask__right .say { font-size: 22px; letter-spacing: -0.02em; }
+
+  /* 3 · pipeline */
+  .flow { padding: 24px; }
+  .flow svg { width: 100%; height: auto; display: block; }
+  .node rect { fill: var(--paper); stroke: var(--rule-2); }
+  .node text { fill: var(--ink); font: 600 14px var(--display); }
+  .node .sub { fill: var(--muted); font: 400 12px var(--body); }
+  .node.gate rect { stroke: var(--accent); }
+  .track { stroke: var(--rule); stroke-width: 2; fill: none; }
+  .counts { display: flex; gap: 32px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--muted); }
+  .counts b { display: block; font: 600 24px var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .counts .bad b { color: var(--accent); }
+
+  /* 4 · masking */
+  .mask { overflow: hidden; }
+  .mask__bar { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--rule); font-size: 14px; color: var(--ink-2); }
+  .roles { margin-left: auto; display: flex; background: var(--paper); border: 1px solid var(--rule); border-radius: 999px; padding: 3px; }
+  .roles button { font: 500 13px var(--body); color: var(--ink-2); background: none; border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; transition: all .25s; }
+  .roles button[aria-pressed="true"] { background: var(--paper-3); color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 12px 20px; border-bottom: 1px solid var(--rule); }
+  th .lock { display: inline-block; margin-left: 6px; color: var(--accent); opacity: 0; transition: opacity .3s; }
+  th.masked .lock { opacity: 1; }
+  td { padding: 12px 20px; border-bottom: 1px solid var(--rule); font-family: var(--mono); font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+  td:first-child { font-family: var(--body); color: var(--ink); font-size: 14px; }
+  tr:last-child td { border-bottom: 0; }
+  td.scr { color: var(--accent); }
+
+  /* 7 · releases */
+  .rel { list-style: none; margin: 0; padding: 0; }
+  .rel li { display: grid; grid-template-columns: 140px 1fr; gap: 24px; padding: 20px 0; position: relative; opacity: 0; transform: translateY(14px); }
+  .rel li::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--rule-2); transform: scaleX(0); transform-origin: left; }
+  .rel.play li { animation: rise .8s var(--ease-out) forwards; animation-delay: calc(var(--i) * 120ms); }
+  .rel.play li::before { animation: draw .9s var(--ease-out) forwards; animation-delay: calc(var(--i) * 120ms); }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  @keyframes draw { to { transform: scaleX(1); } }
+  .rel time { font: 400 14px var(--mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+  .rel h3 { margin: 0 0 4px; font: 600 18px var(--display); letter-spacing: -0.01em; }
+  .rel p { margin: 0; color: var(--ink-2); font-size: 15px; }
+
+  /* 8 · view transitions */
+  .vt { overflow: hidden; }
+  .vt__nav { display: flex; align-items: center; gap: 20px; padding: 14px 20px; border-bottom: 1px solid var(--rule); font-size: 14px; color: var(--ink-2); view-transition-name: vt-nav; }
+  .vt__nav b { color: var(--ink); font: 600 16px var(--display); margin-right: 12px; }
+  .vt__nav a { color: inherit; text-decoration: none; cursor: pointer; }
+  .vt__nav a.cur { color: var(--ink); }
+  .vt__page { padding: 32px; display: grid; gap: 20px; min-height: 380px; }
+  .vt__page h3 { margin: 0; font: 600 clamp(26px, 3vw, 40px)/1.05 var(--display); letter-spacing: -0.03em; view-transition-name: vt-title; }
+  .vt__page p { margin: 0; color: var(--ink-2); max-width: 52ch; }
+  .vt__img { view-transition-name: vt-shot; background: var(--paper); border: 1px solid var(--rule-2); border-radius: 12px; display: grid; place-items: center; color: var(--muted); font-size: 14px; }
+  .vt__page[data-p="home"] .vt__img { height: 200px; }
+  .vt__page[data-p="product"] { grid-template-columns: 1fr 1fr; align-items: start; }
+  .vt__page[data-p="product"] .vt__img { height: 300px; grid-row: span 3; }
+  .vt__btn { justify-self: start; font: 500 14px var(--body); color: var(--paper); background: var(--accent); border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer; }
+  ::view-transition-group(*) { animation-duration: .55s; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+
+  .note { color: var(--muted); font-size: 13px; margin-top: 16px; }
+  .note code { font-family: var(--mono); color: var(--ink-2); }
+
+  @media (max-width: 800px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .charts, .ask, .vt__page[data-p="product"] { grid-template-columns: 1fr; }
+    .ask__left { border-right: 0; border-bottom: 1px solid var(--rule); }
+    .demo__head { flex-direction: column; align-items: start; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .w, .rel li { opacity: 1; filter: none; transform: none; }
+    .rel li::before { transform: none; }
+    .shot { transform: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="intro">
+  <div class="wrap">
+    <p class="tag">Mockup · not wired into the site yet</p>
+    <h1>Homepage animations</h1>
+    <p>Each section below is one animation from the plan, in the site's own colours and type. Scroll to play them; each has a Replay button. With reduced motion turned on in your system settings, everything shows in its final state.</p>
+    <ul class="toc">
+      <li><a href="#a1"><b>01</b>Hero dashboard comes to life</a></li>
+      <li><a href="#a1"><b>05</b>Headline word reveal</a></li>
+      <li><a href="#a1"><b>06</b>Dashboard tilts flat on scroll</a></li>
+      <li><a href="#a2"><b>02</b>Ask demo that types itself</a></li>
+      <li><a href="#a3"><b>03</b>Bronze → Gold data flow</a></li>
+      <li><a href="#a4"><b>04</b>Masking on scroll</a></li>
+      <li><a href="#a7"><b>07</b>Releases draw in</a></li>
+      <li><a href="#a8"><b>08</b>Page-to-page transitions</a></li>
+    </ul>
+  </div>
+</header>
+
+<!-- 01 + 05 + 06 -->
+<section class="demo" id="a1">
+  <div class="wrap">
+    <div class="demo__head">
+      <div>
+        <p class="tag">01 · 05 · 06</p>
+        <h2>Hero: headline, tilt, live dashboard</h2>
+        <p>The headline fades in word by word. The dashboard starts tilted and lies flat as you scroll. Once it is in view, the numbers count up, the charts draw and each chart's sentence types itself.</p>
+      </div>
+      <button class="replay" data-replay="hero">Replay</button>
+    </div>
+
+    <div class="hero" id="hero">
+      <h1 id="headline">Engineers build the tables. <span class="q">Analysts ask them in plain English.</span></h1>
+      <p class="lead">Connect PostgreSQL, MySQL, SQL Server or Redshift, clean the data in pipelines, and share dashboards.</p>
+    </div>
+
+    <div class="stage">
+      <div class="shot card dash" id="dash">
+        <div class="dash__bar"><strong>Sales</strong> · Last 12 months <span class="pill">Nov 2026</span></div>
+        <div class="kpis">
+          <div class="kpi" data-to="4820000" data-fmt="inr"><span>Revenue</span><b>₹0</b><i>+25% vs Oct</i></div>
+          <div class="kpi" data-to="3214" data-fmt="int"><span>Orders</span><b>0</b><i>+18% vs Oct</i></div>
+          <div class="kpi" data-to="1500" data-fmt="inr0"><span>Average order</span><b>₹0</b><i>+6% vs Oct</i></div>
+          <div class="kpi" data-to="1982" data-fmt="int"><span>Customers</span><b>0</b><i>+11% vs Oct</i></div>
+        </div>
+        <div class="charts">
+          <div class="chart"><h3>Revenue over time</h3><p class="say" data-say="Total amount up 25% in Nov 2026"></p><svg id="line" viewBox="0 0 560 200"></svg></div>
+          <div class="chart"><h3>Revenue by product</h3><p class="say" data-say="Pro plan brings in 41% of revenue"></p><svg id="bars" viewBox="0 0 320 200"></svg></div>
+        </div>
+      </div>
+    </div>
+    <p class="note">The tilt uses CSS <code>animation-timeline: view()</code> (Chrome, Edge, Safari 26). Firefox gets the same effect from a small scroll listener.</p>
+  </div>
+</section>
+
+<!-- 02 -->
+<section class="demo" id="a2">
+  <div class="wrap">
+    <div class="demo__head">
+      <div>
+        <p class="tag">02</p>
+        <h2>Ask demo that types itself</h2>
+        <p>A question types into the box, the query runs, and the chart and its one-line answer appear. It loops while it is on screen.</p>
+      </div>
+      <button class="replay" data-replay="ask">Replay</button>
+    </div>
+    <div class="card ask">
+      <div class="ask__left">
+        <div class="prompt" id="prompt"><span class="ph">Ask about your data…</span></div>
+        <div class="step" data-s="1"><span class="dot"></span>Reading the Sales table</div>
+        <div class="step" data-s="2"><span class="dot"></span>Writing the query</div>
+        <div class="sql" id="sql"></div>
+        <div class="step" data-s="3"><span class="dot"></span>Ran in 184 ms · 12 rows</div>
+      </div>
+      <div class="ask__right">
+        <h3 style="margin:0;font:500 14px var(--body);color:var(--ink-2)">Revenue by month</h3>
+        <p class="say" id="askSay"></p>
+        <svg id="askBars" viewBox="0 0 520 240" style="width:100%;height:auto;overflow:visible"></svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 -->
+<section class="demo" id="a3">
+  <div class="wrap">
+    <div class="demo__head">
+      <div>
+        <p class="tag">03</p>
+        <h2>Bronze → Silver → Gold</h2>
+        <p>Rows flow from the database through the pipeline. At the quality gate, rows that fail a check turn orange and drop out before they reach a dashboard.</p>
+      </div>
+      <button class="replay" data-replay="flow">Reset counts</button>
+    </div>
+    <div class="card flow">
+      <svg id="flow" viewBox="0 0 1000 300"></svg>
+      <div class="counts">
+        <div><b id="cIn">0</b>rows read</div>
+        <div><b id="cOk">0</b>reached Gold</div>
+        <div class="bad"><b id="cBad">0</b>stopped by the gate</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 -->
+<section class="demo" id="a4">
+  <div class="wrap">
+    <div class="demo__head">
+      <div>
+        <p class="tag">04</p>
+        <h2>Masking on scroll</h2>
+        <p>As the table comes into view, the sensitive columns scramble into masks, one column after another. Switch to Owner to see the full values come back.</p>
+      </div>
+      <button class="replay" data-replay="mask">Replay</button>
+    </div>
+    <div class="card mask">
+      <div class="mask__bar">customers · 1,982 rows
+        <div class="roles" role="group" aria-label="View as">
+          <button aria-pressed="true" data-role="analyst">Analyst</button>
+          <button aria-pressed="false" data-role="owner">Owner</button>
+        </div>
+      </div>
+      <table id="maskTable">
+        <thead><tr><th>Name</th><th data-c="1">Email<span class="lock">●</span></th><th data-c="2">Phone<span class="lock">●</span></th><th data-c="3">PAN<span class="lock">●</span></th><th>City</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 07 -->
+<section class="demo" id="a7">
+  <div class="wrap">
+    <div class="demo__head">
+      <div>
+        <p class="tag">07</p>
+        <h2>Recent releases draw in</h2>
+        <p>Each rule draws left to right, the row rises in after it, and the dates tick up to the release day.</p>
+      </div>
+      <button class="replay" data-replay="rel">Replay</button>
+    </div>
+    <ul class="rel" id="rel"></ul>
+  </div>
+</section>
+
+<!-- 08 -->
+<section class="demo" id="a8">
+  <div class="wrap">
+    <div class="demo__head">
+      <div>
+        <p class="tag">08</p>
+        <h2>Page-to-page transitions</h2>
+        <p>The header stays put while the page changes. The title and the screenshot move to their new place, and the rest cross-fades. Uses the browser's View Transitions API.</p>
+      </div>
+    </div>
+    <div class="card vt">
+      <div class="vt__nav"><b>Vyuham</b><a data-go="home" class="cur">Home</a><a data-go="product">Product</a><a>Pricing</a></div>
+      <div id="vtBody"></div>
+    </div>
+    <p class="note" id="vtNote"></p>
+  </div>
+</section>
+
+<script>
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ease = d3.easeExpOut;
+const onView = (el, fn, opts = { threshold: 0.35 }) => {
+  const io = new IntersectionObserver((es) => es.forEach((e) => fn(e.isIntersecting)), opts);
+  io.observe(el);
+};
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* typing helper: types text into el, returns promise */
+function type(el, text, speed = 34, caret = true) {
+  el.textContent = "";
+  if (reduce) { el.textContent = text; return Promise.resolve(); }
+  return new Promise((res) => {
+    let i = 0;
+    const c = document.createElement("span"); c.className = "caret";
+    const tick = () => {
+      el.textContent = text.slice(0, ++i);
+      if (caret) el.appendChild(c);
+      if (i < text.length) setTimeout(tick, speed + Math.random() * 30);
+      else { setTimeout(() => c.remove(), 900); res(); }
+    };
+    tick();
+  });
+}
+
+/* ---------- 05 headline words ---------- */
+const hl = document.getElementById("headline");
+(function split(node, i = { n: 0 }) {
+  [...node.childNodes].forEach((ch) => {
+    if (ch.nodeType === 3) {
+      const frag = document.createDocumentFragment();
+      ch.textContent.split(/(\s+)/).forEach((t) => {
+        if (!t) return;
+        if (/^\s+$/.test(t)) { frag.append(t); return; }
+        const s = document.createElement("span"); s.className = "w"; s.style.setProperty("--i", i.n++); s.textContent = t; frag.append(s);
+      });
+      ch.replaceWith(frag);
+    } else split(ch, i);
+  });
+})(hl);
+const playHero = () => { hl.parentElement.classList.remove("play"); void hl.offsetWidth; hl.parentElement.classList.add("play"); };
+
+/* ---------- 06 tilt fallback (Firefox) ---------- */
+if (!CSS.supports("animation-timeline: view()") && !reduce) {
+  const shot = document.getElementById("dash");
+  const upd = () => {
+    const r = shot.getBoundingClientRect();
+    const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight * 0.75)));
+    shot.style.setProperty("--tilt", `${22 * (1 - p)}deg`);
+    shot.style.setProperty("--sc", `${0.92 + 0.08 * p}`);
+  };
+  addEventListener("scroll", upd, { passive: true }); upd();
+}
+
+/* ---------- 01 live dashboard ---------- */
+const fmt = {
+  inr: (v) => "₹" + (v / 100000).toFixed(1) + "L",
+  inr0: (v) => "₹" + d3.format(",")(Math.round(v)),
+  int: (v) => d3.format(",")(Math.round(v)),
+};
+const months = ["Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"];
+const rev = [21, 24, 22, 27, 29, 28, 31, 34, 33, 36, 38.5, 48.2];
+
+function drawLine() {
+  const svg = d3.select("#line"); svg.selectAll("*").remove();
+  const W = 560, H = 200, m = { t: 10, r: 8, b: 24, l: 34 };
+  const x = d3.scalePoint(months, [m.l, W - m.r]);
+  const y = d3.scaleLinear([0, 50], [H - m.b, m.t]);
+  svg.append("g").attr("class", "grid").selectAll("line").data(y.ticks(4)).join("line")
+    .attr("x1", m.l).attr("x2", W - m.r).attr("y1", y).attr("y2", y);
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).tickSize(0).tickPadding(10)).call((g) => g.select(".domain").remove());
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`)
+    .call(d3.axisLeft(y).ticks(4).tickSize(0).tickPadding(8).tickFormat((d) => d + "L")).call((g) => g.select(".domain").remove());
+  const area = d3.area().x((_, i) => x(months[i])).y0(H - m.b).y1((d) => y(d)).curve(d3.curveMonotoneX);
+  const line = d3.line().x((_, i) => x(months[i])).y((d) => y(d)).curve(d3.curveMonotoneX);
+  const a = svg.append("path").datum(rev).attr("d", area).attr("fill", "var(--accent-dim)").attr("opacity", 0);
+  const p = svg.append("path").datum(rev).attr("d", line).attr("fill", "none").attr("stroke", "var(--accent)").attr("stroke-width", 2.25);
+  const len = p.node().getTotalLength();
+  const last = svg.append("circle").attr("cx", x("Nov")).attr("cy", y(48.2)).attr("r", 0).attr("fill", "var(--accent)");
+  if (reduce) { a.attr("opacity", 1); last.attr("r", 4); return; }
+  p.attr("stroke-dasharray", len).attr("stroke-dashoffset", len)
+    .transition().duration(1600).ease(d3.easeCubicInOut).attr("stroke-dashoffset", 0);
+  a.transition().delay(900).duration(900).attr("opacity", 1);
+  last.transition().delay(1550).duration(500).ease(d3.easeBackOut).attr("r", 4);
+}
+
+const products = [["Pro", 41], ["Starter", 26], ["Business", 18], ["Add-ons", 9], ["Services", 6]];
+function drawBars() {
+  const svg = d3.select("#bars"); svg.selectAll("*").remove();
+  const W = 320, H = 200, l = 70;
+  const y = d3.scaleBand(products.map((d) => d[0]), [6, H - 6]).padding(0.32);
+  const x = d3.scaleLinear([0, 45], [l, W - 30]);
+  const g = svg.selectAll("g").data(products).join("g").attr("transform", (d) => `translate(0,${y(d[0])})`);
+  g.append("text").attr("x", l - 10).attr("y", y.bandwidth() / 2).attr("dy", "0.35em").attr("text-anchor", "end")
+    .attr("fill", "var(--ink-2)").style("font", "12px Inter").text((d) => d[0]);
+  const r = g.append("rect").attr("x", l).attr("height", y.bandwidth()).attr("rx", 4)
+    .attr("fill", (d, i) => (i === 0 ? "var(--accent)" : "var(--rule-2)")).attr("width", reduce ? (d) => x(d[1]) - l : 0);
+  const t = g.append("text").attr("y", y.bandwidth() / 2).attr("dy", "0.35em").attr("fill", "var(--muted)").style("font", "12px Inter")
+    .attr("x", (d) => x(d[1]) + 8).text((d) => d[1] + "%").attr("opacity", reduce ? 1 : 0);
+  if (reduce) return;
+  r.transition().delay((_, i) => 300 + i * 110).duration(1000).ease(ease).attr("width", (d) => x(d[1]) - l);
+  t.transition().delay((_, i) => 900 + i * 110).duration(400).attr("opacity", 1);
+}
+
+function countUp() {
+  document.querySelectorAll(".kpi").forEach((k, i) => {
+    const to = +k.dataset.to, f = fmt[k.dataset.fmt], b = k.querySelector("b");
+    k.classList.remove("done");
+    if (reduce) { b.textContent = f(to); k.classList.add("done"); return; }
+    d3.select(b).transition().delay(i * 90).duration(1500).ease(ease)
+      .tween("text", () => { const it = d3.interpolateNumber(0, to); return (t) => (b.textContent = f(it(t))); })
+      .on("end", () => k.classList.add("done"));
+  });
+}
+
+async function playDash() {
+  document.querySelectorAll("#dash .say").forEach((s) => (s.textContent = ""));
+  countUp(); drawLine(); drawBars();
+  await wait(reduce ? 0 : 1300);
+  const says = document.querySelectorAll("#dash .say");
+  await type(says[0], says[0].dataset.say);
+  await type(says[1], says[1].dataset.say);
+}
+let heroPlayed = false;
+onView(document.getElementById("hero"), (v) => { if (v && !heroPlayed) { heroPlayed = true; playHero(); } });
+let dashPlayed = false;
+onView(document.getElementById("dash"), (v) => { if (v && !dashPlayed) { dashPlayed = true; playDash(); } }, { threshold: 0.4 });
+
+/* ---------- 02 ask demo ---------- */
+const askData = [12, 14, 13, 17, 19, 18, 22, 25, 24, 28, 31, 38];
+const sqlText = [
+  ["SELECT ", "date_trunc('month', ordered_at) AS month,"],
+  ["       ", "sum(amount) AS revenue"],
+  ["FROM ", "sales"],
+  ["GROUP BY ", "1 ORDER BY 1;"],
+];
+function askChart(show) {
+  const svg = d3.select("#askBars"); svg.selectAll("*").remove();
+  const W = 520, H = 240, m = { t: 8, b: 24, l: 4, r: 4 };
+  const x = d3.scaleBand(months, [m.l, W - m.r]).padding(0.28);
+  const y = d3.scaleLinear([0, 40], [H - m.b, m.t]);
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).tickSize(0).tickPadding(10)).call((g) => g.select(".domain").attr("stroke", "var(--rule)"));
+  if (!show) return;
+  svg.selectAll("rect").data(askData).join("rect").attr("x", (_, i) => x(months[i])).attr("width", x.bandwidth()).attr("rx", 3)
+    .attr("fill", (_, i) => (i === askData.length - 1 ? "var(--accent)" : "var(--rule-2)"))
+    .attr("y", H - m.b).attr("height", 0)
+    .transition().delay((_, i) => i * 45).duration(reduce ? 0 : 800).ease(ease)
+    .attr("y", (d) => y(d)).attr("height", (d) => H - m.b - y(d));
+}
+let askRun = 0, askVisible = false;
+async function playAsk() {
+  const id = ++askRun, alive = () => id === askRun;
+  const prompt = document.getElementById("prompt"), sql = document.getElementById("sql"), say = document.getElementById("askSay");
+  const steps = document.querySelectorAll(".step");
+  steps.forEach((s) => s.classList.remove("on", "ok"));
+  sql.innerHTML = ""; say.textContent = ""; askChart(false);
+  prompt.innerHTML = '<span class="ph">Ask about your data…</span>'; prompt.classList.remove("focus");
+  await wait(reduce ? 0 : 600); if (!alive()) return;
+  prompt.classList.add("focus");
+  const span = document.createElement("span"); prompt.innerHTML = ""; prompt.append(span);
+  await type(span, "revenue by month", 70); if (!alive()) return;
+  await wait(reduce ? 0 : 400);
+  steps[0].classList.add("on"); await wait(reduce ? 0 : 500); steps[0].classList.add("ok");
+  steps[1].classList.add("on");
+  for (const [k, rest] of sqlText) {
+    if (!alive()) return;
+    const ln = document.createElement("div");
+    ln.innerHTML = `<span class="k">${k}</span><span></span>`; sql.append(ln);
+    await type(ln.lastChild, rest, 14, false);
+  }
+  steps[1].classList.add("ok"); steps[2].classList.add("on", "ok");
+  askChart(true);
+  await wait(reduce ? 0 : 700); if (!alive()) return;
+  await type(say, "Revenue grew every quarter and hit ₹38L in November");
+  if (reduce) return;
+  await wait(5000);
+  if (alive() && askVisible) playAsk();
+}
+askChart(false);
+onView(document.querySelector(".ask"), (v) => { askVisible = v; if (v) playAsk(); else askRun++; });
+
+/* ---------- 03 pipeline ---------- */
+const flow = d3.select("#flow");
+const NODES = [
+  { id: "src", x: 90, label: "PostgreSQL", sub: "orders, read-only" },
+  { id: "br", x: 300, label: "Bronze", sub: "raw copy" },
+  { id: "si", x: 510, label: "Quality gate", sub: "not-null · unique · range", gate: true },
+  { id: "go", x: 720, label: "Gold", sub: "managed table" },
+  { id: "db", x: 910, label: "Dashboard", sub: "Sales" },
+];
+const Y = 120, NW = 150, NH = 64;
+flow.append("line").attr("class", "track").attr("x1", NODES[0].x).attr("x2", NODES[4].x).attr("y1", Y).attr("y2", Y);
+flow.append("line").attr("class", "track").attr("x1", 510).attr("x2", 510).attr("y1", Y + NH / 2).attr("y2", 262).attr("stroke-dasharray", "3 5");
+flow.append("text").attr("x", 510).attr("y", 290).attr("text-anchor", "middle").attr("fill", "var(--accent)").style("font", "12px Inter").text("quarantine");
+const particles = flow.append("g");
+const ng = flow.selectAll(".node").data(NODES).join("g").attr("class", (d) => "node" + (d.gate ? " gate" : ""))
+  .attr("transform", (d) => `translate(${d.x - NW / 2},${Y - NH / 2})`);
+ng.append("rect").attr("width", NW).attr("height", NH).attr("rx", 10);
+ng.append("text").attr("x", 14).attr("y", 27).text((d) => d.label);
+ng.append("text").attr("class", "sub").attr("x", 14).attr("y", 46).text((d) => d.sub);
+const gatePulse = flow.append("rect").attr("x", 510 - NW / 2).attr("y", Y - NH / 2).attr("width", NW).attr("height", NH).attr("rx", 10)
+  .attr("fill", "none").attr("stroke", "var(--accent)").attr("stroke-width", 2).attr("opacity", 0);
+
+let counts = { in: 0, ok: 0, bad: 0 }, rows = [], last = 0, flowOn = false;
+const cIn = document.getElementById("cIn"), cOk = document.getElementById("cOk"), cBad = document.getElementById("cBad");
+const showCounts = () => { cIn.textContent = d3.format(",")(counts.in); cOk.textContent = d3.format(",")(counts.ok); cBad.textContent = d3.format(",")(counts.bad); };
+const SPEED = 0.16; // px per ms
+d3.timer((t) => {
+  if (!flowOn || reduce) return;
+  const dt = Math.min(48, t - last); last = t;
+  if (Math.random() < dt / 110) {
+    const bad = Math.random() < 0.14;
+    rows.push({ x: NODES[0].x + NW / 2, y: Y + (Math.random() - 0.5) * 16, bad, vy: 0, dropped: false,
+      el: particles.append("circle").attr("r", 3.5).attr("fill", "var(--ink-2)") });
+    counts.in++;
+  }
+  rows = rows.filter((r) => {
+    if (!r.dropped) {
+      r.x += SPEED * dt;
+      if (r.bad && r.x >= 510) { r.dropped = true; r.x = 510; r.el.attr("fill", "var(--accent)");
+        counts.bad++; gatePulse.interrupt().attr("opacity", 0.9).transition().duration(600).attr("opacity", 0); }
+    } else { r.vy += 0.0009 * dt; r.y += r.vy * dt; }
+    r.el.attr("cx", r.x).attr("cy", r.y);
+    const inside = NODES.some((n) => Math.abs(r.x - n.x) < NW / 2 && !r.dropped);
+    r.el.attr("opacity", inside ? 0.25 : 1);
+    if (!r.dropped && r.x >= NODES[4].x - NW / 2) { counts.ok++; r.el.remove(); return false; }
+    if (r.dropped && r.y > 262) { r.el.transition().duration(300).attr("opacity", 0).remove(); return false; }
+    return true;
+  });
+  showCounts();
+});
+if (reduce) { counts = { in: 1240, ok: 1066, bad: 174 }; showCounts(); }
+onView(document.querySelector(".flow"), (v) => (flowOn = v), { threshold: 0.2 });
+
+/* ---------- 04 masking ---------- */
+const PEOPLE = [
+  ["Ananya Rao", "ananya.rao@gmail.com", "+91 98450 14821", "ABCPR4821K", "Bengaluru"],
+  ["Rahul Mehta", "rahul.m@outlook.com", "+91 99201 33907", "BKZPM3907Q", "Mumbai"],
+  ["Priya Iyer", "priya.iyer@yahoo.in", "+91 94440 72215", "CQRPI2215L", "Chennai"],
+  ["Karan Singh", "karan@singhtraders.in", "+91 98110 50463", "DLWPS0463M", "Delhi"],
+  ["Meera Nair", "meera.nair@gmail.com", "+91 94470 18836", "EPNPN8836A", "Kochi"],
+];
+const masks = [
+  (v) => v[0] + "•••@" + v.split("@")[1],
+  (v) => v.slice(0, 4) + "••••• ••" + v.slice(-3),
+  (v) => "•••••" + v.slice(5, 9) + "•",
+];
+const tbody = document.querySelector("#maskTable tbody");
+tbody.innerHTML = PEOPLE.map((p) => `<tr>${p.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("");
+const GLYPHS = "▚▞▖▗▘▝•#%&@*+=";
+function scramble(td, to, delay) {
+  return new Promise((res) => setTimeout(() => {
+    if (reduce) { td.textContent = to; return res(); }
+    const from = td.textContent, n = Math.max(from.length, to.length), dur = 520, t0 = performance.now();
+    td.classList.add("scr");
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur);
+      let s = "";
+      for (let i = 0; i < n; i++) s += i / n < p ? (to[i] ?? "") : GLYPHS[(Math.random() * GLYPHS.length) | 0];
+      td.textContent = s;
+      if (p < 1) requestAnimationFrame(step); else { td.textContent = to; td.classList.remove("scr"); res(); }
+    };
+    requestAnimationFrame(step);
+  }, delay));
+}
+let masked = false;
+function setMasked(on) {
+  masked = on;
+  [1, 2, 3].forEach((c, ci) => {
+    document.querySelector(`th[data-c="${c}"]`).classList.toggle("masked", on);
+    [...tbody.rows].forEach((tr, ri) => {
+      const v = PEOPLE[ri][c];
+      scramble(tr.cells[c], on ? masks[ci](v) : v, ci * 260 + ri * 60);
+    });
+  });
+}
+const roleBtns = document.querySelectorAll(".roles button");
+roleBtns.forEach((b) => b.addEventListener("click", () => {
+  roleBtns.forEach((x) => x.setAttribute("aria-pressed", x === b));
+  setMasked(b.dataset.role === "analyst");
+}));
+let maskPlayed = false;
+onView(document.querySelector(".mask"), (v) => { if (v && !maskPlayed) { maskPlayed = true; setTimeout(() => setMasked(true), reduce ? 0 : 500); } }, { threshold: 0.5 });
+
+/* ---------- 07 releases ---------- */
+const RELEASES = [
+  ["2026-12-01", "Dashboards that do more", "Variables, auto-refresh, themes, annotations, pivot tables, and charts that load in parallel."],
+  ["2026-11-30", "Pipelines, rebuilt", "New step types, versions you can compare and restore, backfills, cancellation and run metrics."],
+  ["2026-11-30", "Data quality gates", "New checks, a quality score per table, drift detection, and gates that stop a pipeline before bad rows land."],
+  ["2026-11-28", "Two-factor sign-in and passkeys", "Plus a list of signed-in devices and a check against breached passwords."],
+];
+const rel = document.getElementById("rel");
+rel.innerHTML = RELEASES.map(([d, t, p], i) => `<li style="--i:${i}"><time data-d="${d}">${d}</time><div><h3>${t}</h3><p>${p}</p></div></li>`).join("");
+function playRel() {
+  rel.classList.remove("play"); void rel.offsetWidth; rel.classList.add("play");
+  if (reduce) return;
+  const iso = d3.timeFormat("%Y-%m-%d");
+  rel.querySelectorAll("time").forEach((el, i) => {
+    const end = new Date(el.dataset.d), start = d3.timeDay.offset(end, -30);
+    d3.select(el).transition().delay(i * 120).duration(1100).ease(ease)
+      .tween("text", () => (t) => (el.textContent = iso(d3.timeDay.offset(start, Math.round(30 * t)))));
+  });
+}
+let relPlayed = false;
+onView(rel, (v) => { if (v && !relPlayed) { relPlayed = true; playRel(); } });
+
+/* ---------- 08 view transitions ---------- */
+const PAGES = {
+  home: `<div class="vt__page" data-p="home"><h3>Engineers build the tables.</h3><p>Analysts ask them in plain English. Both teams work on one copy of the data.</p><div class="vt__img">Sales dashboard</div><button class="vt__btn" data-go="product">See the product →</button></div>`,
+  product: `<div class="vt__page" data-p="product"><div class="vt__img">Sales dashboard</div><h3>Dashboards that explain</h3><p>Every chart opens with a sentence saying what changed, and one date filter moves them all.</p><button class="vt__btn" data-go="home">← Back home</button></div>`,
+};
+const vtBody = document.getElementById("vtBody");
+vtBody.innerHTML = PAGES.home;
+document.querySelector(".vt").addEventListener("click", (e) => {
+  const go = e.target.closest("[data-go]")?.dataset.go; if (!go) return;
+  const swap = () => {
+    vtBody.innerHTML = PAGES[go];
+    document.querySelectorAll(".vt__nav a").forEach((a) => a.classList.toggle("cur", a.dataset.go === go));
+  };
+  if (document.startViewTransition && !reduce) document.startViewTransition(swap); else swap();
+});
+document.getElementById("vtNote").textContent = document.startViewTransition
+  ? "Your browser supports View Transitions. Click “See the product”."
+  : "Your browser doesn't support View Transitions, so the page swaps instantly. Try Chrome, Edge or Safari 18+.";
+
+/* ---------- replay buttons ---------- */
+const REPLAY = {
+  hero: () => { playHero(); playDash(); },
+  ask: playAsk,
+  flow: () => { counts = { in: 0, ok: 0, bad: 0 }; particles.selectAll("*").remove(); rows = []; showCounts(); },
+  mask: () => { roleBtns.forEach((x) => x.setAttribute("aria-pressed", x.dataset.role === "analyst")); setMasked(false); setTimeout(() => setMasked(true), 900); },
+  rel: playRel,
+};
+document.querySelectorAll("[data-replay]").forEach((b) => b.addEventListener("click", () => REPLAY[b.dataset.replay]()));
+</script>
+</body>
+</html>

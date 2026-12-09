@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vyuham · features section v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --page: oklch(14.5% 0.002 286);
+    --cell: oklch(15.8% 0.0025 286);
+    --hair: oklch(24% 0.004 286);
+    --ink: oklch(96% 0.003 286);
+    --ink-2: oklch(72% 0.006 286);
+    --muted: oklch(54% 0.006 286);
+    --ln: oklch(46% 0.006 286);
+    --ln-2: oklch(30% 0.005 286);
+    --accent: oklch(68.5% 0.19 44);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --display: "Inter Tight", Inter, system-ui, sans-serif;
+    --body: Inter, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+  ::selection { background: var(--accent); color: #fff; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 48px); }
+  section { padding: clamp(96px, 12vw, 160px) 0; }
+
+  /* head: headline left, lead right, bottoms aligned */
+  .head { display: grid; grid-template-columns: 7fr 5fr; gap: 48px; align-items: end; margin-bottom: 56px; }
+  .kicker { font: 400 13px var(--mono); color: var(--muted); margin: 0 0 20px; }
+  .kicker b { color: var(--accent); font-weight: 400; }
+  h2 { margin: 0; font: 600 clamp(36px, 4.4vw, 60px)/1.02 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
+  h2 span { display: block; color: var(--muted); }
+  .lead { margin: 0; color: var(--ink-2); font-size: 16.5px; line-height: 1.65; max-width: 44ch; }
+
+  /* hairline grid: 1px gaps over the hair colour */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--hair); border: 1px solid var(--hair); border-radius: 14px; overflow: hidden; list-style: none; margin: 0; padding: 0; }
+  .cell { position: relative; background: var(--cell); padding: 28px 28px 34px; display: flex; flex-direction: column; text-decoration: none; isolation: isolate; outline-offset: -2px; }
+  /* a soft white spotlight that follows the pointer inside the cell, no colour */
+  .cell::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .4s; background: radial-gradient(360px circle at var(--x, 50%) var(--y, 50%), oklch(100% 0 0 / 0.035), transparent 70%); }
+  .cell:hover::before { opacity: 1; }
+
+  .fig { position: relative; height: 150px; margin: -4px -4px 26px; border-radius: 8px; overflow: hidden;
+    background-image: radial-gradient(oklch(100% 0 0 / 0.07) 1px, transparent 1px); background-size: 14px 14px; background-position: 7px 7px;
+    -webkit-mask-image: radial-gradient(120% 100% at 50% 50%, #000 55%, transparent 100%); mask-image: radial-gradient(120% 100% at 50% 50%, #000 55%, transparent 100%); }
+  .fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .fig text { font: 400 10px var(--mono); fill: var(--muted); }
+  .s { stroke: var(--ln); stroke-width: 1.25; fill: none; }
+  .s2 { stroke: var(--ln-2); stroke-width: 1.25; fill: none; }
+  .o { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+  .of { fill: var(--accent); }
+  .box { fill: var(--cell); stroke: var(--ln); stroke-width: 1.25; }
+
+  .meta { font: 400 12px var(--mono); color: var(--muted); margin-bottom: 10px; }
+  .cell h3 { margin: 0 0 8px; font: 500 20px/1.25 var(--display); letter-spacing: -0.02em; }
+  .cell p { margin: 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.55; max-width: 36ch; }
+
+  /* ---------- hover moments, one per figure ---------- */
+  /* 01 sync: only the changed rows travel */
+  .f-sync .mv { transition: transform 1.1s var(--ease); }
+  .cell:hover .f-sync .mv { transform: translateX(46px); }
+  .f-sync .land { opacity: 0; transition: opacity .3s .7s; }
+  .cell:hover .f-sync .land { opacity: 1; }
+  /* 02 pipeline: dashes flow */
+  .f-pipe .flow { stroke-dasharray: 3 5; }
+  .cell:hover .f-pipe .flow { animation: dash 1s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -16; } }
+  .f-pipe .gold { transition: fill .4s; }
+  .cell:hover .f-pipe .gold { fill: oklch(68.5% 0.19 44 / 0.12); }
+  /* 03 gate: the bad row drops */
+  .f-gate .drop { transition: transform .9s var(--ease); }
+  .cell:hover .f-gate .drop { transform: translateY(30px); }
+  .f-gate .ticks { transition: transform 1.2s var(--ease); }
+  .cell:hover .f-gate .ticks { transform: translateX(10px); }
+  /* 04 ask: bars rise */
+  .f-ask .b { transform-box: fill-box; transform-origin: bottom; transition: transform .7s var(--ease); transition-delay: calc(var(--k) * 30ms); }
+  .f-ask:not(.shown) .b { transform: scaleY(.25); }
+  .cell:hover .f-ask .b { transform: scaleY(1); }
+  .f-ask .caret { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  /* 05 dashboard: the line draws, then the note lands */
+  .f-dash .line { stroke-dasharray: 320; stroke-dashoffset: 0; }
+  .cell:hover .f-dash .line { animation: draw 1.4s var(--ease); }
+  @keyframes draw { from { stroke-dashoffset: 320; } }
+  .cell:hover .f-dash .note { animation: land .5s 1s var(--ease) both; }
+  @keyframes land { from { opacity: 0; transform: translateY(4px); } }
+  /* 06 mask: owner view on hover */
+  .f-mask .full, .f-mask .masked { transition: opacity .35s; }
+  .f-mask .full { opacity: 0; }
+  .cell:hover .f-mask .full { opacity: 1; }
+  .cell:hover .f-mask .masked { opacity: 0; }
+
+  /* entrance: quiet, opacity only */
+  .grid.pre .cell { opacity: 0; }
+  .grid.in .cell { animation: fade .8s ease both; animation-delay: calc(var(--i) * 70ms); }
+  @keyframes fade { from { opacity: 0; } }
+
+  .links { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 32px; font-size: 15px; }
+  .links a { text-decoration: none; color: var(--ink-2); border-bottom: 1px solid var(--hair); padding-bottom: 2px; transition: color .2s, border-color .2s; }
+  .links a:hover { color: var(--ink); border-color: var(--accent); }
+  .links .sp { margin-left: auto; color: var(--muted); }
+
+  .note-p { max-width: 1200px; margin: 0 auto 64px; padding: 0 clamp(20px, 4vw, 48px); color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 960px) { .head { grid-template-columns: 1fr; gap: 24px; } .grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } .links .sp { margin-left: 0; } }
+  @media (hover: none) { .f-mask .full { opacity: 0; } .f-ask .b { transform: none !important; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } .grid.pre .cell { opacity: 1; } }
+</style>
+</head>
+<body>
+
+<section aria-labelledby="features-title">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <p class="kicker"><b>●</b>&nbsp; What Vyuham does</p>
+        <h2 id="features-title">Ask anything about your data. <span>Trust the table that answers.</span></h2>
+      </div>
+      <p class="lead">Vyuham copies your PostgreSQL, MySQL, SQL Server or Redshift data, cleans it in pipelines that stop bad rows, and answers plain-English questions with the query attached. Engineers and analysts share one copy, and personal data stays masked.</p>
+    </div>
+
+    <ul class="grid pre" id="grid">
+      <!-- 01 -->
+      <li style="display:contents"><a class="cell" href="/product/data-engineering" style="--i:0">
+        <div class="fig f-sync" aria-hidden="true"><svg viewBox="0 0 300 150">
+          <text x="24" y="30">source</text><text x="196" y="30">vyuham</text>
+          <rect class="box" x="24" y="38" width="80" height="84" rx="6"/><rect class="box" x="196" y="38" width="80" height="84" rx="6"/>
+          <g class="s2"><path d="M34 52h60M34 64h60M34 88h60M34 100h60M34 112h40"/><path d="M206 52h60M206 64h60M206 88h60M206 100h60M206 112h40"/></g>
+          <path class="o" d="M34 76h60"/><path class="s2" d="M206 76h60"/>
+          <path class="s" stroke-dasharray="2 4" d="M110 80h80"/>
+          <g class="mv"><rect class="of" x="116" y="73" width="26" height="6" rx="3"/></g>
+          <path class="o land" d="M206 76h60"/>
+          <text x="118" y="100">+3 rows</text>
+        </svg></div>
+        <span class="meta">01 · Data engineering</span>
+        <h3>Copy only what changed</h3>
+        <p>Each sync brings across new and edited rows since the last checkpoint, so refreshing a big table copies today's orders, not its whole history.</p>
+      </a></li>
+
+      <!-- 02 -->
+      <li style="display:contents"><a class="cell" href="/product/data-engineering" style="--i:1">
+        <div class="fig f-pipe" aria-hidden="true"><svg viewBox="0 0 300 150">
+          <path class="s flow" d="M84 75h32M184 75h32"/>
+          <rect class="box" x="20" y="58" width="64" height="34" rx="7"/><text x="34" y="79">bronze</text>
+          <rect class="box" x="116" y="58" width="68" height="34" rx="7"/><text x="131" y="79">silver</text>
+          <rect class="box gold" x="216" y="58" width="64" height="34" rx="7" style="stroke:var(--accent)"/><text x="234" y="79" style="fill:var(--accent)">gold</text>
+          <text x="20" y="48">raw copy</text><text x="116" y="48">joined, cleaned</text><text x="216" y="48">v14 · 06:00</text>
+          <path class="s2" d="M232 104v10h32v-10"/><text x="222" y="128">13 earlier</text>
+        </svg></div>
+        <span class="meta">02 · Data engineering</span>
+        <h3>Raw tables to reporting tables</h3>
+        <p>Join, clean and check on a canvas, then publish a Gold table on a schedule. Every version is kept and can be restored.</p>
+      </a></li>
+
+      <!-- 03 -->
+      <li style="display:contents"><a class="cell" href="/product/data-engineering" style="--i:2">
+        <div class="fig f-gate" aria-hidden="true"><svg viewBox="0 0 300 150">
+          <g class="ticks s"><path d="M28 62v18M42 62v18M56 62v18M70 62v18M84 62v18M98 62v18M112 62v18M126 62v18"/></g>
+          <path class="o" d="M148 40v62"/><text x="138" y="32" style="fill:var(--accent)">checks</text>
+          <g class="s"><path d="M172 62v18M186 62v18M200 62v18M214 62v18M228 62v18M242 62v18M256 62v18"/></g>
+          <path class="s2" stroke-dasharray="2 4" d="M156 84v34"/>
+          <g class="drop"><path class="o" d="M156 82v14" style="stroke-width:2"/></g>
+          <text x="166" y="128" style="fill:var(--accent)">null customer_id</text>
+        </svg></div>
+        <span class="meta">03 · Data engineering</span>
+        <h3>Bad rows stop at the gate</h3>
+        <p>Missing IDs, duplicates and out-of-range amounts are caught before the write. The run stops, so no dashboard ever shows them.</p>
+      </a></li>
+
+      <!-- 04 -->
+      <li style="display:contents"><a class="cell" href="/product/analytics" style="--i:3">
+        <div class="fig f-ask" aria-hidden="true"><svg viewBox="0 0 300 150">
+          <rect class="box" x="20" y="16" width="260" height="30" rx="8"/>
+          <text x="34" y="35" style="fill:var(--ink)">revenue by month</text><path class="o caret" d="M134 25v12"/>
+          <g class="bars"></g>
+        </svg></div>
+        <span class="meta">04 · Analytics</span>
+        <h3>Questions in plain English</h3>
+        <p>Type "revenue by month" and get the chart with a one-line answer. Open any number to see the SQL behind it.</p>
+      </a></li>
+
+      <!-- 05 -->
+      <li style="display:contents"><a class="cell" href="/product/analytics" style="--i:4">
+        <div class="fig f-dash" aria-hidden="true"><svg viewBox="0 0 300 150">
+          <path class="s2" stroke-dasharray="2 4" d="M20 50h260M20 86h260M20 122h260"/>
+          <path class="s line" d="M20 116 C50 112 70 108 96 104 S140 96 170 92 S220 84 244 76 S266 64 276 40"/>
+          <circle class="of" cx="276" cy="40" r="3.5"/>
+          <g class="note"><path class="o" d="M270 34 l-8 -8"/><rect x="168" y="8" width="96" height="20" rx="5" style="fill:var(--cell);stroke:var(--accent)"/><text x="177" y="22" style="fill:var(--accent)">up 25% in Nov</text></g>
+        </svg></div>
+        <span class="meta">05 · Analytics</span>
+        <h3>Charts that say what changed</h3>
+        <p>Each chart opens with a sentence such as "Revenue up 25% in November". One date filter moves every chart on the board.</p>
+      </a></li>
+
+      <!-- 06 -->
+      <li style="display:contents"><a class="cell" href="/product/analytics" style="--i:5">
+        <div class="fig f-mask" aria-hidden="true"><svg viewBox="0 0 300 150">
+          <text x="24" y="38">email</text><text x="186" y="38">phone</text>
+          <g class="masked"><text x="244" y="38" style="fill:var(--accent)">analyst</text></g>
+          <g class="full"><text x="252" y="38" style="fill:var(--ink-2)">owner</text></g>
+          <path class="s2" d="M20 48h260M20 78h260M20 108h260"/>
+          <g class="masked">
+            <text x="24" y="68" style="fill:var(--ink-2)">a<tspan style="fill:var(--accent)">•••••••</tspan>@gmail.com</text><text x="186" y="68" style="fill:var(--ink-2)">+91 <tspan style="fill:var(--accent)">•••••</tspan> 821</text>
+            <text x="24" y="98" style="fill:var(--ink-2)">r<tspan style="fill:var(--accent)">•••••</tspan>@outlook.com</text><text x="186" y="98" style="fill:var(--ink-2)">+91 <tspan style="fill:var(--accent)">•••••</tspan> 907</text>
+          </g>
+          <g class="full">
+            <text x="24" y="68" style="fill:var(--ink)">ananya.rao@gmail.com</text><text x="186" y="68" style="fill:var(--ink)">+91 98450 14821</text>
+            <text x="24" y="98" style="fill:var(--ink)">rahul.m@outlook.com</text><text x="186" y="98" style="fill:var(--ink)">+91 99201 33907</text>
+          </g>
+          <text x="24" y="132">found automatically · 3 columns</text>
+        </svg></div>
+        <span class="meta">06 · Both teams</span>
+        <h3>Personal data, masked by role</h3>
+        <p>Emails, phone numbers and IDs are found automatically and masked for analysts and viewers. Owners always see full values.</p>
+      </a></li>
+    </ul>
+
+    <div class="links">
+      <a href="/product/data-engineering">Data engineering →</a>
+      <a href="/product/analytics">Analytics →</a>
+      <a href="/try">Try it with sample data →</a>
+      <span class="sp">Free during the beta. No card needed.</span>
+    </div>
+  </div>
+</section>
+
+<p class="note-p">Mockup. Hover a card to see its drawing move; nothing else moves. The drawings use sample data, like /try. On touch screens the drawings stay still.</p>
+
+<script>
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* 04: the bar chart under the question */
+  const vals = [12, 14, 13, 17, 19, 18, 22, 25, 24, 28, 31, 38];
+  const bars = vals.map((v, i) => {
+    const h = (v / 38) * 80, x = 22 + i * 22;
+    return `<rect class="b${i === 11 ? " of" : ""}" style="--k:${i};${i === 11 ? "" : "fill:var(--ln-2)"}" x="${x}" y="${136 - h}" width="14" height="${h}" rx="2"/>`;
+  }).join("");
+  document.querySelector(".f-ask .bars").innerHTML = bars;
+  if (matchMedia("(hover: none)").matches || reduce) document.querySelector(".f-ask").classList.add("shown");
+
+  /* pointer spotlight */
+  document.querySelectorAll(".cell").forEach((c) => c.addEventListener("pointermove", (e) => {
+    const r = c.getBoundingClientRect();
+    c.style.setProperty("--x", `${e.clientX - r.left}px`);
+    c.style.setProperty("--y", `${e.clientY - r.top}px`);
+  }));
+
+  /* quiet entrance */
+  const grid = document.getElementById("grid");
+  if (reduce) grid.classList.remove("pre");
+  else new IntersectionObserver((es, io) => es.forEach((e) => { if (e.isIntersecting) { grid.classList.add("in"); grid.classList.remove("pre"); io.disconnect(); } }), { threshold: 0.15 }).observe(grid);
+</script>
+</body>
+</html>

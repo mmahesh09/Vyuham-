@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vyuham · features section mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Inter+Tight:wght@500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --display: "Inter Tight", Inter, system-ui, sans-serif;
+    --body: Inter, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+    --accent: oklch(68.5% 0.19 44);
+  }
+  [data-theme="dark"] {
+    --page: oklch(12.5% 0.002 286);
+    --frame: oklch(14.5% 0.002 286);
+    --card: oklch(17% 0.003 286);
+    --card-hover: oklch(18.5% 0.003 286);
+    --tile: oklch(24% 0.004 286);
+    --tile-ink: oklch(96% 0.003 286);
+    --ink: oklch(96% 0.003 286);
+    --ink-2: oklch(74% 0.006 286);
+    --muted: oklch(58% 0.006 286);
+    --rule: oklch(25% 0.004 286);
+    --rule-2: oklch(33% 0.005 286);
+    --chip: oklch(14.5% 0.002 286);
+    --wash: oklch(68.5% 0.19 44 / 0.13);
+    --wash-hover: oklch(68.5% 0.19 44 / 0.22);
+    --btn: oklch(96% 0.003 286);
+    --btn-ink: oklch(14.5% 0.002 286);
+  }
+  [data-theme="light"] {
+    --page: oklch(96.5% 0.002 286);
+    --frame: oklch(99.5% 0 0);
+    --card: oklch(98.5% 0.001 286);
+    --card-hover: oklch(99.5% 0 0);
+    --tile: oklch(17% 0.003 286);
+    --tile-ink: oklch(98% 0 0);
+    --ink: oklch(17% 0.003 286);
+    --ink-2: oklch(40% 0.006 286);
+    --muted: oklch(50% 0.006 286);
+    --rule: oklch(91% 0.003 286);
+    --rule-2: oklch(86% 0.004 286);
+    --chip: oklch(99.5% 0 0);
+    --wash: oklch(80% 0.13 50 / 0.28);
+    --wash-hover: oklch(80% 0.13 50 / 0.42);
+    --btn: oklch(17% 0.003 286);
+    --btn-ink: oklch(98% 0 0);
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark light; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.6 var(--body); -webkit-font-smoothing: antialiased; transition: background .3s; }
+  ::selection { background: var(--accent); color: #fff; }
+  a { color: inherit; }
+
+  .toolbar { position: fixed; top: 16px; right: 16px; z-index: 50; display: flex; gap: 8px; }
+  .toolbar button { font: 500 13px var(--body); color: var(--ink); background: var(--frame); border: 1px solid var(--rule-2); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+  .toolbar button:hover { border-color: var(--accent); }
+  .toolbar button:focus-visible, .card:focus-visible, .btn:focus-visible, .nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  .frame { max-width: 1440px; margin: 64px auto; background: var(--frame); border: 1px solid var(--rule); transition: background .3s, border-color .3s; }
+  .wrap { max-width: 1104px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 40px); }
+
+  /* nav, as in the reference */
+  .nav { display: flex; align-items: center; gap: 28px; padding: 20px clamp(20px, 9vw, 132px); font-size: 14px; color: var(--ink-2); }
+  .brand { display: flex; align-items: center; gap: 8px; color: var(--ink); font: 600 15px var(--display); text-decoration: none; padding-right: 28px; border-right: 1px solid var(--rule); }
+  .nav a { text-decoration: none; transition: color .2s; }
+  .nav a:hover { color: var(--ink); }
+  .nav .chev { opacity: .5; margin-left: 4px; font-size: 10px; }
+  .btn { margin-left: auto; background: var(--btn); color: var(--btn-ink) !important; font: 500 14px var(--body); padding: 10px 16px; border-radius: 10px; min-height: 40px; display: inline-flex; align-items: center; }
+  .btn:hover { opacity: .88; }
+
+  /* section head */
+  .features { padding: 40px 0 24px; }
+  .head h2 { font: 600 clamp(34px, 3.4vw, 46px)/1.08 var(--display); letter-spacing: -0.03em; margin: 0 0 20px; text-wrap: balance; }
+  .head h2 .q { display: block; color: var(--muted); }
+  .head p { margin: 0 0 40px; max-width: 58ch; color: var(--ink-2); font-size: 16px; }
+
+  /* grid */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; list-style: none; padding: 0; margin: 0; }
+  .card {
+    position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start;
+    min-height: 266px; padding: 36px 36px 34px; border: 1px solid var(--rule); border-radius: 6px; background: var(--card);
+    text-decoration: none; cursor: pointer; transition: border-color .25s, background .25s;
+  }
+  /* the soft colour wash in the top-left corner, from the reference */
+  .card::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: radial-gradient(120% 90% at 0% 0%, var(--wash), transparent 55%);
+    transition: opacity .35s;
+  }
+  .card::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0;
+    background: radial-gradient(120% 90% at 0% 0%, var(--wash-hover), transparent 60%);
+    transition: opacity .35s;
+  }
+  .card:hover { border-color: var(--rule-2); background: var(--card-hover); }
+  .card:hover::after { opacity: 1; }
+
+  .tile { width: 52px; height: 52px; border-radius: 12px; background: var(--tile); color: var(--tile-ink); display: grid; place-items: center; margin-bottom: 18px; transition: background .25s, color .25s, transform .4s var(--ease); }
+  .tile svg { width: 24px; height: 24px; }
+  .card:hover .tile { background: var(--accent); color: #fff; transform: translateY(-2px); }
+
+  .chip { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; line-height: 1; color: var(--ink); background: var(--chip); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 9px; margin-bottom: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+  .chip .n { display: inline-block; min-width: 2ch; }
+  .chip .n.tick { animation: tick .5s var(--ease); }
+  @keyframes tick { from { opacity: .2; transform: translateY(4px); } }
+
+  .card h3 { margin: 0 0 8px; font: 500 20px/1.25 var(--display); letter-spacing: -0.015em; color: var(--ink); }
+  .card p { margin: 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.5; max-width: 33ch; }
+  .go { position: absolute; right: 28px; bottom: 26px; font-size: 13px; color: var(--accent); opacity: 0; transform: translateX(-6px); transition: opacity .25s, transform .35s var(--ease); }
+  .card:hover .go, .card:focus-visible .go { opacity: 1; transform: none; }
+
+  /* entrance: the wash wipes in, then content settles; staggered by card */
+  .grid.pre .card { clip-path: inset(0 0 100% 0 round 6px); }
+  .grid.pre .card > * { opacity: 0; }
+  .grid.in .card { animation: open .9s var(--ease) both; animation-delay: calc(var(--i) * 80ms); }
+  .grid.in .card > * { animation: settle .7s var(--ease) both; animation-delay: calc(var(--i) * 80ms + 260ms); }
+  .grid.in .card > .chip { animation-delay: calc(var(--i) * 80ms + 330ms); }
+  .grid.in .card > h3 { animation-delay: calc(var(--i) * 80ms + 380ms); }
+  .grid.in .card > p { animation-delay: calc(var(--i) * 80ms + 430ms); }
+  .grid.in .card > .go { animation: none; }
+  @keyframes open { from { clip-path: inset(0 0 100% 0 round 6px); } to { clip-path: inset(0 0 0 0 round 6px); } }
+  @keyframes settle { from { opacity: 0; transform: translateY(8px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+
+  .foot { padding: 24px 0 40px; display: flex; gap: 20px; align-items: center; font-size: 14px; color: var(--muted); }
+  .foot a { color: var(--ink); text-underline-offset: 3px; }
+
+  .notes { max-width: 1104px; margin: 0 auto 80px; padding: 0 clamp(20px, 4vw, 40px); color: var(--muted); font-size: 13px; }
+  .notes code { font-family: var(--mono); color: var(--ink-2); }
+
+  @media (max-width: 960px) { .grid { grid-template-columns: repeat(2, 1fr); } .nav .hide-m { display: none; } }
+  @media (max-width: 620px) {
+    .grid { grid-template-columns: 1fr; }
+    .card { min-height: 0; padding: 28px 24px; }
+    .frame { margin: 56px 0 0; border-inline: 0; }
+    .head p { font-size: 16px; }
+    .nav { gap: 16px; }
+    .brand { border: 0; padding: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .grid.pre .card { clip-path: none; }
+    .grid.pre .card > * { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button id="theme" aria-label="Switch to light theme">Light theme</button>
+  <button id="replay">Replay</button>
+</div>
+
+<div class="frame">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="#">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M12 22V12M3 7l9 5 9-5"/></svg>
+      Vyuham
+    </a>
+    <a href="#">Product<span class="chev" aria-hidden="true">▾</span></a>
+    <a href="#" class="hide-m">Integrations</a>
+    <a href="#">Pricing</a>
+    <a class="btn" href="#">Start for free</a>
+  </nav>
+
+  <section class="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="features-title">Engineers keep the tables clean. <span class="q">Analysts get answers from them.</span></h2>
+        <p>Vyuham syncs your database, runs the pipelines and checks that build each table, and lets anyone ask that table a question in plain English. Both teams work on one copy, with personal data masked by role.</p>
+      </div>
+
+      <ul class="grid pre" id="grid">
+        <!-- 1 -->
+        <li><a class="card" href="/product/data-engineering" style="--i:0">
+          <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg></span>
+          <span class="chip"><i></i>orders · <span class="n" data-live="rows">1,204</span> new rows</span>
+          <h3>Incremental sync</h3>
+          <p>Connect PostgreSQL, MySQL, SQL Server or Redshift read-only. Each sync copies only the rows that changed.</p>
+          <span class="go" aria-hidden="true">Data engineering →</span>
+        </a></li>
+        <!-- 2 -->
+        <li><a class="card" href="/product/data-engineering" style="--i:1">
+          <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>
+          <span class="chip"><i></i>sales_gold · ran 06:00</span>
+          <h3>Pipelines, Bronze to Gold</h3>
+          <p>Read, join, clean and check on a canvas, then write a table on a schedule. Restore any earlier version.</p>
+          <span class="go" aria-hidden="true">Data engineering →</span>
+        </a></li>
+        <!-- 3 -->
+        <li><a class="card" href="/product/data-engineering" style="--i:2">
+          <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <span class="chip"><i></i><span class="n" data-live="stopped">3</span> rows stopped · not-null</span>
+          <h3>Quality gates</h3>
+          <p>Not-null, unique, range and pattern checks run before every write. Bad rows never reach a dashboard.</p>
+          <span class="go" aria-hidden="true">Data engineering →</span>
+        </a></li>
+        <!-- 4 -->
+        <li><a class="card" href="/product/analytics" style="--i:3">
+          <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg></span>
+          <span class="chip"><i></i>“revenue by month” · 184 ms</span>
+          <h3>Ask in plain English</h3>
+          <p>Type a question, get the chart and a one-line answer. Open the query behind every number.</p>
+          <span class="go" aria-hidden="true">Analytics →</span>
+        </a></li>
+        <!-- 5 -->
+        <li><a class="card" href="/product/analytics" style="--i:4">
+          <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>
+          <span class="chip"><i></i>Revenue up 25% in Nov</span>
+          <h3>Dashboards that explain</h3>
+          <p>Every chart opens with a sentence saying what changed. One date filter moves the whole board.</p>
+          <span class="go" aria-hidden="true">Analytics →</span>
+        </a></li>
+        <!-- 6 -->
+        <li><a class="card" href="/product/analytics" style="--i:5">
+          <span class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></span>
+          <span class="chip"><i></i>email, phone, PAN · masked</span>
+          <h3>Masking by role</h3>
+          <p>A scanner flags emails, phone numbers and IDs. Analysts see masks, and owners always see full values.</p>
+          <span class="go" aria-hidden="true">Analytics →</span>
+        </a></li>
+      </ul>
+
+      <div class="foot">
+        <a href="/try">Try it with sample data</a>
+        <span>Free during the beta. No card needed.</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<p class="notes">Mockup of the reference layout in Vyuham's colours. The status chips show sample product states, like the sample data on <code>/try</code>. They are not customer figures. The cards link to the real product pages.</p>
+
+<script>
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const grid = document.getElementById("grid");
+
+  /* entrance when the grid scrolls into view */
+  const play = () => { grid.classList.remove("in"); grid.classList.add("pre"); void grid.offsetWidth; grid.classList.add("in"); };
+  if (reduce) grid.classList.remove("pre");
+  else new IntersectionObserver((es, io) => es.forEach((e) => { if (e.isIntersecting) { play(); io.disconnect(); } }), { threshold: 0.2 }).observe(grid);
+  document.getElementById("replay").onclick = () => !reduce && play();
+
+  /* live chips: the sync count and the gate count move now and then, like the product's own status */
+  const fmt = (n) => n.toLocaleString("en-IN");
+  const live = { rows: 1204, stopped: 3 };
+  const bump = (key, by) => {
+    const el = document.querySelector(`[data-live="${key}"]`);
+    live[key] += by; el.textContent = fmt(live[key]);
+    el.classList.remove("tick"); void el.offsetWidth; el.classList.add("tick");
+  };
+  if (!reduce) {
+    setInterval(() => bump("rows", 3 + Math.floor(Math.random() * 40)), 2600);
+    setInterval(() => Math.random() < 0.5 && bump("stopped", 1), 5200);
+  }
+
+  /* theme switch */
+  const tb = document.getElementById("theme");
+  tb.onclick = () => {
+    const light = document.documentElement.dataset.theme === "dark";
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    tb.textContent = light ? "Dark theme" : "Light theme";
+    tb.setAttribute("aria-label", `Switch to ${light ? "dark" : "light"} theme`);
+  };
+</script>
+</body>
+</html>
