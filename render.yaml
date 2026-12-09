@@ -55,5 +55,11 @@ services:
         sync: false
       - key: SENTRY_DSN
         sync: false
+      # PostHog: server-side events, request errors and logs (app/product_analytics.py). The phc_ token is the
+      # same public project token the web app uses (NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN on Vercel).
+      - key: POSTHOG_PROJECT_TOKEN
+        sync: false
+      - key: POSTHOG_HOST
+        value: https://us.i.posthog.com
       - key: SUPPORT_STAFF_EMAILS
         sync: false
