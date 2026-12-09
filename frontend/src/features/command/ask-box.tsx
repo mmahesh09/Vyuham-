@@ -7,11 +7,11 @@ import { useEffect, useRef, useState } from "react";
 import { ChartBody, InsightHeadline } from "@/features/dashboards/insight-card";
 
 import { AnswerWorkPanel } from "./answer-work";
-import { useAsk, useAskSuggestions } from "./ask-api";
+import { useAsk, useAskFeedback, useAskSuggestions } from "./ask-api";
 import { clearQuestions, rememberQuestion, useRecentQuestions } from "./recent-questions";
 import { SaveToDashboard } from "./save-to-dashboard";
 
-/** Home's question box: rule-based answers for now (AI next round), each one a chart you can save. */
+/** Home's question box: the AI reads the question when it's set up (keyword matching otherwise), each answer a chart you can save. */
 export function AskBox() {
   const params = useSearchParams();
   const [q, setQ] = useState(params.get("q") ?? "");
@@ -116,6 +116,7 @@ export function AskBox() {
         {answer && !answer.answered && (
           <div className="flex flex-col gap-3 rounded-lg border border-dashed border-line-strong p-4">
             <p className="text-[13.5px] text-muted">{answer.message}</p>
+            {answer.ai_note && <p className="text-[12px] text-faint">{answer.ai_note}</p>}
             {!!answer.suggestions.length && (
               <div className="flex flex-wrap gap-2">
                 {answer.suggestions.map((s) => (
@@ -138,15 +139,50 @@ export function AskBox() {
             </div>
             <ChartBody spec={answer.spec} rows={answer.rows} />
             <p className="mt-3 text-[12px] text-faint">
-              Read as {answer.understood.join(", ")}, from {answer.dataset_name}
-              {answer.date_from && answer.date_to ? ` (${answer.date_from} to ${answer.date_to})` : ""}. Not what you meant? Try naming the column.
+              {answer.answered_by === "ai" ? "Read by AI as" : "Read as"} {answer.understood.join(", ")}, from {answer.dataset_name}
+              {dateRange(answer.date_from, answer.date_to)}. Not what you meant? Try naming the column.
             </p>
+            {answer.ai_note && <p className="text-[12px] text-faint">{answer.ai_note}</p>}
+            {answer.ai_action_id && <AiFeedback key={answer.ai_action_id} actionId={answer.ai_action_id} />}
             {answer.work && answer.dataset_id && (
               <AnswerWorkPanel work={answer.work} datasetId={answer.dataset_id} datasetName={answer.dataset_name ?? "your data"} />
             )}
           </article>
         )}
       </div>
+    </div>
+  );
+}
+
+function dateRange(from: string | null, to: string | null) {
+  if (from && to) return ` (${from} to ${to})`;
+  if (from) return ` (from ${from})`;
+  if (to) return ` (up to ${to})`;
+  return "";
+}
+
+/** Was the AI's reading right? Feeds the AI action log, so wrong readings can be found and fixed. */
+function AiFeedback({ actionId }: { actionId: string }) {
+  const feedback = useAskFeedback();
+  if (feedback.isSuccess) return <p className="text-[12px] text-faint">Thanks, noted.</p>;
+  return (
+    <div className="flex items-center gap-2 text-[12px] text-faint">
+      <span>Did the AI read this right?</span>
+      {[
+        { right: true, label: "Yes" },
+        { right: false, label: "No" },
+      ].map((b) => (
+        <button
+          key={b.label}
+          type="button"
+          disabled={feedback.isPending}
+          onClick={() => feedback.mutate({ actionId, right: b.right })}
+          className="rounded border border-line px-1.5 py-0.5 text-muted transition-colors hover:border-line-strong hover:text-text disabled:opacity-60"
+        >
+          {b.label}
+        </button>
+      ))}
+      {feedback.isError && <span className="text-accent">{feedback.error.message}</span>}
     </div>
   );
 }

@@ -10,9 +10,14 @@
     "sql_optimize": 2,
     "sql_python": 2,
     "pipeline_debug": 5,
-    "pipeline_plan": 10
+    "pipeline_plan": 10,
+    "ask": 1
   },
   "ai_credit_tasks": [
+    {
+      "kind": "ask",
+      "label": "Answer a question about your data"
+    },
     {
       "kind": "sql_explain",
       "label": "Explain a query"

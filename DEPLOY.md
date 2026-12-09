@@ -192,6 +192,8 @@ scheduled jobs itself, so keep one instance with one process (`WEB_CONCURRENCY=1
    - `CONNECTIONS_KEY`: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
      Keep a copy somewhere safe.
    - `RESEND_API_KEY`, `EMAIL_FROM`; optionally `ANTHROPIC_API_KEY`, `SENTRY_DSN`, `SUPPORT_STAFF_EMAILS`.
+     `ANTHROPIC_API_KEY` turns on the AI features: SQL help, pipeline help, and Ask reading questions
+     (1 AI credit per question, plus 1 if its first reading needs a repair). Without it, Ask answers by keyword matching.
 4. **First deploy:** migrations run before the API starts. Check `https://<service>.onrender.com/health/ready`
    says `"status":"ok"`. If it reports `data_dir: fail`, the disk isn't writable by the API's user (uid 10001):
    open the service's Shell and run `ls -ld /data` and tell us what it shows.

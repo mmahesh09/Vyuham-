@@ -1,13 +1,23 @@
-"""POST /ask: a plain-English question -> answer sentence + chart (rule-based for now)."""
+"""POST /ask: a plain-English question -> answer sentence + chart.
 
-from fastapi import APIRouter, Depends
+Claude reads the question when AI is set up (app/ask_ai.py); the rule-based parser (app/ask.py) answers
+when it isn't, when the organization's AI credits are used up, or when Claude's plan doesn't check out.
+`answered_by` says which one answered, and `ai_note` says why the rules were used instead of Claude.
+"""
+
+import logging
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.governance import connect_as, governed_copies, member_access
 from app.analytics.semantic import ask_vocabulary
-from app.ask import phrase_words, parse_question, suggestions
+from app.ai import AiError, AiUnavailable, ai_enabled
+from app.ask import Parsed, phrase_words, parse_question, suggestions
+from app.ask_ai import AskPlanError, ai_parse
 from app.db import get_db
 from app.insights import chart_insight
 from app.models import Dataset, WorkspaceMember
@@ -17,6 +27,7 @@ from app.schemas import InsightOut
 from app.security import current_membership
 from app.work import answer_work
 
+log = logging.getLogger("app.ask")
 router = APIRouter(prefix="/ask", tags=["ask"])
 
 
@@ -57,11 +68,20 @@ class AskOut(BaseModel):
     message: str | None = None
     suggestions: list[str] = Field(default_factory=list)
     work: AnswerWork | None = None
+    answered_by: Literal["ai", "rules"] | None = None
+    ai_action_id: str | None = None  # for POST /ai/actions/{id}/outcome (was the reading right?)
+    ai_note: str | None = None  # why keyword matching answered instead of Claude
+
+
+def _rows(db: Session, member: WorkspaceMember) -> list[Dataset]:
+    return list(db.scalars(select(Dataset).where(Dataset.workspace_id == member.workspace_id).order_by(Dataset.created_at.desc())))
 
 
 def _datasets(db: Session, member: WorkspaceMember) -> list[Dataset]:
-    rows = list(db.scalars(select(Dataset).where(Dataset.workspace_id == member.workspace_id).order_by(Dataset.created_at.desc())))
-    return governed_copies(rows, member_access(db, member))
+    return governed_copies(_rows(db, member), member_access(db, member))
+
+
+RULES_NOTE = "This was answered by keyword matching"
 
 
 @router.get("/suggestions", response_model=list[str])
@@ -72,34 +92,63 @@ def ask_suggestions(member: WorkspaceMember = Depends(current_membership), db: S
 @router.post("", response_model=AskOut)
 def ask(body: AskIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     question = body.question.strip()
-    datasets = _datasets(db, member)
+    rows = _rows(db, member)
+    datasets = governed_copies(rows, member_access(db, member))
     if not datasets:
         return AskOut(answered=False, question=question, message="Add a dataset first, then ask about it.")
+    vocabulary = ask_vocabulary(db, member.workspace_id, phrase_words)
     con = connect_as(db, member, datasets)
     try:
-        parsed = parse_question(question, datasets, con, vocabulary=ask_vocabulary(db, member.workspace_id, phrase_words))
+        parsed: Parsed | None = None
+        answered_by, action_id, note = "rules", None, None
+        if ai_enabled():
+            try:
+                a = ai_parse(db, member, question, rows, datasets, con, vocabulary)
+                action_id = a.action.id
+                if a.parsed is None:
+                    track("question_asked", {"answered": False, "answered_by": "ai", "question_length": len(question)})
+                    return AskOut(answered=False, question=question, message=a.reason, suggestions=suggestions(datasets),
+                                  answered_by="ai", ai_action_id=action_id)
+                parsed, answered_by = a.parsed, "ai"
+            except AskPlanError as e:
+                log.info("ask: AI plan failed the check twice: %s", e)
+                note = f"{RULES_NOTE}: the AI's reading didn't match your data."
+            except (AiError, AiUnavailable):
+                note = f"{RULES_NOTE}: the AI service couldn't answer just now."
+            except HTTPException as e:
+                if e.status_code != status.HTTP_402_PAYMENT_REQUIRED:
+                    raise
+                note = f"{RULES_NOTE}: your organization's AI credits for this month are used up."
+        result = _run(con, parsed) if parsed else None
+        if parsed and isinstance(result, QueryError):
+            log.warning("ask: AI spec failed in the query engine: %s", result)
+            parsed, answered_by, note = None, "rules", f"{RULES_NOTE}: the AI's reading couldn't be run."
         if parsed is None:
-            track("question_asked", {"answered": False, "question_length": len(question)})
-            return AskOut(
-                answered=False,
-                question=question,
-                message="I couldn't match that to your columns. Try naming one, like these:",
-                suggestions=suggestions(datasets),
-            )
-        try:
-            rows, insight = chart_insight(con, parsed.spec, parsed.dataset, parsed.filters)
-            work = answer_work(con, parsed.spec, parsed.dataset, parsed.filters, rows)
-        except QueryError as e:
-            return AskOut(answered=False, question=question, message=str(e), suggestions=suggestions(datasets))
+            parsed = parse_question(question, datasets, con, vocabulary=vocabulary)
+            if parsed is None:
+                track("question_asked", {"answered": False, "answered_by": "rules", "question_length": len(question)})
+                return AskOut(
+                    answered=False,
+                    question=question,
+                    message="I couldn't match that to your columns. Try naming one, like these:",
+                    suggestions=suggestions(datasets),
+                    answered_by="rules",
+                    ai_note=note,
+                )
+            result = _run(con, parsed)
+        if isinstance(result, QueryError):
+            return AskOut(answered=False, question=question, message=str(result), suggestions=suggestions(datasets),
+                          answered_by=answered_by, ai_note=note)
+        out_rows, insight, work = result
     finally:
         con.close()
     f = parsed.filters
-    track("question_asked", {"answered": True, "question_length": len(question), "row_count": len(rows)})
+    track("question_asked", {"answered": True, "answered_by": answered_by, "question_length": len(question), "row_count": len(out_rows)})
     return AskOut(
         answered=True,
         question=question,
         spec=parsed.spec,
-        rows=rows,
+        rows=out_rows,
         insight=InsightOut(**insight.__dict__),
         dataset_id=parsed.dataset.id,
         dataset_name=parsed.dataset.name,
@@ -107,4 +156,16 @@ def ask(body: AskIn, member: WorkspaceMember = Depends(current_membership), db: 
         date_from=f.date_from.isoformat() if f and f.date_from else None,
         date_to=f.date_to.isoformat() if f and f.date_to else None,
         work=AnswerWork(**work),
+        answered_by=answered_by,
+        ai_action_id=action_id if answered_by == "ai" else None,
+        ai_note=note,
     )
+
+
+def _run(con, parsed: Parsed):
+    """(rows, insight, work) for a parsed question, or the QueryError that stopped it."""
+    try:
+        rows, insight = chart_insight(con, parsed.spec, parsed.dataset, parsed.filters)
+        return rows, insight, answer_work(con, parsed.spec, parsed.dataset, parsed.filters, rows)
+    except QueryError as e:
+        return e
