@@ -1,17 +1,20 @@
 "use client";
 
-import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { AlertCircle, ArrowDownRight, ArrowUpRight, Circle, GripVertical } from "lucide-react";
+import { useState } from "react";
 
-import { axisLabel, buildOption, formatNumber, metricKey } from "@/features/charts/build-option";
+import { useSortable } from "@dnd-kit/sortable";
+import { useQuery } from "@tanstack/react-query";
+import { CSS } from "@dnd-kit/utilities";
+import { AlertCircle, ArrowDownRight, ArrowUpRight, Circle, GripVertical, TrendingUp } from "lucide-react";
+
+import { axisLabel, buildOption, formatNumber, metricKey, withForecast } from "@/features/charts/build-option";
 import { metricLabel, type ChartSpec, type ResultRow } from "@/features/charts/chart-spec";
 import { EChart } from "@/features/charts/echart";
 import { EmptyState } from "@/components/app/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-import type { ChartRecord, ChartView, Insight } from "./api";
+import { dashboardsApi, type ChartRecord, type ChartView, type Forecast, type Insight, type ViewQuery } from "./api";
 import { ChartMenu, type ChartActions } from "./chart-menu";
 
 const TREND = {
@@ -69,10 +72,17 @@ type BodyProps = {
   onPick?: (value: string) => void;
   /** The picked category, drawn highlighted. */
   selected?: string | null;
+  /** Line and area charts over a date: continue the line with this forecast. */
+  forecast?: Forecast;
 };
 
+/** Charts the forecast works on (backend/app/forecast.py): a line or area over a date, one series, from a dataset. */
+export function canForecast(spec: ChartSpec) {
+  return (spec.chartType === "line" || spec.chartType === "area") && !!spec.groupBy && !!spec.dateBucket && !spec.seriesBy && !spec.sql;
+}
+
 /** The chart body only: used by the feed card, report tiles, the chart builder preview and Ask answers. */
-export function ChartBody({ spec, rows, height, onPick, selected }: BodyProps) {
+export function ChartBody({ spec, rows, height, onPick, selected, forecast }: BodyProps) {
   if (!rows.length)
     return <EmptyState compact className="mt-5" title="No data for these filters" description="Widen the date range or clear a filter to see this chart." />;
   if (spec.chartType === "table") return <ResultTable spec={spec} rows={rows} />;
@@ -83,7 +93,7 @@ export function ChartBody({ spec, rows, height, onPick, selected }: BodyProps) {
       className="mt-5"
       height={height ?? (spec.chartType === "line" || spec.chartType === "area" ? 240 : 220)}
       label={spec.title}
-      option={buildOption(spec, rows, { highlightLast: spec.chartType === "bar" && spec.sort === "label" })}
+      option={forecast && canForecast(spec) ? withForecast(buildOption(spec, rows), forecast) : buildOption(spec, rows, { highlightLast: spec.chartType === "bar" && spec.sort === "label" })}
       onPick={onPick && canPick(spec) ? onPick : undefined}
       selected={selected}
     />
@@ -103,10 +113,47 @@ export function InsightHeadline({ insight, fallback }: { insight: Insight | null
   );
 }
 
-type Props = { chart: ChartRecord; view?: ChartView; canEdit: boolean; draggable: boolean; actions: ChartActions };
+type Props = {
+  chart: ChartRecord;
+  view?: ChartView;
+  canEdit: boolean;
+  draggable: boolean;
+  actions: ChartActions;
+  /** The dashboard's filters, for forecasts. Left out where there's no signed-in member (share links, print). */
+  query?: ViewQuery;
+};
+
+/** Forecast for one chart, fetched only while it's switched on. */
+function useForecast(chart: ChartRecord, query: ViewQuery | undefined, on: boolean) {
+  const body = { horizon: 6, date_from: query?.from ?? null, date_to: query?.to ?? null, filters: query?.f ?? {} };
+  return useQuery({
+    queryKey: ["chart-forecast", chart.id, body, chart.spec],
+    queryFn: () => dashboardsApi.forecast(chart.id, body),
+    enabled: on && !!query,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+function ForecastNote({ forecast, error }: { forecast?: Forecast; error: unknown }) {
+  if (error) return <p className="mt-3 text-[13px] text-accent">{error instanceof Error ? error.message : "Couldn't forecast this chart."}</p>;
+  if (!forecast) return <p className="mt-3 text-[13px] text-faint">Forecasting…</p>;
+  const unusual = forecast.anomalies.length;
+  return (
+    <p className="mt-3 text-[13px] leading-relaxed text-faint">
+      Dashed: the next {forecast.points.length} periods, dotted: the 95% range.{" "}
+      {forecast.mape !== null && <>On past periods the model was off by {forecast.mape}% on average. </>}
+      {unusual > 0 && <>{unusual} past {unusual === 1 ? "point looks" : "points look"} unusual (marked). </>}
+      Trend only, no seasonality: treat it as a guide.
+    </p>
+  );
+}
 
 /** One story card: the sentence first, then the chart. Draggable by its handle. */
-export function InsightCard({ chart, view, canEdit, draggable, actions }: Props) {
+export function InsightCard({ chart, view, canEdit, draggable, actions, query }: Props) {
+  const [showForecast, setShowForecast] = useState(false);
+  const forecastable = !!query && canForecast(chart.spec) && !!view && !view.error && view.rows.length > 0;
+  const fc = useForecast(chart, query, showForecast && forecastable);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: chart.id,
     disabled: !draggable,
@@ -137,6 +184,19 @@ export function InsightCard({ chart, view, canEdit, draggable, actions }: Props)
           {chart.note && <p className="max-w-[72ch] pl-6.5 text-[13px] italic text-faint">“{chart.note}”</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {forecastable && (
+            <button
+              type="button"
+              aria-pressed={showForecast}
+              onClick={() => setShowForecast((v) => !v)}
+              className={cn(
+                "flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] transition-colors hover:bg-surface-2 hover:text-text",
+                showForecast ? "bg-surface-2 text-text" : "text-faint",
+              )}
+            >
+              <TrendingUp className="size-4" aria-hidden /> Forecast
+            </button>
+          )}
           {canEdit && <ChartMenu title={chart.spec.title} {...actions} />}
           {draggable && (
             <button
@@ -155,7 +215,10 @@ export function InsightCard({ chart, view, canEdit, draggable, actions }: Props)
       {!view ? (
         <Skeleton className="mt-5 h-[220px] rounded-lg" />
       ) : view.error ? null : (
-        <ChartBody spec={chart.spec} rows={view.rows} />
+        <>
+          <ChartBody spec={chart.spec} rows={view.rows} forecast={showForecast ? fc.data : undefined} />
+          {showForecast && forecastable && <ForecastNote forecast={fc.data} error={fc.error} />}
+        </>
       )}
     </article>
   );

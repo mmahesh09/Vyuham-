@@ -57,6 +57,16 @@ export type Insight = {
   change: number | null;
 };
 
+/** POST /charts/{id}/forecast: the next periods of a line or area chart over a date (backend/app/forecast.py). */
+export type Forecast = {
+  metric: string;
+  points: { label: string; value: number; low: number; high: number }[];
+  /** Labels of past points that were far off what the model expected. */
+  anomalies: string[];
+  method: string;
+  /** Average one-step error on the history, %; null when the series touches 0. */
+  mape: number | null;
+};
 export type ChartView = { id: string; rows: ResultRow[]; insight: Insight | null; error: string | null };
 export type DashboardView = {
   charts: ChartView[];
@@ -143,6 +153,8 @@ export const dashboardsApi = {
     api<ChartRecord[]>(`/dashboards/${id}/order`, { method: "PUT", body: JSON.stringify({ chart_ids: chartIds }) }),
   share: (id: string) => api<{ share_token: string | null }>(`/dashboards/${id}/share`, { method: "POST" }),
   unshare: (id: string) => api<{ share_token: string | null }>(`/dashboards/${id}/share`, { method: "DELETE" }),
+  forecast: (chartId: string, body: { horizon?: number; date_from?: string | null; date_to?: string | null; filters?: Record<string, string> }) =>
+    api<Forecast>(`/charts/${chartId}/forecast`, { method: "POST", body: JSON.stringify(body) }),
   preview: (body: { spec: ChartSpec; date_from?: string | null; date_to?: string | null }) =>
     api<{ rows: ResultRow[]; insight: Insight }>("/charts/preview", { method: "POST", body: JSON.stringify(body) }),
 };

@@ -322,3 +322,43 @@ export function buildOption(spec: ChartSpec, rows: ResultRow[], { highlightLast 
     ],
   };
 }
+
+type ForecastPoints = { points: { label: string; value: number; low: number; high: number }[]; anomalies: string[] };
+type LineSeries = { data: (number | null)[]; lineStyle?: { color?: string }; markPoint?: unknown };
+
+/**
+ * A line or area option from buildOption, continued with a forecast: a dashed line for the expected values,
+ * dotted lines for the 95% range, and the past points the model found unusual marked on the actual line.
+ */
+export function withForecast(option: EChartsCoreOption, fc: ForecastPoints): EChartsCoreOption {
+  const o = option as { xAxis: { data: string[] }; series: LineSeries[] };
+  const past = o.xAxis.data;
+  const main = o.series[0];
+  const color = main.lineStyle?.color ?? BRAND.highlight;
+  const ahead = fc.points.length;
+  const last = main.data[past.length - 1] ?? null;
+  // Each forecast line starts at the last actual point, so it joins the chart instead of floating after it.
+  const continued = (pick: (p: ForecastPoints["points"][number]) => number) => [
+    ...Array<null>(Math.max(0, past.length - 1)).fill(null),
+    last,
+    ...fc.points.map(pick),
+  ];
+  const unusual = fc.anomalies.map((a) => past.indexOf(a)).filter((i) => i >= 0);
+  const edge = { type: "line", symbol: "none", smooth: true, silent: true, lineStyle: { width: 1, type: "dotted", color } };
+  return {
+    ...option,
+    xAxis: { ...o.xAxis, data: [...past, ...fc.points.map((p) => p.label)] },
+    series: [
+      {
+        ...main,
+        data: [...main.data, ...Array<null>(ahead).fill(null)],
+        markPoint: unusual.length
+          ? { symbol: "circle", symbolSize: 9, itemStyle: { color: BRAND.accent }, label: { show: false }, data: unusual.map((i) => ({ name: "Unusual", coord: [i, main.data[i]] })) }
+          : main.markPoint,
+      },
+      { ...edge, name: "Low (95%)", data: continued((p) => p.low) },
+      { ...edge, name: "High (95%)", data: continued((p) => p.high) },
+      { type: "line", name: "Forecast", symbol: "none", smooth: true, lineStyle: { width: 2, type: "dashed", color }, itemStyle: { color }, data: continued((p) => p.value) },
+    ],
+  };
+}

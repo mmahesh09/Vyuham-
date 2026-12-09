@@ -436,6 +436,7 @@ function Loaded({ dashboard, source, mode }: { dashboard: Dashboard; source: Das
                   : undefined
               }
               actionsFor={actionsFor}
+              query={mode === "private" ? viewQuery : undefined}
             />
           </div>
           {tabs}

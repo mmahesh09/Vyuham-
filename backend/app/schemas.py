@@ -670,6 +670,30 @@ class DrillOut(BaseModel):
     filters: list[dict]
 
 
+class ForecastIn(BaseModel):
+    """The dashboard's current filters (as for drill) and how many periods ahead to forecast."""
+
+    horizon: int = Field(default=6, ge=1, le=24)
+    date_from: date | None = None
+    date_to: date | None = None
+    filters: dict[str, str] = Field(default_factory=dict)
+
+
+class ForecastPoint(BaseModel):
+    label: str
+    value: float
+    low: float
+    high: float
+
+
+class ForecastOut(BaseModel):
+    metric: str  # the row key of the forecast measure (the chart's first one)
+    points: list[ForecastPoint]
+    anomalies: list[str]  # labels of past points that were far off what the model expected
+    method: str
+    mape: float | None  # average one-step error on the history, %; None when the series touches 0
+
+
 class AnnotationIn(BaseModel):
     x: str = Field(min_length=1, max_length=64)
     text: str = Field(min_length=1, max_length=300)

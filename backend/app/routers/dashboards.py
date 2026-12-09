@@ -14,13 +14,14 @@ from sqlalchemy.orm import Session, selectinload
 
 from app import plans
 from app.db import get_db
+from app.forecast import ForecastError, forecast_series
 from app.config import get_settings
 from app.insights import chart_insight, finish_insight, insight_attributes, plan_insight, previous_period, starter_specs
 from app.analytics.semantic import require_approved
 from app.audit import log_query, record_action
 from app.models import Chart, ChartAnnotation, Dashboard, Dataset, UserProfile, WorkspaceMember
 from app.governance import access_for, connect_as
-from app.query import Filters, Plan, QueryError, connect, distinct_values, run_plan, validate_select, view_signature
+from app.query import Filters, Plan, QueryError, connect, distinct_values, metric_key, run_plan, run_spec, validate_select, view_signature
 from app.permissions import Perm, require
 from app.product_analytics import track
 from app.sharing import ensure_visible, set_visibility, touched, visible_clause
@@ -41,6 +42,9 @@ from app.schemas import (
     DatasetRef,
     DrillIn,
     DrillOut,
+    ForecastIn,
+    ForecastOut,
+    ForecastPoint,
     InsightOut,
     OrderIn,
     PeriodOut,
@@ -603,6 +607,46 @@ def drill(chart_id: str, body: DrillIn, member: WorkspaceMember = Depends(curren
         con.close()
     log_query(db, d.workspace_id, member.user_id, "dashboard", started, "ok", len(rows))
     return DrillOut(spec=spec, rows=rows, insight=InsightOut(**insight.__dict__), level=level, can_drill=deeper, filters=added)
+
+
+@router.post("/charts/{chart_id}/forecast", response_model=ForecastOut)
+def forecast(chart_id: str, body: ForecastIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """The next periods of a line or area chart over a date, with a 95% range and the past points that look unusual (app/forecast.py)."""
+    chart = _chart(db, member, chart_id)
+    d, spec = chart.dashboard, chart.spec
+    ds = db.get(Dataset, chart.dataset_id) if chart.dataset_id else None
+    if ds is None or ds.workspace_id != d.workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The dataset behind this chart was deleted.")
+    group_by = spec.get("groupBy")
+    kinds = {c["name"]: c["type"] for c in ds.columns}
+    if spec.get("chartType") not in ("line", "area") or spec.get("sql") or spec.get("seriesBy") or kinds.get(group_by) != "date":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Forecasts work on line and area charts over a date, without a colour split.")
+    if body.date_from and body.date_to and body.date_from > body.date_to:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The start date is after the end date")
+    # Oldest first, whatever order the chart is sorted in for display.
+    spec = {**spec, "sort": "label", "limit": 1000}
+    filters = _chart_filters(d, ds, body.date_from, body.date_to, body.filters)
+    started = time.perf_counter()
+    con = connect(d.workspace_id, [ds], access=access_for(db, d.workspace_id, member.role))
+    try:
+        rows = run_spec(con, spec, ds, filters)
+    except QueryError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    finally:
+        con.close()
+    log_query(db, d.workspace_id, member.user_id, "dashboard", started, "ok", len(rows))
+    key = metric_key(spec["metrics"][0])
+    try:
+        f = forecast_series([str(r[group_by]) for r in rows], [r.get(key) for r in rows],
+                            spec.get("dateBucket") or "month", body.horizon, date.today())
+    except ForecastError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    track("chart_forecast", {"horizon": body.horizon, "points": len(rows), "anomalies": len(f.anomalies)})
+    return ForecastOut(
+        metric=key,
+        points=[ForecastPoint(label=lab, value=v, low=lo, high=hi) for lab, v, lo, hi in zip(f.labels, f.values, f.low, f.high)],
+        anomalies=f.anomalies, method=f"Holt linear trend (alpha {f.alpha}, beta {f.beta})", mape=f.mape,
+    )
 
 
 @router.get("/dashboards/{dashboard_id}/filter-values/{column}", response_model=list[str])
