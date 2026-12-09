@@ -12,6 +12,9 @@ if (posthogToken) {
     api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     defaults: "2026-08-30",
     capture_exceptions: true,
+    // The browser calls the backend same-origin via the /api rewrite, so tag requests to this host with the
+    // X-POSTHOG-DISTINCT-ID / X-POSTHOG-SESSION-ID headers; the backend's PosthogASGIMiddleware picks them up.
+    tracing_headers: [window.location.hostname],
     debug: process.env.NODE_ENV === "development",
   });
 } else if (process.env.NODE_ENV === "development") {

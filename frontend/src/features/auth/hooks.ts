@@ -76,7 +76,10 @@ export function useLogin() {
     onSuccess: (data) => {
       // Two-factor is on: Better Auth hasn't created a session yet, it wants a code first.
       if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) router.push("/login/two-factor");
-      else onSignedIn();
+      else {
+        if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) posthog.capture("user_logged_in", { method: "password" });
+        onSignedIn();
+      }
     },
   });
 }
@@ -89,7 +92,12 @@ export function useVerifyTwoFactor() {
       unwrap<unknown>(
         backup ? authClient.twoFactor.verifyBackupCode({ code, trustDevice }) : authClient.twoFactor.verifyTotp({ code, trustDevice }),
       ),
-    onSuccess: onSignedIn,
+    onSuccess: (_data, vars) => {
+      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) {
+        posthog.capture("user_logged_in", { method: vars.backup ? "backup_code" : "totp", two_factor: true });
+      }
+      onSignedIn();
+    },
   });
 }
 
@@ -98,7 +106,10 @@ export function usePasskeySignIn() {
   const onSignedIn = useOnSignedIn();
   return useMutation({
     mutationFn: (opts?: { autoFill?: boolean }) => unwrap<unknown>(authClient.signIn.passkey(opts)),
-    onSuccess: onSignedIn,
+    onSuccess: () => {
+      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) posthog.capture("user_logged_in", { method: "passkey" });
+      onSignedIn();
+    },
   });
 }
 
@@ -107,7 +118,10 @@ export function useSignup() {
   return useMutation({
     mutationFn: ({ consent: _consent, ...input }: SignupInput) =>
       unwrap(authClient.signUp.email({ ...input, privacyConsentVersion: PRIVACY_VERSION })),
-    onSuccess: onSignedIn,
+    onSuccess: () => {
+      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) posthog.capture("user_signed_up", { method: "email" });
+      onSignedIn();
+    },
   });
 }
 
@@ -139,7 +153,10 @@ export function useLogout() {
     mutationFn: () => unwrap(authClient.signOut()),
     // Clear the persisted identity only after Better Auth has ended the authenticated session.
     onSuccess: () => {
-      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) posthog.reset();
+      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) {
+        posthog.capture("user_logged_out");
+        posthog.reset();
+      }
     },
     onSettled: () => {
       queryClient.clear();

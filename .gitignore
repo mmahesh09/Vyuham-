@@ -37,3 +37,4 @@ video/
 /skills-lock.json
 /plan.md
 /vyuham-positioning/
+.env.local

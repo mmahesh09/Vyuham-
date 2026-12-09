@@ -69,9 +69,9 @@ def track(event: str, properties: dict[str, Any] | None = None) -> None:
         log.exception("posthog capture failed")
 
 
-# Privacy mode for manually captured LLM calls: True sends prompt and completion text, False metadata only.
+# Privacy mode for LLM calls: False (default) sends metadata only (model, tokens, latency, errors); True also sends prompt and completion text, which hold workspace schemas and user requests.
 # https://posthog.com/docs/ai-observability/privacy-mode
-LLM_CAPTURE_CONTENT = True
+LLM_CAPTURE_CONTENT = False
 
 
 def capture_generation(
@@ -97,7 +97,7 @@ def capture_generation(
 
     The Anthropic call in app/ai.py goes through `client.beta.messages`, which PostHog's wrapper client does
     not cover, so the call is reported by hand. Never raises and never waits: the SDK sends in the background.
-    Prompt and completion text is included (privacy mode off); set LLM_CAPTURE_CONTENT = False for metadata only.
+    Metadata only by default; prompt and completion text is sent only when LLM_CAPTURE_CONTENT is True.
     """
     if posthog_client is None:
         return
