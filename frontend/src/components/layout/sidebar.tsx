@@ -22,6 +22,7 @@ import {
   PanelLeftOpen,
   Presentation,
   RefreshCcwDot,
+  ScrollText,
   ShieldCheck,
   Sigma,
   UserRound,
@@ -89,6 +90,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/usage", label: "Workload & cost", icon: Gauge },
       { href: "/billing", label: "Billing", icon: CreditCard },
       { href: "/support", label: "Help & support", icon: LifeBuoy },
+      { href: "/whats-new", label: "What's new", icon: ScrollText },
     ],
   },
 ];
