@@ -1,8 +1,10 @@
 "use client";
 
-import { ArrowUp, X } from "lucide-react";
+import { ArrowRight, ArrowUp, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+
+import { LogoMark } from "@/components/layout/logo";
 
 import "./enquiry-widget.css";
 
@@ -50,16 +52,21 @@ async function readError(res: Response): Promise<string> {
 export function EnquiryWidget() {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [fresh, setFresh] = useState(-1); // index of the answer that just arrived; only it animates in
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(false);
+  const [mac, setMac] = useState(true);
   const launcher = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
-  useEffect(() => setMsgs(load()), []);
+  useEffect(() => {
+    setMsgs(load());
+    setMac(/mac|iphone|ipad/i.test(navigator.userAgent));
+  }, []);
   useEffect(() => {
     try {
       sessionStorage.setItem(STORE_KEY, JSON.stringify(msgs.slice(-30)));
@@ -67,6 +74,17 @@ export function EnquiryWidget() {
       /* private mode: the chat still works, it just won't survive a page change */
     }
   }, [msgs]);
+  // ⌘K / Ctrl+K opens and closes the chat from anywhere on the site.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((o) => !o);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     if (!open) return;
     input.current?.focus();
@@ -108,6 +126,7 @@ export function EnquiryWidget() {
         return;
       }
       const data = (await res.json()) as { answer: string; sources: Source[]; followups: string[]; handoff: boolean };
+      setFresh(next.length);
       setMsgs([...next, { role: "assistant", content: data.answer, sources: data.sources, followups: data.followups, handoff: data.handoff }]);
     } catch {
       setError("Couldn't reach Vyuham. Check your connection and try again.");
@@ -121,17 +140,17 @@ export function EnquiryWidget() {
   const followups = last?.role === "assistant" && !busy ? (last.followups ?? []) : [];
   const offerForm = !form && last?.role === "assistant" && last.handoff;
   const questions = msgs.filter((m) => m.role === "user").map((m) => m.content);
+  const shortcut = mac ? "⌘K" : "Ctrl K";
 
   return (
     <div className="ask" data-open={open || undefined}>
       {open && (
         <section className="ask__panel" role="dialog" aria-labelledby={titleId}>
           <header className="ask__head">
-            <div>
-              <p className="ask__eyebrow" id={titleId}>
-                <span className="ask__pip" aria-hidden /> Ask Vyuham
-              </p>
-              <p className="ask__sub">Answers from our docs, with the pages they came from.</p>
+            <span className="ask__mark" aria-hidden><LogoMark className="size-5" /></span>
+            <div className="ask__head-text">
+              <p className="ask__title" id={titleId}>Ask Vyuham</p>
+              <p className="ask__status"><span className="ask__pip" aria-hidden /> Grounded in our docs</p>
             </div>
             <div className="ask__head-actions">
               {!form && (
@@ -140,7 +159,7 @@ export function EnquiryWidget() {
                 </button>
               )}
               <button type="button" className="ask__icon-btn" onClick={close} aria-label="Close Ask Vyuham">
-                <X size={18} aria-hidden />
+                <X size={16} aria-hidden />
               </button>
             </div>
           </header>
@@ -149,14 +168,17 @@ export function EnquiryWidget() {
             {msgs.length === 0 && (
               <div className="ask__intro">
                 <p className="ask__greeting">
-                  Ask what Vyuham connects to, what it costs, or how pipelines work. Every answer links the page it came from, so you can check it.
+                  What do you want to know?
+                  <span> Ask what Vyuham connects to, what it costs, or how pipelines work. Every answer links the page it came from.</span>
                 </p>
+                <p className="ask__label">Start with</p>
                 <ol className="ask__starters">
                   {STARTERS.map((s, i) => (
-                    <li key={s}>
+                    <li key={s} style={{ "--i": i } as React.CSSProperties}>
                       <button type="button" onClick={() => ask(s)}>
                         <span className="ask__idx" aria-hidden>{String(i + 1).padStart(2, "0")}</span>
-                        <span>{s}</span>
+                        <span className="ask__starter-text">{s}</span>
+                        <ArrowRight size={14} className="ask__go" aria-hidden />
                       </button>
                     </li>
                   ))}
@@ -168,25 +190,40 @@ export function EnquiryWidget() {
               m.role === "user" ? (
                 <p key={i} className="ask__q">{m.content}</p>
               ) : (
-                <div key={i} className="ask__a">
-                  <p className="ask__a-text">{m.content}</p>
-                  {!!m.sources?.length && (
-                    <ul className="ask__sources" aria-label="Sources">
-                      {m.sources.map((s) => (
-                        <li key={s.url}>
-                          <Link href={s.url} className="ask__source">{s.title}</Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                <div key={i} className="ask__a" data-fresh={i === fresh || undefined}>
+                  <span className="ask__avatar" aria-hidden><LogoMark className="size-3.5" /></span>
+                  <div className="ask__a-body">
+                    <p className="ask__a-text">
+                      {i === fresh ? <Reveal text={m.content} /> : m.content}
+                    </p>
+                    {!!m.sources?.length && (
+                      <div className="ask__sources">
+                        <p className="ask__label">Sources</p>
+                        <ol>
+                          {m.sources.map((s, n) => (
+                            <li key={s.url}>
+                              <Link href={s.url} className="ask__source">
+                                <span className="ask__cite" aria-hidden>{n + 1}</span>
+                                <span className="ask__source-title">{s.title}</span>
+                                <span className="ask__source-path">{s.url}</span>
+                              </Link>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ),
             )}
 
             {busy && (
-              <div className="ask__thinking" role="status">
-                <span /><span /><span />
-                <span className="sr-only">Ask Vyuham is writing an answer</span>
+              <div className="ask__a ask__a--thinking" role="status">
+                <span className="ask__avatar ask__avatar--live" aria-hidden><LogoMark className="size-3.5" /></span>
+                <div className="ask__a-body">
+                  <p className="ask__reading">Reading the docs</p>
+                  <span className="ask__skel" /><span className="ask__skel" /><span className="ask__skel ask__skel--short" />
+                </div>
               </div>
             )}
             {error && <p className="ask__error" role="alert">{error}</p>}
@@ -201,8 +238,8 @@ export function EnquiryWidget() {
 
             {followups.length > 0 && !form && (
               <div className="ask__followups">
-                {followups.map((f) => (
-                  <button key={f} type="button" onClick={() => ask(f)}>{f}</button>
+                {followups.map((f, n) => (
+                  <button key={f} type="button" onClick={() => ask(f)} style={{ "--i": n } as React.CSSProperties}>{f}</button>
                 ))}
               </div>
             )}
@@ -222,7 +259,7 @@ export function EnquiryWidget() {
               rows={1}
               maxLength={1000}
               value={draft}
-              placeholder="Ask a question"
+              placeholder="Ask about connectors, pipelines, pricing…"
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -231,9 +268,12 @@ export function EnquiryWidget() {
                 }
               }}
             />
-            <button type="submit" className="ask__send" disabled={busy || !draft.trim()} aria-label="Send question">
-              <ArrowUp size={18} aria-hidden />
-            </button>
+            <div className="ask__composer-bar">
+              <span className="ask__hint" aria-hidden><kbd>↵</kbd> send <kbd>⇧↵</kbd> new line</span>
+              <button type="submit" className="ask__send" disabled={busy || !draft.trim()} aria-label="Send question">
+                <ArrowUp size={16} aria-hidden />
+              </button>
+            </div>
           </form>
           <p className="ask__note">Answers can be wrong; the linked pages are the source. Don&apos;t share passwords here.</p>
         </section>
@@ -245,12 +285,29 @@ export function EnquiryWidget() {
         className="ask__launcher"
         aria-expanded={open}
         aria-haspopup="dialog"
+        aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <span className="ask__pip" aria-hidden />
-        Ask Vyuham
+        <span className="ask__launcher-mark" aria-hidden><LogoMark className="size-4" /></span>
+        <span>{open ? "Close" : "Ask Vyuham"}</span>
+        <kbd className="ask__kbd" aria-hidden>{shortcut}</kbd>
       </button>
     </div>
+  );
+}
+
+/** The newest answer arrives word by word (a short stagger, capped so long answers don't drag). */
+function Reveal({ text }: { text: string }) {
+  const parts = text.split(/(\s+)/);
+  let w = 0;
+  return (
+    <span>
+      {parts.map((p, i) => {
+        if (/^\s+$/.test(p)) return p;
+        const delay = Math.min(w++, 60) * 14;
+        return <span key={i} className="ask__w" style={{ animationDelay: `${delay}ms` }}>{p}</span>;
+      })}
+    </span>
   );
 }
 
