@@ -1,0 +1,40 @@
+{
+  "name": "vyuham-desktop",
+  "productName": "Vyuham",
+  "version": "0.1.0",
+  "description": "Vyuham for Windows: the Vyuham workspace in its own window.",
+  "author": "Vyuham",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "release": "electron-builder --win nsis --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.vyuham.desktop",
+    "productName": "Vyuham",
+    "artifactName": "Vyuham-Setup-${version}.${ext}",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "package.json"],
+    "icon": "build/icon.png",
+    "protocols": [{ "name": "Vyuham", "schemes": ["vyuham"] }],
+    "win": { "target": ["nsis"] },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Vyuham"
+    },
+    "publish": [{ "provider": "github", "owner": "mmahesh09", "repo": "Vyuham-", "releaseType": "release" }]
+  }
+}

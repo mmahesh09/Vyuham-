@@ -5,6 +5,7 @@ import path from "node:path";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
+import { oneTimeToken } from "better-auth/plugins/one-time-token";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { passkey } from "@better-auth/passkey";
 
@@ -132,6 +133,10 @@ async function createAuth() {
       // WebAuthn. The relying-party ID and allowed origin come from BETTER_AUTH_URL, so passkeys made on one domain
       // only work there (they won't work on Vercel preview URLs).
       passkey({ rpName: "Vyuham" }),
+      // The desktop app's Google/Apple sign-in: Google refuses embedded windows, so the user signs in in their browser,
+      // /desktop/handoff turns that session into a single-use token (3 minutes, stored hashed), and the app window
+      // redeems it at /desktop/finish, which sets the app's own session cookie.
+      oneTimeToken({ expiresIn: 3, storeToken: "hashed" }),
       nextCookies(), // must stay last
     ],
   });

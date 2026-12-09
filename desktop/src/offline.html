@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:" />
+    <title>Vyuham: no connection</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: grid; place-items: center; background: #0c0a09; color: #f5f2ee;
+        font-family: Montserrat, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+      }
+      main { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 380px; padding: 24px; text-align: center; }
+      svg { width: 44px; height: 44px; }
+      h1 { margin: 8px 0 0; font-size: 22px; font-weight: 600; }
+      p { margin: 0; color: #a8a29e; font-size: 14.5px; line-height: 1.6; }
+      button {
+        margin-top: 8px; min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; cursor: pointer;
+        background: #ff9a3d; color: #1a0f05; font: inherit; font-size: 15px; font-weight: 600;
+        transition: background-color 0.2s;
+      }
+      button:hover { background: #ffb067; }
+      button:focus-visible { outline: 2px solid #ff9a3d; outline-offset: 3px; }
+      @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#a8a29e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 9.5-2.3M8.5 16.4a5 5 0 0 1 5.4-1M12 20h.01M3 3l18 18" />
+      </svg>
+      <h1>Can't reach Vyuham</h1>
+      <p>Check your internet connection. Your workspace lives online, so nothing you saved is lost. Vyuham tries again as soon as you're back online.</p>
+      <button type="button" id="retry">Try again</button>
+    </main>
+    <script>
+      // main.js passes the address that failed; only the app's own web addresses are retried.
+      const wanted = new URLSearchParams(location.search).get("url") || "";
+      const target = /^https?:\/\//.test(wanted) ? wanted : "https://vyuham-six.vercel.app/home";
+      const retry = () => { location.href = target; };
+      document.getElementById("retry").addEventListener("click", retry);
+      window.addEventListener("online", retry);
+    </script>
+  </body>
+</html>

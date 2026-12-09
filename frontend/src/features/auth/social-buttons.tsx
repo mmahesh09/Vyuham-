@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { SocialProvider } from "@/lib/auth";
+import { desktopBridge } from "@/lib/desktop";
 
 import { useSocialSignIn } from "./hooks";
 import { FormError } from "./fields";
@@ -46,6 +47,7 @@ export function SocialButtons({
 }) {
   const social = useSocialSignIn();
   const [notReady, setNotReady] = useState<string | null>(null);
+  const [inBrowser, setInBrowser] = useState<string | null>(null);
   // isSuccess too: the browser is navigating away to the provider.
   const pendingProvider = social.isPending || social.isSuccess ? social.variables : undefined;
 
@@ -56,6 +58,14 @@ export function SocialButtons({
       return;
     }
     setNotReady(null);
+    // In the desktop app the provider's page opens in the browser (Google refuses embedded windows); the browser hands
+    // the session back through a vyuham:// link.
+    const desktop = desktopBridge();
+    if (desktop) {
+      desktop.openExternal(`${window.location.origin}/desktop/start?provider=${provider}`);
+      setInBrowser(`Finish signing in with ${label} in your browser. Vyuham opens again when you're done.`);
+      return;
+    }
     social.mutate(provider);
   }
 
@@ -76,6 +86,11 @@ export function SocialButtons({
           </button>
         ))}
       </div>
+      {inBrowser && (
+        <p role="status" className="text-[13px] text-muted">
+          {inBrowser}
+        </p>
+      )}
       <FormError message={notReady ?? social.error?.message} />
     </div>
   );

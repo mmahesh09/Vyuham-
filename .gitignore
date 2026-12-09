@@ -38,3 +38,5 @@ video/
 /plan.md
 /vyuham-positioning/
 .env.local
+# Desktop app build output
+desktop/dist/
