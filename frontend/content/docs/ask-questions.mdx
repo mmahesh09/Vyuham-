@@ -1,0 +1,51 @@
+---
+title: Ask questions in plain English
+seoTitle: "Ask questions in plain English: how Vyuham answers with real queries"
+description: How the ask box turns a question into a chart and a one-line headline, which questions work best, and when to switch to the SQL Workbench.
+section: Analytics
+order: 4
+updated: 2026-12-10
+---
+
+Type a question into the ask box on **Overview** and Vyuham answers with a chart and a one-line headline. Every number in that headline comes from a real query on your data, and you can open the query to check it.
+
+Ask is rule-based, not a chatbot. It reads your question, matches words to the columns and values in your datasets, builds a query and runs it. Nothing is made up, which also means it can't answer questions your data doesn't hold.
+
+## Questions that work well
+
+Ask is built for four kinds of question:
+
+| Kind | Examples |
+| --- | --- |
+| Totals | `total revenue this year`, `number of orders last month` |
+| Rankings | `top 10 products by orders`, `bottom 5 regions by margin` |
+| Trends | `revenue by month`, `weekly signups this year` |
+| Breakdowns | `revenue by channel`, `orders by city last quarter` |
+
+Use the names your columns actually have. If the column is called `Amount`, "amount by month" lands more reliably than "sales by month". These time phrases filter on your date column: "yesterday", "this week" or "last week", "this month" or "last month", "this quarter" or "last quarter", "this year" (or "ytd"), "last year", a year such as "2025", and ranges like "last 30 days" or "past 3 months". Words like "monthly" or "by week" set how the chart is grouped.
+
+## Check how an answer was worked out
+
+Open the query behind any answer to see the dataset, the filters, the grouping and the measure it used. If it picked the wrong column, rephrase with the exact column name or adjust the query yourself.
+
+From the answer you can **Add to dashboard** or **Save to dashboard** to keep it.
+
+## When to use the SQL Workbench instead
+
+Open-ended questions such as "why did revenue drop?" or questions that need several joins are a job for the **SQL Workbench**. There you write the query yourself, with:
+
+- AI help that drafts or explains SQL, when AI is switched on for your workspace.
+- A performance advisor that reads the query plan, suggests a rewrite and runs both so you can compare times.
+- Join hints that spot columns matching across tables.
+
+A query you like can become a chart, or a [dynamic table](/docs/pipelines#dynamic-tables) that refreshes on its own.
+
+## Use the metrics catalog
+
+If your team argues about what "revenue" means, define it once in **Metrics**. A metric has an agreed definition, tags and a record of where it's used, and Vyuham warns you before someone creates a duplicate.
+
+## What Ask can't do
+
+- It won't guess at data that isn't in your workspace.
+- It handles one dataset per question best. Combine tables in a pipeline or a dynamic table first.
+- Masking still applies. If a column is masked for your role, answers show it masked too.

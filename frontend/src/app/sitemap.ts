@@ -2,17 +2,26 @@ import type { MetadataRoute } from "next";
 
 import { INTEGRATIONS } from "@/components/marketing/integrations";
 import { getAllPosts } from "@/lib/blog";
+import { getAllDocs } from "@/lib/docs";
 import { SITE_URL } from "@/lib/site";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date();
   const posts = (await getAllPosts()).filter((p) => !p.draft);
+  const docs = await getAllDocs();
   return [
     { url: `${SITE_URL}/`, lastModified, changeFrequency: "weekly", priority: 1 },
     { url: `${SITE_URL}/blog`, lastModified, changeFrequency: "weekly", priority: 0.7 },
     ...posts.map((p) => ({
       url: `${SITE_URL}/blog/${p.slug}`,
       lastModified: new Date(p.updated ?? p.date),
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    })),
+    { url: `${SITE_URL}/docs`, lastModified, changeFrequency: "weekly", priority: 0.7 },
+    ...docs.map((d) => ({
+      url: `${SITE_URL}/docs/${d.slug}`,
+      lastModified: new Date(d.updated),
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),

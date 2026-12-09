@@ -1,0 +1,54 @@
+---
+title: What is Vyuham
+seoTitle: "What is Vyuham: analytics and data engineering in one workspace"
+description: Vyuham is one workspace with two products. Vyuham answers questions and runs dashboards; Kaveri builds the clean tables behind them.
+section: Get started
+order: 1
+updated: 2026-12-10
+---
+
+Vyuham is a workspace where analysts and data engineers work on the same data. You bring in a spreadsheet or connect a database, engineers clean it into tables people can trust, and everyone asks questions and builds dashboards on top of those tables.
+
+It comes as two products that share one workspace:
+
+| Product | Who it's for | What you do there |
+| --- | --- | --- |
+| **Vyuham** | Analysts, managers, founders | Ask questions in plain English, build dashboards, set alerts, send reports and share links |
+| **Kaveri** | Data engineers | Sync databases, build Bronze to Gold pipelines, add quality gates, write SQL and keep dynamic tables fresh |
+
+You don't buy them separately. Every workspace has both, and your role decides what you can change.
+
+## How the pieces fit
+
+Data moves left to right. It arrives from files and databases, Kaveri turns it into Gold tables, and Vyuham reads those tables for answers and dashboards.
+
+<Figure
+  src="/docs/overview/how-it-fits.png"
+  alt="Diagram of how data moves through Vyuham: files and databases flow into Kaveri, which writes Bronze, Silver and Gold tables through a quality gate, and Vyuham reads the Gold tables for Ask, dashboards, alerts and share links."
+  width="1600"
+  height="760"
+  caption="Sources on the left, Kaveri in the middle, Vyuham on the right."
+/>
+
+A few things hold across the whole product:
+
+- Database connections are read-only. Vyuham never writes to your source database. Pipeline outputs and dynamic tables live in your workspace.
+- Every number in an answer comes from a real query on your data, and you can open that query.
+- Masking rules are applied inside the query engine, so a masked column stays masked in answers, dashboards, exports, share links and AI requests.
+
+## Where to start
+
+If you have a CSV or Excel file, the [quickstart](/docs/quickstart) walks you from upload to a shared dashboard. If your data sits in PostgreSQL, MySQL, SQL Server or Amazon Redshift, read [Connect your data](/docs/connect-data) first.
+
+Not ready to sign up? [Try Vyuham with sample data](/try) in the browser.
+
+## What Vyuham doesn't do yet
+
+It's better to know this before you start than to find out halfway:
+
+- Pipelines run SQL. There are no notebooks, and Python or Spark steps don't run inside Vyuham.
+- Plain-English questions follow rules, not a chatbot. They handle totals, rankings, trends and breakdowns well. For anything else, use the SQL Workbench.
+- Google Sheets isn't connected yet, and databases must be reachable from the internet.
+- Change data capture (reading a database's change log) isn't supported. Incremental syncs re-read changed rows instead.
+
+Vyuham is free while it's in beta. See [pricing](/pricing) for the plans that come after.

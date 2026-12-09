@@ -1,0 +1,81 @@
+---
+title: Connect your data
+seoTitle: "Connect data to Vyuham: uploads, PostgreSQL, MySQL, SQL Server"
+description: Upload CSV, Excel, JSON or Parquet files, or connect PostgreSQL, MySQL, SQL Server or Amazon Redshift read-only and sync only the rows that changed.
+section: Get started
+order: 3
+updated: 2026-12-10
+---
+
+There are two ways to get data into Vyuham: upload a file, or connect a database and let Vyuham keep a copy in sync. Uploads are quickest for a one-off analysis. A connection is better when the data changes and you want dashboards to keep up without anyone re-uploading.
+
+## Upload a file
+
+Open **Datasets** and pick an upload. These formats work:
+
+| Format | Extensions | Notes |
+| --- | --- | --- |
+| Excel | `.xlsx` | Uses the first sheet unless you pick another |
+| CSV | `.csv` | Delimiter, encoding and header are detected; you can change them |
+| JSON | `.json`, `.jsonl`, `.ndjson` | One object per row |
+| Parquet | `.parquet`, or a `.zip` of a partitioned folder | Column types come from the file |
+
+A file can be up to 10 MB and 1,000,000 rows. Vyuham keeps your three most recent uploads of a dataset, so you can reprocess one with different settings without finding the file again.
+
+Rows that don't fit (a broken quote in a CSV, a value that isn't a date in a date column) are set aside and listed in a report. The rest of the file still loads.
+
+## Connect a database
+
+Open **Connections** and choose a database. Four are built in:
+
+- PostgreSQL
+- MySQL and MariaDB
+- SQL Server
+- Amazon Redshift
+
+Each has its own page under [Integrations](/integrations) with setup notes.
+
+### Before you connect
+
+1. **Create a read-only user.** Vyuham only reads, and every session runs in a read-only transaction, but a read-only user is the safest setup. Grant it `SELECT` on the schemas you want to bring in.
+2. **Make the database reachable from the internet.** Vyuham connects to public addresses only. Databases on a private network or behind a VPN can't be reached yet.
+3. **Choose an SSL mode.** `require` encrypts the connection. For PostgreSQL you can go further with `verify-ca` or `verify-full` and upload your CA certificate and a client certificate. Certificates are stored encrypted and never sent back by the API.
+
+### Browse and pick tables
+
+After the connection test passes, Vyuham records the schemas, tables and views it can see. Open the connection to browse them, preview rows and choose which tables become datasets.
+
+## Keep a dataset in sync
+
+A connected dataset refreshes manually, hourly or daily. How each refresh reads the source is up to you:
+
+| Strategy | What it reads | Catches updates | Catches deletes | Needs |
+| --- | --- | --- | --- | --- |
+| Full refresh | Every row | Yes | Yes | Nothing |
+| Append | Rows with a cursor past the last checkpoint | No | No | A cursor column, such as an ID or created date |
+| Update changed rows | Rows with a cursor at or past the checkpoint, minus a lookback window | Yes, if the cursor moves on update | Only with **Detect deletes** | A cursor column and a primary key |
+
+Full refresh is the safe default for small tables. For tables that grow, an incremental strategy reads far less.
+
+A few rules make incremental syncs safe:
+
+- Nothing changes until a sync has read everything. A failed or cancelled sync leaves the last good data in place.
+- The checkpoint is saved with the data, so a crash mid-sync doesn't lose or repeat rows.
+- New source columns are added to the dataset. If the cursor or key column disappears, the sync stops and tells you why.
+- Dropped connections and timeouts are retried twice before the sync fails.
+
+Each sync is recorded with rows read, added, updated and deleted, type errors, and a row-count check against the source. Every sync also saves a version of the dataset you can open later.
+
+<Callout tone="warning" title="When you need a backfill">
+If a cursor column doesn't change on every update, or rows arrive later than the lookback window, an incremental sync won't see them. Run a backfill from the dataset's sync settings to read them again.
+</Callout>
+
+## Refresh from your own scheduler
+
+Already run Airflow, Airbyte or cron? Create a refresh hook in **Connections**. It's a secret URL your job calls when it finishes, and Vyuham refreshes the datasets you picked.
+
+## Not supported yet
+
+- Google Sheets.
+- Change data capture from a database's log. It needs replication rights a read-only user doesn't have.
+- Databases that aren't reachable from the internet.

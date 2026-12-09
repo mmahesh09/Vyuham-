@@ -1,18 +1,14 @@
 import type { Metadata } from "next";
-import { compileMDX } from "next-mdx-remote/rsc";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import rehypeShiki from "@shikijs/rehype";
-import rehypeSlug from "rehype-slug";
-import remarkGfm from "remark-gfm";
 
 import { ReadingProgress } from "@/components/marketing/reading-progress";
 import { ShareLinks } from "@/components/marketing/share-links";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
-import { mdxComponents } from "@/features/blog/mdx-components";
 import { PostContents } from "@/features/blog/post-contents";
 import { formatDate, getAllPosts, getPost, getRelatedPosts, tagLabel } from "@/lib/blog";
+import { renderMdx, sectionsOf } from "@/lib/mdx";
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_NAME, SITE_URL } from "@/lib/site";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -52,32 +48,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   };
 }
 
-/** The post's level-two headings, with the same ids rehype-slug gives them. */
-function sectionsOf(body: string) {
-  return [...body.matchAll(/^## (.+)$/gm)].map(([, title]) => ({
-    title,
-    id: title.toLowerCase().replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-"),
-  }));
-}
-
 export default async function BlogPost({ params }: Params) {
   const post = await getPost((await params).slug);
   if (!post) notFound();
 
-  const { content } = await compileMDX({
-    source: post.body,
-    components: mdxComponents,
-    options: {
-      mdxOptions: {
-        remarkPlugins: [remarkGfm],
-        rehypePlugins: [
-          rehypeSlug,
-          // Dark colours inline (dark is the default theme); globals.css switches to the light ones under .light.
-          [rehypeShiki, { themes: { dark: "github-dark-default", light: "github-light" }, defaultColor: "dark" }],
-        ],
-      },
-    },
-  });
+  const content = await renderMdx(post.body);
 
   const postUrl = `${SITE_URL}/blog/${post.slug}`;
   const related = await getRelatedPosts(post.slug, 2);

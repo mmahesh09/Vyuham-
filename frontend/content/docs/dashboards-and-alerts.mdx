@@ -1,0 +1,60 @@
+---
+title: Dashboards, alerts and reports
+seoTitle: "Vyuham dashboards, alerts and scheduled reports"
+description: Build dashboards that explain what changed, forecast a trend, get alerted when a number crosses a line, and send PDF or Excel reports on a schedule.
+section: Analytics
+order: 5
+updated: 2026-12-10
+---
+
+A dashboard in Vyuham is a page of charts that opens with words, not just shapes. Each chart has a one-line headline saying what changed, so someone glancing at it on a Monday morning gets the point without reading the axes.
+
+## Build a dashboard
+
+There are three ways to start:
+
+1. **From an answer.** Ask a question, then **Add to dashboard**.
+2. **From a dataset.** Build a starter dashboard and Vyuham picks a first set of charts from the columns.
+3. **From a template.** Under **Templates**, choose sales, startup metrics or expenses, map your columns once and get the whole dashboard.
+
+To arrange charts freely, open the dashboard in **Dashboard Lab**.
+
+### What a dashboard can do
+
+- **One date filter for everything.** Change the range once and every chart follows.
+- **Variables** let readers switch a value, such as region or product, across the page.
+- **Auto-refresh** reloads the charts on an interval, for a screen on the office wall.
+- **Annotations** mark the day something happened, like a price change or a campaign launch.
+- **Pivot tables** for when a grid says more than a chart.
+
+## Forecast a trend
+
+Line and area charts over a date can show a forecast. Turn on **Forecast** on the card and Vyuham continues the line with a dashed forecast and a dotted range that widens the further out it goes.
+
+The forecast is fitted to that chart's own rows each time, using Holt's linear trend method. Past points that sit far from what the model expected are flagged, and the card tells you how far off the model was on earlier periods, so you can judge how much to trust it. The period still in progress is left out of the fit. Forecasts show on signed-in dashboards only.
+
+## Set an alert
+
+Alerts watch one number and tell you when it crosses a line. Open **Alerts** and describe the rule:
+
+| Part | Options |
+| --- | --- |
+| What to measure | A column's sum, count, average, minimum, maximum or distinct count, or an approved metric, plus optional filters |
+| Time window | The last N days, or all time |
+| Condition | Above or below a value, or up or down by a percentage against the previous window |
+| How often to check | Hourly, daily or weekly |
+| Where to send it | In the app, by email, or to a webhook URL |
+
+For example: "Tell me when revenue over the last 7 days drops below 50,000."
+
+## Schedule a report
+
+**Reports** send a dashboard as a PDF, or its data as Excel or CSV, to a list of people on a schedule. Use them for people who'll never log in but still want the Monday numbers.
+
+## Share outside the workspace
+
+A share link gives anyone with the URL a read-only copy of a dashboard, no account needed. Masked columns stay masked for whoever opens it, and you can turn a link off at any time. Turned-off links stop working straight away.
+
+<Callout tone="warning" title="Share links are public to whoever has them">
+Treat a share link like a password. Anyone who gets the URL can open the dashboard until you turn the link off.
+</Callout>

@@ -1,0 +1,61 @@
+---
+title: Quickstart
+seoTitle: "Vyuham quickstart: from a spreadsheet to a shared dashboard"
+description: Upload a CSV or Excel file, ask your first question, put the answer on a dashboard and share it with your team.
+section: Get started
+order: 2
+updated: 2026-12-10
+---
+
+By the end of this page you'll have a dataset, a first answer and a dashboard your team can open. All you need is an account and a spreadsheet. If you don't have a spreadsheet handy, [try the sample data](/try) instead.
+
+## 1. Create your account
+
+[Sign up](/signup) with your email. Vyuham creates an organization and a first workspace for you, and you become its owner. You can invite people later, see [Roles, masking and security](/docs/governance-and-roles).
+
+## 2. Upload a file
+
+Open **Datasets** in the sidebar and choose **Upload an Excel or CSV file**.
+
+Before anything is saved, Vyuham shows the file exactly as it will be stored. Check three things on that preview:
+
+1. **Header row.** Vyuham detects it. If your first row is data, switch the header off.
+2. **Column types.** Dates, numbers and text are guessed from the values. Fix any that are wrong, rename columns or skip the ones you don't need.
+3. **Delimiter and encoding** for CSV files. These are detected too, and you can change them.
+
+Rows that can't be read are set aside with a report instead of failing the whole upload. Save, and the dataset is ready.
+
+<Callout title="Other file types">
+JSON, JSON Lines and Parquet files work the same way through **Upload JSON or Parquet**. A zipped folder of Parquet files split by partition works too. See [Connect your data](/docs/connect-data) for limits.
+</Callout>
+
+## 3. Ask your first question
+
+Go to **Overview** and type a question into the ask box, for example:
+
+```text
+revenue by month
+top 10 products by orders
+revenue by channel last quarter
+```
+
+You get a chart and a one-line headline such as "Direct leads with 41% of total revenue". Open the query behind the answer to see exactly how the number was worked out. [Ask questions in plain English](/docs/ask-questions) covers what phrasing works best.
+
+## 4. Put it on a dashboard
+
+Choose **Add to dashboard** on the answer and pick **New dashboard**. Each chart on a dashboard opens with a sentence saying what changed, and one date filter moves every chart at once.
+
+If you'd rather start from a full layout, build a starter dashboard straight from the dataset, or pick a template (sales, startup metrics or expenses) under **Templates** and map your columns once.
+
+## 5. Share it
+
+Two ways to share:
+
+- **Invite teammates** from **Team**. A viewer can read dashboards; an analyst can build their own.
+- **Create a share link** for people outside the workspace. The link is read-only, masked columns stay masked, and you can turn it off at any time.
+
+## Next steps
+
+- Connect a database so the data refreshes itself: [Connect your data](/docs/connect-data).
+- Get told when a number moves: [Dashboards, alerts and reports](/docs/dashboards-and-alerts).
+- Clean and model data before people read it: [Pipelines and quality gates](/docs/pipelines).

@@ -1,0 +1,90 @@
+---
+title: FAQ and troubleshooting
+seoTitle: "Vyuham FAQ and troubleshooting: connections, uploads and syncs"
+description: Fixes for the problems people hit most often, such as a connection that won't test, a file that won't upload, a sync that stopped or an answer that used the wrong column.
+section: Help
+order: 8
+updated: 2026-12-10
+---
+
+Start with the symptom you're seeing. If none of these fit, open **Help & support** in the app to raise a ticket, or check the [status page](/status) to see if something is down on our side.
+
+## Connections
+
+### The connection test fails
+
+Work through these in order:
+
+1. **Is the database reachable from the internet?** Vyuham only connects to public addresses. A database on a private network, a laptop or behind a VPN won't connect.
+2. **Is the host, port and database name right?** Copy them from your provider's console rather than typing them.
+3. **Does the user have access?** It needs to log in and run `SELECT` on the schemas you want.
+4. **Does the SSL mode match the server?** If the server requires SSL, use `require` or stricter. For `verify-ca` and `verify-full`, upload the CA certificate your provider gives you.
+
+The error message names the problem in plain words where it can, such as a wrong password or a timeout.
+
+### A table I expected isn't listed
+
+The connection shows only what the user can see. Grant it access to the schema, then refresh the connection's schema list.
+
+## Uploads
+
+### My file won't upload
+
+Files can be up to 10 MB and 1,000,000 rows. For a bigger table, connect the database it came from, or split the file.
+
+### Some rows are missing after upload
+
+Rows that couldn't be read were set aside, not dropped silently. Open the upload report to see which rows and why. A common cause is a CSV with the wrong delimiter or encoding; change it on the preview and reprocess the file.
+
+### A column has the wrong type
+
+Change the column's type on the upload preview and reprocess. Values that still don't fit the type are left empty and reported row by row.
+
+## Syncs
+
+### A sync failed
+
+Open the dataset's sync history. Each run lists what happened. The usual causes:
+
+- **The cursor or key column was removed or renamed** in the source. Pick the new column in the sync settings.
+- **The database was busy or the connection dropped.** Vyuham retried twice before failing. Run the sync again.
+
+Your dashboards keep showing the last good data until a sync succeeds.
+
+### Updated rows aren't showing up
+
+The cursor column probably doesn't change when a row is updated, or the update came in later than the lookback window. Run a backfill, and use an "updated at" column as the cursor if your table has one. See [Keep a dataset in sync](/docs/connect-data#keep-a-dataset-in-sync).
+
+## Answers and dashboards
+
+### Ask picked the wrong column
+
+Use the exact column name in your question, for example "amount by month" instead of "sales by month". Open the query behind the answer to see what it used.
+
+### Ask can't answer my question
+
+Ask handles totals, rankings, trends and breakdowns. For anything else, write the query in the **SQL Workbench**. See [Ask questions in plain English](/docs/ask-questions).
+
+### A pipeline run stopped at the quality gate
+
+That's the gate doing its job: a check failed, so the Gold table wasn't written. Open the run's log to see which rule failed on which rows, fix the data or the rule, and run it again.
+
+## Accounts
+
+### I see a banner asking for two-factor sign-in
+
+Your organization requires two-factor sign-in for owners and admins. Turn it on from your profile; admin actions are blocked until you do.
+
+### I can't change anything
+
+You're probably a viewer. Ask an admin in your organization for analyst access.
+
+## Plans
+
+### Does Vyuham cost anything?
+
+Vyuham is free during the beta. Paid plans aren't open yet; see [pricing](/pricing) for what's planned.
+
+### Can I use Google Sheets?
+
+Not yet. Download the sheet as Excel or CSV and upload it, or connect the database behind it.

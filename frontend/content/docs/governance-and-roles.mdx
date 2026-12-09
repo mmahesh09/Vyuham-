@@ -1,0 +1,56 @@
+---
+title: Roles, masking and security
+seoTitle: "Vyuham roles, column masking and account security"
+description: The four roles and what each can do, how masking policies hide sensitive columns everywhere, and the security settings for owners and admins.
+section: Admin
+order: 7
+updated: 2026-12-10
+---
+
+Every person in a Vyuham organization has one role. The role decides what they can change; masking policies decide what they can see.
+
+## Organizations and workspaces
+
+An organization is your company's account. Inside it, workspaces keep data and dashboards apart, for example one for finance and one for sales. Invite people from **Team** by email and pick their role when you send the invitation.
+
+## The four roles
+
+Roles from highest to lowest:
+
+| Role | Can do |
+| --- | --- |
+| Owner | Everything, including billing, deleting the organization and transferring ownership |
+| Admin | Members and invitations, workspaces and settings, data sources, masking and access rules, the activity log, and all content |
+| Analyst | Upload data, build pipelines, queries, charts, dashboards, reports and alerts; connect databases if the workspace allows it |
+| Viewer | Read dashboards, reports and data shared with the workspace |
+
+Every request is checked against these roles on the server. The app hides buttons you can't use, but hiding is only a convenience; the server is what enforces it. A viewer who tries to change something sees a message asking an admin for analyst access.
+
+## Masking sensitive columns
+
+Masking policies control what people see of columns such as emails, phone numbers or salaries. Admins set them in **Governance**, along with access grants and column classifications.
+
+Owners and admins always see full values. For analysts, viewers and share links, a masked column stays masked:
+
+- in answers from the ask box,
+- on dashboards and in scheduled reports,
+- in Excel and CSV exports,
+- in share links,
+- in anything sent to an AI feature.
+
+This holds because masking is applied inside the query engine, before results leave it, not by hiding values in the browser.
+
+## Account security
+
+Settings for keeping accounts safe:
+
+- **Two-factor sign-in for owners and admins.** An organization can require it. Until an owner or admin turns it on, Vyuham shows a banner and blocks admin actions.
+- **Passkeys** as a sign-in option.
+- **Sign-in history.** Your profile lists recent sign-ins. Vyuham emails you when a new device signs in and flags unusual ones, such as a new device on a new network.
+- **Sign out everywhere.** End every session, including the one you're using, from your list of signed-in devices.
+
+Writes from other websites are refused, so a malicious page can't act on your behalf while you're signed in.
+
+## Connections are read-only
+
+Vyuham never writes to your source databases. Database passwords and certificates are stored encrypted and are never returned by the API. See [Connect your data](/docs/connect-data) for setting up a read-only user.

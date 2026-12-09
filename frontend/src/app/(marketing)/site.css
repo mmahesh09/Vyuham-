@@ -349,9 +349,9 @@ html, body { overflow-x: clip; }
 .s-nav__links { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; }
 .s-nav__link { display: flex; align-items: center; min-height: 40px; padding-inline: 14px; border-radius: var(--radius-pill); font-size: var(--text-sm); white-space: nowrap; color: var(--color-ink-2); text-decoration: none; cursor: pointer; transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
 .s-nav__link:hover { color: var(--color-ink); background: color-mix(in oklch, var(--color-ink), transparent 94%); }
-.s-nav__link[aria-current="page"], .s-nav__link[data-popup-open] { color: var(--color-ink); background: color-mix(in oklch, var(--color-ink), transparent 90%); }
+.s-nav__link[aria-current="page"], .s-nav__link[data-active], .s-nav__link[data-popup-open] { color: var(--color-ink); background: color-mix(in oklch, var(--color-ink), transparent 90%); }
 .s-nav__link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.s-nav__cta { min-height: 40px; border-radius: var(--radius-pill); gap: 6px; padding-inline: 16px 14px; }
+.s-nav__cta { font-family: var(--font-display); min-height: 40px; border-radius: var(--radius-pill); gap: 6px; padding-inline: 16px 14px; }
 .s-nav__cta svg { transition: transform var(--dur-short) var(--ease-out); }
 .s-nav__cta:hover svg { transform: translateX(2px); }
 .s-nav__menu { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; color: var(--color-ink-2); cursor: pointer; transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
@@ -384,6 +384,9 @@ html, body { overflow-x: clip; }
 .s-posts__link::after { content: ""; position: absolute; inset: 0; }
 .s-posts > li:hover .s-posts__link { color: var(--color-focus); }
 .s-posts__link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: 4px; }
+/* Docs index: one row per section, so only the hovered guide lights up, not the whole section. */
+.s-posts > li:hover .s-doclist .s-posts__link { color: inherit; }
+.s-posts .s-doclist > li:hover .s-posts__link { color: var(--color-focus); }
 @media (max-width: 60rem) { .s-posts > li > :first-child, .s-posts > li > :nth-child(2) { grid-column: 1 / -1; } }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

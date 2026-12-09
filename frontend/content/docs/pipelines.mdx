@@ -1,0 +1,82 @@
+---
+title: Pipelines and quality gates
+seoTitle: "Kaveri pipelines: Bronze to Gold, quality gates and schedules"
+description: Build Bronze to Gold pipelines on a canvas, stop bad rows with quality gates, schedule runs, keep SQL tables fresh with dynamic tables and draft pipelines with the AI Data Engineer.
+section: Data engineering
+order: 6
+updated: 2026-12-10
+---
+
+Pipelines live in Kaveri, the data engineering side of Vyuham. A pipeline reads one or more datasets, cleans and reshapes them step by step, checks the result and writes a Gold table that analysts can read straight away.
+
+## Bronze, Silver and Gold
+
+These are three layers of the same data:
+
+- **Bronze** is the data as it arrived from a file or a database sync.
+- **Silver** is the same rows cleaned: duplicates removed, types fixed, bad values handled.
+- **Gold** is modelled for the people who read it, such as daily revenue by channel.
+
+Between Silver and Gold sits a quality gate. If a check fails, the run stops before the Gold table is written, and dashboards keep reading the last good data.
+
+<Figure
+  src="/docs/pipelines/bronze-to-gold.png"
+  alt="Pipeline diagram: read orders as Bronze, remove duplicates and keep paid orders as Silver, a quality gate that either passes to aggregate daily revenue and write the Gold table, or stops the run so dashboards keep the last good data."
+  width="1600"
+  height="530"
+  caption="A failed check stops the run before the Gold table is touched."
+/>
+
+## Build a pipeline
+
+Open **Pipelines**, create a new one and add steps on the canvas. Each step is a box you can see, with its own log:
+
+| Step | What it does |
+| --- | --- |
+| Read | Starts from a dataset |
+| Join, union | Combines datasets |
+| Filter | Keeps rows that match a condition |
+| Aggregate | Groups rows and sums, counts or averages |
+| Sort, rename, cast | Reorders, renames or changes column types |
+| Calculated column | Adds a column from an expression |
+| Remove duplicates | Keeps one row per key |
+| Branch | Splits the flow so one input feeds several outputs |
+| Validate | Runs quality checks (the gate) |
+| Write | Saves the result as a table in your workspace |
+
+Steps run as SQL. You can compare pipeline versions and restore an old one, run a backfill, cancel a run in progress and watch each run's metrics.
+
+## Add a quality gate
+
+A validate step holds your rules:
+
+- **Not null**: the column must always have a value.
+- **Unique**: no two rows share a value, such as an order ID.
+- **Range**: numbers stay between limits, such as an amount above zero.
+- **Pattern**: text matches a format, such as an email address.
+
+Each table also gets a quality score, and drift detection warns you when the shape of the data changes from run to run.
+
+## Schedule runs
+
+A pipeline can run when you start it, every hour, day or week, every few minutes or hours, or on a cron expression, in the timezone you choose. You can be notified when a run fails, or when it succeeds.
+
+## Draft a pipeline with the AI Data Engineer
+
+Describe what you want, for example "daily revenue by channel from orders, paid orders only", and the AI Data Engineer drafts a pipeline from your real tables. It checks the draft against those tables before showing it to you.
+
+Nothing it writes runs until a person approves it. It also writes a pandas version of each step, which you can export; Vyuham itself only runs the SQL. The AI Data Engineer is available when AI is switched on for your workspace.
+
+## Dynamic tables
+
+Sometimes a pipeline is more than you need. In the **SQL Workbench**, write a query and save it as a dynamic table. Vyuham works out which tables it depends on, refreshes those first, and keeps a history of every refresh with its duration, row count and any errors.
+
+Set how fresh it should be (every N minutes) or refresh it by hand.
+
+## See what depends on what
+
+**Lineage** draws every dataset in the workspace, the links between them and the dashboards that chart them, left to right. Hover a table to light up its path; click it to open it. Check it before you change a column that a dashboard reads.
+
+## Workload and cost
+
+**Workload & cost** reports price compute, rows, storage and AI use at the rates you enter. They measure Vyuham's own work and aren't connected to a cloud bill.
