@@ -37,6 +37,7 @@ log = logging.getLogger("app.ratelimit")
 RULES: list[tuple[str, str, str]] = [
     ("*", "/health", ""),  # never limited: Docker and uptime checks
     ("POST", "/pilot-requests", "5/hour"),  # public pilot form, no sign-in
+    ("POST", "/enquiry", "30/hour"),  # website chat, no sign-in; each question is a model call (daily cap in app/enquiry.py)
     ("POST", "/datasets/url", "5/minute"),  # the server downloads the link
     ("POST", "/datasets", "10/minute"),  # uploads
     ("PUT", "/datasets/", "10/minute"),  # replace a dataset's file
@@ -71,7 +72,7 @@ RULES: list[tuple[str, str, str]] = [
     ("GET", "/status", "60/minute"),  # public status page
 ]
 DEFAULT = "300/minute"
-ANONYMOUS_ROUTES = ("/invitations/lookup/", "/public/", "/report-files/", "/print/", "/support/errors/", "/support/webhooks/", "/hooks/", "/kb/", "/status")
+ANONYMOUS_ROUTES = ("/enquiry", "/invitations/lookup/", "/public/", "/report-files/", "/print/", "/support/errors/", "/support/webhooks/", "/hooks/", "/kb/", "/status")
 
 
 def _rule(method: str, path: str) -> tuple[str, str] | None:
@@ -105,6 +106,11 @@ def storage() -> Storage:
         url = get_settings().redis_url
         _storage = storage_from_string(url) if url else MemoryStorage()
     return _storage
+
+
+def hit(limit: str, bucket: str, key: str) -> bool:
+    """Count one hit against a limit outside the path rules (e.g. a site-wide cap). False when it's spent."""
+    return MovingWindowRateLimiter(storage()).hit(_parsed(limit), bucket, key)
 
 
 def reset() -> None:

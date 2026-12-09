@@ -17,7 +17,7 @@ from app.db import PoolGate, get_db
 from app.errors import capture
 from app.ratelimit import RateLimitMiddleware
 from app.errors import setup_error_tracking
-from app.routers import account, ai, alerts, invitations, onboarding, organizations, pilots, ask, connections, dashboards, data_platform, datasets, dynamic_tables, governance, health, hooks, kb, me, metrics, pipelines, presence, profile, reports, sql_lab, status_page, support, syncs, team, templates, usage
+from app.routers import account, ai, enquiry, alerts, invitations, onboarding, organizations, pilots, ask, connections, dashboards, data_platform, datasets, dynamic_tables, governance, health, hooks, kb, me, metrics, pipelines, presence, profile, reports, sql_lab, status_page, support, syncs, team, templates, usage
 from app.scheduler import Scheduler
 from app.telemetry import configure_logging, count, current_trace_id, record_error, scrub, setup_telemetry
 
@@ -99,6 +99,7 @@ app.include_router(dynamic_tables.router)
 app.include_router(usage.router)
 app.include_router(governance.router)
 app.include_router(pilots.public)
+app.include_router(enquiry.router)
 app.include_router(pilots.admin)
 app.include_router(alerts.router)
 app.include_router(account.router)

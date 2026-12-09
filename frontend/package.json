@@ -10,7 +10,8 @@
     "ui:tokens": "node scripts/brand-tokens.mjs",
     "plans:sync": "node scripts/plans.mjs",
     "map:dots": "node scripts/world-dots.mjs",
-    "test:unit": "node --test \"src/**/*.test.ts\""
+    "test:unit": "node --test \"src/**/*.test.ts\"",
+    "content:sync": "node scripts/site-content.mjs"
   },
   "dependencies": {
     "@astryxdesign/core": "^0.7.19",
