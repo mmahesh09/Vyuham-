@@ -11,9 +11,12 @@ class Base(DeclarativeBase):
 
 
 def _make_engine(url: str):
-    if url.startswith("sqlite"):
-        return create_engine(url, connect_args={"check_same_thread": False}, pool_pre_ping=True)
     s = get_settings()
+    if url.startswith("sqlite"):
+        # A file database gets the same pool size as Postgres, so PoolGate's limit matches it. In-memory
+        # SQLite uses a single-connection pool that takes no size.
+        sized = {} if url in ("sqlite://", "sqlite:///:memory:") else {"pool_size": s.db_pool_size, "max_overflow": s.db_max_overflow}
+        return create_engine(url, connect_args={"check_same_thread": False}, pool_pre_ping=True, **sized)
     return create_engine(
         url,
         pool_pre_ping=True,
@@ -60,6 +63,32 @@ def get_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
+
+
+class PoolGate:
+    """Let at most as many requests run as the pool has connections; the rest wait their turn.
+
+    A request's session keeps its connection until the request ends, and FastAPI runs sync endpoints and
+    their response validation on a 40-thread pool. With more requests in flight than connections, every
+    thread could end up blocked checking out a connection that a request holds while it waits for a
+    thread: the API stalls until pool timeouts turn into 500s (seen with 100 concurrent users). Waiting
+    here holds neither a thread nor a connection, so that cannot happen. Liveness checks skip the queue.
+    """
+
+    SKIP = ("/health", "/health/live")
+
+    def __init__(self, app, limit: int | None = None):
+        import asyncio
+
+        s = get_settings()
+        self.app = app
+        self.slots = asyncio.Semaphore(limit or s.db_pool_size + s.db_max_overflow)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] in self.SKIP:
+            return await self.app(scope, receive, send)
+        async with self.slots:
+            return await self.app(scope, receive, send)
 
 
 def check_rls_role(eng) -> None:

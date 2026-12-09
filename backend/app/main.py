@@ -12,7 +12,7 @@ from posthog.integrations.asgi import PosthogASGIMiddleware
 from app.product_analytics import flush_analytics, posthog_client
 from app.posthog_logs import get_logger as get_posthog_logger, shutdown_logs
 from app.config import get_settings
-from app.db import get_db
+from app.db import PoolGate, get_db
 from app.errors import capture
 from app.ratelimit import RateLimitMiddleware
 from app.errors import setup_error_tracking
@@ -59,6 +59,8 @@ app = FastAPI(
     title="AI Dashboards API", version="0.1.0", lifespan=lifespan,
     docs_url="/docs" if _docs else None, redoc_url="/redoc" if _docs else None, openapi_url="/openapi.json" if _docs else None,
 )
+# Added first so it sits inside the rate limiter: rejected requests never take a slot.
+app.add_middleware(PoolGate)
 app.add_middleware(RateLimitMiddleware)
 # Product analytics (PostHog), only when POSTHOG_PROJECT_TOKEN is set. Captures unhandled request exceptions too.
 app.state.posthog = posthog_client
@@ -118,6 +120,9 @@ async def invalid_request(request: Request, exc: RequestValidationError):
 async def missing_data(request: Request, exc: duckdb.CatalogException):
     """A dataset with no data file (first copy not finished, or failed) has no view to read."""
     if "Table with name ds_" not in str(exc):
+        # This handler answers inside the middleware stack, so the exception never reaches PosthogASGIMiddleware; report it here.
+        if posthog_client is not None:
+            posthog_client.capture_exception(exc)
         return await unhandled_error(request, exc)
     return JSONResponse({"detail": "This dataset has no data yet. Check its status, then refresh it."}, status_code=409)
 
