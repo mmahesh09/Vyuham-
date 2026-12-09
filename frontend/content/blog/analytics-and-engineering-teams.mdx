@@ -1,74 +1,68 @@
 ---
-title: "How Vyuham Helps Analytics and Engineering Teams Coordinate Better"
-seoTitle: "How Vyuham Improves Coordination Between Analytics and Engineering"
-description: "Learn how Vyuham helps analytics and engineering coordinate through shared datasets, SQL pipelines, data quality checks, query context, and dashboards."
+title: "How analytics and engineering teams share one workspace in Vyuham"
+seoTitle: "Analytics and engineering teams in one workspace"
+description: "Engineers build and schedule the SQL pipelines, analysts query the datasets they produce, and both can trace a number back to where it came from. Here's how that works in Vyuham."
 date: 2026-12-07
 author: The Vyuham team
 tags: [analytics-engineering, data-teams, data-quality, dashboards]
 draft: true
 ---
 
-Analytics teams need answers they can explain. Engineering teams need data workflows that are reliable and maintainable. Coordination breaks down when the request, transformation, validation, and final dashboard live in separate places. Each handoff can lose context: which metric is needed, what changed in the source, and how the result was checked.
+Here's a conversation most data teams have had. The analyst says the March revenue number looks wrong. The engineer asks which dashboard. The analyst sends a screenshot. The engineer asks which dataset feeds it. Nobody is sure, because the dashboard was built from a CSV someone exported two months ago.
 
-Vyuham helps analytics and engineering coordinate by giving them a shared workspace for preparing data and using it. Engineers can build and schedule SQL pipelines, review runs, and apply data quality checks. Analysts can explore the resulting datasets in SQL Lab, create charts and dashboards, and share findings with colleagues. Both teams can work from the same datasets and follow the path from source data to a business answer.
+The bug is rarely in the SQL. It's in the handoff: the request lives in a chat thread, the transformation lives in one tool, and the chart lives in another. Every handoff drops a bit of context.
 
-## Why coordination between analytics and engineering matters
+Vyuham puts both halves in one workspace. Engineers build and schedule SQL pipelines there. Analysts query the datasets those pipelines produce, chart them and share the dashboards. When a number looks off, both people are looking at the same dataset, the same pipeline run and the same query.
 
-The friction often starts with disconnected context. An analyst spots a gap in a report, but only an engineer knows how the source is loaded. An engineer fixes the pipeline, but the definition of the metric lives in a spreadsheet or a chat thread. The same calculation is then copied into another dashboard, where it can drift over time.
+## Where the handoff usually breaks
 
-That is a workflow problem as much as a tooling problem. Analytics engineering work includes transforming and testing data, documenting logic, and helping others use the resulting data products. GitLab, for example, describes its analytics engineering work as integrating sources, encoding business logic in models, supporting data quality, and enabling self-service analytics ([GitLab Analytics Engineering handbook](https://handbook.gitlab.com/handbook/enterprise-data/organization/analytics-engineering/)).
+An analyst spots a gap in a report, but only an engineer knows how the source is loaded. The engineer fixes the pipeline, but the metric's definition is in a spreadsheet. Someone copies the calculation into a second dashboard, and six months later the two dashboards disagree.
 
-Vyuham keeps related steps closer together, especially for small and growing companies that want SQL-based workflows without assembling a large data stack. That shared visibility gives teams a concrete place to discuss a change: the dataset, its pipeline, the query, or the dashboard using it.
+GitLab's data team describes analytics engineering as integrating sources, encoding business logic in models, supporting data quality and enabling self-service analytics ([GitLab Analytics Engineering handbook](https://handbook.gitlab.com/handbook/enterprise-data/organization/analytics-engineering/)). That's a lot of work spread across a lot of tools. For a small company, the stack it takes to do all of it can outweigh the team running it.
 
-## How Vyuham improves day-to-day coordination
+## How the work splits in Vyuham
 
-### 1. Start from shared source data
+### Both teams start from the same data
 
-Teams can upload CSV and Excel files or connect supported databases, including PostgreSQL and MySQL/MariaDB. That gives analysts and engineers a shared starting point, so discussions can refer to the same workspace data instead of separate spreadsheet copies.
+Upload CSV or Excel files, or connect PostgreSQL or MySQL/MariaDB. Once the data is in the workspace, "the sales table" means one thing to everyone, not three spreadsheet copies with slightly different column names.
 
-### 2. Make transformation ownership visible
+### Engineers own the transformations, and everyone can see them
 
-Engineering teams can create SQL pipelines to transform source data into datasets that are easier to query. Pipelines can be scheduled, and teams can inspect run history and troubleshoot failures. Data quality checks and lineage help analysts understand whether a result is ready to use and where it came from. Engineers can see which prepared datasets support downstream analysis.
+Pipelines are SQL that turns source data into datasets that are easier to query. You can schedule them, look at run history and see why a run failed. Quality checks and lineage tell an analyst whether a dataset is ready and where it came from. They also tell the engineer which reports depend on a dataset before changing it.
 
-These capabilities matter because a chart is only as dependable as the process that prepares its data. Practices such as testing, modular transformations, and understanding downstream impact are recurring themes in collaborative analytics engineering ([dbt Labs on analytics engineering](https://www.getdbt.com/blog/why-analytics-engineering-isnt-just-data-modeling)).
+A chart is only as good as the steps that fed it. dbt Labs makes the same point about testing and knowing your downstream impact ([dbt Labs on analytics engineering](https://www.getdbt.com/blog/why-analytics-engineering-isnt-just-data-modeling)).
 
-### 3. Keep analysis connected to the prepared dataset
+### Analysts work from the prepared datasets
 
-With datasets available in the workspace, analysts can use read-only SQL in SQL Lab, save queries, and turn results into charts. This gives engineers and analysts a shared reference when discussing how a number was calculated. For common questions, Vyuham’s Ask experience interprets plain-English requests using rule-based logic and returns an answer with a chart when it can.
+In SQL Lab, analysts run read-only SQL against those datasets, save queries and turn results into charts. When an engineer asks "how did you calculate this?", the answer is a saved query, not a screenshot.
 
-The distinction matters: Ask is not currently powered by a generative AI model. Teams should validate important figures against their query and source data, just as they would with any analytics workflow.
+For simple questions there's Ask: type "revenue by month" and get a chart. Ask is rule-based, not a generative AI model, so check any figure that matters against the query and the source, as you would anywhere else.
 
-### 4. Share outcomes and follow-up signals
+### Results go back to the people who need them
 
-Analysts can organize charts into dashboards, apply filters, and share a read-only link. Dashboards can also be exported, and alert rules can notify teams when a tracked value crosses a threshold or changes. Shared dashboards give engineering a view of how prepared data is consumed; alerts can bring a meaningful change back to the team's attention.
+Charts go into dashboards with filters and a read-only share link. Dashboards export to PDF or Excel. Alerts fire when a value crosses a threshold or changes, which is often how an engineer learns that a source changed upstream.
 
-## What each team gets from the shared workspace
-
-| Analytics teams | Engineering teams |
+| Analysts | Engineers |
 | --- | --- |
-| Explore workspace datasets with SQL and charts | Build and schedule SQL transformations |
-| Turn query results into dashboards and reports | Review pipeline runs and diagnose failures |
-| Share filtered, read-only dashboards | Use quality checks and lineage to support trust |
-| Ask supported business questions in plain English | Publish prepared datasets for downstream analysis |
+| Query workspace datasets with SQL and charts | Build and schedule SQL transformations |
+| Build dashboards and reports from the results | Review pipeline runs and fix failures |
+| Share filtered, read-only dashboards | Add quality checks and read lineage |
+| Ask simple questions in plain English | Publish prepared datasets for analysis |
 
-This division is a starting point, not a rigid boundary. Analysts can investigate data directly, while engineers can see how prepared datasets are being used. Teams can agree on where business definitions live, which pipelines feed important reports, and who follows up when checks fail or a metric changes unexpectedly.
+The line isn't strict. Analysts can dig into raw data, and engineers can see who uses their datasets. What matters more is agreeing on a few things up front: where business definitions live, which pipelines feed the reports people care about, and who looks when a check fails.
 
-## A practical example: monthly sales reporting
+## An example: the monthly sales report
 
-Imagine sales data arrives as a spreadsheet while customer and product details live in a database. An engineer can bring the sources into a workspace, use SQL to prepare a consistent sales dataset, and schedule the transformation. Quality checks can catch issues such as missing fields before the dataset is relied on.
+Say sales arrive as a spreadsheet and the customer and product details sit in a database. An engineer brings both into the workspace, writes the SQL that joins them into one sales dataset, and schedules it. A quality check catches rows with a missing region before anyone builds a chart on them.
 
-An analyst can then query revenue by month or product, build a dashboard, and share it with the sales lead. If the reported number looks wrong, both teams can trace the discussion back to the query and the pipeline that produced the dataset, rather than reconciling separate spreadsheet copies.
+The analyst queries revenue by month and product, builds the dashboard and shares it with the sales lead. When the sales lead asks why March dropped, the analyst and the engineer open the same query and the same pipeline run instead of comparing two exports.
 
-This example is illustrative; the exact workflow depends on the source schema and how a company defines revenue.
+Your version will depend on your schema and on how your company defines revenue, but the shape is usually this.
 
-## Where Vyuham fits
+## What Vyuham doesn't do
 
-Vyuham is for teams that want data preparation and analytics in one workspace, with SQL pipelines, dataset exploration, dashboards, reports, alerts, and team collaboration. It can reduce tool switching and make the path from transformation to decision easier to follow.
+Pipelines run SQL. There's no Python, Spark or notebook execution. Ask is rule-based today; AI-powered Ask, automatic dashboards and AI-written summaries are planned, not shipped. If your sources sit on a private network, or you need streaming or machine learning, you'll need more than Vyuham.
 
-It is not a replacement for every data platform. Pipelines run SQL; Vyuham does not provide Python, Spark, or notebook execution. The plain-English Ask experience is rule-based today, and AI-powered Ask, automatic dashboards, and AI-written insight summaries remain planned. Teams with private-network sources or complex streaming and machine-learning needs may need additional infrastructure.
+## Try it with one report
 
-## A practical coordination loop
-
-Start with one recurring report that currently depends on manual preparation. Bring its inputs together, make the transformation repeatable, and let the analyst build the dashboard from the prepared dataset. When a number changes or a check fails, use the shared pipeline, query, and dashboard context to review it together. Can the analyst explain the metric? Can the engineer trace the data? Can both identify where the unexpected result began?
-
-That is how Vyuham supports better coordination: both teams can see how data is prepared, how it is queried, and where it appears in reports. The next step is to choose one report that causes recurring handoffs and map its path together in the workspace.
+Pick the report that causes the most back-and-forth between your analysts and engineers. Bring its inputs into one workspace, make the transformation a scheduled pipeline, and build the dashboard from the dataset it produces. The next time someone says the number looks wrong, see how long it takes to find out why.
