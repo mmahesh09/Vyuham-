@@ -12,9 +12,7 @@ const COLUMNS: { title: string; links: LinkList }[] = [
     title: "Product",
     links: [
       ["Try Vyuham", "/try"],
-      ["Features", "/#engineering"],
       ["Pricing", "/pricing"],
-      ["Compare", "/pricing#compare"],
       ["Log in", "/login"],
     ],
   },
@@ -35,8 +33,6 @@ const COLUMNS: { title: string; links: LinkList }[] = [
     links: [
       ["About", "/about"],
       ["Blog", "/blog"],
-      ["Connect a database", "/#databases"],
-      ["FAQ", "/#faq"],
     ],
   },
   {
@@ -44,7 +40,6 @@ const COLUMNS: { title: string; links: LinkList }[] = [
     links: [
       ["Support center", "/support-center"],
       ["Help center", "/help"],
-      ["Contact support", "/support-center#contact"],
       ["System status", "/status"],
     ],
   },

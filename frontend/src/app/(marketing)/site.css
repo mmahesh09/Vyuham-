@@ -342,12 +342,25 @@ html, body { overflow-x: clip; }
 .s-legal a:hover { color: var(--color-ink); }
 
 /* ---------- Nav ---------- */
-.s-nav__link { display: flex; align-items: center; min-height: 44px; padding-inline: var(--space-sm); font-size: var(--text-sm); white-space: nowrap; color: var(--color-ink-2); text-decoration: none; transition: color var(--dur-short) var(--ease-out); }
-.s-nav__link:hover, .s-nav__link[aria-current="page"] { color: var(--color-ink); }
-.s-nav__link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; border-radius: 8px; }
+/* A floating glass capsule. It stays translucent at the top of the page and turns more solid, with a soft shadow, once scrolled. */
+.s-nav { padding-top: 12px; }
+.s-nav__pill { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); height: 56px; padding-inline: 18px 8px; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); background: color-mix(in oklch, var(--color-paper), transparent 30%); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); transition: background-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out); }
+.s-nav[data-scrolled] .s-nav__pill { background: color-mix(in oklch, var(--color-paper), transparent 12%); border-color: var(--color-rule-2); box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.55), 0 1px 0 0 color-mix(in oklch, var(--color-ink), transparent 94%) inset; }
+.s-nav__links { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; }
+.s-nav__link { display: flex; align-items: center; min-height: 40px; padding-inline: 14px; border-radius: var(--radius-pill); font-size: var(--text-sm); white-space: nowrap; color: var(--color-ink-2); text-decoration: none; cursor: pointer; transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.s-nav__link:hover { color: var(--color-ink); background: color-mix(in oklch, var(--color-ink), transparent 94%); }
+.s-nav__link[aria-current="page"], .s-nav__link[data-popup-open] { color: var(--color-ink); background: color-mix(in oklch, var(--color-ink), transparent 90%); }
+.s-nav__link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.s-nav__cta { min-height: 40px; border-radius: var(--radius-pill); gap: 6px; padding-inline: 16px 14px; }
+.s-nav__cta svg { transition: transform var(--dur-short) var(--ease-out); }
+.s-nav__cta:hover svg { transform: translateX(2px); }
+.s-nav__menu { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; color: var(--color-ink-2); cursor: pointer; transition: color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.s-nav__menu:hover { color: var(--color-ink); background: color-mix(in oklch, var(--color-ink), transparent 94%); }
+.s-nav__menu:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .s-btn, .s-link, .s-faq summary svg, .s-nav__link, .s-foot a.s-foot__link, .s-legal a { transition: none; }
+  .s-btn, .s-link, .s-faq summary svg, .s-nav__link, .s-nav__pill, .s-nav__menu, .s-nav__cta svg, .s-foot a.s-foot__link, .s-legal a { transition: none; }
+  .s-nav__cta:hover svg { transform: none; }
   .s-btn:active { transform: none; }
 }
 .s-legal--boxed { border-bottom: var(--rule-hair) solid var(--color-rule); }

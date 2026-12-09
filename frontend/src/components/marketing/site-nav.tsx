@@ -3,7 +3,7 @@
 import { ArrowRight, BarChart3, ChevronDown, Menu, MousePointerClick, Workflow, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { Logo } from "@/components/layout/logo";
 import { TrackedLink } from "@/components/marketing/tracked-link";
@@ -55,7 +55,7 @@ function ProductsMenu({ active }: { active: boolean }) {
           <button
             type="button"
             className={cn(
-              "s-nav__link group gap-1 data-[popup-open]:text-text",
+              "s-nav__link group gap-1",
               active && "text-text",
             )}
           />
@@ -64,7 +64,7 @@ function ProductsMenu({ active }: { active: boolean }) {
         Product
         <ChevronDown className="size-3.5 opacity-70 transition-transform duration-200 group-data-[popup-open]:rotate-180 motion-reduce:transition-none" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={12} className="w-[min(360px,90vw)] p-1.5">
+      <DropdownMenuContent align="center" sideOffset={14} className="w-[min(360px,90vw)] rounded-xl p-1.5">
         {PRODUCTS.map(({ href, name, kind, text, icon: Icon }) => (
           <DropdownMenuItem key={name} render={<Link href={href} />} className="items-start gap-3 rounded-md p-3">
             <Icon className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
@@ -88,16 +88,23 @@ function ProductsMenu({ active }: { active: boolean }) {
 }
 
 /**
- * The marketing navbar: logo · Product (Vyuham, Kaveri) · Pricing · About · Blog · Support, then log in
- * and the free-account action. `bar` sticks to the top with a solid ground and a hairline; `overlay`
- * is the same bar without the stickiness, ground or hairline (and a pill action), for pages that place it over
- * their own first section.
+ * The marketing navbar: a floating glass pill with the logo, the links centred (Product (Vyuham, Kaveri) ·
+ * Pricing · About · Blog · Support), then log in and the free-account action. `bar` keeps the pill stuck
+ * 12px below the top of the window; `overlay` is the same pill without the stickiness, for pages that place
+ * it over their own first section. Once the page scrolls the pill turns more solid and gains a shadow.
  * Below lg the links move into a slide-in sheet, where the products are listed under their own heading.
  */
 export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const overlay = variant === "overlay";
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const link = (l: NavLink) => {
     const active = l.match(pathname);
     return (
@@ -113,36 +120,39 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
   };
 
   return (
-    <header className={cn("z-30", overlay ? "relative" : "sticky top-0 border-b border-line bg-bg")}>
-      <div className="s-container flex h-[72px] items-center justify-between gap-6">
-        <div className="flex items-center gap-6">
+    <header
+      data-scrolled={scrolled || undefined}
+      className={cn("s-nav z-30", overlay ? "relative" : "sticky top-0")}
+    >
+      <div className="s-container">
+        <div className="s-nav__pill">
           <Logo href="/" />
-          <nav aria-label="Main" className="hidden items-center lg:flex">
+          <nav aria-label="Main" className="s-nav__links max-lg:hidden">
             <ProductsMenu active={productsActive(pathname)} />
             {NAV.slice(1).map(link)}
           </nav>
-        </div>
 
-        <div className="flex items-center gap-2">
-          <Link href="/login" className="s-nav__link max-sm:hidden">
-            Log in
-          </Link>
-          <TrackedLink
-            place="nav"
-            href="/signup"
-            className="s-btn s-btn--primary s-btn--s max-sm:hidden"
-          >
-            Start for free
-          </TrackedLink>
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-label="Open menu"
-            aria-expanded={open}
-            className="-mr-2 flex size-11 items-center justify-center rounded-full text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-highlight lg:hidden"
-          >
-            <Menu className="size-5" aria-hidden />
-          </button>
+          <div className="flex items-center gap-1">
+            <Link href="/login" className="s-nav__link max-sm:hidden">
+              Log in
+            </Link>
+            <TrackedLink
+              place="nav"
+              href="/signup"
+              className="s-btn s-btn--primary s-btn--s s-nav__cta max-sm:hidden"
+            >
+              Start for free <ArrowRight className="size-3.5" aria-hidden />
+            </TrackedLink>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-label="Open menu"
+              aria-expanded={open}
+              className="s-nav__menu lg:hidden"
+            >
+              <Menu className="size-5" aria-hidden />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -206,14 +216,14 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
             <Link
               href="/login"
               onClick={() => setOpen(false)}
-              className="btn-ghost flex min-h-12 items-center justify-center rounded-lg text-[15px] text-text"
+              className="btn-ghost flex min-h-12 items-center justify-center rounded-full text-[15px] text-text"
             >
               Log in
             </Link>
             <Link
               href="/signup"
               onClick={() => setOpen(false)}
-              className="btn-primary flex min-h-12 items-center justify-center gap-2 rounded-lg text-[15px] font-medium"
+              className="btn-primary flex min-h-12 items-center justify-center gap-2 rounded-full text-[15px] font-medium"
             >
               Start for free <ArrowRight className="size-4" aria-hidden />
             </Link>
