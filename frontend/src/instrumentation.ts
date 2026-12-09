@@ -74,9 +74,48 @@ export async function register() {
   }
 }
 
+/** The visitor's PostHog id from the browser SDK's cookie, so a server error joins their session. */
+function posthogDistinctId(headers: Record<string, string | string[] | undefined>): string | undefined {
+  const cookie = [headers.cookie].flat().join("; ");
+  const raw = cookie.match(new RegExp(`(?:^|;\\s*)ph_${posthogToken}_posthog=([^;]+)`))?.[1];
+  if (!raw) return undefined;
+  try {
+    return (JSON.parse(decodeURIComponent(raw)) as { distinct_id?: string }).distinct_id;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Server-side errors to PostHog Error Tracking (the browser SDK covers the client: capture_exceptions in
+ * instrumentation-client.ts). Sent immediately, because a serverless function can stop as soon as it answers.
+ * Only the path (no query string), method and route go with the error; no cookies or headers.
+ */
+async function capturePosthogRequestError(...[error, request, context]: Parameters<Instrumentation.onRequestError>) {
+  if (!posthogToken) return;
+  const { PostHog } = await import("posthog-node");
+  const client = new PostHog(posthogToken, { host: posthogHost, flushAt: 1, flushInterval: 0 });
+  try {
+    await client.captureExceptionImmediate(error, {
+      distinctId: posthogDistinctId(request.headers),
+      properties: {
+        $current_url: request.path.split("?")[0],
+        method: request.method,
+        route_path: context.routePath,
+        route_type: context.routeType,
+        router_kind: context.routerKind,
+        runtime: process.env.NEXT_RUNTIME,
+      },
+    });
+  } finally {
+    await client.shutdown();
+  }
+}
+
 /** Errors thrown while rendering server components and route handlers. */
 export const onRequestError: Instrumentation.onRequestError = async (...args) => {
-  if (!sentryDsn) return;
-  const Sentry = await import("@sentry/nextjs");
-  Sentry.captureRequestError(...args);
+  await Promise.allSettled([
+    capturePosthogRequestError(...args),
+    sentryDsn ? import("@sentry/nextjs").then((Sentry) => Sentry.captureRequestError(...args)) : null,
+  ]);
 };

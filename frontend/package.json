@@ -70,6 +70,7 @@
     "papaparse": "^5.7.0",
     "pg": "^8.23.1",
     "posthog-js": "^1.457.11",
+    "posthog-node": "^6.8.3",
     "react": "19.1.0",
     "react-day-picker": "^10.0.2",
     "react-dom": "19.1.0",
