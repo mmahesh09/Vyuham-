@@ -26,6 +26,7 @@ from app.query import connect, view_name
 from app.auth_tables import account_table, passkey_table, session_table, two_factor_table, user_table, verification_table
 from app.config import get_settings
 from app.db import Base, get_db
+from app.product_analytics import track
 from app.models import (
     Alert,
     AuditLog,
@@ -273,5 +274,6 @@ def delete_account(body: ConfirmIn, user: AuthUser = Depends(current_user), db: 
     db.execute(delete(verification_table).where(verification_table.c.identifier == user.email))
     db.execute(delete(user_table).where(user_table.c.id == uid))
     db.commit()
+    track("account_deleted")
     log.warning("[erasure] account %s deleted", hashlib.sha256(uid.encode()).hexdigest()[:16])
     return Response(status_code=status.HTTP_204_NO_CONTENT)

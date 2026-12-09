@@ -11,6 +11,7 @@ from app.ask import phrase_words, parse_question, suggestions
 from app.db import get_db
 from app.insights import chart_insight
 from app.models import Dataset, WorkspaceMember
+from app.product_analytics import track
 from app.query import QueryError, connect
 from app.schemas import InsightOut
 from app.security import current_membership
@@ -78,6 +79,7 @@ def ask(body: AskIn, member: WorkspaceMember = Depends(current_membership), db: 
     try:
         parsed = parse_question(question, datasets, con, vocabulary=ask_vocabulary(db, member.workspace_id, phrase_words))
         if parsed is None:
+            track("question_asked", {"answered": False, "question_length": len(question)})
             return AskOut(
                 answered=False,
                 question=question,
@@ -92,6 +94,7 @@ def ask(body: AskIn, member: WorkspaceMember = Depends(current_membership), db: 
     finally:
         con.close()
     f = parsed.filters
+    track("question_asked", {"answered": True, "question_length": len(question), "row_count": len(rows)})
     return AskOut(
         answered=True,
         question=question,

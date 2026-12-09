@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+import uuid
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
@@ -21,6 +22,8 @@ from sqlalchemy.orm import Session
 from app import plans
 from app.config import get_settings
 from app.models import AiAction, Dataset, WorkspaceMember
+from app.posthog_logs import get_logger as get_posthog_logger
+from app.product_analytics import capture_generation
 
 log = logging.getLogger("app.ai")
 
@@ -60,9 +63,13 @@ def ai_enabled() -> bool:
 
 def ask_json(
     db: Session, member: WorkspaceMember, kind: str, system: str, prompt: str, schema: dict,
-    *, effort: str = "medium", max_tokens: int = 16000, ref_kind: str | None = None, ref_id: str | None = None,
+    *, effort: str = "medium", max_tokens: int = 16000, ref_kind: str | None = None, ref_id: str | None = None, trace_id: str | None = None,
 ) -> AiResult:
-    """One structured-output request. Returns the parsed JSON and its AiAction (already committed)."""
+    """One structured-output request. Returns the parsed JSON and its AiAction (already committed).
+
+    `trace_id` groups the calls of one request in PostHog AI Observability (pass the same id to a repair retry).
+    """
+    trace_id = trace_id or str(uuid.uuid4())
     import anthropic
 
     s = get_settings()
@@ -83,16 +90,22 @@ def ask_json(
             fallbacks="default",
         )
     except anthropic.RateLimitError as e:
+        _observe(member, trace_id, kind, s.ai_model, system, prompt, started, max_tokens, error=e, http_status=429)
         _fail(db, action, started, "error")
         raise AiError("The AI service is busy right now. Try again in a minute.") from e
     except anthropic.APIStatusError as e:
+        _observe(member, trace_id, kind, s.ai_model, system, prompt, started, max_tokens, error=e,
+                 http_status=getattr(e, "status_code", None))
         _fail(db, action, started, "error")
         log.warning("AI request failed: %s %s", e.status_code, type(e).__name__)
+        get_posthog_logger().warning("ai request failed", extra={"kind": kind, "status_code": e.status_code, "error_type": type(e).__name__})
         raise AiError("The AI service couldn't answer just now. Try again.") from e
     except anthropic.APIConnectionError as e:
+        _observe(member, trace_id, kind, s.ai_model, system, prompt, started, max_tokens, error=e)
         _fail(db, action, started, "error")
         raise AiError("Couldn't reach the AI service. Try again.") from e
-    except Exception:
+    except Exception as e:
+        _observe(member, trace_id, kind, s.ai_model, system, prompt, started, max_tokens, error=e)
         _fail(db, action, started, "error")  # never leave credits held on a request that didn't finish
         raise
 
@@ -101,6 +114,7 @@ def ask_json(
     action.output_tokens = getattr(usage, "output_tokens", None)
     action.model = getattr(response, "model", None) or s.ai_model
     action.duration_ms = int((time.perf_counter() - started) * 1000)
+    _observe(member, trace_id, kind, action.model, system, prompt, started, max_tokens, response=response)
     if response.stop_reason == "refusal":
         action.status, action.outcome, action.credits = "refused", None, 0
         db.add(action)
@@ -125,6 +139,29 @@ def ask_json(
     db.commit()
     db.refresh(action)
     return AiResult(data, action)
+
+
+def _observe(member: WorkspaceMember, trace_id: str, kind: str, model: str | None, system: str, prompt: str,
+             started: float, max_tokens: int, *, response=None, error: BaseException | None = None,
+             http_status: int | None = None) -> None:
+    """Report this model call to PostHog AI Observability. Never raises, never waits on PostHog."""
+    try:
+        usage = getattr(response, "usage", None)
+        text = None
+        if response is not None:
+            text = next((b.text for b in response.content if getattr(b, "type", None) == "text"), "")
+        capture_generation(
+            distinct_id=member.user_id, trace_id=trace_id, span_name=kind, model=model, system=system, prompt=prompt,
+            output_text=text,
+            input_tokens=getattr(usage, "input_tokens", None), output_tokens=getattr(usage, "output_tokens", None),
+            cache_read_tokens=getattr(usage, "cache_read_input_tokens", None),
+            cache_creation_tokens=getattr(usage, "cache_creation_input_tokens", None),
+            latency_s=round(time.perf_counter() - started, 3),
+            stop_reason=getattr(response, "stop_reason", None), max_tokens=max_tokens,
+            error=(f"{type(error).__name__}: {error}" if error is not None else None), http_status=http_status,
+        )
+    except Exception:
+        log.debug("AI observability capture skipped", exc_info=True)
 
 
 def _fail(db: Session, action: AiAction, started: float, status: str) -> None:

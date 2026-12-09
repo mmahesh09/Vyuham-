@@ -7,6 +7,7 @@ exists); one repair round is attempted when the check fails, and the result says
 
 from __future__ import annotations
 
+import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -149,14 +150,15 @@ def sql_ai(body: SqlAiIn, member: WorkspaceMember = Depends(current_membership),
             prompt = (f"Optimize this query for DuckDB without changing its result.\n\n```sql\n{sql}\n```\n\nDuckDB plan:\n{plan}\n\n"
                       "In `changes`, list each change and why it helps. If it's already good, return it unchanged and say so.")
             kind = "sql_optimize"
-        r = ask_json(db, member, kind, system, prompt, SQL_SCHEMA)
+        trace_id = str(uuid.uuid4())  # the first answer and its repair round share one AI Observability trace
+        r = ask_json(db, member, kind, system, prompt, SQL_SCHEMA, trace_id=trace_id)
         out_sql = r.data["sql"].strip()
         problem = check_sql(db, member, out_sql, body.params) if out_sql else None
         if out_sql and problem:
             # One repair round with DuckDB's own error.
             r2 = ask_json(db, member, kind, system,
                           f"{prompt}\n\nYour previous answer failed the workspace check:\n```sql\n{out_sql}\n```\nError: {redact_text(problem)}\n"
-                          "Fix it using only the listed tables and columns.", SQL_SCHEMA)
+                          "Fix it using only the listed tables and columns.", SQL_SCHEMA, trace_id=trace_id)
             fixed = r2.data["sql"].strip()
             problem2 = check_sql(db, member, fixed, body.params) if fixed else "No SQL was produced."
             r, out_sql, problem = r2, fixed, problem2

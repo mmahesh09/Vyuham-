@@ -22,6 +22,7 @@ from app.models import Chart, ChartAnnotation, Dashboard, Dataset, UserProfile, 
 from app.governance import access_for, connect_as
 from app.query import Filters, Plan, QueryError, connect, distinct_values, run_plan, validate_select, view_signature
 from app.permissions import Perm, require
+from app.product_analytics import track
 from app.sharing import ensure_visible, set_visibility, touched, visible_clause
 from app.routers.datasets import CAN_UPLOAD, owned_dataset
 from app.sql_params import Param, bind
@@ -460,6 +461,7 @@ def create_dashboard(body: DashboardIn, member: WorkspaceMember = Depends(curren
     record_action(db, member, "dashboard.create", "dashboard", d.id, {"visibility": body.visibility})
     db.commit()
     db.refresh(d)
+    track("dashboard_created", {"visibility": body.visibility})
     return _out(db, d, member)
 
 
@@ -818,6 +820,7 @@ def share(dashboard_id: str, member: WorkspaceMember = Depends(current_membershi
         d.created_by = member.user_id
     record_action(db, member, "dashboard.share", "dashboard", d.id)
     db.commit()
+    track("dashboard_shared")
     return ShareOut(share_token=d.share_token)
 
 

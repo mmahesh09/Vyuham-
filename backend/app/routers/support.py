@@ -41,6 +41,7 @@ from app.models import (
     Workspace,
     WorkspaceMember,
 )
+from app.product_analytics import track
 from app.reports.storage import get_attachment_storage
 from app.security import AuthUser, current_membership, current_user, is_staff, require_staff
 from app.support_schemas import (
@@ -301,6 +302,7 @@ def create_ticket(
     _link_attachments(db, body.attachment_ids, user.id, t, first)
     db.commit()
     db.refresh(t)
+    track("support_ticket_created", {"category": body.category, "priority": t.priority, "has_attachments": bool(body.attachment_ids)})
     _email_staff(
         f"New support request: {t.subject}",
         f"{user.name} ({user.email}) wrote:\n\n{body.body[:2000]}",

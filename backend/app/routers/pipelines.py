@@ -9,6 +9,7 @@ Runs are queued for the background worker and polled; nothing executes inside th
 
 from __future__ import annotations
 
+import uuid
 from datetime import date, datetime, timezone
 from typing import Any, Literal
 
@@ -27,6 +28,7 @@ from app.jobs import PIPELINE_RUN, Due, _second, dispatch
 from app import pipeline_history as history
 from app import pipeline_steps as steps
 from app.models import AiAction, Dataset, Pipeline, PipelineRun, PipelineVersion, WorkspaceMember
+from app.product_analytics import track
 from app.routers.datasets import require_editor
 from app.routers.sql_lab import check_project
 from app.schemas import UtcDatetime
@@ -251,6 +253,7 @@ def create_pipeline(body: PipelineIn, member: WorkspaceMember = Depends(current_
     record_action(db, member, "pipeline.create", "pipeline", p.id, {"ai": action is not None})
     db.commit()
     db.refresh(p)
+    track("pipeline_created", {"generated_by_ai": action is not None, "schedule": body.schedule})
     return _out(db, p, _datasets(db, member))
 
 
@@ -789,7 +792,8 @@ def ai_plan(body: PlanIn, member: WorkspaceMember = Depends(current_membership),
     system = f"{PLAN_SYSTEM}\n\nDataset tables in this workspace:\n{schema_text}"
     prompt = f"Request: {redact_text(body.request)}"
     try:
-        r = ask_json(db, member, "pipeline_plan", system, prompt, PLAN_SCHEMA, effort="high", max_tokens=32000)
+        trace_id = str(uuid.uuid4())  # the first design and its repair round share one AI Observability trace
+        r = ask_json(db, member, "pipeline_plan", system, prompt, PLAN_SCHEMA, effort="high", max_tokens=32000, trace_id=trace_id)
         graph, notes = _to_graph(r.data, tables)
         problems = engine.validate_graph(graph, datasets) + notes
         steps = engine.dry_run(db, member, graph)
@@ -797,7 +801,7 @@ def ai_plan(body: PlanIn, member: WorkspaceMember = Depends(current_membership),
             issues = "\n".join(problems + [f"step {k}: {v}" for k, v in steps.items()])
             r2 = ask_json(db, member, "pipeline_plan", system,
                           f"{prompt}\n\nYour previous design failed the workspace check:\n{redact_text(issues)}\n"
-                          f"Previous steps: {r.data.get('steps')}\nReturn a corrected design.", PLAN_SCHEMA, effort="high", max_tokens=32000)
+                          f"Previous steps: {r.data.get('steps')}\nReturn a corrected design.", PLAN_SCHEMA, effort="high", max_tokens=32000, trace_id=trace_id)
             graph2, notes2 = _to_graph(r2.data, tables)
             problems2 = engine.validate_graph(graph2, datasets) + notes2
             steps2 = engine.dry_run(db, member, graph2)

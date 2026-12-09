@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app import plans
 from app.db import get_db
 from app.models import Chart, Dashboard, WorkspaceMember
+from app.product_analytics import track
 from app.routers.dashboards import _editor, _out
 from app.routers.datasets import owned_dataset
 from app.schemas import DashboardOut
@@ -56,4 +57,5 @@ def apply_template(
         db.add(Chart(dashboard_id=d.id, dataset_id=ds.id, spec=spec, kind=kind, position=n))
     db.commit()
     db.refresh(d)
+    track("dashboard_template_applied", {"template_id": template_id, "chart_count": len(charts)})
     return _out(db, d, member)

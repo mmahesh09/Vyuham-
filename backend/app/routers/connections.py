@@ -28,6 +28,7 @@ from app.connectors.base import ConnectorError, ConnSpec, spec_for
 from app.connectors.extract import source_columns, validate_query
 from app.connectors.introspect import list_columns, list_tables, preview
 from app.crypto import SecretError, encrypt
+from app.product_analytics import track
 from app.db import get_db
 from app.models import Connection, Dataset, WorkspaceMember
 from app.routers.datasets import _unique_name, check_quota, queue_sync, require_editor, require_sources
@@ -187,6 +188,7 @@ def create_connection(body: ConnectionIn, member: WorkspaceMember = Depends(curr
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "A connection with this name already exists.") from e
     log.info("connection created id=%s kind=%s workspace=%s", conn.id, conn.kind, conn.workspace_id)
+    track("connection_created", {"kind": body.kind})
     return _out(db, conn)
 
 
