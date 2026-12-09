@@ -16,6 +16,7 @@ from app.models import Alert, AlertEvent, Automation, Dashboard, Dataset, Notifi
 from app.notify import WebhookError, check_webhook_url
 from app.query import QueryError
 from app.permissions import Perm, require
+from app.product_analytics import track
 from app.routers.datasets import CAN_UPLOAD
 from app.schemas import SpecFilter, SpecMetric, UtcDatetime
 from app.security import AuthUser, current_membership, current_user, require_verified_email
@@ -151,6 +152,7 @@ def create_alert(body: AlertIn, member: WorkspaceMember = Depends(current_member
     db.add(a)
     db.commit()
     db.refresh(a)
+    track("alert_created")
     return a
 
 

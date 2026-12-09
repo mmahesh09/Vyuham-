@@ -15,6 +15,7 @@ from app.governance import connect_as
 from app.audit import log_query
 from app.db import get_db
 from app.models import Automation, Dataset, Project, SavedQuery, SavedQueryComment, SavedQueryStar, SqlHistory, WorkspaceMember
+from app.product_analytics import track
 from app.query import MAX_ROWS, QUERY_SLOTS, QUERY_WAIT_SECONDS, QueryError, connect, explain_sql, run_sql, stream_rows, table_names, validate_select
 from app.routers.datasets import CAN_UPLOAD
 from app.schemas import ColumnOut, SqlParam, UtcDatetime
@@ -285,6 +286,7 @@ def run(body: RunIn, member: WorkspaceMember = Depends(current_membership), db: 
     if not body.offset:  # one history entry per query, not per page
         _history(db, member, body, "ok", len(rows), started, None)
     columns = list(rows[0].keys()) if rows else []
+    track("sql_query_run", {"row_count": len(rows), "duration_ms": int((time.perf_counter() - started) * 1000), "is_saved_query": bool(body.saved_id), "has_params": bool(body.params)})
     return RunOut(columns=columns, rows=rows, row_count=len(rows), truncated=len(rows) >= MAX_ROWS,
                   elapsed_ms=int((time.perf_counter() - started) * 1000), offset=body.offset)
 

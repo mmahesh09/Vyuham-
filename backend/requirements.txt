@@ -41,3 +41,5 @@ urllib3==2.8.0  # CVE-2026-97687, CVE-2026-97689
 # AI SQL help and the AI Data Engineer (app/ai.py); off unless ANTHROPIC_API_KEY is set.
 anthropic==2.12.0
 croniter==7.0.0  # pipeline cron schedules
+# Product analytics and error tracking (app/product_analytics.py); off unless POSTHOG_PROJECT_TOKEN is set. PosthogASGIMiddleware needs 7.69.0+.
+posthog==8.15.2

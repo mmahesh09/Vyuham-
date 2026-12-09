@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app import tenancy
+from app.product_analytics import posthog_client
 from app.db import get_db
 from app.models import Organization, UserProfile
 from app.permissions import permissions_for
@@ -20,6 +21,8 @@ def me(request: Request, user: AuthUser = Depends(current_user), db: Session = D
     Works before onboarding too (workspace is then null and needs_onboarding true), so the web app
     can send people to set up their organization instead of showing an error.
     """
+    if posthog_client:  # person properties (PII lives here, never on events); /me is the app's sign-in check
+        posthog_client.set(distinct_id=user.id, properties={"email": user.email, "name": user.name, "company": user.company})
     profile = db.get(UserProfile, user.id)
     base = dict(
         id=user.id, email=user.email, name=user.name, job_role=profile.job_role if profile else None,

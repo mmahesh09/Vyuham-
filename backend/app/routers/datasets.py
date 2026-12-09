@@ -13,6 +13,8 @@ from app.config import get_settings
 from app.db import get_db
 from app.ingest import IngestError, ingest, write_parquet
 from app.models import Alert, Dataset, LineageEdge, SyncRun, WorkspaceMember
+from app.posthog_logs import get_logger as get_posthog_logger
+from app.product_analytics import track
 from app.query import QueryError, column_readability, connect, distinct_values, page_rows
 from app.schemas import DatasetOut, DatasetPatch, RowsOut
 from app.security import current_membership
@@ -116,6 +118,8 @@ def upload_dataset(
         db.rollback()
         path.unlink(missing_ok=True)
         raise
+    get_posthog_logger().info("dataset upload ingested", extra={"source_kind": Path(filename).suffix.lower().lstrip("."), "row_count": len(result.frame)})
+    track("dataset_uploaded", {"source_kind": Path(filename).suffix.lower().lstrip("."), "row_count": len(result.frame), "file_size_bytes": len(raw)})
     return dataset
 
 

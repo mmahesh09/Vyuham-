@@ -30,6 +30,7 @@ from app.models import (
     WorkspaceMember,
 )
 from app.permissions import FULL_ACCESS, Perm, check_role_change, has, permissions_for, rank, require
+from app.product_analytics import track
 from app.schemas import UtcDatetime
 from app.security import AuthUser, current_membership, current_user
 
@@ -418,6 +419,7 @@ def create_workspace(body: WorkspaceIn, member: WorkspaceMember = Depends(curren
         db.add(WorkspaceMember(workspace_id=ws.id, user_id=o.user_id, role=o.role))
     record_org_action(db, org.id, member.user_id, "workspace.create", "workspace", ws.id, {"name": name}, workspace_id=ws.id)
     db.commit()
+    track("workspace_created")
     return _detail(ws, om.role)
 
 

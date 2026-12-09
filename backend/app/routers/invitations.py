@@ -31,6 +31,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.models import Invitation, Organization, OrganizationMember, Workspace, WorkspaceMember
 from app.permissions import FULL_ACCESS, Perm, rank, require
+from app.product_analytics import track
 from app.schemas import UtcDatetime
 from app.security import AuthUser, current_membership, current_user, require_verified_email
 
@@ -230,6 +231,9 @@ def create_invitations(
             _send(db, inv, token, org, ws, user.id)
             results.append(InviteResult(email=email, result="invited", invitation=_out(db, inv), accept_url=_accept_url(token)))
         db.commit()
+        invited = sum(1 for r in results if r.result == "invited")
+        if invited:
+            track("invitations_sent", {"invited_count": invited, "role": body.role})
     return results
 
 
@@ -428,4 +432,5 @@ def accept_invitation(body: AcceptIn, user: AuthUser = Depends(current_user), db
     record_org_action(db, org.id, user.id, "invite.accept", "invitation", inv.id, {"role": inv.role}, workspace_id=ws.id)
     db.commit()
     tenancy.remember(db, user.id, ws.id)
+    track("invitation_accepted", {"role": inv.role})
     return AcceptOut(organization_id=org.id, workspace_id=ws.id, role=tenancy.effective_role(db, user.id, ws.id) or inv.role)

@@ -112,6 +112,9 @@ class Settings(BaseSettings):
     release: str = ""
     # Shared secret GlitchTip sends with its webhook (?secret=... on the webhook URL). Webhook is off when empty.
     glitchtip_webhook_secret: str = ""
+    # Product analytics with PostHog (app/product_analytics.py). Off when the token is empty. The token is a public key.
+    posthog_project_token: str = ""
+    posthog_host: str = "https://us.i.posthog.com"
     # Status page: where the scheduler pings the API's /health/live. Empty = the check runs inside
     # the API process (no-Redis dev), so a finished check already proves the API is up.
     status_api_url: str = ""

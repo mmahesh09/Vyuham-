@@ -7,7 +7,10 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from posthog.integrations.asgi import PosthogASGIMiddleware
 
+from app.product_analytics import flush_analytics, posthog_client
+from app.posthog_logs import get_logger as get_posthog_logger, shutdown_logs
 from app.config import get_settings
 from app.db import get_db
 from app.errors import capture
@@ -36,9 +39,14 @@ async def lifespan(_: FastAPI):
     scheduler = Scheduler() if settings.scheduler_enabled and not settings.redis_url else None
     if scheduler:
         scheduler.start()
+    # PostHog Logs: only lines written to this dedicated logger are exported. Emit and move on.
+    get_posthog_logger().info("api_started", extra={"environment": settings.environment, "scheduler_thread": scheduler is not None})
     yield
     if scheduler:
         scheduler.stop()
+    get_posthog_logger().info("api_shutting_down")
+    shutdown_logs()  # flush queued PostHog logs (bounded by a short timeout)
+    flush_analytics()  # send queued PostHog events before the process exits
     engine.dispose()  # close pooled database connections on shutdown instead of letting them time out
     log.info("shutdown complete")
 
@@ -52,6 +60,10 @@ app = FastAPI(
     docs_url="/docs" if _docs else None, redoc_url="/redoc" if _docs else None, openapi_url="/openapi.json" if _docs else None,
 )
 app.add_middleware(RateLimitMiddleware)
+# Product analytics (PostHog), only when POSTHOG_PROJECT_TOKEN is set. Captures unhandled request exceptions too.
+app.state.posthog = posthog_client
+if posthog_client is not None:
+    app.add_middleware(PosthogASGIMiddleware, client=posthog_client)
 # Tracing (OpenTelemetry), only when OTEL_EXPORTER_OTLP_ENDPOINT is set. celery=True traces the jobs the API queues.
 setup_telemetry("vyuham-api", app=app, celery=True)
 # Error tracking (Sentry SDK -> self-hosted GlitchTip), only when SENTRY_DSN is set.

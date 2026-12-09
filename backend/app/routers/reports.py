@@ -24,6 +24,7 @@ from app.permissions import FULL_ACCESS
 from app.config import get_settings
 from app.db import get_db
 from app.models import Dashboard, Dataset, Report, ReportRun, SavedQuery, WorkspaceMember
+from app.product_analytics import track
 from app.reports import runner
 from app.reports.storage import get_storage
 from app.routers.datasets import CAN_UPLOAD
@@ -262,6 +263,7 @@ def create_report(body: ReportIn, member: WorkspaceMember = Depends(current_memb
                visibility=body.visibility or "workspace")
     db.add(r)
     db.commit()
+    track("report_created", {"source": body.source, "format": body.format})
     return _report_out(db, r, member)
 
 

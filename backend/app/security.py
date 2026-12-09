@@ -66,6 +66,9 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> AuthUser:
     expires = _as_utc(row.expiresAt) if row else None
     if row is None or expires is None or expires <= datetime.now(timezone.utc):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
+    from app.product_analytics import identify_request
+
+    identify_request(row.id)  # the request's PostHog context now carries the user for events and errors
     return AuthUser(
         id=row.id,
         email=row.email,
