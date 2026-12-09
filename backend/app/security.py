@@ -19,11 +19,19 @@ from app.models import WorkspaceMember
 
 SESSION_COOKIES = ("__Secure-better-auth.session_token", "better-auth.session_token")
 
+# The login_events join tells whether this sign-in is already in the login history (app/logins.py).
 _SESSION_QUERY = text(
-    'SELECT u.id, u.email, u.name, u.company, u."emailVerified", u."twoFactorEnabled", s."expiresAt" '
+    'SELECT u.id, u.email, u.name, u.company, u."emailVerified", u."twoFactorEnabled", s."expiresAt", '
+    's.id AS session_id, s."ipAddress" AS ip_address, s."userAgent" AS user_agent, le.id AS login_event_id '
     'FROM "session" s JOIN "user" u ON u.id = s."userId" '
+    'LEFT JOIN login_events le ON le.session_id = s.id '
     'WHERE s.token = :token'
 )
+
+MFA_REQUIRED = {
+    "code": "mfa_required",
+    "message": "Your organization requires two-factor sign-in for owners and admins. Turn on an authenticator app in Profile, then try again.",
+}
 
 
 @dataclass
@@ -34,6 +42,7 @@ class AuthUser:
     company: str | None
     email_verified: bool = False
     two_factor_enabled: bool = False
+    session_id: str | None = None
 
 
 def _as_utc(value: object) -> datetime | None:
@@ -69,6 +78,10 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> AuthUser:
     from app.product_analytics import identify_request
 
     identify_request(row.id)  # the request's PostHog context now carries the user for events and errors
+    if row.login_event_id is None:  # first request of this sign-in
+        from app import logins
+
+        logins.record(db, user_id=row.id, email=row.email, name=row.name, session_id=row.session_id, ip=row.ip_address, user_agent=row.user_agent)
     return AuthUser(
         id=row.id,
         email=row.email,
@@ -76,7 +89,21 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> AuthUser:
         company=row.company,
         email_verified=bool(row.emailVerified),
         two_factor_enabled=bool(row.twoFactorEnabled),
+        session_id=row.session_id,
     )
+
+
+def mfa_setup_required(db: Session, user: AuthUser, role: str | None, organization_id: str | None) -> bool:
+    """An owner or admin without two-factor sign-in, in an organization that requires it."""
+    if user.two_factor_enabled or not organization_id:
+        return False
+    from app.models import Organization
+    from app.permissions import FULL_ACCESS
+
+    if role not in FULL_ACCESS:
+        return False
+    org = db.get(Organization, organization_id)
+    return bool(org and org.require_admin_mfa)
 
 
 def require_verified_email(user: AuthUser) -> None:
@@ -98,6 +125,8 @@ def current_membership(request: Request, user: AuthUser = Depends(current_user),
     from app import tenancy
 
     member = tenancy.resolve(db, user.id, request.headers.get(tenancy.WORKSPACE_HEADER))
+    if mfa_setup_required(db, user, member.role, member.organization_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, MFA_REQUIRED)
     tenancy.bind(db, member.workspace_id)
     from app.errors import identify
 

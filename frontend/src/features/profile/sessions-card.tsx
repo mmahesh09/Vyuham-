@@ -38,10 +38,15 @@ export function SessionsCard() {
   const refresh = () => qc.invalidateQueries({ queryKey: sessionKeys.all });
   const revoke = useMutation({ mutationFn: (token: string) => unwrap(authClient.revokeSession({ token })), onSettled: refresh });
   const revokeOthers = useMutation({ mutationFn: () => unwrap(authClient.revokeOtherSessions()), onSettled: refresh });
+  // This device included: every session row is deleted, so the next request lands on the login page.
+  const revokeAll = useMutation({
+    mutationFn: () => unwrap(authClient.revokeSessions()),
+    onSuccess: () => window.location.assign("/login"),
+  });
 
   const currentId = current.data?.session.id;
   const list = [...(sessions.data ?? [])].sort((a, b) => (a.id === currentId ? -1 : b.id === currentId ? 1 : +new Date(b.updatedAt) - +new Date(a.updatedAt)));
-  const error = sessions.error ?? revoke.error ?? revokeOthers.error;
+  const error = sessions.error ?? revoke.error ?? revokeOthers.error ?? revokeAll.error;
 
   return (
     <div className="flex flex-col gap-3 border-t border-line pt-5">
@@ -90,6 +95,9 @@ export function SessionsCard() {
             {revokeOthers.isPending ? "Signing out…" : "Sign out all other devices"}
           </Button>
         )}
+        <Button variant="ghost" className="self-start" disabled={revokeAll.isPending} onClick={() => revokeAll.mutate()}>
+          {revokeAll.isPending ? "Signing out…" : "Sign out everywhere, including here"}
+        </Button>
         {error && <p role="alert" className="text-[13px] text-accent">{error.message}</p>}
       </div>
     </div>

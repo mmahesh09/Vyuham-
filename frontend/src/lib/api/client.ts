@@ -11,6 +11,8 @@ export type User = {
   email_verified: boolean;
   /** Vyuham support staff: sees the support inbox, help-article editor and status tools. */
   is_staff: boolean;
+  /** The organization requires two-factor sign-in for owners/admins and it's off: workspace requests answer 403 until it's on. */
+  mfa_setup_required?: boolean;
   workspace: Workspace;
 };
 

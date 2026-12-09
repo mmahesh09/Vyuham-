@@ -71,8 +71,13 @@ class Settings(BaseSettings):
     # Email through Resend; without a key, emails are only logged (local dev).
     resend_api_key: str = ""
     email_from: str = "Vyuham <onboarding@resend.dev>"
-    # Public URL of the web app, for links in emails.
+    # Public URL of the web app, for links in emails. Its origin is also the one browser origin allowed to
+    # send cookie-authenticated writes (app/csrf.py).
     app_url: str = "http://localhost:3000"
+    # Extra web origins allowed to send cookie-authenticated writes, comma-separated (e.g. a custom domain
+    # next to the Vercel one). `*` matches part of one DNS label, e.g. https://vyuham-*-myteam.vercel.app for
+    # preview deployments: only add a pattern whose matches nobody else can register.
+    trusted_origins: str = ""
     # Optional: check invite addresses with a self-hosted Reacher (app/email_check.py). Off when empty.
     # Invitations expire after this many days.
     invite_ttl_days: int = 7
@@ -119,6 +124,15 @@ class Settings(BaseSettings):
     # the API process (no-Redis dev), so a finished check already proves the API is up.
     status_api_url: str = ""
     status_retention_days: int = 90
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        """APP_URL's origin plus TRUSTED_ORIGINS, lowercased, without trailing slashes."""
+        from urllib.parse import urlsplit
+
+        p = urlsplit(self.app_url)
+        found = [f"{p.scheme}://{p.netloc}".lower()] if p.scheme and p.netloc else []
+        return found + [o.strip().rstrip("/").lower() for o in self.trusted_origins.split(",") if o.strip()]
 
     @property
     def staff_emails(self) -> set[str]:

@@ -126,8 +126,12 @@ setting that's wrong. Secrets are never echoed in the error.
 | `DATA_DIR` | a persistent volume path (Compose uses `/data`) |
 | `SIGNING_SECRET` | 32+ random characters |
 | `CONNECTIONS_KEY` | one or more Fernet keys |
-| `APP_URL` | the web app's public `https://` address, not localhost |
+| `APP_URL` | the web app's public `https://` address, not localhost. Its origin is the only browser origin allowed to send signed-in writes (`app/csrf.py`): with a wrong value every save answers 403 `csrf_blocked` |
 | `CONNECTIONS_ALLOW_PRIVATE` | off |
+
+`TRUSTED_ORIGINS` (optional) adds more web origins allowed to send signed-in writes, comma-separated, e.g. a custom
+domain served next to the Vercel one. `*` matches part of one DNS label (`https://vyuham-*-myteam.vercel.app` for
+preview deployments); only add a pattern nobody else can register a match for.
 
 Missing but optional settings are logged as `config:` warnings at startup: `RESEND_API_KEY` (emails are
 only logged), `SENTRY_DSN` (no one is told about errors) and `REDIS_URL` (jobs run inside the API, so run

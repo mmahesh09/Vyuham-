@@ -12,6 +12,7 @@ from posthog.integrations.asgi import PosthogASGIMiddleware
 from app.product_analytics import flush_analytics, posthog_client
 from app.posthog_logs import get_logger as get_posthog_logger, shutdown_logs
 from app.config import get_settings
+from app.csrf import OriginCheckMiddleware
 from app.db import PoolGate, get_db
 from app.errors import capture
 from app.ratelimit import RateLimitMiddleware
@@ -62,6 +63,8 @@ app = FastAPI(
 # Added first so it sits inside the rate limiter: rejected requests never take a slot.
 app.add_middleware(PoolGate)
 app.add_middleware(RateLimitMiddleware)
+# Outside the rate limiter: a forged cross-site write is refused before it counts against anyone.
+app.add_middleware(OriginCheckMiddleware)
 # Product analytics (PostHog), only when POSTHOG_PROJECT_TOKEN is set. Captures unhandled request exceptions too.
 app.state.posthog = posthog_client
 if posthog_client is not None:

@@ -13,6 +13,7 @@ import { useMembers } from "@/features/profile/api";
 
 import { useTasks, type Task } from "./api";
 import { MembersPanel } from "./members-panel";
+import { SecurityPolicyCard } from "./security-policy-card";
 import { TaskDialog } from "./task-dialog";
 import { TaskBoard, TaskTimeline, TeamCalendar } from "./task-views";
 
@@ -70,6 +71,7 @@ export function TeamScreen() {
           {tasks.data && <TeamCalendar {...viewProps} />}
         </TabsContent>
         <TabsContent value="members" className="pt-4">
+          <SecurityPolicyCard />
           {members.data && <MembersPanel members={members.data} meId={meId} isOwner={me?.role === "owner"} />}
         </TabsContent>
       </Tabs>

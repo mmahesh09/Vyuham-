@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { BackendUnavailable } from "@/components/layout/backend-unavailable";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
+import { MfaRequiredBanner } from "@/features/auth/mfa-required-banner";
 import { VerifyEmailBanner } from "@/features/auth/verify-email-banner";
 import { getSession } from "@/lib/api/server";
 import { AppProviders } from "@/providers/app-providers";
@@ -26,6 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {/* Workbench pages (SQL, pipeline canvas) opt out of this padding with PageContainer width="bleed". */}
             <main className="relative isolate flex flex-1 flex-col px-4 py-5 sm:px-6">
               <div className="app-glow" aria-hidden />
+              <MfaRequiredBanner />
               <VerifyEmailBanner />
               {children}
             </main>

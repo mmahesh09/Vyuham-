@@ -42,6 +42,8 @@ class Organization(Base):
     plan_status: Mapped[str] = mapped_column(String(12), default="active")  # active | trialing | past_due | canceled
     trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     seat_limit: Mapped[int | None] = mapped_column(Integer)  # None = the plan's default
+    # Owners and admins must have authenticator-app sign-in on to use the organization (app/security.py).
+    require_admin_mfa: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     onboarding_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set by onboarding so a retried "create" returns the same organization instead of a second one.
     creation_key: Mapped[str | None] = mapped_column(String(64))
@@ -1050,6 +1052,26 @@ class AuditLog(Base):
     target_type: Mapped[str] = mapped_column(String(24))
     target_id: Mapped[str | None] = mapped_column(String(64))
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+
+class LoginEvent(Base):
+    """One row per sign-in (one Better Auth session), written the first time the API sees that session.
+
+    Kept after the session is signed out, so it is the account's login history (app/logins.py).
+    """
+
+    __tablename__ = "login_events"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    session_id: Mapped[str] = mapped_column(String(64), unique=True)  # no foreign key: the session row is deleted at sign-out
+    ip_address: Mapped[str | None] = mapped_column(String(64))
+    ip_network: Mapped[str | None] = mapped_column(String(64))  # /24 for IPv4, /48 for IPv6
+    device: Mapped[str] = mapped_column(String(80))  # "Chrome on Windows"
+    new_device: Mapped[bool] = mapped_column(Boolean, default=False)
+    suspicious: Mapped[bool] = mapped_column(Boolean, default=False)
+    reasons: Mapped[list] = mapped_column(JSON, default=list)  # new_device | new_network | many_networks
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
 

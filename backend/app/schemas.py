@@ -38,6 +38,9 @@ class UserOut(BaseModel):
     organization: OrganizationRef | None = None
     workspaces: list[dict] = []
     needs_onboarding: bool = False
+    # The organization requires two-factor sign-in for owners/admins and this person hasn't turned it on:
+    # every workspace request answers 403 mfa_required until they do.
+    mfa_setup_required: bool = False
 
 
 class ColumnOut(BaseModel):

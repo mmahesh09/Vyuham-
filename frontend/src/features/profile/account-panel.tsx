@@ -21,6 +21,7 @@ import { api, ApiError, type User } from "@/lib/api/client";
 import { authClient } from "@/lib/auth-client";
 
 import { PasskeysCard, TwoFactorCard } from "./security-cards";
+import { LoginHistoryCard } from "./login-history-card";
 import { SessionsCard } from "./sessions-card";
 
 type Danger = { kind: "leave" | "workspace" | "account" } | null;
@@ -130,6 +131,8 @@ export function AccountPanel({ user }: { user: User }) {
       <PasskeysCard />
 
       <SessionsCard />
+
+      <LoginHistoryCard />
 
       <div className="flex flex-col gap-2 border-t border-line pt-5">
         <h3 className="flex items-center gap-2 text-sm font-semibold">

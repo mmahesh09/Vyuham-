@@ -32,7 +32,7 @@ from app.models import (
 from app.permissions import FULL_ACCESS, Perm, check_role_change, has, permissions_for, rank, require
 from app.product_analytics import track
 from app.schemas import UtcDatetime
-from app.security import AuthUser, current_membership, current_user
+from app.security import MFA_REQUIRED, AuthUser, current_membership, current_user, mfa_setup_required
 
 router = APIRouter(tags=["organizations"])
 
@@ -85,6 +85,7 @@ class OrganizationOut(BaseModel):
     onboarding_completed: bool
     my_role: str
     owner: OwnerOut | None
+    require_admin_mfa: bool = False
 
 
 def _org_out(db: Session, org: Organization, my_role: str) -> OrganizationOut:
@@ -102,6 +103,7 @@ def _org_out(db: Session, org: Organization, my_role: str) -> OrganizationOut:
         id=org.id, name=org.name, company_size=org.company_size, industry=org.industry, intended_use=org.intended_use or [],
         plan=org.plan, plan_status=org.plan_status, created_at=org.created_at,
         onboarding_completed=org.onboarding_completed_at is not None, my_role=my_role, owner=owner,
+        require_admin_mfa=bool(org.require_admin_mfa),
     )
 
 
@@ -116,14 +118,25 @@ class OrganizationPatch(BaseModel):
     company_size: CompanySize | None = None
     industry: str | None = Field(default=None, max_length=60)
     intended_use: list[str] | None = Field(default=None, max_length=12)
+    # Owners and admins must use an authenticator app (app/security.py enforces it on every request).
+    require_admin_mfa: bool | None = None
 
 
 @router.patch("/organizations/current", response_model=OrganizationOut)
-def update_organization(body: OrganizationPatch, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+def update_organization(
+    body: OrganizationPatch, member: WorkspaceMember = Depends(current_membership), user: AuthUser = Depends(current_user), db: Session = Depends(get_db),
+):
     org = _org(db, member)
     om = _actor(db, member)
     _org_perm(om, Perm.ORG_SETTINGS)
     data = body.model_dump(exclude_unset=True)
+    if data.get("require_admin_mfa") is None:
+        data.pop("require_admin_mfa", None)
+    elif data["require_admin_mfa"] != org.require_admin_mfa:
+        if data["require_admin_mfa"] and not user.two_factor_enabled:
+            # Otherwise the person turning it on would be locked out by their own change.
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Turn on two-factor sign-in for your own account first.")
+        record_org_action(db, org.id, member.user_id, "org.mfa_policy", "organization", org.id, {"require_admin_mfa": data["require_admin_mfa"]})
     if "name" in data:
         data["name"] = data["name"].strip()
     if "intended_use" in data:
@@ -423,11 +436,14 @@ def create_workspace(body: WorkspaceIn, member: WorkspaceMember = Depends(curren
     return _detail(ws, om.role)
 
 
-def _workspace_for(db: Session, user_id: str, workspace_id: str) -> tuple[Workspace, str]:
-    role = tenancy.effective_role(db, user_id, workspace_id)
+def _workspace_for(db: Session, user: AuthUser, workspace_id: str) -> tuple[Workspace, str]:
+    role = tenancy.effective_role(db, user.id, workspace_id)
     if role is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found")
-    return db.get(Workspace, workspace_id), role
+    ws = db.get(Workspace, workspace_id)
+    if mfa_setup_required(db, user, role, ws.organization_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, MFA_REQUIRED)
+    return ws, role
 
 
 class _RoleView:
@@ -439,7 +455,7 @@ class _RoleView:
 
 @router.get("/workspaces/{workspace_id}", response_model=WorkspaceDetail)
 def get_workspace(workspace_id: str, user: AuthUser = Depends(current_user), db: Session = Depends(get_db)):
-    ws, role = _workspace_for(db, user.id, workspace_id)
+    ws, role = _workspace_for(db, user, workspace_id)
     return _detail(ws, role)
 
 
@@ -468,7 +484,7 @@ def apply_preferences(ws: Workspace, prefs: Preferences) -> None:
 
 @router.patch("/workspaces/{workspace_id}", response_model=WorkspaceDetail)
 def update_workspace(workspace_id: str, body: WorkspacePatch, user: AuthUser = Depends(current_user), db: Session = Depends(get_db)):
-    ws, role = _workspace_for(db, user.id, workspace_id)
+    ws, role = _workspace_for(db, user, workspace_id)
     tenancy.bind(db, ws.id)
     if not has(_RoleView(role, ws), Perm.WORKSPACE_SETTINGS):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only owners and admins can change workspace settings.")
@@ -494,7 +510,7 @@ def update_workspace(workspace_id: str, body: WorkspacePatch, user: AuthUser = D
 
 @router.delete("/workspaces/{workspace_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_workspace(workspace_id: str, body: ConfirmIn, user: AuthUser = Depends(current_user), db: Session = Depends(get_db)):
-    ws, role = _workspace_for(db, user.id, workspace_id)
+    ws, role = _workspace_for(db, user, workspace_id)
     if Perm.WORKSPACE_DELETE not in permissions_for(role):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can delete a workspace.")
     if body.confirm.strip() != ws.name:
@@ -526,7 +542,7 @@ class WorkspaceMemberOut(BaseModel):
 
 @router.get("/workspaces/{workspace_id}/members", response_model=list[WorkspaceMemberOut])
 def workspace_members(workspace_id: str, user: AuthUser = Depends(current_user), db: Session = Depends(get_db)):
-    ws, _ = _workspace_for(db, user.id, workspace_id)
+    ws, _ = _workspace_for(db, user, workspace_id)
     rows = db.execute(
         select(user_table.c.id, user_table.c.name, user_table.c.email, WorkspaceMember.role, WorkspaceMember.created_at, OrganizationMember.role.label("org_role"))
         .join(WorkspaceMember, WorkspaceMember.user_id == user_table.c.id)
@@ -544,7 +560,7 @@ class WorkspaceRoleIn(BaseModel):
 @router.put("/workspaces/{workspace_id}/members/{user_id}")
 def set_workspace_member(workspace_id: str, user_id: str, body: WorkspaceRoleIn, user: AuthUser = Depends(current_user), db: Session = Depends(get_db)):
     """Add an organization member to a workspace, or change their role there (analyst or viewer)."""
-    ws, role = _workspace_for(db, user.id, workspace_id)
+    ws, role = _workspace_for(db, user, workspace_id)
     if Perm.MEMBERS_MANAGE not in permissions_for(role):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only owners and admins can manage workspace members.")
     target = tenancy.org_membership(db, user_id, ws.organization_id)
@@ -566,7 +582,7 @@ def set_workspace_member(workspace_id: str, user_id: str, body: WorkspaceRoleIn,
 
 @router.delete("/workspaces/{workspace_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_workspace_member(workspace_id: str, user_id: str, user: AuthUser = Depends(current_user), db: Session = Depends(get_db)):
-    ws, role = _workspace_for(db, user.id, workspace_id)
+    ws, role = _workspace_for(db, user, workspace_id)
     if Perm.MEMBERS_MANAGE not in permissions_for(role):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only owners and admins can manage workspace members.")
     target = tenancy.org_membership(db, user_id, ws.organization_id)
