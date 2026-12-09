@@ -2,7 +2,7 @@ import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import "./globals.css";
 
-import { displayFont, inter, jetbrainsMono } from "@/lib/fonts";
+import { displayFont, inter, jetbrainsMono, mulish } from "@/lib/fonts";
 import { SITE_URL, RSS_ALTERNATE } from "@/lib/site";
 import { RootProviders } from "@/providers/root-providers";
 
@@ -25,7 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     // next-themes sets the theme class on <html> before hydration.
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.variable} ${displayFont.variable} ${jetbrainsMono.variable} antialiased`}>
+      <body className={`${inter.variable} ${mulish.variable} ${displayFont.variable} ${jetbrainsMono.variable} antialiased`}>
         <RootProviders>{children}</RootProviders>
         <Analytics />
       </body>

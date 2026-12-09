@@ -3,13 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
-import { FactRows, Facts, Shot, ShippedIndex, type ChapterPoint, type Shipped } from "@/components/marketing/product-story";
+import { Facts, Shot, ShippedIndex, type ChapterPoint, type Shipped } from "@/components/marketing/product-story";
+import { GovernanceSection } from "@/components/marketing/governance-section";
 import { DatabaseSection } from "@/components/marketing/database-section";
 import { Hero } from "@/components/marketing/hero";
 import { ProblemSolution } from "@/components/marketing/problem-solution";
 import { Reveal } from "@/components/marketing/reveal";
 import { RevealWords } from "@/components/marketing/reveal-words";
-import { MaskedTable } from "@/components/marketing/product-cards";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 import { PricingSection } from "@/components/ui/pricing-section";
@@ -49,12 +49,6 @@ const FEATURES = [
   "Dashboards",
   "Data quality checks",
   "Access rules and masking",
-];
-
-const SHARED = [
-  { title: "A scanner for sensitive data", text: "Flags emails, phone numbers, names, addresses, financial details and government IDs." },
-  { title: "Roles per workspace", text: "Owner, admin, analyst and viewer. Owners always see full values." },
-  { title: "An audit log", text: "Exports and changes to policies and access are recorded." },
 ];
 
 /* Recent releases, from the repository history (merged to main). Newest first within each product. */
@@ -360,36 +354,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="governance" aria-labelledby="governance-title" className="s-section s-rule s-anchor">
-          <div className="s-container">
-            <div className="s-head" data-animate>
-              <h2 id="governance-title" className="s-h2">
-                Mask a column once. It stays masked everywhere.
-              </h2>
-              <p className="s-lead">
-                <b>Governance, for both teams.</b> The scanner finds emails, phone numbers and IDs, and you choose what
-                each role sees. The rule holds in queries, exports, dashboards, share links and AI requests.
-              </p>
-            </div>
-            <div className="grid items-start gap-[var(--gap-columns)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-              <Shot
-                src="/product/governance.webp"
-                width={2400}
-                height={692}
-                alt="Governance in Vyuham: the email and phone columns of the orders table, found by the scanner and labelled Confidential, shown partially to viewers and shared links."
-                caption="What the owner sets"
-                sizes="(min-width: 1440px) 760px, 100vw"
-              />
-              <figure className="s-figure">
-                <MaskedTable />
-                <figcaption className="s-caption">What an analyst sees</figcaption>
-              </figure>
-            </div>
-            <div className="s-mt-3xl" data-animate>
-              <FactRows points={SHARED} />
-            </div>
-          </div>
-        </section>
+        <GovernanceSection />
 
         <section id="details" aria-labelledby="details-title" className="s-section s-rule s-anchor">
           <div className="s-container">
