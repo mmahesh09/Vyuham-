@@ -8,7 +8,7 @@ A pipeline's `graph` is the canvas document ({nodes, edges}). Each node's `data.
     sql          {sql, python?}                              a SELECT over upstream steps and/or datasets
     dedupe       {keys: [..], order_by?}                     keep one row per key (the latest by order_by)
     validate     {checks: [..], on_fail: fail|warn|drop}     data quality checks; passes rows through
-    destination  {target_name, layer, mode, watermark?}      write the input to a managed dataset
+    destination  {target_name, layer, mode, watermark?, keys?} write the input to a managed dataset
 
 Steps are referred to in SQL by their `name` (config.name, an identifier). Every step's result is a
 DuckDB temp table in one sandboxed connection for the run, and is also saved under the run's folder
@@ -16,8 +16,12 @@ so "retry selected steps" can reuse what already succeeded. Python code on a sql
 export (to run in your own orchestrator); Vyuham executes the SQL, and says so.
 
 Writes: `replace` rebuilds the target (a full refresh), `append` adds every row, `incremental` adds only
-rows whose watermark column is newer than the target's current maximum. Overwriting a dataset that
+rows whose watermark column is newer than the target's current maximum, `merge` upserts by `keys`
+(rows whose key is already in the target replace it, the rest are added). Overwriting a dataset that
 this pipeline didn't create needs explicit confirmation when the run is started.
+
+Triggers: a pipeline can run after others succeed (`Pipeline.triggers`); app/jobs.py finds those runs
+each scheduler pass, and `trigger_cycle` refuses a loop.
 """
 
 from __future__ import annotations
@@ -240,6 +244,8 @@ def validate_graph(graph: dict, datasets: list[Dataset]) -> list[str]:
                     problems.append(f'"{label}": name the table to write.')
                 if c.get("mode") == "incremental" and not c.get("watermark"):
                     problems.append(f'"{label}": incremental writes need a watermark column (a date or increasing id).')
+                if c.get("mode") == "merge" and not merge_keys(c):
+                    problems.append(f'"{label}": merge writes need at least one key column.')
     return problems
 
 
@@ -924,6 +930,8 @@ def write_destination(db: Session, run: PipelineRun, p: Pipeline, node: dict, sr
     elif (target.origin or {}).get("pipeline_id") != p.id and mode == "replace" and not (run.options or {}).get("confirm_overwrite"):
         raise PipelineError(f'This would replace the dataset “{target.name}”, which this pipeline didn\'t create. Start the run with “Confirm overwrite” to allow it.')
     path = parquet_path(run.workspace_id, target.id)
+    if mode == "merge":
+        keys, updated = check_merge_keys(frame, merge_keys(c)), 0
     added = len(frame)
     partition = (run.options or {}).get("partition")
     if partition and path.exists() and not created:
@@ -939,6 +947,16 @@ def write_destination(db: Session, run: PipelineRun, p: Pipeline, node: dict, sr
         replaced = int(inside.sum())
         frame = pd.concat([existing.loc[~inside, list(existing.columns)], frame[list(existing.columns)]], ignore_index=True)
         mode = "partition"
+    elif mode == "merge" and path.exists() and not created:
+        existing = pd.read_parquet(path)
+        if set(existing.columns) != set(frame.columns):
+            raise PipelineError("The new rows have different columns from the target. Use replace mode once to change its shape.")
+        missing = [k for k in keys if k not in existing.columns]
+        if missing:
+            raise PipelineError(f'The target “{target.name}” has no {", ".join(missing)} column to match on.')
+        matched = pd.MultiIndex.from_frame(existing[keys]).isin(pd.MultiIndex.from_frame(frame[keys]))
+        updated = int(matched.sum())
+        frame = pd.concat([existing.loc[~matched, list(existing.columns)], frame[list(existing.columns)]], ignore_index=True)
     elif mode in ("append", "incremental") and path.exists() and not created:
         existing = pd.read_parquet(path)
         if mode == "incremental":
@@ -976,9 +994,88 @@ def write_destination(db: Session, run: PipelineRun, p: Pipeline, node: dict, sr
     if mode == "partition":
         return added, (f"Backfilled {partition['from']} to {partition['to']}: replaced {replaced} rows with {added} in “{target.name}”; "
                        f"it now has {target.row_count} rows.")
+    if mode == "merge":
+        return added, (f"Merged {added} rows into “{target.name}” on {', '.join(keys)}: {updated} updated, {added - updated} added; "
+                       f"it now has {target.row_count} rows.")
     verb = {"replace": "Replaced", "append": "Appended", "incremental": "Incrementally appended"}.get(mode, "Wrote")
     full = " (full refresh)" if mode == "replace" else ""
     return added, f"{verb} {added} rows into “{target.name}”{full}; it now has {target.row_count} rows."
+
+
+def merge_keys(c: dict) -> list[str]:
+    """A destination's merge key columns, without blanks or repeats."""
+    return list(dict.fromkeys(k.strip() for k in c.get("keys") or [] if isinstance(k, str) and k.strip()))
+
+
+def check_merge_keys(frame: pd.DataFrame, keys: list[str]) -> list[str]:
+    """The keys, after checking every row has one and no two rows share one (a merge would pick one at random)."""
+    if not keys:
+        raise PipelineError("A merge needs at least one key column.")
+    missing = [k for k in keys if k not in frame.columns]
+    if missing:
+        raise PipelineError(f"The rows being written have no key column {', '.join(missing)}.")
+    empty = int(frame[keys].isna().any(axis=1).sum())
+    if empty:
+        raise PipelineError(f"{empty} rows have an empty key ({', '.join(keys)}). Filter them out or pick other keys.")
+    dupes = int(frame.duplicated(keys).sum())
+    if dupes:
+        raise PipelineError(f"{dupes} rows share a key with another row ({', '.join(keys)}). Add a dedupe step before the destination.")
+    return keys
+
+
+# ---------- triggers: run after other pipelines ----------
+
+TRIGGER_MAX_UPSTREAM = 10
+
+
+def trigger_after(p: Pipeline) -> list[str]:
+    return list((p.triggers or {}).get("after") or [])
+
+
+def trigger_cycle(db: Session, p: Pipeline, after: list[str]) -> list[str] | None:
+    """The loop (as pipeline names) that making `p` run after `after` would create, or None."""
+    rows = db.scalars(select(Pipeline).where(Pipeline.workspace_id == p.workspace_id)).all()
+    names = {q.id: q.name for q in rows}
+    g = {q.id: set(trigger_after(q)) for q in rows}
+    g[p.id] = set(after)
+    for start in after:
+        q, parent = deque([start]), {start: None}
+        while q:
+            cur = q.popleft()
+            if cur == p.id:
+                path = [cur]
+                while parent[path[-1]] is not None:
+                    path.append(parent[path[-1]])
+                return [names.get(i, i) for i in [*path, p.id]]  # in run order: each one starts the next
+            for nxt in g.get(cur, ()):
+                if nxt not in parent:
+                    parent[nxt] = cur
+                    q.append(nxt)
+    return None
+
+
+def upstream_success(db: Session, p: Pipeline) -> PipelineRun | None:
+    """The newest successful full run of a pipeline `p` runs after, finished since the trigger was set and
+    after `p`'s last upstream-triggered run, or None. Retries, single steps and backfill windows don't count."""
+    from app.alerts import _aware
+
+    after = trigger_after(p)
+    since = (p.triggers or {}).get("since")
+    if not after or not since:
+        return None
+    floor = datetime.fromisoformat(since)
+    last = db.scalar(select(PipelineRun.created_at).where(PipelineRun.pipeline_id == p.id, PipelineRun.trigger == "upstream")
+                     .order_by(PipelineRun.created_at.desc()).limit(1))
+    run = db.scalar(select(PipelineRun).where(
+        PipelineRun.workspace_id == p.workspace_id, PipelineRun.pipeline_id.in_(after), PipelineRun.status == "success",
+        PipelineRun.mode == "all", PipelineRun.backfill_id.is_(None), PipelineRun.finished_at.is_not(None),
+    ).order_by(PipelineRun.finished_at.desc()).limit(1))
+    if run is None:
+        return None
+    finished = _aware(run.finished_at)
+    if finished <= _aware(floor) or (last is not None and finished <= _aware(last)):
+        return None
+    return run
 
 
 def _source_datasets(graph: dict, node_id: str, datasets: list[Dataset]) -> list[Dataset]:
@@ -1088,10 +1185,14 @@ def dry_run(db: Session, member, graph: dict) -> dict[str, str]:
                 if t == "destination":
                     src = output_table(nodes, *ins[0])
                     wm = config(n).get("watermark")
-                    if wm:
+                    keys = merge_keys(config(n)) if config(n).get("mode") == "merge" else []
+                    if wm or keys:
                         cols = [r[0] for r in con.execute(f"DESCRIBE {quote(src)}").fetchall()]
-                        if wm not in cols:
+                        if wm and wm not in cols:
                             raise PipelineError(f'the watermark column "{wm}" isn\'t in its input.')
+                        missing = [k for k in keys if k not in cols]
+                        if missing:
+                            raise PipelineError(f"its input has no key column {', '.join(missing)}.")
                     continue
                 if t == "source" and config(n).get("dataset_id") not in {d.id for d in datasets}:
                     raise PipelineError("its dataset doesn't exist.")

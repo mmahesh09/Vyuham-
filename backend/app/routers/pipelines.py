@@ -115,6 +115,11 @@ class PipelineOut(BaseModel):
     updated_at: UtcDatetime
     problems: list[str] = []
     needs_approval: bool = False
+    run_after: list[str] = []  # pipeline ids: this one runs after any of them succeeds
+
+
+class TriggersIn(BaseModel):
+    after: list[str] = Field(default_factory=list, max_length=engine.TRIGGER_MAX_UPSTREAM)
 
 
 class RunOut(BaseModel):
@@ -145,6 +150,7 @@ class RunOut(BaseModel):
     peak_memory_bytes: int | None = None
     attempt: int = 1
     error_category: str | None = None
+    triggered_by_run_id: str | None = None
 
 
 def _datasets(db: Session, member: WorkspaceMember) -> list[Dataset]:
@@ -173,6 +179,7 @@ def _out(db: Session, p: Pipeline, datasets: list[Dataset]) -> PipelineOut:
     out.published_version = published.number if published else None
     out.has_unpublished_changes = published is None or not history.same_graph(published.graph, p.graph)
     out.next_runs = engine.next_runs(p, datetime.now(timezone.utc))
+    out.run_after = engine.trigger_after(p)
     return out
 
 
@@ -286,6 +293,31 @@ def update_pipeline(pid: str, body: PipelineIn, member: WorkspaceMember = Depend
     return _out(db, p, _datasets(db, member))
 
 
+@router.put("/{pid}/triggers", response_model=PipelineOut)
+def set_triggers(pid: str, body: TriggersIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Run this pipeline after any of `after` succeeds (a full run, not a retry or backfill window)."""
+    require_editor(member)
+    p = _pipeline(db, member, pid)
+    after = list(dict.fromkeys(body.after))
+    if after:
+        plans.require_feature(db, member, "engineering.pipeline_scheduling")
+    if p.id in after:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A pipeline can't run after itself.")
+    found = set(db.scalars(select(Pipeline.id).where(Pipeline.workspace_id == member.workspace_id, Pipeline.id.in_(after)))) if after else set()
+    if found != set(after):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick pipelines from this workspace.")
+    loop = engine.trigger_cycle(db, p, after)
+    if loop:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That would make a loop: " + " → ".join(loop) + ".")
+    if set(after) != set(engine.trigger_after(p)):
+        # Only upstream runs that finish from now on count, so a new trigger never replays old runs.
+        p.triggers = {"after": after, "since": datetime.now(timezone.utc).isoformat()} if after else None
+        record_action(db, member, "pipeline.triggers", "pipeline", p.id, {"after": after})
+    db.commit()
+    db.refresh(p)
+    return _out(db, p, _datasets(db, member))
+
+
 @router.delete("/{pid}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_pipeline(pid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     """Deletes the pipeline and its run history. Datasets it wrote are kept."""
@@ -295,6 +327,10 @@ def delete_pipeline(pid: str, member: WorkspaceMember = Depends(current_membersh
     for r in db.scalars(select(PipelineRun).where(PipelineRun.pipeline_id == p.id)).all():
         db.delete(r)
     record_action(db, member, "pipeline.delete", "pipeline", p.id, None)
+    for other in db.scalars(select(Pipeline).where(Pipeline.workspace_id == member.workspace_id, Pipeline.triggers.is_not(None))).all():
+        if p.id in engine.trigger_after(other):  # pipelines that ran after this one stop waiting for it
+            rest = [i for i in engine.trigger_after(other) if i != p.id]
+            other.triggers = {**other.triggers, "after": rest} if rest else None
     db.delete(p)
     db.commit()
     engine.cleanup_run_files(member.workspace_id, run_ids)

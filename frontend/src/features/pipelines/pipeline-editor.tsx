@@ -18,6 +18,7 @@ import { Chip, ErrorLine, SectionTitle } from "@/features/platform/ui";
 
 import { CATALOG, dataInputs, inputProblems, slug, typeOf } from "./graph";
 import { PipelineCanvas } from "./pipeline-canvas";
+import { RunAfterField } from "./run-after-field";
 import { RunsPanel } from "./runs-panel";
 import { DAYS, localZone } from "./schedule";
 import { EveryField, SchedulePreviewLine } from "./schedule-fields";
@@ -200,6 +201,7 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
             <input type="checkbox" checked={settings.notifySuccess} onChange={(e) => set("notifySuccess", e.target.checked)} className="size-4 accent-[var(--primary)]" /> Notify on success
           </label>
         </div>
+        {p && <RunAfterField pipeline={p} />}
         <div className="flex flex-wrap items-center gap-2">
           {pipelineId && <Chip tone={dirty ? "warn" : "success"}>{dirty ? "Unsaved changes" : "Saved"}</Chip>}
           <Button variant="outline" size="sm" onClick={doCheck}><CheckCircle2 /> Check</Button>

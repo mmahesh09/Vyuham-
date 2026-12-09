@@ -71,7 +71,8 @@ export type StepConfig = {
   on_fail?: "fail" | "warn" | "drop";
   target_name?: string;
   layer?: "bronze" | "silver" | "gold";
-  mode?: "replace" | "append" | "incremental";
+  /** merge: upsert by `keys` (rows whose key is already in the target replace it). */
+  mode?: "replace" | "append" | "incremental" | "merge";
   watermark?: string;
   /** filter, branch */
   condition?: string;
@@ -133,6 +134,8 @@ export type Pipeline = {
   created_at: string;
   updated_at: string;
   problems: string[];
+  /** Pipeline ids: this one runs after any of them succeeds. */
+  run_after: string[];
   needs_approval: boolean;
 };
 export type StepRun = {
@@ -177,6 +180,8 @@ export type PipelineRun = {
   peak_memory_bytes: number | null;
   attempt: number;
   error_category: "definition" | "data" | "resource" | "dependency" | "cancelled" | "internal" | null;
+  /** trigger "upstream": the other pipeline's run that started this one. */
+  triggered_by_run_id: string | null;
 };
 export type PipelineVersion = {
   id: string; number: number; summary: string; note: string | null; restored_from: number | null; created_by: string | null; created_at: string; published: boolean;
@@ -306,6 +311,10 @@ export function usePipelineAction(id: string) {
   };
   return {
     approve: useMutation({ mutationFn: () => api<Pipeline>(`/pipelines/${id}/approve`, { method: "POST" }), onSuccess: done }),
+    triggers: useMutation({
+      mutationFn: (after: string[]) => api<Pipeline>(`/pipelines/${id}/triggers`, { method: "PUT", body: JSON.stringify({ after }) }),
+      onSuccess: done,
+    }),
     run: useMutation({
       mutationFn: (body: StartRun) => api<PipelineRun>(`/pipelines/${id}/runs`, { method: "POST", body: JSON.stringify(body) }),
       onSuccess: done,

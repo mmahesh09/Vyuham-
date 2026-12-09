@@ -154,7 +154,7 @@ function RunDetail({ run, label, nodes, onRetry, onCancel, onDebug, debugging, d
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <Chip tone={run.status} />
         <span className="text-muted">
-          {MODE_LABEL[run.mode] ?? run.mode}{run.target_node ? `: ${label(run.target_node)}` : ""} · {run.version_number ? `version ${run.version_number}` : "unpublished draft"} · started {run.trigger}
+          {MODE_LABEL[run.mode] ?? run.mode}{run.target_node ? `: ${label(run.target_node)}` : ""} · {run.version_number ? `version ${run.version_number}` : "unpublished draft"} · started {run.trigger === "upstream" ? "after another pipeline succeeded" : run.trigger}
           {run.options?.partition ? ` · window ${run.options.partition.from} to ${run.options.partition.to}` : ""}
         </span>
         {(run.status === "queued" || run.status === "running") && (

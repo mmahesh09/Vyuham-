@@ -32,6 +32,7 @@ log = logging.getLogger("app.jobs")
 ALERT, AUTOMATION, SYNC, QUALITY = "alert", "automation", "sync", "quality"
 # Pipelines: a scheduled slot of a pipeline, or one queued run. Dynamic tables: a due table, or one queued refresh.
 PIPELINE, PIPELINE_RUN, DYNAMIC, DYNAMIC_REFRESH = "pipeline", "pipeline_run", "dynamic", "dynamic_refresh"
+PIPELINE_AFTER = "pipeline_after"  # a pipeline set to run after another one succeeded
 FINISHED = ("done", "failed")
 # Longer than a job can legitimately take with all its retries (4 x 6 minutes plus backoff).
 STALE_AFTER = timedelta(minutes=45)
@@ -77,6 +78,7 @@ def find_due(db: Session, now: datetime) -> list[Due]:
             due.append(Due(SYNC, ds.id, _second(sync_slot(at, now))))
     due.extend(_quality_due(db, now))
     due.extend(_pipelines_due(db, now))
+    due.extend(_triggered_due(db))
     due.extend(_dynamic_due(db, now))
     return due
 
@@ -93,6 +95,22 @@ def _pipelines_due(db: Session, now: datetime) -> list[Due]:
         created = _aware(p.created_at)
         if slot is not None and (created is None or slot > created):
             out.append(Due(PIPELINE, p.id, _second(slot)))
+    return out
+
+
+def _triggered_due(db: Session) -> list[Due]:
+    """Pipelines whose upstream pipeline has succeeded since they last ran for it. The slot is that upstream
+    run's finish time, so one upstream success starts at most one run, however many passes see it."""
+    from app.models import Pipeline
+    from app.pipelines import upstream_success
+
+    out = []
+    for p in db.scalars(select(Pipeline).where(Pipeline.enabled.is_(True), Pipeline.triggers.is_not(None))).all():
+        if p.generated_by_ai and p.approved_at is None:
+            continue
+        run = upstream_success(db, p)
+        if run is not None:
+            out.append(Due(PIPELINE_AFTER, p.id, _second(_aware(run.finished_at))))
     return out
 
 
@@ -225,7 +243,7 @@ def _run_job(db: Session, job_id: str, now: datetime | None = None) -> JobRun | 
     run.status, run.attempts, run.started_at = "running", run.attempts + 1, datetime.now(timezone.utc)
     db.commit()
     try:
-        if run.kind in (PIPELINE, PIPELINE_RUN, DYNAMIC, DYNAMIC_REFRESH):
+        if run.kind in (PIPELINE, PIPELINE_AFTER, PIPELINE_RUN, DYNAMIC, DYNAMIC_REFRESH):
             run.status, run.error = _run_platform_job(db, run)
             run.finished_at = datetime.now(timezone.utc)
             db.commit()
@@ -298,6 +316,18 @@ def _run_platform_job(db: Session, job: JobRun) -> tuple[str, str | None]:
             return "done", "Skipped: deleted or paused."
         run = pipelines.execute(db, pipelines.start_run(db, p, "schedule", p.created_by))
         return ("done", None) if run.status == "success" else ("failed", run.error)
+    if job.kind == PIPELINE_AFTER:
+        p = db.get(Pipeline, job.target_id)
+        if p is None or not p.enabled:
+            return "done", "Skipped: deleted or paused."
+        upstream = pipelines.upstream_success(db, p)
+        if upstream is None:
+            return "done", "Skipped: already ran for that upstream run."
+        run = pipelines.start_run(db, p, "upstream", p.created_by)
+        run.triggered_by_run_id = upstream.id
+        db.commit()
+        run = pipelines.execute(db, run)
+        return ("done", None) if run.status in ("success", "skipped") else ("failed", run.error)
     if job.kind == PIPELINE_RUN:
         run = db.get(PipelineRun, job.target_id)
         if run is None:

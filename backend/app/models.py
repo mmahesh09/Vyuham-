@@ -1220,6 +1220,9 @@ class Pipeline(Base):
     # A failed run tells the workspace in the app and emails the person who made the pipeline.
     notify_on_failure: Mapped[bool] = mapped_column(Boolean, default=True)
     notify_on_success: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Run after other pipelines succeed: {"after": [pipeline ids], "since": iso time the list was set}.
+    # Only upstream runs that finish after `since` count, so setting a trigger never replays old runs.
+    triggers: Mapped[dict | None] = mapped_column(JSON)
     # The definition schedules and normal runs use. `graph` is the draft being edited.
     published_version_id: Mapped[str | None] = mapped_column(String(32))
     # AI-generated pipelines can't run until someone approves them (and again after an AI edit).
@@ -1241,7 +1244,7 @@ class PipelineRun(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     pipeline_id: Mapped[str] = mapped_column(ForeignKey("pipelines.id", ondelete="CASCADE"), index=True)
-    trigger: Mapped[str] = mapped_column(String(10))  # manual | schedule | retry
+    trigger: Mapped[str] = mapped_column(String(10))  # manual | schedule | retry | backfill | upstream
     status: Mapped[str] = mapped_column(String(10), default="queued")  # queued | running | success | failed | skipped (over plan quota)
     # {node_id: {status, rows, duration_ms, error, logs: [..]}}
     steps: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -1270,6 +1273,8 @@ class PipelineRun(Base):
     peak_memory_bytes: Mapped[int | None] = mapped_column(BigInteger)  # DuckDB's own accounting, sampled after each step
     attempt: Mapped[int] = mapped_column(Integer, default=1)  # 1 + how many runs this one retries in a chain
     error_category: Mapped[str | None] = mapped_column(String(16))  # definition | data | resource | dependency | cancelled | internal
+    # trigger "upstream": the other pipeline's successful run that started this one.
+    triggered_by_run_id: Mapped[str | None] = mapped_column(String(32))
 
 
 class PipelineVersion(Base):

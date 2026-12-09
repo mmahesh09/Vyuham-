@@ -1,7 +1,7 @@
 "use client";
 
 import { Eye, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,7 +57,6 @@ function Rows<T>({ items, onChange, blank, render, addLabel }: {
 export function StepInspector({ node, datasets, upstream, columns, inputColumns, problem, onChange, onRename, onPreview, preview }: Props) {
   const c = node.data.config ?? {};
   const type = typeOf(node);
-  const list = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
   const cols = useId();
   const pairs = (c.columns as ColumnPair[] | undefined) ?? [];
   return (
@@ -109,7 +108,7 @@ export function StepInspector({ node, datasets, upstream, columns, inputColumns,
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={field}>
             Duplicate when these columns match (comma separated)
-            <Input value={(c.keys ?? []).join(", ")} onChange={(e) => onChange({ keys: list(e.target.value) })} list={cols} />
+            <KeysInput keys={c.keys ?? []} onChange={(keys) => onChange({ keys })} list={cols} />
           </label>
           <label className={field}>
             Keep the latest by (optional)
@@ -175,7 +174,7 @@ export function StepInspector({ node, datasets, upstream, columns, inputColumns,
         <div className="flex flex-col gap-3">
           <label className={field}>
             Group by (comma separated; empty = one row for everything)
-            <Input value={(c.group_by ?? []).join(", ")} onChange={(e) => onChange({ group_by: list(e.target.value) })} list={cols} />
+            <KeysInput keys={c.group_by ?? []} onChange={(group_by) => onChange({ group_by })} list={cols} />
           </label>
           <Rows items={c.measures ?? []} onChange={(measures) => onChange({ measures })} blank={{ fn: "sum", column: "", as: "" }} addLabel="Add a calculation" render={(m, set) => (
             <>
@@ -263,8 +262,15 @@ export function StepInspector({ node, datasets, upstream, columns, inputColumns,
               <option value="replace">Replace (full refresh)</option>
               <option value="append">Append every row</option>
               <option value="incremental">Incremental (only newer rows)</option>
+              <option value="merge">Merge (update rows by key, add new ones)</option>
             </NativeSelect>
           </label>
+          {c.mode === "merge" && (
+            <label className={field}>
+              Key columns (comma-separated; each row needs a unique key)
+              <KeysInput keys={c.keys ?? []} onChange={(keys) => onChange({ keys })} list={cols} placeholder="order_id" />
+            </label>
+          )}
           {c.mode === "incremental" && (
             <label className={field}>
               Watermark column (a date or always-increasing id)
@@ -333,3 +339,23 @@ function ChecksEditor({ checks, onFail, onChange, columns }: { checks: Check[]; 
 }
 
 export type { StepType };
+
+const splitKeys = (v: string) => v.split(",").map((k) => k.trim()).filter(Boolean);
+
+/** Comma-separated column names, shown as typed so a trailing comma doesn't vanish mid-edit. */
+function KeysInput({ keys, onChange, list, placeholder }: { keys: string[]; onChange: (keys: string[]) => void; list?: string; placeholder?: string }) {
+  const [text, setText] = useState(keys.join(", "));
+  // Another step's keys (or an undo) replace the text; typing that parses to the same keys is kept as typed.
+  const shown = splitKeys(text).join("\u0000") === keys.join("\u0000") ? text : keys.join(", ");
+  return (
+    <Input
+      value={shown}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(splitKeys(e.target.value));
+      }}
+      placeholder={placeholder}
+      list={list}
+    />
+  );
+}
