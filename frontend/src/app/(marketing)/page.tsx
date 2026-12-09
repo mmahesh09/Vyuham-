@@ -357,10 +357,20 @@ export default function LandingPage() {
         <GovernanceSection />
 
         <section id="details" aria-labelledby="details-title" className="s-section s-rule s-anchor">
-          <div className="s-container">
-            <h2 id="details-title" className="s-h2 s-gap-head">
-              Recently shipped
-            </h2>
+          <div className="s-container s-ship">
+            <div className="s-ship__head s-stack-md">
+              <h2 id="details-title" className="s-h2">
+                Recently shipped
+              </h2>
+              <p className="s-body">
+                The latest work on Kaveri, Vyuham and the platform, newest first.
+              </p>
+              <p>
+                <Link href="/blog" className="s-link">
+                  Read the blog
+                </Link>
+              </p>
+            </div>
             <ShippedIndex
               groups={[
                 { product: "Kaveri", items: KAVERI_SHIPPED },

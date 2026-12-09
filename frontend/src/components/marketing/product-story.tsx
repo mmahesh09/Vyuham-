@@ -74,34 +74,38 @@ export function FactRows({ points }: { points: ChapterPoint[] }) {
 const shippedDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-/** Recent releases as one table: when, which product, what shipped. */
+/**
+ * Recent releases as a changelog: grouped by day, newest first, along a rail. Each entry carries its product.
+ */
 export function ShippedIndex({ groups }: { groups: { product: string; items: Shipped[] }[] }) {
+  const byDay = new Map<string, { product: string; item: Shipped }[]>();
+  for (const { product, items } of groups) {
+    for (const item of items) byDay.set(item.date, [...(byDay.get(item.date) ?? []), { product, item }]);
+  }
+  const days = [...byDay.entries()].sort(([a], [b]) => b.localeCompare(a));
+
   return (
-    <table className="s-index">
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          <th scope="col">Product</th>
-          <th scope="col">What shipped</th>
-        </tr>
-      </thead>
-      <tbody>
-        {groups.flatMap(({ product, items }) =>
-          items.map((r) => (
-            <tr key={`${product}-${r.title}`}>
-              <td>
-                <time dateTime={r.date} className="s-num">
-                  {shippedDate(r.date)}
-                </time>
-              </td>
-              <td>{product}</td>
-              <td>
-                <span className="s-index__t">{r.title}.</span> {r.text}
-              </td>
-            </tr>
-          )),
-        )}
-      </tbody>
-    </table>
+    <ol className="s-ship__days" data-animate data-stagger>
+      {days.map(([date, entries]) => (
+        <li key={date} className="s-ship__day">
+          <time dateTime={date} className="s-ship__date">
+            {shippedDate(date)}
+          </time>
+          <ul className="s-ship__list">
+            {entries.map(({ product, item }) => (
+              <li key={`${product}-${item.title}`} className="s-ship__item">
+                <span className="s-ship__tag" data-product={product.toLowerCase()}>
+                  {product}
+                </span>
+                <div>
+                  <p className="s-ship__t">{item.title}</p>
+                  <p className="s-ship__d">{item.text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
   );
 }

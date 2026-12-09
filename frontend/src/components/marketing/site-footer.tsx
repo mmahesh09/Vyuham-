@@ -90,8 +90,9 @@ export function FooterCta({
 }
 
 /**
- * The site footer for every marketing page: the closing ask, then a mast (the wordmark large over the links)
- * and the legal row. A page that ends on its own close passes `showCta={false}` and renders <FooterCta> itself.
+ * The site footer for every marketing page: the closing ask, then the brand and the link columns side by side,
+ * the wordmark set large and fading into the page, and the legal row. A page that ends on its own close passes
+ * `showCta={false}` and renders <FooterCta> itself.
  */
 export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close?: React.ReactNode }) {
   return (
@@ -99,21 +100,13 @@ export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close
       <div className="s-container">
         {close ?? (showCta && <FooterCta />)}
 
-        <div className="s-mast-row">
-          <Link href="/" aria-label={`${SITE_NAME} home`} className="s-mast">
-            <LogoMark />
-            <span>{SITE_NAME}</span>
-          </Link>
-        </div>
-
         <nav aria-label="Footer" className="s-foot">
-          <div className="s-foot__about s-stack-md">
-            <p className="s-body">Analytics and data engineering in one workspace.</p>
-            <p>
-              <Link href="/status" className="s-link text-[14px]">
-                System status
-              </Link>
-            </p>
+          <div className="s-foot__about">
+            <Link href="/" aria-label={`${SITE_NAME} home`} className="s-foot__brand">
+              <LogoMark />
+              <span>{SITE_NAME}</span>
+            </Link>
+            <p className="s-foot__line">Analytics and data engineering in one workspace.</p>
           </div>
           {COLUMNS.map((col) => (
             <div key={col.title} className="s-foot__col">
@@ -130,6 +123,10 @@ export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close
             </div>
           ))}
         </nav>
+
+        <p className="s-foot__mark" aria-hidden>
+          {SITE_NAME}
+        </p>
 
         <div className="s-legal">
           <p>© 2026 {SITE_NAME}</p>
