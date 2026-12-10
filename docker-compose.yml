@@ -115,6 +115,83 @@ services:
     profiles: ["dev"]
     ports: ["127.0.0.1:4566:4566"]
 
+  # Lakehouse (Apache Iceberg), local and self-hosted only. In production the data goes to an
+  # S3-compatible bucket and Lakekeeper runs as its own private service (see DEPLOY.md).
+  #   docker compose --profile lakehouse up -d lakekeeper
+  #   docker compose --profile spark up -d spark   # optional, needs about 2 GB of memory
+  # MinIO stopped publishing community images in 2025; Chainguard's free rebuild is used instead.
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    profiles: ["lakehouse"]
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${LAKEHOUSE_S3_ACCESS_KEY:-minio-root}
+      MINIO_ROOT_PASSWORD: ${LAKEHOUSE_S3_SECRET_KEY:-minio-root-secret}
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: [lakehouse-data:/data]
+
+  # Creates the warehouse bucket once.
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest
+    profiles: ["lakehouse"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do sleep 1; done && mc mb --ignore-existing local/vyuham-lakehouse
+    environment:
+      MINIO_ROOT_USER: ${LAKEHOUSE_S3_ACCESS_KEY:-minio-root}
+      MINIO_ROOT_PASSWORD: ${LAKEHOUSE_S3_SECRET_KEY:-minio-root-secret}
+    depends_on: [minio]
+
+  # Iceberg REST catalog. Keeps its table pointers in its own "lakekeeper" database.
+  lakekeeper-db-init:
+    image: postgres:16-alpine
+    profiles: ["lakehouse"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - psql "postgresql://app:app@db:5432/app" -tc "SELECT 1 FROM pg_database WHERE datname='lakekeeper'" | grep -q 1 || psql "postgresql://app:app@db:5432/app" -c "CREATE DATABASE lakekeeper"
+    depends_on:
+      db: { condition: service_healthy }
+
+  lakekeeper-migrate:
+    image: quay.io/lakekeeper/catalog:v0.15.2
+    profiles: ["lakehouse"]
+    command: ["migrate"]
+    environment: &lakekeeper-env
+      LAKEKEEPER__PG_DATABASE_URL_READ: postgresql://app:app@db:5432/lakekeeper
+      LAKEKEEPER__PG_DATABASE_URL_WRITE: postgresql://app:app@db:5432/lakekeeper
+      LAKEKEEPER__PG_ENCRYPTION_KEY: ${LAKEKEEPER_ENCRYPTION_KEY:-dev-only-lakekeeper-key-change-me}
+      LAKEKEEPER__AUTHZ_BACKEND: allowall
+    depends_on:
+      lakekeeper-db-init: { condition: service_completed_successfully }
+
+  lakekeeper:
+    image: quay.io/lakekeeper/catalog:v0.15.2
+    profiles: ["lakehouse"]
+    command: ["serve"]
+    environment: *lakekeeper-env
+    ports: ["127.0.0.1:8181:8181"]
+    depends_on:
+      lakekeeper-migrate: { condition: service_completed_successfully }
+      minio-init: { condition: service_completed_successfully }
+
+  # Spark Connect server with Iceberg, standing in for a customer's own cluster.
+  spark:
+    image: apache/spark:4.1.4
+    profiles: ["spark"]
+    command:
+      - /opt/spark/sbin/start-connect-server.sh
+      - --packages
+      - org.apache.iceberg:iceberg-spark-runtime-4.1_2.13:1.12.0,org.apache.iceberg:iceberg-aws-bundle:1.12.0
+      - --conf
+      - spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
+      - --conf
+      - spark.driver.memory=1g
+      - --conf
+      - spark.jars.ivy=/tmp/ivy
+    environment:
+      SPARK_NO_DAEMONIZE: "1"
+    ports: ["127.0.0.1:15002:15002"]
+
   # Error tracking: self-hosted GlitchTip (MIT), Sentry-SDK compatible. Optional:
   #   docker compose --profile errors up -d glitchtip
   # then open http://localhost:8001, create an org + project, copy its DSN into SENTRY_DSN /
@@ -161,3 +238,4 @@ volumes:
   appdata:
   glitchtip-pg:
   glitchtip-uploads:
+  lakehouse-data:
