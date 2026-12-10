@@ -1,5 +1,8 @@
 # Vyuham: project status
 
+> **Out of date.** This file describes the project on 2026-11-18. For what ships today see
+> [FEATURES.md](FEATURES.md); the platform roadmap from 2026-12-11 is [plans/platform-roadmap-2026-12.md](plans/platform-roadmap-2026-12.md).
+
 *Last updated 2026-11-18. Everything below comes from the repository (commits, branches, the stash, dependency
 files and configs) and from measurements taken during development. Secrets are listed by name only.*
 
