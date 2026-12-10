@@ -139,3 +139,38 @@ def forecast_series(labels: list[str], values: list[float | None], bucket: str, 
         beta=round(b, 2),
         mape=None if mape is None else round(mape, 1),
     )
+
+
+def check_latest(values: list[float], z: float = ANOMALY_Z) -> dict:
+    """Is the newest value unusual, given the ones before it? For quality checks that learn what's normal.
+
+    Holt's method is fitted on the history (everything but the newest value) and predicts the newest one.
+    The normal range is that prediction ± z robust standard deviations of the history's own one-step errors
+    (median and MAD, like `anomalies`), so a series that always wobbles gets a wide range and a steady one
+    a narrow range. Needs MIN_POINTS values of history. Returns the newest value's expected value and range,
+    its z-score, whether it is flagged, and per history point the value the model expected (for the chart).
+    """
+    ys = np.asarray(values, dtype=float)
+    hist = ys[:-1]
+    if len(hist) < MIN_POINTS:
+        raise ForecastError(f"Needs {MIN_POINTS} earlier values to learn what's normal; has {len(hist)}.")
+    point, _, _, _, _, err = fit(list(hist), 1)
+    med = float(np.median(err))
+    scale = 1.4826 * float(np.median(np.abs(err - med))) or float(np.std(err))
+    expected = float(point[0]) + med
+    diff = float(ys[-1]) - expected
+    band = z * scale
+    # A series that never varied: any real change is unusual (a tiny tolerance ignores float noise).
+    flagged = abs(diff) > band if band > 0 else abs(diff) > 1e-9 * max(1.0, abs(expected))
+    history_expected = [None, *[float(hist[t] - err[t - 1]) + med for t in range(1, len(hist))]]
+    history_flagged = [False, *[bool(band > 0 and abs(e - med) > band) for e in err]]
+    return {
+        "expected": expected,
+        "low": expected - band,
+        "high": expected + band,
+        "spread": band,
+        "z": round(diff / scale, 2) if scale else None,
+        "flagged": bool(flagged),
+        "history_expected": history_expected,
+        "history_flagged": history_flagged,
+    }

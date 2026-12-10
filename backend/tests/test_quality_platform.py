@@ -174,3 +174,47 @@ def test_blocking_can_be_switched_on_later_and_unblocks_when_fixed(client, shop)
     fixed = ORDERS.replace(b"3,9,abc", b"3,2,abc")
     assert client.put(f"/datasets/{orders['id']}/file", files={"file": ("orders.csv", fixed, "text/csv")}).status_code == 200
     assert client.get(f"/datasets/{orders['id']}/quality").json()["blocked"] is False
+
+
+def test_anomaly_on_row_count_learns_then_flags_a_jump(client, shop):
+    orders, _ = shop
+    rule(client, orders["id"], kind="anomaly", params={"measure": "rows"})
+    first = result(run(client, orders["id"]), "anomaly")
+    assert first["status"] == "pass" and first["message"].startswith("Learning what's normal")
+    for _ in range(6):
+        steady = result(run(client, orders["id"]), "anomaly")
+    assert steady["status"] == "pass" and "expected about 5" in steady["message"]
+    assert len(steady["anomaly"]["series"]) == 7
+    big = b"order_id,customer_id,amount,status,email,placed\n" + b"".join(
+        f"{i},1,10,paid,a@x.com,2026-11-01\n".encode() for i in range(400))
+    assert client.put(f"/datasets/{orders['id']}/file", files={"file": ("orders.csv", big, "text/csv")}).status_code == 200
+    jump = result(client.get(f"/datasets/{orders['id']}/quality").json()["runs"][0], "anomaly")
+    assert jump["status"] == "fail" and jump["anomaly"]["series"][-1] == {**jump["anomaly"]["series"][-1], "value": 400.0, "flagged": True}
+
+
+def test_anomaly_on_a_daily_total_flags_the_odd_day(client, engine):
+    sign_in(client, engine)
+    days = [f"2026-10-{d:02d}" for d in range(1, 21)]
+    amounts = [100 + (i % 3) * 5 for i in range(19)] + [1000]
+    csv = b"day,amount\n" + b"".join(f"{d},{a}\n".encode() for d, a in zip(days, amounts))
+    ds = upload(client, csv, "sales.csv")
+    rule(client, ds["id"], kind="anomaly", column="amount", params={"measure": "sum", "date_column": "day", "sensitivity": "normal"})
+    out = result(run(client, ds["id"]), "anomaly")
+    assert out["status"] == "fail" and "on 2026-10-20" in out["message"]
+    assert len(out["anomaly"]["series"]) == 20 and out["anomaly"]["low"] < 110 < out["anomaly"]["high"]
+    calm = client.post(f"/datasets/{ds['id']}/quality/test",
+                       json={"kind": "anomaly", "params": {"measure": "count", "date_column": "day"}}).json()
+    assert calm["status"] == "pass"
+
+
+def test_anomaly_rules_are_validated(client, shop):
+    orders, _ = shop
+    bad = [
+        {"kind": "anomaly", "params": {"measure": "sum", "date_column": "placed"}},  # no number column
+        {"kind": "anomaly", "params": {"measure": "count"}},  # no date column
+        {"kind": "anomaly", "params": {"measure": "count", "date_column": "status"}},  # not a date
+        {"kind": "anomaly", "params": {"measure": "rows", "sensitivity": "extreme"}},
+    ]
+    for body in bad:
+        r = client.post(f"/datasets/{orders['id']}/quality/rules", json={"severity": "error", **body})
+        assert r.status_code == 422, (body, r.text)

@@ -33,7 +33,7 @@ export type Profile = { rows: number; columns: ColumnStats[]; duplicate_rows: nu
 
 export type RuleKind =
   | "not_null" | "unique" | "accepted_values" | "range" | "regex" | "freshness" | "row_count" | "sql"
-  | "type_valid" | "references" | "duplicate_rows" | "distribution";
+  | "type_valid" | "references" | "duplicate_rows" | "distribution" | "anomaly";
 export type Rule = {
   id: string;
   kind: RuleKind;
@@ -59,6 +59,18 @@ export type RuleResult = {
   blocking?: boolean;
   /** distribution checks: the population stability index against the baseline. */
   psi?: number;
+  /** anomaly checks: the watched series and the range learned from it (absent while learning, null when redacted). */
+  anomaly?: AnomalyResult | null;
+};
+export type AnomalyPoint = { label: string; value: number; expected?: number | null; flagged?: boolean };
+export type AnomalyResult = {
+  measure: "rows" | "count" | "sum" | "average";
+  series: AnomalyPoint[];
+  low?: number;
+  high?: number;
+  /** Half-width of the usual range around each expected value. */
+  spread?: number;
+  z?: number | null;
 };
 export type QualityRun = {
   id: string;

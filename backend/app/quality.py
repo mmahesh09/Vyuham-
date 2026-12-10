@@ -13,6 +13,10 @@ Rule kinds (params in brackets):
   references       every value exists in another dataset's column [dataset_id, column] (referential integrity)
   duplicate_rows   no row repeats another on [columns] (all columns when empty)
   distribution     the column's distribution stays close to its baseline: PSI at most [max_psi] (default 0.2)
+  anomaly          the newest value of a measure stays in the range learned from its own history [measure,
+                   date_column, sensitivity]. measure "rows": the table's row count at each quality run;
+                   "count" / "sum" / "average": a daily total over [date_column] (sum and average of the
+                   rule's number column), the newest complete day against the days before (forecast.check_latest)
 
 A rule with severity "error" fails the run; "warn" only flags it. A *blocking* rule that fails also stops
 pipelines, derived datasets and dynamic tables that read this dataset, until the checks pass again.
@@ -38,9 +42,9 @@ from app.models import Dataset, QualityRule, QualityRun
 from app.query import QueryError, _run, connect, quote, records, validate_select, view_name
 
 Kind = Literal["not_null", "unique", "accepted_values", "range", "regex", "freshness", "row_count", "sql",
-               "type_valid", "references", "duplicate_rows", "distribution"]
+               "type_valid", "references", "duplicate_rows", "distribution", "anomaly"]
 KINDS: tuple[str, ...] = ("not_null", "unique", "accepted_values", "range", "regex", "freshness", "row_count", "sql",
-                          "type_valid", "references", "duplicate_rows", "distribution")
+                          "type_valid", "references", "duplicate_rows", "distribution", "anomaly")
 NEEDS_COLUMN = {"not_null", "unique", "accepted_values", "range", "regex", "freshness", "type_valid", "references", "distribution"}
 TYPE_CHECKS = {"number": "DOUBLE", "integer": "BIGINT", "date": "DATE", "timestamp": "TIMESTAMP", "boolean": "BOOLEAN", "email": None}
 EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
@@ -52,6 +56,11 @@ SCORE_DOC = ("100 × weight of rules that passed ÷ weight of rules that ran (er
              "Rules that couldn't run are left out and listed. A column's score uses only its own rules.")
 SAMPLE = 5
 MAX_RULES = 50
+# Anomaly checks: how many standard deviations from the expected value count as unusual, per sensitivity.
+SENSITIVITY_Z = {"low": 5.0, "normal": 3.5, "high": 2.5}
+ANOMALY_MEASURES = ("rows", "count", "sum", "average")
+ANOMALY_DAYS = 90  # daily measures look at this many days before the newest complete one
+ANOMALY_KEEP = 60  # points stored with a result, for the chart
 
 LABEL = {
     "not_null": "No blanks",
@@ -66,6 +75,7 @@ LABEL = {
     "references": "Exists in another dataset",
     "duplicate_rows": "No duplicate rows",
     "distribution": "Distribution drift",
+    "anomaly": "Unusual change",
 }
 
 # The rule library: what each check is for, shown in the rule wizard.
@@ -82,6 +92,8 @@ LIBRARY = [
     {"kind": "row_count", "group": "Volume", "column": False, "help": "Loads that bring in far fewer (or more) rows than expected."},
     {"kind": "distribution", "group": "Drift", "column": True,
      "help": "Values whose mix shouldn't shift suddenly. Uses PSI against a baseline: under 0.1 is usually stable, 0.1 to 0.25 a moderate shift, over 0.25 a large one."},
+    {"kind": "anomaly", "group": "Volume", "column": False,
+     "help": "Spikes and drops in the row count or a daily total. Learns the normal range from the data's own history, so there's no limit to set."},
     {"kind": "sql", "group": "Custom", "column": False, "help": "Any rule you can write as a SELECT returning the bad rows."},
 ]
 
@@ -157,6 +169,20 @@ class RuleIn(BaseModel):
             if not isinstance(m, (int, float)) or not 0 < m <= 5:
                 raise ValueError("The drift limit (PSI) must be between 0 and 5; 0.2 is a common choice.")
             self.params = {"max_psi": float(m)}
+        elif self.kind == "anomaly":
+            measure, sens, date_col = p.get("measure", "rows"), p.get("sensitivity", "normal"), p.get("date_column")
+            if measure not in ANOMALY_MEASURES:
+                raise ValueError("Choose what to watch: the row count, or a daily count, sum or average.")
+            if sens not in SENSITIVITY_Z:
+                raise ValueError("Sensitivity is low, normal or high.")
+            if measure in ("sum", "average") and not self.column:
+                raise ValueError("Pick the number column to add up or average.")
+            if measure != "rows" and (not isinstance(date_col, str) or not date_col):
+                raise ValueError("Pick the date column that splits the data into days.")
+            if measure not in ("sum", "average"):
+                self.column = None
+            self.params = {"measure": measure, "sensitivity": sens, **({"date_column": date_col} if measure != "rows" else {})}
+            return self
         else:
             self.params = {}
         if self.kind not in NEEDS_COLUMN:
@@ -199,17 +225,24 @@ def describe(rule: QualityRule | RuleIn) -> str:
             return f"no duplicate rows on {', '.join(cols)}" if cols else "no duplicate rows"
         case "distribution":
             return f"{col} stays close to its baseline (PSI ≤ {p.get('max_psi', DEFAULT_MAX_PSI):g})"
+        case "anomaly":
+            what = {"rows": "row count", "count": "rows per day", "sum": f"daily total of {col}", "average": f"daily average of {col}"}
+            return f"{what.get(p.get('measure', 'rows'), 'row count')} stays in its usual range"
         case _:
             return "custom SQL returns no rows"
 
 
 def check_columns(rule: RuleIn, ds: Dataset) -> None:
+    if rule.kind == "anomaly" and rule.params.get("date_column"):
+        d = next((c for c in ds.columns if c["name"] == rule.params["date_column"]), None)
+        if d is None or d.get("type") != "date":
+            raise ValueError(f'"{rule.params["date_column"]}" isn\'t a date column in {ds.name}.')
     if rule.column is None:
         return
     col = next((c for c in ds.columns if c["name"] == rule.column), None)
     if col is None:
         raise ValueError(f'"{rule.column}" isn\'t a column in {ds.name}.')
-    if rule.kind == "range" and col.get("type") != "number":
+    if rule.kind in ("range", "anomaly") and col.get("type") != "number":
         raise ValueError(f'"{rule.column}" isn\'t a number column.')
     if rule.kind == "freshness" and col.get("type") != "date":
         raise ValueError(f'"{rule.column}" isn\'t a date column.')
@@ -272,7 +305,8 @@ def _as_date(v: Any) -> date | None:
     return v if isinstance(v, date) else None
 
 
-def run_rule(con: duckdb.DuckDBPyConnection, rule: QualityRule, ds: Dataset, rows: int, today: date, baseline: dict | None = None) -> dict:
+def run_rule(con: duckdb.DuckDBPyConnection, rule: QualityRule, ds: Dataset, rows: int, today: date, baseline: dict | None = None,
+             history: list[tuple[str, int]] | None = None) -> dict:
     view = view_name(ds.id)
     out: dict[str, Any] = {
         "rule_id": rule.id, "kind": rule.kind, "column": rule.column, "severity": rule.severity, "blocking": bool(getattr(rule, "blocking", False)),
@@ -281,6 +315,8 @@ def run_rule(con: duckdb.DuckDBPyConnection, rule: QualityRule, ds: Dataset, row
     try:
         if rule.kind == "distribution":
             out.update(_distribution(con, rule, ds, view, baseline, today))
+        elif rule.kind == "anomaly":
+            out.update(_anomaly(con, rule, view, rows, today, history or []))
         elif rule.kind == "duplicate_rows":
             cols = rule.params.get("columns") or [c["name"] for c in ds.columns]
             keys = ", ".join(quote(x) for x in cols)
@@ -372,6 +408,67 @@ def _distribution(con, rule: QualityRule, ds: Dataset, view: str, baseline: dict
     }
 
 
+def _daily(con, rule: QualityRule, view: str, today: date) -> list[tuple[str, float]]:
+    """The measure per day for the ANOMALY_DAYS days up to the newest complete one (today is left out: it isn't over)."""
+    p = rule.params or {}
+    d = f"TRY_CAST({quote(p.get('date_column', ''))} AS DATE)"
+    agg = {"count": "COUNT(*)", "sum": f"SUM({quote(rule.column or '')})", "average": f"AVG({quote(rule.column or '')})"}[p.get("measure", "count")]
+    got = _run(con, f"SELECT {d} AS day, {agg} FROM {view} WHERE {d} IS NOT NULL AND {d} < ? GROUP BY 1 ORDER BY 1 DESC LIMIT {ANOMALY_DAYS}",  # nosec B608 - quoted columns, server-built view
+               [today], op="quality")[1]
+    by_day = {_as_date(day): v for day, v in got}
+    if not by_day:
+        return []
+    first, last = min(by_day), max(by_day)
+    out: list[tuple[str, float]] = []
+    day = first
+    while day <= last:  # a day with no rows counts and sums to 0; it has no average
+        v = by_day.get(day)
+        if v is not None or p.get("measure") != "average":
+            out.append((day.isoformat(), float(v or 0)))
+        day += timedelta(days=1)
+    return out
+
+
+def _anomaly(con, rule: QualityRule, view: str, rows: int, today: date, history: list[tuple[str, int]]) -> dict:
+    """Compare the newest value of the measure with the range learned from the values before it."""
+    from app.forecast import MIN_POINTS, ForecastError, check_latest
+
+    p = rule.params or {}
+    measure = p.get("measure", "rows")
+    series = [*history, (today.isoformat(), rows)] if measure == "rows" else _daily(con, rule, view, today)
+    series = series[-(ANOMALY_KEEP + 1):]
+    points = [{"label": lab, "value": float(v)} for lab, v in series]
+    base = {"anomaly": {"measure": measure, "series": points}}
+    if not series:
+        return {"status": "error", "message": "No dated rows to watch yet.", **base}
+    try:
+        c = check_latest([v for _, v in series], SENSITIVITY_Z.get(p.get("sensitivity", "normal"), 3.5))
+    except ForecastError:
+        need = MIN_POINTS + 1 - len(series)
+        unit = "more quality run" if measure == "rows" else "more day of data"
+        return {"status": "pass", "message": f"Learning what's normal: {need} {unit}{'s' if need != 1 else ''} to go.", **base}
+    for pt, e, f in zip(points, c["history_expected"], c["history_flagged"]):
+        pt.update(expected=None if e is None else round(e, 4), flagged=f)
+    points[-1].update(expected=round(c["expected"], 4), flagged=c["flagged"])
+    base["anomaly"].update(low=round(c["low"], 4), high=round(c["high"], 4), spread=round(c["spread"], 4), z=c["z"])
+    newest, value = series[-1]
+    when = "now" if measure == "rows" else f"on {newest}"
+    msg = (f"{_num(value)} {when}; expected about {_num(c['expected'])} (usual range {_num(max(c['low'], 0) if measure != 'average' else c['low'])}"
+           f" to {_num(c['high'])}).")
+    return {"status": "fail" if c["flagged"] else "pass", "failed": 1 if c["flagged"] else 0, "message": msg, **base}
+
+
+def _num(v: float) -> str:
+    return f"{v:,.0f}" if abs(v) >= 100 else f"{v:,.2f}".rstrip("0").rstrip(".")
+
+
+def row_history(db: Session, dataset_id: str) -> list[tuple[str, int]]:
+    """The row count at each earlier quality run, oldest first: what a row-count anomaly check learns from."""
+    runs = db.scalars(select(QualityRun).where(QualityRun.dataset_id == dataset_id, QualityRun.row_count.is_not(None))
+                      .order_by(QualityRun.created_at.desc()).limit(ANOMALY_KEEP)).all()
+    return [(r.created_at.isoformat(timespec="minutes"), int(r.row_count)) for r in reversed(runs)]
+
+
 def score(results: list[dict]) -> tuple[float | None, dict[str, float]]:
     """The run's quality score and per-column scores (see SCORE_DOC). None when no rule ran."""
     def of(rs: list[dict]) -> float | None:
@@ -410,6 +507,7 @@ def run_checks(db: Session, ds: Dataset, trigger: str = "manual", now: datetime 
         return None
     now = now or datetime.now(timezone.utc)
     baselines = _baselines(db, ds.id)
+    history = row_history(db, ds.id) if any(r.kind == "anomaly" and (r.params or {}).get("measure", "rows") == "rows" for r in rules) else None
     readable = _readable(db, ds, rules)
     con = connect(ds.workspace_id, readable)
     authored: dict[str | None, Any] = {}  # custom rules read only what their author may see
@@ -422,7 +520,7 @@ def run_checks(db: Session, ds: Dataset, trigger: str = "manual", now: datetime 
                 if r.created_by not in authored:
                     authored[r.created_by] = connect(ds.workspace_id, readable, access=access_of_user(db, ds.workspace_id, r.created_by))
                 use = authored[r.created_by]
-            results.append(run_rule(use, r, ds, rows, now.date(), baselines.get(r.id)))
+            results.append(run_rule(use, r, ds, rows, now.date(), baselines.get(r.id), history))
     except (QueryError, duckdb.Error) as e:
         # Nothing could be checked, so nothing passed: a blocking rule keeps holding the data back.
         run = QualityRun(workspace_id=ds.workspace_id, dataset_id=ds.id, trigger=trigger, status="error",
@@ -472,7 +570,8 @@ def redact(results: list[dict] | None, dataset_id: str, access: dict) -> list[di
     if not access:
         return results
     return [
-        {**r, "sample": [], "message": "" if dataset_id in access else r.get("message", "")}
+        {**r, "sample": [], "message": "" if dataset_id in access else r.get("message", ""),
+         **({"anomaly": None} if dataset_id in access and r.get("anomaly") else {})}
         if dataset_id in access or r.get("kind") in ("sql", "references") else r
         for r in results
     ]

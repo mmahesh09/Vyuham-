@@ -14,9 +14,10 @@ from sqlalchemy.orm import Session, selectinload
 
 from app import plans
 from app.db import get_db
+from app.drivers import DriverError, explain
 from app.forecast import ForecastError, forecast_series
 from app.config import get_settings
-from app.insights import chart_insight, finish_insight, insight_attributes, plan_insight, previous_period, starter_specs
+from app.insights import chart_insight, is_current_bucket, finish_insight, insight_attributes, plan_insight, previous_period, starter_specs
 from app.analytics.semantic import require_approved
 from app.audit import log_query, record_action
 from app.models import Chart, ChartAnnotation, Dashboard, Dataset, UserProfile, WorkspaceMember
@@ -42,6 +43,10 @@ from app.schemas import (
     DatasetRef,
     DrillIn,
     DrillOut,
+    DriverDimension,
+    DriverSegment,
+    ExplainIn,
+    ExplainOut,
     ForecastIn,
     ForecastOut,
     ForecastPoint,
@@ -646,6 +651,55 @@ def forecast(chart_id: str, body: ForecastIn, member: WorkspaceMember = Depends(
         metric=key,
         points=[ForecastPoint(label=lab, value=v, low=lo, high=hi) for lab, v, lo, hi in zip(f.labels, f.values, f.low, f.high)],
         anomalies=f.anomalies, method=f"Holt linear trend (alpha {f.alpha}, beta {f.beta})", mape=f.mape,
+    )
+
+
+@router.post("/charts/{chart_id}/explain", response_model=ExplainOut)
+def explain_change(chart_id: str, body: ExplainIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Which segments drove the change of a line or area chart's measure between two buckets (app/drivers.py)."""
+    chart = _chart(db, member, chart_id)
+    d, spec = chart.dashboard, chart.spec
+    ds = db.get(Dataset, chart.dataset_id) if chart.dataset_id else None
+    if ds is None or ds.workspace_id != d.workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "The dataset behind this chart was deleted.")
+    group_by = spec.get("groupBy")
+    kinds = {c["name"]: c["type"] for c in ds.columns}
+    if spec.get("chartType") not in ("line", "area", "bar") or spec.get("sql") or spec.get("seriesBy") or kinds.get(group_by) != "date":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Why did it change works on charts over a date, without a colour split.")
+    bucket = spec.get("dateBucket") or "month"
+    filters = _chart_filters(d, ds, body.date_from, body.date_to, body.filters)
+    access = access_for(db, d.workspace_id, member.role)
+    masked = set(access[ds.id].columns) if ds.id in access else set()
+    started = time.perf_counter()
+    con = connect(d.workspace_id, [ds], access=access)
+    try:
+        labels = [str(r[group_by]) for r in run_spec(con, {**spec, "sort": "label", "limit": 1000}, ds, filters)]
+        if body.from_label and body.to_label:
+            frm, to = body.from_label, body.to_label
+        elif body.to_label in labels and labels.index(body.to_label) > 0:
+            to = body.to_label
+            frm = labels[labels.index(to) - 1]
+        else:
+            done = [lab for lab in labels if not is_current_bucket(lab, bucket, date.today())]
+            if len(done) < 2:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The chart needs at least two complete periods to compare.")
+            frm, to = done[-2], done[-1]
+        if frm not in labels or to not in labels:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Pick two periods the chart shows.")
+        x = explain(con, spec, ds, filters, bucket, frm, to, masked)
+    except DriverError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    except QueryError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    finally:
+        con.close()
+    log_query(db, d.workspace_id, member.user_id, "dashboard", started, "ok", len(labels))
+    track("chart_explain", {"dimensions": len(x.dimensions), "explained": x.best is not None})
+    return ExplainOut(
+        metric=metric_key(spec["metrics"][0]), from_label=frm, to_label=to, from_value=x.from_value, to_value=x.to_value,
+        change=x.change, pct_change=x.pct_change, sentence=x.sentence, best=x.best,
+        dimensions=[DriverDimension(column=dm.column, concentration=dm.concentration,
+                                    segments=[DriverSegment(**sg.__dict__) for sg in dm.segments]) for dm in x.dimensions],
     )
 
 

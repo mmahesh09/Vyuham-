@@ -23,7 +23,7 @@ from app.materialize import MaterializeError, build, lineage_for
 from app.models import Dashboard, Dataset, LineageEdge, QualityRule, QualityRun, WorkspaceMember
 from app.sharing import visible_clause
 from app.profile import profile_dataset
-from app.quality import LABEL, LIBRARY, MAX_RULES, SCORE_DOC, RuleIn, check_columns, check_reference, describe, run_checks, run_rule, suggest
+from app.quality import LABEL, LIBRARY, MAX_RULES, SCORE_DOC, RuleIn, check_columns, check_reference, describe, row_history, run_checks, run_rule, suggest
 from app.query import QueryError, connect
 from app.routers.datasets import _unique_name, check_quota, owned_dataset, parquet_path, queue_sync, require_editor
 from app.schemas import DatasetOut, SqlParam, UtcDatetime
@@ -244,7 +244,8 @@ def test_rule(dataset_id: str, body: dict, member: WorkspaceMember = Depends(cur
     con = connect_as(db, member, readable)
     try:
         rows = int(_run(con, f"SELECT COUNT(*) FROM {view_name(ds.id)}", [], op="quality")[1][0][0])  # nosec B608 - server-built view name
-        return run_rule(con, probe, ds, rows, _date.today())
+        history = row_history(db, ds.id) if rule.kind == "anomaly" else None
+        return run_rule(con, probe, ds, rows, _date.today(), history=history)
     except QueryError as e:
         raise _unprocessable(str(e)) from e
     finally:

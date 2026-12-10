@@ -67,6 +67,21 @@ export type Forecast = {
   /** Average one-step error on the history, %; null when the series touches 0. */
   mape: number | null;
 };
+/** POST /charts/{id}/explain: which segments drove the change between two buckets (backend/app/drivers.py). */
+export type DriverSegment = { value: string; from_value: number; to_value: number; change: number; share: number | null };
+export type Explanation = {
+  metric: string;
+  from_label: string;
+  to_label: string;
+  from_value: number;
+  to_value: number;
+  change: number;
+  pct_change: number | null;
+  sentence: string;
+  /** The column that explains the change best; null when none splits it clearly. */
+  best: string | null;
+  dimensions: { column: string; concentration: number; segments: DriverSegment[] }[];
+};
 export type ChartView = { id: string; rows: ResultRow[]; insight: Insight | null; error: string | null };
 export type DashboardView = {
   charts: ChartView[];
@@ -155,6 +170,8 @@ export const dashboardsApi = {
   unshare: (id: string) => api<{ share_token: string | null }>(`/dashboards/${id}/share`, { method: "DELETE" }),
   forecast: (chartId: string, body: { horizon?: number; date_from?: string | null; date_to?: string | null; filters?: Record<string, string> }) =>
     api<Forecast>(`/charts/${chartId}/forecast`, { method: "POST", body: JSON.stringify(body) }),
+  explain: (chartId: string, body: { to_label?: string | null; date_from?: string | null; date_to?: string | null; filters?: Record<string, string> }) =>
+    api<Explanation>(`/charts/${chartId}/explain`, { method: "POST", body: JSON.stringify(body) }),
   preview: (body: { spec: ChartSpec; date_from?: string | null; date_to?: string | null }) =>
     api<{ rows: ResultRow[]; insight: Insight }>("/charts/preview", { method: "POST", body: JSON.stringify(body) }),
 };

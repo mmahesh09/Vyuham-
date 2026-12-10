@@ -739,6 +739,43 @@ class ForecastOut(BaseModel):
     mape: float | None  # average one-step error on the history, %; None when the series touches 0
 
 
+class ExplainIn(BaseModel):
+    """The dashboard's current filters (as for drill) and the two buckets to compare; both empty = the last two complete ones."""
+
+    from_label: str | None = Field(default=None, max_length=16)
+    to_label: str | None = Field(default=None, max_length=16)
+    date_from: date | None = None
+    date_to: date | None = None
+    filters: dict[str, str] = Field(default_factory=dict)
+
+
+class DriverSegment(BaseModel):
+    value: str
+    from_value: float
+    to_value: float
+    change: float
+    share: float | None  # change / total change; None when the total didn't move
+
+
+class DriverDimension(BaseModel):
+    column: str
+    concentration: float  # |biggest change| / sum of |changes|, 0..1
+    segments: list[DriverSegment]
+
+
+class ExplainOut(BaseModel):
+    metric: str
+    from_label: str
+    to_label: str
+    from_value: float
+    to_value: float
+    change: float
+    pct_change: float | None
+    sentence: str
+    best: str | None  # the column that explains the change best
+    dimensions: list[DriverDimension]
+
+
 class AnnotationIn(BaseModel):
     x: str = Field(min_length=1, max_length=64)
     text: str = Field(min_length=1, max_length=300)

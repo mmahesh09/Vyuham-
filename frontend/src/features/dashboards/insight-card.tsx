@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { useQuery } from "@tanstack/react-query";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertCircle, ArrowDownRight, ArrowUpRight, Circle, GripVertical, TrendingUp } from "lucide-react";
+import { AlertCircle, ArrowDownRight, ArrowUpRight, Circle, GripVertical, HelpCircle, TrendingUp } from "lucide-react";
 
 import { axisLabel, buildOption, formatNumber, metricKey, withForecast } from "@/features/charts/build-option";
 import { metricLabel, type ChartSpec, type ResultRow } from "@/features/charts/chart-spec";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 
 import { dashboardsApi, type ChartRecord, type ChartView, type Forecast, type Insight, type ViewQuery } from "./api";
 import { ChartMenu, type ChartActions } from "./chart-menu";
+import { WhyPanel, canExplain } from "./why-panel";
 
 const TREND = {
   up: { icon: ArrowUpRight, tone: "text-highlight", label: "Up" },
@@ -154,6 +155,8 @@ export function InsightCard({ chart, view, canEdit, draggable, actions, query }:
   const [showForecast, setShowForecast] = useState(false);
   const forecastable = !!query && canForecast(chart.spec) && !!view && !view.error && view.rows.length > 0;
   const fc = useForecast(chart, query, showForecast && forecastable);
+  const [showWhy, setShowWhy] = useState(false);
+  const explainable = !!query && canExplain(chart.spec) && !!view && !view.error && view.rows.length > 1;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: chart.id,
     disabled: !draggable,
@@ -197,6 +200,19 @@ export function InsightCard({ chart, view, canEdit, draggable, actions, query }:
               <TrendingUp className="size-4" aria-hidden /> Forecast
             </button>
           )}
+          {explainable && (
+            <button
+              type="button"
+              aria-pressed={showWhy}
+              onClick={() => setShowWhy((v) => !v)}
+              className={cn(
+                "flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] transition-colors hover:bg-surface-2 hover:text-text",
+                showWhy ? "bg-surface-2 text-text" : "text-faint",
+              )}
+            >
+              <HelpCircle className="size-4" aria-hidden /> Why?
+            </button>
+          )}
           {canEdit && <ChartMenu title={chart.spec.title} {...actions} />}
           {draggable && (
             <button
@@ -218,6 +234,7 @@ export function InsightCard({ chart, view, canEdit, draggable, actions, query }:
         <>
           <ChartBody spec={chart.spec} rows={view.rows} forecast={showForecast ? fc.data : undefined} />
           {showForecast && forecastable && <ForecastNote forecast={fc.data} error={fc.error} />}
+          {showWhy && explainable && query && <WhyPanel chart={chart} rows={view.rows} query={query} />}
         </>
       )}
     </article>

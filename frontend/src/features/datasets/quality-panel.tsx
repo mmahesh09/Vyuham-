@@ -12,6 +12,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
+import { AnomalyChart } from "./anomaly-chart";
 import { useDatasets, type Dataset } from "./api";
 import { qualityExportUrl, useQuality, useQualityHistory, useQualityMutations, type QualityRun, type Rule, type RuleInput, type RuleKind, type RuleResult } from "./platform-api";
 
@@ -28,7 +29,14 @@ const KINDS: { value: RuleKind; label: string; hint: string; column: boolean; ty
   { value: "references", label: "Exists in another dataset", hint: "Ids match a column elsewhere (referential integrity)", column: true },
   { value: "duplicate_rows", label: "No duplicate rows", hint: "Whole rows, or chosen columns, aren't repeated", column: false },
   { value: "distribution", label: "Distribution drift", hint: "The mix of values doesn't shift suddenly (PSI)", column: true },
+  { value: "anomaly", label: "Unusual change", hint: "Learns the normal row count or daily total and flags spikes and drops", column: false },
 ];
+const MEASURES = [
+  { value: "rows", label: "Row count, at each check" },
+  { value: "count", label: "Rows per day" },
+  { value: "sum", label: "Daily total of a number column" },
+  { value: "average", label: "Daily average of a number column" },
+] as const;
 const TYPES = ["number", "integer", "date", "timestamp", "boolean", "email"] as const;
 
 const STATUS = {
@@ -62,6 +70,12 @@ function AddRule({ dataset, onAdd, pending, error, onTest, testing, tested, test
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [severity, setSeverity] = useState<"error" | "warn">("error");
+  const [measure, setMeasure] = useState<(typeof MEASURES)[number]["value"]>("rows");
+  const [sensitivity, setSensitivity] = useState("normal");
+  const dateCols = dataset.columns.filter((c) => c.type === "date");
+  const numberCols = dataset.columns.filter((c) => c.type === "number");
+  const [dateCol, setDateCol] = useState("");
+  const [numCol, setNumCol] = useState("");
   const meta = KINDS.find((k) => k.value === kind)!;
   const columns = dataset.columns.filter((c) => !meta.types || meta.types.includes(c.type));
   const col = columns.some((c) => c.name === column) ? column : (columns[0]?.name ?? "");
@@ -77,6 +91,8 @@ function AddRule({ dataset, onAdd, pending, error, onTest, testing, tested, test
             ? { columns: a.split(",").map((v) => v.trim()).filter(Boolean) }
             : kind === "distribution"
               ? { max_psi: Number(a || 0.2) }
+            : kind === "anomaly"
+              ? { measure, sensitivity, ...(measure !== "rows" ? { date_column: dateCol || dateCols[0]?.name || "" } : {}) }
               : kind === "accepted_values"
         ? { values: a.split(",").map((v) => v.trim()).filter(Boolean) }
         : kind === "range" || kind === "row_count"
@@ -88,7 +104,8 @@ function AddRule({ dataset, onAdd, pending, error, onTest, testing, tested, test
               : kind === "sql"
                 ? { sql: a }
                 : {};
-    return { kind, column: meta.column ? col : null, params, severity, blocking };
+    const column = meta.column ? col : kind === "anomaly" && (measure === "sum" || measure === "average") ? numCol || numberCols[0]?.name || null : null;
+    return { kind, column, params, severity, blocking };
   };
   const submit = () => onAdd(build());
 
@@ -172,6 +189,43 @@ function AddRule({ dataset, onAdd, pending, error, onTest, testing, tested, test
           <span className="text-faint">The first run records the baseline. Under 0.1 is usually stable, 0.1–0.25 a moderate shift, over 0.25 a large one.</span>
         </label>
       )}
+      {kind === "anomaly" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5 text-[12.5px] text-muted">
+            Watch
+            <NativeSelect value={measure} onChange={(e) => setMeasure(e.target.value as typeof measure)}>
+              {MEASURES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </NativeSelect>
+          </label>
+          <label className="flex flex-col gap-1.5 text-[12.5px] text-muted">
+            Sensitivity
+            <NativeSelect value={sensitivity} onChange={(e) => setSensitivity(e.target.value)}>
+              <option value="low">Low: only big swings</option>
+              <option value="normal">Normal</option>
+              <option value="high">High: smaller changes too</option>
+            </NativeSelect>
+          </label>
+          {measure !== "rows" && (
+            <label className="flex flex-col gap-1.5 text-[12.5px] text-muted">
+              Date column
+              <NativeSelect value={dateCol || dateCols[0]?.name || ""} onChange={(e) => setDateCol(e.target.value)} disabled={!dateCols.length}>
+                {dateCols.length ? dateCols.map((c) => <option key={c.name}>{c.name}</option>) : <option value="">No date columns</option>}
+              </NativeSelect>
+            </label>
+          )}
+          {(measure === "sum" || measure === "average") && (
+            <label className="flex flex-col gap-1.5 text-[12.5px] text-muted">
+              Number column
+              <NativeSelect value={numCol || numberCols[0]?.name || ""} onChange={(e) => setNumCol(e.target.value)} disabled={!numberCols.length}>
+                {numberCols.length ? numberCols.map((c) => <option key={c.name}>{c.name}</option>) : <option value="">No number columns</option>}
+              </NativeSelect>
+            </label>
+          )}
+          <p className="text-[12px] text-faint sm:col-span-2">
+            No limits to set: the check learns the usual range from {measure === "rows" ? "earlier checks" : "earlier days"} and needs 7 {measure === "rows" ? "checks" : "days"} before it can judge. Today is left out until it&apos;s over.
+          </p>
+        </div>
+      )}
       <label className="flex items-start gap-2 text-[13px] text-muted">
         <input type="checkbox" checked={blocking} onChange={(e) => setBlocking(e.target.checked)} className="mt-0.5 size-4 accent-[var(--primary)]" />
         <span><span className="text-text">Block downstream when it fails</span> — pipelines, derived datasets and dynamic tables that read this dataset stop until the checks pass.</span>
@@ -184,6 +238,7 @@ function AddRule({ dataset, onAdd, pending, error, onTest, testing, tested, test
           Test on the current data: {tested.message || (tested.failed ? `${tested.failed.toLocaleString()} rows fail` : "every row passes")}. Nothing was saved.
         </p>
       )}
+      {tested?.anomaly && tested.anomaly.series.length > 1 && <AnomalyChart data={tested.anomaly} />}
       <div className="flex gap-2">
         <Button type="button" variant="outline" size="sm" disabled={testing} onClick={() => onTest(build())}>
           {testing ? <LoaderCircle className="animate-spin" /> : <FlaskConical />} Test
@@ -206,6 +261,11 @@ function ResultRow({ r }: { r: RuleResult }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-[14px] text-text">{r.description}</span>
           <span className="text-[12.5px] text-faint">{r.message}</span>
+          {r.anomaly && r.anomaly.series.length > 1 && (
+            <div className="mt-2">
+              <AnomalyChart data={r.anomaly} />
+            </div>
+          )}
         </div>
         {r.sample.length > 0 && (
           <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex items-center gap-1 text-[12.5px] text-highlight hover:underline">
