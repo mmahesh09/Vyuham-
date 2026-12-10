@@ -28,7 +28,7 @@ export const stats: Stat[] = [
     label: "Databases you can connect",
     value: 5,
     detail: "PostgreSQL, MySQL, MariaDB, SQL Server, Redshift",
-    context: "Read-only connections, refreshed every hour or every day",
+    context: "Read-only, refreshed hourly or daily. CSV, Excel, JSON and Parquet uploads too",
   },
   {
     label: "Kinds of sensitive data found for you",

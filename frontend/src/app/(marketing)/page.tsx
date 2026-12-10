@@ -3,13 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
-import { Facts, Shot, ShippedIndex, type ChapterPoint, type Shipped } from "@/components/marketing/product-story";
-import { GovernanceSection } from "@/components/marketing/governance-section";
+import { DataFlowSection } from "@/components/marketing/data-flow";
 import { DatabaseSection } from "@/components/marketing/database-section";
 import { Hero } from "@/components/marketing/hero";
-import { ProblemSolution } from "@/components/marketing/problem-solution";
+import { HowItWorks } from "@/components/marketing/how-it-works";
 import { Reveal } from "@/components/marketing/reveal";
-import { RevealWords } from "@/components/marketing/reveal-words";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 import { PricingSection } from "@/components/ui/pricing-section";
@@ -21,7 +19,7 @@ const SITE_NAME = "Vyuham";
 /** The plans shown on the homepage; /pricing shows all of them. */
 const FEATURED_PLANS = ["free", "starter", "pro"];
 const DESCRIPTION =
-  "Vyuham is an analytics and data engineering platform. Connect PostgreSQL, MySQL, SQL Server or Redshift, build pipelines, ask in plain English and mask sensitive columns. Free in beta.";
+  "Vyuham is an analytics and data engineering platform. Connect PostgreSQL, MySQL, SQL Server or Redshift, build pipelines, ask in plain English with answers checked against your tables, and mask sensitive columns. Free in beta.";
 
 export const metadata: Metadata = {
   title: "Analytics and Data Engineering Platform",
@@ -43,167 +41,60 @@ export const metadata: Metadata = {
 
 /** What the product does, for the structured data. The page tells the same story in chapters. */
 const FEATURES = [
-  "Pipelines",
+  "Pipelines with merge destinations and run-after triggers",
+  "CSV, Excel, JSON and Parquet uploads",
   "SQL Workbench and dynamic tables",
-  "Ask questions in plain English",
-  "Dashboards",
+  "Ask questions in plain English, checked against your data",
+  "Dashboards with forecasts and unusual-point flags",
+  "Dataset versions and lineage",
   "Data quality checks",
   "Access rules and masking",
-];
-
-/* Recent releases, from the repository history (merged to main). Newest first within each product. */
-const KAVERI_SHIPPED: Shipped[] = [
-  { date: "2026-11-30", title: "Pipelines, rebuilt", text: "New step types, versions you can compare and restore, backfills, cancellation and run metrics, on a new canvas." },
-  { date: "2026-11-30", title: "Data quality gates", text: "New checks, a quality score per table, drift detection, and gates that stop a pipeline before bad rows land." },
-  { date: "2026-11-30", title: "SQL performance advisor", text: "Findings from the query and its plan, a plan tree, private history and saved-query details." },
-  { date: "2026-11-30", title: "Incremental sync", text: "A connector framework that brings across only new or changed rows, with a checkpoint per table." },
-];
-
-const VYUHAM_SHIPPED: Shipped[] = [
-  { date: "2026-12-01", title: "Dashboards that do more", text: "Variables, auto-refresh, themes, annotations, pivot tables, and charts that load in parallel." },
-  { date: "2026-11-30", title: "Metrics catalog", text: "Search, tags, favourites, usage, lineage and deprecation, with a guard against duplicate definitions." },
-];
-
-const PLATFORM_SHIPPED: Shipped[] = [
-  { date: "2026-11-28", title: "Two-factor sign-in and passkeys", text: "Plus a list of signed-in devices and a check against breached passwords." },
-  { date: "2026-11-28", title: "Organisations and team workspaces", text: "Several workspaces under one organisation, each with its own members and roles." },
-];
-
-/** How a company's use grows, stage by stage. Limits come from backend/app/plans.json. */
-const GROWTH = [
-  {
-    stage: "01",
-    title: "One person, one spreadsheet",
-    plan: "Free: 1 user, 1 workspace",
-    text: "Upload a file, ask your first questions and build a dashboard. The person who asks can also build.",
-  },
-  {
-    stage: "02",
-    title: "A data team forms",
-    plan: "Pro: 5 users, 3 workspaces",
-    text: "Analysts and engineers share one copy of the data. Roles decide who builds and who reads, and pipelines keep the tables fresh.",
-  },
-  {
-    stage: "03",
-    title: "Every department",
-    plan: "Business: 15 users, 10 workspaces, or Enterprise",
-    text: "A workspace per team, the same masking rules everywhere, an audit log, and measured workload and cost.",
-  },
-];
-
-/** The full feature list of each product, shown in that product's own section. */
-const KAVERI_FEATURES: ChapterPoint[] = [
-  {
-    title: "Incremental sync",
-    text: "Connect PostgreSQL, MySQL, SQL Server or Amazon Redshift read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table.",
-  },
-  {
-    title: "Pipelines, Bronze to Gold",
-    text: "Read, join, clean and check on a canvas, then write a managed table on a schedule. Compare and restore versions, run backfills and watch run metrics.",
-  },
-  {
-    title: "Quality gates",
-    text: "Not-null, unique, range and pattern rules, a quality score per table and drift detection. A failed check stops bad rows before a dashboard sees them.",
-  },
-  {
-    title: "SQL performance advisor",
-    text: "Findings from the query and its plan, with the rewrite run next to yours and both times shown. Join hints spot columns that match across tables.",
-  },
-  {
-    title: "AI Data Engineer",
-    text: "Drafts a pipeline from your real tables and checks it first. Nothing runs until a person approves it.",
-  },
-  {
-    title: "Refresh hooks and cost",
-    text: "Airflow, Airbyte or cron call one secret URL to refresh your datasets. Workload reports price compute, rows, storage and AI use at your own rates.",
-  },
-];
-
-const VYUHAM_FEATURES: ChapterPoint[] = [
-  {
-    title: "Ask in plain English",
-    text: "Type “revenue by month” and get the chart with a one-line headline. Every number in the sentence comes from a real query you can open.",
-  },
-  {
-    title: "Dashboards that explain",
-    text: "Every chart opens with a sentence saying what changed, and one date filter moves them all. Variables, auto-refresh, annotations and pivot tables come built in.",
-  },
-  {
-    title: "Templates",
-    text: "Sales, startup metrics and expenses. Map your columns once and get the whole dashboard, then lay it out freely in Dashboard Lab.",
-  },
-  {
-    title: "Metrics catalog",
-    text: "Agreed definitions your whole workspace can rely on, with search, tags, usage and lineage, and a guard against duplicate definitions.",
-  },
-  {
-    title: "Alerts and reports",
-    text: "“Tell me when revenue over the last 7 days drops below 50,000.” Dashboard PDFs and Excel or CSV exports go out on a schedule.",
-  },
-  {
-    title: "Share links",
-    text: "Send a read-only dashboard to people outside the workspace. Masked columns stay masked, and you can turn a link off at any time.",
-  },
 ];
 
 /** `text` is the plain-text answer used for the FAQPage structured data. */
 const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
   {
-    q: "Who is Vyuham for?",
-    text: "Teams where some people need answers and someone prepares the data, or one person does both. Business users ask questions and read dashboards. Analysts and engineers build pipelines, SQL and dynamic tables on the same data.",
-    a: (
-      <>
-        Teams where some people need answers and someone prepares the data, or one person does both. Business users ask
-        questions and read dashboards. Analysts and engineers build pipelines, SQL and dynamic tables on the
-        same data.
-      </>
-    ),
-  },
-  {
     q: "How much does it cost?",
-    text: "It’s free during the beta. When paid plans open there will be a Free plan and paid plans from ₹999 a month. Each plan includes a set number of users, storage, AI credits and pipeline runs. The pricing page lists them all. No credit card is needed to sign up.",
+    text: "Free during the beta, with no card needed. Paid plans will start at ₹999 a month.",
     a: (
       <>
-        It’s free during the beta. When paid plans open there will be a Free plan and paid plans from ₹999 a month. Each
-        plan includes a set number of users, storage, AI credits and pipeline runs.{" "}
+        Free during the beta, with no card needed. Paid plans will start at ₹999 a month.{" "}
         <Link href="/pricing" className="s-link s-nowrap">
           See pricing
         </Link>
-        . No credit card is needed to sign up.
       </>
     ),
   },
   {
     q: "Which databases can I connect?",
-    text: "PostgreSQL, MySQL, SQL Server and Amazon Redshift, with MariaDB through the MySQL option. Connections are read-only. Hosted databases work when they accept connections from the internet. Pick the tables you want and refresh them every hour or every day.",
+    text: "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift, read-only. PostgreSQL connections can use CA and client certificates. You can also upload CSV, Excel, JSON and Parquet files, including a zipped folder of partitioned Parquet.",
     a: (
       <>
-        PostgreSQL, MySQL, SQL Server and Amazon Redshift, with MariaDB through the MySQL option. Connections are
-        read-only. Hosted databases work when they accept connections from the internet. Pick the tables you want and
-        refresh them every hour or every day.
+        PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift, read-only. PostgreSQL connections can use CA and
+        client certificates. You can also upload CSV, Excel, JSON and Parquet files, including a zipped folder of
+        partitioned Parquet.
       </>
     ),
   },
   {
-    q: "Does Vyuham use AI?",
-    text: "In two places, when AI is switched on: SQL help in the SQL Workbench and the AI Data Engineer for pipelines. The AI sees table and column names, never masked or sensitive values. Its SQL is checked against your tables first, and nothing it writes runs until a person approves it. Plain-English questions on dashboards use rules and a real query, so every number comes from your data.",
+    q: "Is my data safe?",
+    text: "Connections are read-only. Sensitive columns are found for you and masked by role in every query, dashboard, export and share link. An organization can require two-factor sign-in for owners and admins, and everyone can see their recent sign-ins on their profile.",
     a: (
       <>
-        In two places, when AI is switched on: SQL help in the SQL Workbench and the AI Data Engineer for pipelines. The
-        AI sees table and column names, never masked or sensitive values, and nothing it writes runs until a
-        person approves it. Plain-English questions on dashboards use rules and a real query, so every number
-        comes from your data.
+        Connections are read-only. Sensitive columns are found for you and masked by role in every query, dashboard,
+        export and share link. An organization can require two-factor sign-in for owners and admins, and everyone can see their recent
+        sign-ins on their profile.
       </>
     ),
   },
   {
-    q: "How is sensitive data protected?",
-    text: "A scanner flags columns with emails, phone numbers, names, addresses, financial details or government IDs. Masking policies and column access then apply inside the query engine, so queries, previews, exports, dashboards, shared links and AI requests all see the masked value. Owners always see full values, and every change is in the audit log.",
+    q: "What does the AI see?",
+    text: "When you ask a question, Claude sees the datasets and columns you can access, with a few example values from columns that aren't masked. Hidden columns are left out, and masked columns never send values. Claude returns a short plan, not SQL, and Vyuham checks every column, filter and date in it before running the query.",
     a: (
       <>
-        A scanner flags columns with emails, phone numbers, names, addresses, financial details or government IDs.
-        Masking and column access then apply inside the query engine, so queries, exports, dashboards,
-        shared links and AI requests all see the masked value. Every change is in the audit log.
+        When you ask a question, Claude sees the datasets and columns you can access, with a few example values from
+        columns that aren&apos;t masked. Hidden columns are left out, and masked columns never send values. Claude
+        returns a short plan, not SQL, and Vyuham checks every column, filter and date in it before running the query.
       </>
     ),
   },
@@ -263,160 +154,20 @@ export default function LandingPage() {
         {/* 1. Hero */}
         <Hero />
 
-        {/* 2. Databases */}
         <DatabaseSection />
 
-        {/* 3. The problem, and how Vyuham solves it */}
-        <ProblemSolution />
+        <DataFlowSection />
 
-        {/* 4. Features: Kaveri, Vyuham and the governance both share */}
+        <HowItWorks />
 
-        <section id="engineering" aria-labelledby="engineering-title" className="s-section s-rule s-anchor">
-          <div className="s-container">
-            <div className="s-head" data-animate>
-              <RevealWords id="engineering-title" className="s-h2" text="Turn raw tables into Gold tables, on a schedule." />
-              <p className="s-lead">
-                <b>
-                  <span className="s-shine">Kaveri</span>, for engineering teams.
-                </b> Connect a database or upload a file, clean it step by step on a
-                canvas, and let quality checks stop bad rows before a dashboard reads them.
-              </p>
-            </div>
-            <Shot
-              src="/product/pipeline.webp"
-              width={2400}
-              height={1454}
-              alt="A pipeline on the Vyuham canvas: read orders, remove duplicates, keep paid orders, a quality gate, daily revenue, then write a Gold table."
-              caption="A pipeline on the canvas: read orders, remove duplicates, keep paid orders, check quality, then write a Gold table."
-            />
-            <Facts points={KAVERI_FEATURES} animate />
-            <p className="s-body s-mt-xl">
-              <Link href="/product/data-engineering" className="s-link">
-                More about Kaveri for data engineering
-              </Link>{" "}
-              or{" "}
-              <Link href="/integrations" className="s-link">
-                the databases it connects to
-              </Link>
-            </p>
-
-            <div id="workbench" className="s-split s-mt-3xl s-anchor">
-              <div className="s-split__text s-stack-md">
-                <h3 className="s-h3">SQL that stays fresh</h3>
-                <p className="s-body">
-                  Write the query in the SQL Workbench, then save it as a dynamic table. Vyuham finds what it depends on
-                  and refreshes upstream tables first.
-                </p>
-              </div>
-              <Shot
-                className="s-split__media"
-                src="/product/sql.webp"
-                width={2400}
-                height={1532}
-                alt="The SQL Workbench: a query for revenue by region and month, its results, and suggested joins between tables with their match rate."
-                sizes="(min-width: 1440px) 760px, 100vw"
-              />
-            </div>
-          </div>
-        </section>
-
-        <section id="analytics" aria-labelledby="analytics-title" className="s-section s-rule s-anchor">
-          <div className="s-container">
-            <div className="s-split s-split--rev">
-              <div className="s-split__text s-stack-lg">
-                <RevealWords
-                  id="analytics-title"
-                  className="s-h2"
-                  text="Type a question. Get the chart and the query behind it."
-                />
-                <p className="s-body">
-                  <b>
-                    <span className="s-shine">Vyuham</span>, for analytics teams.
-                  </b> Every number in the answer comes from a real query on your data,
-                  and anyone can open that query to check it.
-                </p>
-              </div>
-              <Shot
-                className="s-split__media"
-                src="/product/ask.webp"
-                width={2400}
-                height={1239}
-                alt="Ask in Vyuham: the question “revenue by channel” answered with “Direct leads with 41% of total revenue” and a bar chart by channel."
-                sizes="(min-width: 1440px) 864px, 100vw"
-              />
-            </div>
-            <Facts points={VYUHAM_FEATURES} animate />
-            <p className="s-body s-mt-xl">
-              <Link href="/product/analytics" className="s-link">
-                More about Vyuham for analytics
-              </Link>
-            </p>
-          </div>
-        </section>
-
-        <GovernanceSection />
-
-        <section id="details" aria-labelledby="details-title" className="s-section s-rule s-anchor">
-          <div className="s-container s-ship">
-            <div className="s-ship__head s-stack-md">
-              <h2 id="details-title" className="s-h2">
-                Recently shipped
-              </h2>
-              <p className="s-body">
-                The latest work on Kaveri, Vyuham and the platform, newest first.
-              </p>
-              <p>
-                <Link href="/blog" className="s-link">
-                  Read the blog
-                </Link>
-              </p>
-            </div>
-            <ShippedIndex
-              groups={[
-                { product: "Kaveri", items: KAVERI_SHIPPED },
-                { product: "Vyuham", items: VYUHAM_SHIPPED },
-                { product: "Platform", items: PLATFORM_SHIPPED },
-              ]}
-            />
-          </div>
-        </section>
-
-        {/* 5. Statistics */}
         <section id="numbers" aria-labelledby="numbers-title" className="s-section s-rule s-anchor">
           <div className="s-container">
             <div className="s-head" data-animate>
               <h2 id="numbers-title" className="s-h2">
-                What you get on the first day
+                What you get on day one
               </h2>
-              <p className="s-lead">Counted from the product as it ships today, not from usage.</p>
             </div>
             <StatsBand layout="divided" />
-          </div>
-        </section>
-
-        {/* 6. Reserved for the components the owner is sending */}
-
-        {/* 7. Pricing */}
-        <section id="grow" aria-labelledby="grow-title" className="s-section s-rule s-anchor">
-          <div className="s-container">
-            <div className="s-head" data-animate>
-              <h2 id="grow-title" className="s-h2">
-                Start with one spreadsheet. Add the team later.
-              </h2>
-              <p className="s-lead">
-                Start alone on Free, then add people, workspaces and access rules as the team grows. Everything you
-                have built stays where it is.
-              </p>
-            </div>
-            <ol className="s-steps" data-animate data-stagger>
-              {GROWTH.map((g) => (
-                <li key={g.stage}>
-                  <h3 className="s-h3">{g.title}</h3>
-                  <p className="s-body">{g.text}</p>
-                  <p className="s-plan">{g.plan}</p>
-                </li>
-              ))}
-            </ol>
           </div>
         </section>
 
@@ -425,9 +176,9 @@ export default function LandingPage() {
             as="h2"
             align="start"
             title="Free during the beta."
-            subtitle="Every plan includes analytics and pipelines. Start on Free with no card, and keep what you build when paid plans open."
+            subtitle="Start on Free with no card. Keep everything you build."
             plans={PRICING_PLANS.filter((p) => FEATURED_PLANS.includes(p.id))}
-            maxHighlights={6}
+            maxHighlights={4}
             annualDiscountPercent={PLAN_CONFIG.annual_discount_percent}
             paidNote={PAID_NOTE}
             after={

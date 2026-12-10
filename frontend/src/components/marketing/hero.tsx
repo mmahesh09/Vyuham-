@@ -3,7 +3,7 @@ import Image from "next/image";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 
-const HEADLINE = ["Engineers build the tables.", "Analysts ask them in plain English."] as const;
+const HEADLINE = ["Connect your data.", "Ask it anything."] as const;
 
 /** One headline clause, word by word: each word rises out of its mask 55ms after the one before (see .s-mw). */
 function Words({ text, from }: { text: string; from: number }) {
@@ -38,9 +38,7 @@ export function Hero() {
 
           <div className="s-grid s-hero__row">
             <p className="s-lead s-hero__lead s-rise" style={{ "--i": 11 } as React.CSSProperties}>
-              Vyuham brings data engineering and analytics together on one copy of your data. Engineers connect
-              databases and build pipelines with quality checks. Analysts ask questions in plain English and share
-              dashboards, with sensitive columns masked by role.
+              Pipelines, dashboards and plain-English answers on one copy of your data. Every answer is checked against your tables before the chart is drawn.
             </p>
             <div className="s-hero__act s-rise" style={{ "--i": 13 } as React.CSSProperties}>
               <div className="s-actions">

@@ -19,12 +19,8 @@ export function DatabaseSection() {
       <div className="s-container">
         <div className="s-head" data-animate>
           <h2 id="databases-title" className="s-h2">
-            Connect the databases you already run.
+            Works with the databases you already run.
           </h2>
-          <p className="s-lead">
-            Read-only connections to PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift, wherever they are
-            hosted. Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway, Vultr or your own server: pick the tables and refresh them every hour or every day.
-          </p>
         </div>
         <ul className="s-logos__grid" data-animate>
           {LOGOS.map((l) => (
@@ -37,7 +33,7 @@ export function DatabaseSection() {
           ))}
         </ul>
         <p className="s-logos__note">
-          Excel and CSV uploads work too. Hosts are examples of where your database can run, not partners.{" "}
+          Upload CSV, Excel, JSON or Parquet files too. Hosts shown are examples, not partners.{" "}
           <Link href="/support-center#contact" className="s-link s-nowrap">
             Talk to us about partnering
           </Link>
