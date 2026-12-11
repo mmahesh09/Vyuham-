@@ -200,6 +200,8 @@ scheduled jobs itself, so keep one instance with one process (`WEB_CONCURRENCY=1
 5. **Connect Vercel:** set `BACKEND_URL=https://<service>.onrender.com` for Production in the Vercel project, and
    `RESEND_API_KEY` / `EMAIL_FROM` too (sign-in emails are sent by the web app), then redeploy.
    `https://vyuham-six.vercel.app/api/health/ready` should now answer 200.
+   For Preview deployments, set `BACKEND_URL` and `BETTER_AUTH_URL` for Preview as well; without `BETTER_AUTH_URL`,
+   sign-in on a preview URL uses the wrong origin. Check with `vercel env ls` (run from `frontend/`).
 6. **Disk snapshots:** Render keeps daily snapshots of the disk; restore from the disk's page. Postgres has
    Neon's point-in-time restore.
 
