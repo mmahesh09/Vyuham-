@@ -1248,6 +1248,9 @@ class Pipeline(Base):
     # A failed run tells the workspace in the app and emails the person who made the pipeline.
     notify_on_failure: Mapped[bool] = mapped_column(Boolean, default=True)
     notify_on_success: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Retry failed runs by themselves: {"max_retries": 1-5, "delay_minutes": 1-60}. None = off.
+    # Only failures that can clear up on their own are retried (app/pipelines.py RETRYABLE).
+    retry_policy: Mapped[dict | None] = mapped_column(JSON)
     # Run after other pipelines succeed: {"after": [pipeline ids], "since": iso time the list was set}.
     # Only upstream runs that finish after `since` count, so setting a trigger never replays old runs.
     triggers: Mapped[dict | None] = mapped_column(JSON)
@@ -1303,6 +1306,8 @@ class PipelineRun(Base):
     error_category: Mapped[str | None] = mapped_column(String(16))  # definition | data | resource | dependency | cancelled | internal
     # trigger "upstream": the other pipeline's successful run that started this one.
     triggered_by_run_id: Mapped[str | None] = mapped_column(String(32))
+    # An automatic retry waits until then; the scheduler starts it (app/jobs.py).
+    not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PipelineVersion(Base):
