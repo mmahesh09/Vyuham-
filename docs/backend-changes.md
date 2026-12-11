@@ -1,0 +1,104 @@
+# Backend changes, December 2026
+
+What changed in `backend/` in the database, engines, testing and backend-program work (2026-12-11 → 2026-12-12),
+newest first. Each entry says what changed, why, how it was checked, and how to undo it. Findings referenced as
+"#n" are in [backend-roadmap.md](backend-roadmap.md).
+
+## Queries only set up the datasets they use (finding #3)
+
+**Problem.** Every SQL request built a DuckDB view for *every* dataset in the workspace (a file `stat`, a Parquet
+metadata read and a `CREATE VIEW` each), even when the query read one table. Queries got slower as a workspace grew.
+
+**Change.**
+- `app/query.py`: new `tables_in(sql)` (sqlglot: the tables a query reads, CTE names left out, `None` if it can't
+  be parsed). `connect()` takes an optional `sql=`: when given, only the datasets that query names get views.
+  Friendly names (`sales`, `sales_2`, …) are still worked out over **all** datasets, so a name never changes
+  meaning. If the query can't be parsed or names no known table, every view is built as before.
+- `app/governance.py`: `connect_as(..., sql=)` passes it through. Access rules and masking are unchanged: the
+  views that are built are built exactly as before.
+- `app/routers/sql_lab.py`: run, export, explain and advise pass the query (with `{{params}}` bound first, via
+  `_scope`). `app/routers/dashboards.py`: SQL charts pass their SQL.
+- Not scoped (unchanged, every dataset): AI SQL checks, Ask, compare-two-queries.
+
+**Measured** (same laptop, SQL on one dataset, 15 runs each; noisy machine, so read as indicative):
+
+| Datasets in workspace | Before p50 / p95 | After p50 / p95 |
+|---|---|---|
+| 1 | 127 / 162 ms | 214 / 338 ms (machine busier on that run) |
+| 10 | 160 / 207 ms | 208 / 243 ms |
+| 50 | **683 / 825 ms** | **144 / 206 ms** |
+
+The point is the shape: before, time grew with the workspace; after, it doesn't.
+
+**Tests.** `tests/test_query_scoping.py`: name extraction and CTEs; `sales` and `sales_2` give the same rows with
+7 datasets present; joins through a CTE; `SELECT 1` with no views; an unknown table is still a clear error; column
+rules still hide a column for a data engineer. The SQL, masking, dashboard and engine suites were run as regression.
+
+**Undo.** Revert the commit; no data or schema change.
+
+## Uploads failed with a relative `DATA_DIR` (`e22368c`, finding #1)
+
+**Problem.** `keep_upload` in `app/routers/datasets.py` called `relative_to` on the absolute upload path against
+`DATA_DIR` as written. With the local default `./data` it raised, so **every upload returned 500**. Nothing could
+be loaded, which is why the app looked broken ("data not loading", "buttons do nothing"). Tests and production use
+absolute paths, so nothing caught it.
+
+**Change.** Both paths are resolved before comparing. **Test:** `test_upload_works_with_a_relative_data_dir` in
+`tests/test_demo_data.py` (fails without the fix). **Undo:** revert; no data change.
+
+## Demo data test (`3a57c31`)
+
+`tests/test_demo_data.py` keeps `docs/TESTING.md` honest: the files in `docs/demo/` load with the documented row
+counts and types, the PII scan flags `email` and `phone`, and the walkthrough's join query returns four regions.
+
+## Security workflow findings (`a335381`)
+
+- `app/drivers.py` `candidate_columns`: the SQL Bandit flagged (B608) is built from a server-generated view name;
+  marked `# nosec B608` with the reason, like the rest of `app/query.py`.
+- `backend/Dockerfile`: the API image applies all Debian security updates (`apt-get upgrade`) instead of upgrading
+  zlib only, clearing the image scan's glibc, OpenSSL and zstd findings.
+
+CI and Security workflows are green on that commit.
+
+## Engines E2: DataFusion takes over from DuckDB on engine faults (`50bb254`)
+
+- `app/engines/datafusion_engine.py`, `app/engines/datafusion_dialect.py`: Apache DataFusion 55 runs the same
+  workspace views, translated from DuckDB SQL with sqlglot (custom dialect for `TRY_CAST`, `strftime`, quarters,
+  approximate functions, placeholders) plus `vy_num` / `vy_strptime` functions that match DuckDB's macros.
+  Same 512 MB limit, no spill; DDL, DML, `COPY` and file reads refused.
+- `app/engines/router.py`: switches only on **memory** or **fault** errors (never on a user's SQL mistake or a
+  timeout); circuit breakers (3 faults in 60 s → 30 s open); if both engines fail, DuckDB's error is shown.
+- `app/config.py`: `ENGINE_FALLBACK` (default on). `requirements.txt`: `datafusion==55.0.0`.
+- `app/routers/sql_lab.py`: responses carry `engine` and `fallback_from`.
+- Tests: `tests/test_engine_fallback.py` (20 tests, including result parity across all five mask methods).
+- **Undo:** `ENGINE_FALLBACK=false` turns it off without a deploy of code.
+
+## Engines E1: engine router, engine recorded per query (`6b7dca6`)
+
+- `app/engines/base.py` (`QueryError` with a kind: user, timeout, memory, fault; `BuildContext`),
+  `app/engines/duckdb_engine.py` (the former `_execute`), `app/engines/router.py`.
+- `app/models.py` + migration `a8d2f6c1e3b5`: `query_executions.engine` and `fallback_from` (nullable, additive).
+- `app/audit.py` records which engine answered. Tests: `tests/test_engines.py`.
+
+## Test fix (`42882bf`)
+
+`tests/test_roles_and_secrets.py` created organizations whose owner didn't exist; Postgres' foreign key rejected it.
+The tests now create the owner first. This made the Postgres CI job green again.
+
+## DB-0: jsonb, missing indexes, foreign keys (`daf4a9b`)
+
+- `app/db.py`: `JSONType`, jsonb on Postgres and JSON on SQLite. All 57 JSON columns use it.
+- Indexes on 14 foreign-key columns that had none, plus partial indexes for unread notifications and due retries.
+- Foreign keys for four soft references (published pipeline version, run version, triggering run, saved query),
+  added `NOT VALID` then validated, after orphans were cleared.
+- Migration `f1b7c3e9a2d4`: retypes json → jsonb in place on Postgres; builds indexes `CONCURRENTLY`.
+- Design and later tables: `docs/plans/database.md`. **Undo:** `alembic downgrade e5a1c7d3f204`.
+
+## Pipeline retry columns (`86d9ddb`)
+
+`pipelines.retry_policy` and `pipeline_runs.not_before` (migration `e5a1c7d3f204`, additive), for automatic retries.
+
+## Not changed
+
+The API contract (only additive response fields), authentication, row-level security, masking rules, and the
+cache keys (still scoped to each role's view of the data).

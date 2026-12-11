@@ -108,11 +108,11 @@ def member_access(db: Session, member: WorkspaceMember | None) -> Access:
     return access_for(db, ws, role_of(member)) if ws else {}
 
 
-def connect_as(db: Session, member: WorkspaceMember, datasets: list[Dataset]):
-    """A DuckDB connection that applies this member's access rules and masking."""
+def connect_as(db: Session, member: WorkspaceMember, datasets: list[Dataset], *, sql: str | None = None):
+    """A DuckDB connection that applies this member's access rules and masking (views only for `sql`'s tables when given)."""
     from app.query import connect
 
-    return connect(member.workspace_id, datasets, access=member_access(db, member))
+    return connect(member.workspace_id, datasets, access=member_access(db, member), sql=sql)
 
 
 def role_for_user(db: Session, workspace_id: str, user_id: str | None) -> str:

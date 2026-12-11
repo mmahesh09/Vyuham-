@@ -34,7 +34,7 @@ latency; low = maintainability.
 |---|---|---|---|---|---|---|
 | 1 | Critical | `app/routers/datasets.py` `keep_upload` | `relative_to` between an absolute path and a relative `DATA_DIR` (the local default `./data`) raised, so every upload returned 500 | Nothing could be uploaded locally; every screen stayed empty, so the app looked broken | **Fixed in `e22368c`**, with a regression test | done |
 | 2 | High | `app/config.py` `data_dir`, `app/scheduler.py`, `render.yaml` | Parquet on one local disk; scheduled jobs in an API thread when Redis is absent; therefore one process, one instance | Single point of failure; deploys and crashes are downtime; can't scale out | Storage interface with R2/S3 for Parquet and uploads (reports already support S3); Redis plus Celery beat in production; 2+ API instances | P2 |
-| 3 | High | `app/query.py` `connect` | Each request opens a DuckDB connection and, for **every** dataset in the workspace, `stat`s the file, reads Parquet metadata (`stored_as_text`) and creates a view | Measured: 127 → 683 ms p50 from 1 to 50 datasets for a query on one | Create views only for the datasets a query references (charts know theirs; SQL via sqlglot table extraction, keeping friendly names); memoize `stored_as_text` by file version | P2 |
+| 3 | High | `app/query.py` `connect` | Each request opens a DuckDB connection and, for **every** dataset in the workspace, `stat`s the file, reads Parquet metadata (`stored_as_text`) and creates a view | Measured: 127 → 683 ms p50 from 1 to 50 datasets for a query on one | **Done** (see [backend-changes.md](backend-changes.md)): SQL builds views only for the tables it names; 50 datasets: 683 → 144 ms p50. Still open: memoize `stored_as_text` by file version | P2 |
 | 4 | High | `app/cache.py` `cached_at` | No in-flight coalescing: N identical cold requests run N queries | A team opening the same dashboard queues on 4 query slots → "busy" errors | Single-flight per cache key: Redis `SET NX PX` lease with owner token, waiters wait on the result key, local lock without Redis; same permission-scoped key. Test: 100 concurrent identical requests → 1 execution | P3 |
 | 5 | High | `app/db.py` `_make_engine` | No Postgres `statement_timeout` or `idle_in_transaction_session_timeout` | One slow statement or stuck transaction holds a pooled connection; 15 of those and every request fails | `connect_args={"options": "-c statement_timeout=15000 -c idle_in_transaction_session_timeout=30000"}`, longer for workers | P2 |
 | 6 | Medium | `app/routers/datasets.py` `upload_dataset` | Parsing, type inference and the Parquet write run inside the request | A large upload holds an API worker thread for seconds | Keep small files synchronous; above a size threshold, queue a job and show progress | P2 |
@@ -42,12 +42,16 @@ latency; low = maintainability.
 | 8 | Medium | — | No API keys or service accounts; only browser sessions | No automation, CI or integrations | Hashed, scoped, expiring keys on `/api/v1`, audited, with rate limits per key | P4 |
 | 9 | Medium | `app/security.py` `current_user` | A session and user query on every request | Latency and load on Neon for every call | 30 s cache keyed by token hash; dropped on sign-out, revoke and password reset | P2 |
 | 10 | Medium | `app/query.py` `stream_rows` | Exports bypass the engine router | No fallback and no engine record for exports | Route through `engines.router` | P3 |
-| 11 | Medium | `app/query.py` `QUERY_SLOTS` | One global pool of 4 slots, no query ids, no cancel | One workspace can starve the others; users can't stop a long query | Query states (queued, running, done, cancelled), `POST /sql/{id}/cancel` via `interrupt()`, fair share per workspace | P3 |
+| 11 | Medium | `app/query.py` `QUERY_SLOTS` | One global pool of 4 slots shared by all workspaces. (Correction: SQL Lab already cancels a running query by `run_id`, `_RUNNING`/`_CANCELLED` in `app/routers/sql_lab.py`; charts and exports can't be cancelled) | One workspace can starve the others | Fair share per workspace; extend cancel to charts and exports; query states in history | P3 |
 | 12 | Medium | `app/main.py` | No `X-Request-ID`; metrics only over OTLP | Hard to connect a user report to logs and traces | Request-ID middleware into logs and spans; Prometheus reader on a private port | P7 |
 | 13 | Low | `app/routers/*` | Role checks duplicated (`_editor` ×4, `_owner` ×2); routers up to 975 lines mix HTTP and domain logic | Permission checks drift over time | One `require(role)` dependency; extract domain logic when a router is touched | P2 |
 | 14 | Low | `app/cache.py` `dataset_version` | Version is file mtime and size | Breaks once files live in object storage | Dataset version id or object ETag (with #2) | P2 |
 | 15 | Low | `frontend/src/features/datasets/datasets-table.tsx` | Hydration mismatch: the dataset count renders on the client when React Query already has data, not on the server | "1 Issue" in dev; React re-renders the list (harmless after load) | Render the count only after mount, or prefetch on the server | P2 |
 | 16 | Low | SQL Lab editor layout | The Run/AI/Format toolbar overlaps the editor's 5th line | Text under the Run button is unreadable | Give the editor its own height above the toolbar | P2 |
+| 17 | Medium | `app/worker.py` `task_routes`, `docker-compose.yml` | Tasks routed to the `sandbox` queue have no consuming worker in any Compose profile | A task sent there waits forever (none is sent today) | Add a `sandbox` worker when the first such task ships, or route to default | P2 |
+| 18 | Medium | `docker-compose.yml` redis | The Celery broker runs with persistence off (`--save "" --appendonly no`) | Queued tasks vanish on a Redis restart; `jobs.tick` re-enqueues due jobs and `reap_stuck` clears stale runs, so scheduled work recovers but one-off tasks (exports) are lost | AOF on for the broker (or a managed Redis); exports re-enqueued from their DB row | P2 |
+| 19 | Low | `app/worker.py` | No `worker_max_tasks_per_child` / `worker_max_memory_per_child` | Memory growth in long-lived workers (pandas, DuckDB) is never reclaimed | Recycle after N tasks or M MB | P2 |
+| 20 | Low | `app/security.py` `current_user`, `current_membership` | 2–3 database round trips before every handler (session, membership, MFA policy) | Latency per request (part of #9) | Cache with #9 | P2 |
 
 Checked and **fine**: result-cache isolation (the key includes the role's view SQL), DuckDB sandbox (no external
 access, locked config, directory allow-list, 512 MB, no spill), credentials encryption with key rotation, log and
@@ -77,3 +81,56 @@ One phase at a time; each ends with tests, benchmarks against the table above, a
   coalescing rates.
 - **P8 AI/ML:** the existing ML, GenAI and notebook plans (`docs/ml-platform-plan.md`, program memories).
 - **P9 Production readiness:** restore drills, Kubernetes manifests, deployment profiles, runbooks.
+
+## Architecture diagram (current)
+
+```mermaid
+flowchart LR
+  B[Browser] --> N[Next.js on Vercel<br/>Better Auth]
+  N -- "/api/* rewrite" --> A[FastAPI API<br/>one process]
+  N --> PG[(Postgres / Neon<br/>RLS)]
+  A --> PG
+  A --> F[(Parquet on local disk<br/>DATA_DIR)]
+  A --> D[DuckDB per request]
+  D -. memory/fault .-> DF[DataFusion fallback]
+  A --> C[Customer databases<br/>Postgres · MySQL · SQL Server · Redshift]
+  A -. optional .-> R[(Redis<br/>cache · rate limits · broker)]
+  R --> W[Celery workers<br/>default · ml · ai]
+  W --> PG
+  W --> F
+  A -. OTLP .-> O[OTel collector]
+```
+
+## Confirmed defects vs. risks
+
+- **Confirmed (reproduced or measured):** #1 uploads (fixed), #3 query cost growing with dataset count (fixed),
+  #15 hydration mismatch, #16 SQL Lab toolbar overlap, #17 sandbox queue without a consumer, #18 non-persistent broker.
+- **Risks (by reading the code, not triggered):** #2, #4, #5, #6, #7, #9, #10, #11, #19, #20.
+
+## Scores (1–10, evidence-based, today's code)
+
+| Area | Score | Why |
+|---|---|---|
+| Architecture | 7 | Clear modules, engine router, queues by workload; limited by state in the process (#2) |
+| Backend quality | 7 | 737 tests on SQLite and Postgres, typed models, careful sandboxing; large routers, duplicated role checks (#13) |
+| Query performance | 6 | Result cache, slot limits, now scoped views; no coalescing (#4), no fair share (#11) |
+| Scalability | 4 | One process, local disk, in-process scheduler without Redis (#2) |
+| Security | 7 | RLS with role check, masking in views, CSRF, rate limits, encrypted secrets, scrubbed logs; no API keys (#8), RLS bypass GUC (#7) |
+| Multi-tenancy | 7 | RLS plus workspace-scoped files and permission-scoped cache keys; isolation tests exist |
+| Data connectivity | 6 | Four databases plus files with TLS options and interrupts; no object storage or table formats yet |
+| Observability | 5 | OTel traces and counters, error refs, health checks; no request ID, dashboards or alerts (#12) |
+| AI/ML readiness | 4 | Claude API features work; `ml`, `genai`, `guardrails`, `evals` packages are empty placeholders |
+| Production readiness | 4 | CI and security scans green; production API not deployed; single instance; broker without persistence |
+
+## Five highest-priority fixes
+
+1. #2 Object storage plus Redis and beat in production: removes the single point of failure.
+2. #5 Postgres statement and idle-transaction timeouts: one stuck query can't empty the pool.
+3. #4 Request coalescing on the result cache: no thundering herd on shared dashboards.
+4. #18 Broker persistence: queued work survives a Redis restart.
+5. #8 API keys and service accounts: the first enterprise integration blocker.
+
+## Not run in this audit
+
+Postgres-backed benchmarks and `EXPLAIN ANALYZE` (local runs use SQLite), load tests with concurrent users (T4),
+anything against production (not deployed), Celery under load, ML or AI jobs (no implementations yet).

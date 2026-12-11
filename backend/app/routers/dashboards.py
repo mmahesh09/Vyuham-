@@ -819,7 +819,7 @@ def preview(body: PreviewIn, member: WorkspaceMember = Depends(current_membershi
     ds = _check_spec_dataset(db, member, spec)
     date_field = body.date_field or next((c["name"] for c in ds.columns if c["type"] == "date"), None)
     filters = Filters(date_field, body.date_from, body.date_to) if date_field and (body.date_from or body.date_to) else None
-    con = connect_as(db, member, list(_all_datasets(db, member.workspace_id).values()) if spec.get("sql") else [ds])
+    con = connect_as(db, member, list(_all_datasets(db, member.workspace_id).values()) if spec.get("sql") else [ds], sql=spec.get("sql"))
     try:
         rows, insight = chart_insight(con, spec, ds, filters)
     except QueryError as e:

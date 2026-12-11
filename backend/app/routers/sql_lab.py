@@ -256,11 +256,20 @@ _RUNNING: dict[str, tuple[str, object]] = {}
 _RUNNING_LOCK = threading.Lock()
 
 
+
+def _scope(sql: str, params) -> str | None:
+    """The SQL to pick datasets by (placeholders bound); None means every dataset."""
+    try:
+        return bind(sql, params)[0]
+    except Exception:  # a bad parameter is reported by the run itself
+        return None
+
+
 @router.post("/run", response_model=RunOut)
 def run(body: RunIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     _editor(member)
     datasets = _datasets(db, member)
-    con = connect_as(db, member, datasets)
+    con = connect_as(db, member, datasets, sql=_scope(body.sql, body.params))
     key = f"{member.user_id}:{body.run_id}" if body.run_id else None
     if key:
         with _RUNNING_LOCK:
@@ -344,7 +353,7 @@ def export(body: ExportIn, member: WorkspaceMember = Depends(current_membership)
     if body.format == "xlsx":
         cap = min(cap, tabular.XLSX_MAX_ROWS)
     started = time.perf_counter()
-    con = connect_as(db, member, datasets)
+    con = connect_as(db, member, datasets, sql=_scope(body.sql, body.params))
     try:
         sql, params = bind(body.sql, body.params)
         validate_select(sql)
@@ -428,7 +437,7 @@ def check_project(db: Session, member: WorkspaceMember, pid: str | None) -> str 
 def explain(body: RunIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     """DuckDB's query plan, without running the query."""
     _editor(member)
-    con = connect_as(db, member, _datasets(db, member))
+    con = connect_as(db, member, _datasets(db, member), sql=_scope(body.sql, body.params))
     try:
         from app.sql_advisor import plan_tree
 
@@ -653,7 +662,7 @@ def advise(body: RunIn, member: WorkspaceMember = Depends(current_membership), d
 
     _editor(member)
     datasets = _datasets(db, member)
-    con = connect_as(db, member, datasets)
+    con = connect_as(db, member, datasets, sql=_scope(body.sql, body.params))
     try:
         sql, params = bind(body.sql, body.params)
         return sql_advisor.analyze(sql, con, params, sql_advisor.table_stats(datasets), sql_advisor.history_for(db, member.workspace_id, body.sql))

@@ -188,17 +188,44 @@ def column_readability(dataset: Dataset, names: list[str]) -> dict[str, dict]:
     return out
 
 
-def connect(workspace_id: str, datasets: list[Dataset], access: dict | None = None) -> duckdb.DuckDBPyConnection:
+def tables_in(sql: str) -> set[str] | None:
+    """Lower-cased names of the tables a query reads (CTE names left out), or None when it can't be parsed."""
+    try:
+        trees = [t for t in sqlglot.parse(sql, read="duckdb") if t is not None]
+    except sqlglot.errors.SqlglotError:
+        return None
+    names: set[str] = set()
+    for tree in trees:
+        ctes = {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)}
+        names |= {t.name.lower() for t in tree.find_all(exp.Table) if t.name and t.name.lower() not in ctes}
+    return names
+
+
+def connect(
+    workspace_id: str, datasets: list[Dataset], access: dict | None = None, *, sql: str | None = None
+) -> duckdb.DuckDBPyConnection:
     """A sandboxed connection with one view per dataset, columns cast to their declared types.
 
     `access` (app/governance.py) applies a role's permissions: hidden datasets get no view, hidden
     columns are left out and masked columns are rewritten inside the view, so no query can see more.
+
+    With `sql`, only the datasets that query names get views: setting up every dataset of a big workspace
+    for each query is what made queries slower as workspaces grew. Friendly names are still worked out
+    over all the datasets, so `sales_2` stays `sales_2`. When the query can't be parsed or names none of
+    them (a typo), every dataset gets a view, as before, so DuckDB's "did you mean" hints still work.
     """
     from app.governance import column_method, mask_sql
 
     if access:
         datasets = [d for d in datasets if not (access.get(d.id) and access[d.id].hidden)]
     folder = workspace_dir(workspace_id)
+    present_all = [d for d in datasets if os.path.exists(os.path.join(folder, f"{d.id}.parquet"))]
+    aliases = table_names(present_all)
+    if sql is not None:
+        wanted = tables_in(sql)
+        used = [d for d in datasets if wanted is not None and (aliases.get(d.id) in wanted or view_name(d.id) in wanted)]
+        if used or wanted == set():
+            datasets = used
     con = duckdb.connect(
         ":memory:",
         config={
@@ -247,7 +274,7 @@ def connect(workspace_id: str, datasets: list[Dataset], access: dict | None = No
         sources.append(path)
     # Friendly names for SQL Lab: SELECT * FROM sales
     present = [d for d in datasets if os.path.exists(os.path.join(folder, f"{d.id}.parquet"))]
-    for ds_id, alias in table_names(present).items():
+    for ds_id, alias in ((d.id, aliases[d.id]) for d in present):
         statement = f"CREATE VIEW {quote(alias)} AS SELECT * FROM {view_name(ds_id)}"  # quoted identifiers  # nosec B608
         con.execute(statement)
         statements.append(statement)
