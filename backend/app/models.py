@@ -8,11 +8,11 @@ reads them, so they have no ORM models here — see app/security.py.
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app import auth_tables  # noqa: F401  (Better Auth tables referenced below)
-from app.db import Base
+from app.db import Base, JSONType
 
 
 def _uuid() -> str:
@@ -44,7 +44,7 @@ class Organization(Base):
     name: Mapped[str] = mapped_column(String(120))
     company_size: Mapped[str | None] = mapped_column(String(16))
     industry: Mapped[str | None] = mapped_column(String(60))
-    intended_use: Mapped[list] = mapped_column(JSON, default=list)
+    intended_use: Mapped[list] = mapped_column(JSONType, default=list)
     # Billing is organization-level. No payment provider yet: these only drive limits (app/plans.py).
     plan: Mapped[str] = mapped_column(String(16), default="free")  # free | starter | pro | business | enterprise (app/plans.json)
     plan_status: Mapped[str] = mapped_column(String(12), default="active")  # active | trialing | past_due | canceled
@@ -96,7 +96,7 @@ class Workspace(Base):
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     # Onboarding answers and workspace switches: departments, data_sources, use_cases, workflows,
     # analysts_can_connect_sources.
-    preferences: Mapped[dict] = mapped_column(JSON, default=dict)
+    preferences: Mapped[dict] = mapped_column(JSONType, default=dict)
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
@@ -235,7 +235,7 @@ class ConnectionTable(Base):
     name: Mapped[str] = mapped_column(String(255))
     kind: Mapped[str] = mapped_column(String(8), default="table")  # table | view
     row_estimate: Mapped[int | None] = mapped_column(BigInteger)  # the database's own estimate; None when it doesn't say
-    columns: Mapped[list | None] = mapped_column(JSON)  # [{"name", "type", "nullable", "primary_key"}]
+    columns: Mapped[list | None] = mapped_column(JSONType)  # [{"name", "type", "nullable", "primary_key"}]
     columns_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -262,8 +262,8 @@ class UploadedFile(Base):
     bytes: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64))
     storage_key: Mapped[str] = mapped_column(String(255))
-    options: Mapped[dict] = mapped_column(JSON, default=dict)  # what the person chose (delimiter, mapping, columns)
-    report: Mapped[dict] = mapped_column(JSON, default=dict)  # what was detected (encoding, header, set-aside rows, schema)
+    options: Mapped[dict] = mapped_column(JSONType, default=dict)  # what the person chose (delimiter, mapping, columns)
+    report: Mapped[dict] = mapped_column(JSONType, default=dict)  # what was detected (encoding, header, set-aside rows, schema)
     rows: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
@@ -287,7 +287,7 @@ class Dataset(Base):
     sheet: Mapped[str | None] = mapped_column(String(255))
     row_count: Mapped[int] = mapped_column(Integer)
     # [{name, type, empty_ratio, examples}] in file order
-    columns: Mapped[list[dict]] = mapped_column(JSON)
+    columns: Mapped[list[dict]] = mapped_column(JSONType)
     file_size: Mapped[int] = mapped_column(Integer)  # Parquet bytes
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
@@ -304,14 +304,14 @@ class Dataset(Base):
     layer: Mapped[str | None] = mapped_column(String(8))
     description: Mapped[str | None] = mapped_column(String(500))
     # How a derived dataset is rebuilt: {"kind": "sql", "sql": ..., "params": [...]} or {"kind": "url", "url": ...}.
-    origin: Mapped[dict | None] = mapped_column(JSON)
+    origin: Mapped[dict | None] = mapped_column(JSONType)
     # Connected datasets: how each sync reads the source (app/incremental.py). None = full refresh, as before.
     sync_strategy: Mapped[str | None] = mapped_column(String(16))  # full | append | upsert
     # {"cursor": col, "primary_key": [cols], "detect_deletes": bool, "lookback_minutes": int, "columns": [cols]}
-    sync_config: Mapped[dict | None] = mapped_column(JSON)
+    sync_config: Mapped[dict | None] = mapped_column(JSONType)
     # The checkpoint: {"watermark": {"value", "type"}, "run_id"}. Also written into the Parquet file's metadata,
     # so a crash between replacing the file and committing here can't lose or repeat rows.
-    sync_state: Mapped[dict | None] = mapped_column(JSON)
+    sync_state: Mapped[dict | None] = mapped_column(JSONType)
 
     @property
     def sync_watermark(self) -> dict | None:
@@ -340,14 +340,14 @@ class SyncRun(Base):
     rows_deleted: Mapped[int] = mapped_column(Integer, default=0)
     duplicates_skipped: Mapped[int] = mapped_column(Integer, default=0)
     rows_with_errors: Mapped[int] = mapped_column(Integer, default=0)
-    error_samples: Mapped[list | None] = mapped_column(JSON)  # [{"column", "value", "problem"}], at most 20
+    error_samples: Mapped[list | None] = mapped_column(JSONType)  # [{"column", "value", "problem"}], at most 20
     watermark_before: Mapped[str | None] = mapped_column(String(64))
     watermark_after: Mapped[str | None] = mapped_column(String(64))
     source_rows: Mapped[int | None] = mapped_column(Integer)  # reconciliation: rows at the source
     target_rows: Mapped[int | None] = mapped_column(Integer)  # rows in the dataset afterwards
     reconciliation: Mapped[str | None] = mapped_column(String(16))  # match | mismatch | not_checked
-    schema_change: Mapped[dict | None] = mapped_column(JSON)  # {"added", "removed", "type_changed"}
-    notes: Mapped[list | None] = mapped_column(JSON)  # plain-language notes, e.g. why deletes were skipped
+    schema_change: Mapped[dict | None] = mapped_column(JSONType)  # {"added", "removed", "type_changed"}
+    notes: Mapped[list | None] = mapped_column(JSONType)  # plain-language notes, e.g. why deletes were skipped
     attempts: Mapped[int] = mapped_column(Integer, default=1)
     error: Mapped[str | None] = mapped_column(String(500))
 
@@ -381,7 +381,7 @@ class QualityRule(Base):
     dataset_id: Mapped[str] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(16))  # not_null | unique | accepted_values | range | regex | freshness | row_count | sql
     column: Mapped[str | None] = mapped_column(String(255))
-    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    params: Mapped[dict] = mapped_column(JSONType, default=dict)
     severity: Mapped[str] = mapped_column(String(8), default="error")  # error | warn
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     # A failing blocking rule stops pipelines, derived datasets and dynamic tables that read this dataset.
@@ -401,10 +401,10 @@ class QualityRun(Base):
     trigger: Mapped[str] = mapped_column(String(10))  # manual | refresh | schedule
     status: Mapped[str] = mapped_column(String(8))  # pass | warn | fail | error
     # [{rule_id, kind, column, severity, status: pass|fail|error, failed: int, message, sample: [rows]}]
-    results: Mapped[list] = mapped_column(JSON, default=list)
+    results: Mapped[list] = mapped_column(JSONType, default=list)
     row_count: Mapped[int | None] = mapped_column(Integer)
     score: Mapped[float | None] = mapped_column(Float)  # app/quality.py SCORE_DOC; None when no rule ran
-    column_scores: Mapped[dict | None] = mapped_column(JSON)
+    column_scores: Mapped[dict | None] = mapped_column(JSONType)
     blocked: Mapped[bool] = mapped_column(Boolean, default=False)  # a blocking rule failed in this run
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
@@ -433,7 +433,7 @@ class Feedback(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     user_id: Mapped[str] = mapped_column(String(64), ForeignKey("user.id", ondelete="CASCADE"), index=True)
-    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     rating: Mapped[int] = mapped_column(Integer)  # 1..5
     comment: Mapped[str | None] = mapped_column(String(2000))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -448,7 +448,7 @@ class UserPresence(Base):
     # available | away | busy | dnd | appear_offline | out_of_office | on_leave
     status: Mapped[str] = mapped_column(String(16), default="available")
     message: Mapped[str | None] = mapped_column(String(280))
-    leave_id: Mapped[str | None] = mapped_column(ForeignKey("leave_records.id", ondelete="SET NULL"))
+    leave_id: Mapped[str | None] = mapped_column(ForeignKey("leave_records.id", ondelete="SET NULL"), index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
     leave: Mapped["LeaveRecord | None"] = relationship()
@@ -482,22 +482,22 @@ class Dashboard(Base):
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(String(500))
     # {dataset_id: date column} used by the date-range filter
-    date_fields: Mapped[dict] = mapped_column(JSON, default=dict)
+    date_fields: Mapped[dict] = mapped_column(JSONType, default=dict)
     # column names offered as dropdown filters
-    filter_columns: Mapped[list] = mapped_column(JSON, default=list)
+    filter_columns: Mapped[list] = mapped_column(JSONType, default=list)
     # react-grid-layout positions of the KPI tiles: [{i, x, y, w, h}]
-    kpi_layout: Mapped[list] = mapped_column(JSON, default=list)
+    kpi_layout: Mapped[list] = mapped_column(JSONType, default=list)
     # Dashboard Lab: free-form grid positions of every chart [{i, x, y, w, h}]
-    canvas_layout: Mapped[list | None] = mapped_column(JSON, default=list)
+    canvas_layout: Mapped[list | None] = mapped_column(JSONType, default=list)
     # Report pages shown as tabs: [{id, name}]. Empty/None means one page (see routers/dashboards._pages).
-    pages: Mapped[list | None] = mapped_column(JSON, default=list)
+    pages: Mapped[list | None] = mapped_column(JSONType, default=list)
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True)
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     updated_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     # workspace = everyone in the workspace can find it; private = only its creator (and owners/admins).
     visibility: Mapped[str] = mapped_column(String(10), default="workspace", server_default="workspace")
     # Values people pick that fill the SQL charts' {{name}} placeholders: [{name, label, type, default, options}]
-    variables: Mapped[list | None] = mapped_column(JSON, default=list)
+    variables: Mapped[list | None] = mapped_column(JSONType, default=list)
     # Re-run the view every N seconds while it's open (0/None: off).
     refresh_seconds: Mapped[int | None] = mapped_column(Integer)
     # auto (follow the app), light or dark: how the charts are drawn on this dashboard.
@@ -518,8 +518,8 @@ class Chart(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     dashboard_id: Mapped[str] = mapped_column(ForeignKey("dashboards.id", ondelete="CASCADE"), index=True)
     workspace_id: Mapped[str | None] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
-    dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="SET NULL"))
-    spec: Mapped[dict] = mapped_column(JSON)
+    dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="SET NULL"), index=True)
+    spec: Mapped[dict] = mapped_column(JSONType)
     kind: Mapped[str] = mapped_column(String(8), default="card")  # card | kpi
     note: Mapped[str | None] = mapped_column(String(500))
     position: Mapped[int] = mapped_column(Integer, default=0)
@@ -593,8 +593,8 @@ class Task(Base):
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     start_date: Mapped[date | None] = mapped_column(Date)
     due_date: Mapped[date | None] = mapped_column(Date)
-    dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="SET NULL"))
-    dashboard_id: Mapped[str | None] = mapped_column(ForeignKey("dashboards.id", ondelete="SET NULL"))
+    dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="SET NULL"), index=True)
+    dashboard_id: Mapped[str | None] = mapped_column(ForeignKey("dashboards.id", ondelete="SET NULL"), index=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
@@ -611,10 +611,10 @@ class SavedQuery(Base):
     name: Mapped[str] = mapped_column(String(200))
     sql: Mapped[str] = mapped_column(Text)
     # Values for the query's {{name}} placeholders: [{"name", "type", "value"}] (app/sql_params.py).
-    params: Mapped[list[dict]] = mapped_column(JSON, default=list, server_default="[]")
+    params: Mapped[list[dict]] = mapped_column(JSONType, default=list, server_default="[]")
     # The visual builder's state when the query was made in Builder mode (frontend/src/features/sql-lab/builder),
     # so it reopens there. The SQL above is always what runs.
-    builder_state: Mapped[dict | None] = mapped_column(JSON)
+    builder_state: Mapped[dict | None] = mapped_column(JSONType)
     # SQL Workbench organisation: the project it belongs to and a folder path inside it ("Finance/Monthly").
     project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
     folder: Mapped[str | None] = mapped_column(String(200))
@@ -622,7 +622,7 @@ class SavedQuery(Base):
     updated_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     # workspace = everyone in the workspace can find it; private = only its creator (and owners/admins).
     visibility: Mapped[str] = mapped_column(String(10), default="workspace", server_default="workspace")
-    tags: Mapped[list | None] = mapped_column(JSON)  # free-form labels, lowercase, for finding queries
+    tags: Mapped[list | None] = mapped_column(JSONType)  # free-form labels, lowercase, for finding queries
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
@@ -664,12 +664,12 @@ class SqlHistory(Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[str] = mapped_column(String(64), ForeignKey("user.id", ondelete="CASCADE"))
     sql: Mapped[str] = mapped_column(Text)
-    params: Mapped[list | None] = mapped_column(JSON)
+    params: Mapped[list | None] = mapped_column(JSONType)
     status: Mapped[str] = mapped_column(String(10))  # ok | error | cancelled
     rows: Mapped[int | None] = mapped_column(Integer)
     duration_ms: Mapped[int | None] = mapped_column(Integer)
     error: Mapped[str | None] = mapped_column(String(500))
-    saved_id: Mapped[str | None] = mapped_column(String(32))
+    saved_id: Mapped[str | None] = mapped_column(ForeignKey("saved_queries.id", ondelete="SET NULL"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -681,17 +681,17 @@ class Alert(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(200))
-    dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"))
+    dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"), index=True)
     # {"field": "Amount", "agg": "sum"} and optional chart-style filters
-    metric: Mapped[dict] = mapped_column(JSON)
-    filters: Mapped[list] = mapped_column(JSON, default=list)
+    metric: Mapped[dict] = mapped_column(JSONType)
+    filters: Mapped[list] = mapped_column(JSONType, default=list)
     date_field: Mapped[str | None] = mapped_column(String(255))
     window_days: Mapped[int] = mapped_column(Integer, default=7)  # 0 = all time
     # above | below | change_up | change_down (change = % vs the previous window)
     condition: Mapped[str] = mapped_column(String(16))
     threshold: Mapped[float] = mapped_column(Float)
     schedule: Mapped[str] = mapped_column(String(8), default="daily")  # hourly | daily | weekly
-    channels: Mapped[dict] = mapped_column(JSON, default=dict)  # {inapp: bool, emails: [..], webhook: url|None}
+    channels: Mapped[dict] = mapped_column(JSONType, default=dict)  # {inapp: bool, emails: [..], webhook: url|None}
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     state: Mapped[str] = mapped_column(String(10), default="ok")  # ok | triggered | error
     last_value: Mapped[float | None] = mapped_column(Float)
@@ -712,16 +712,16 @@ class Automation(Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(200))
     kind: Mapped[str] = mapped_column(String(24), default="dashboard_digest")
-    dashboard_id: Mapped[str | None] = mapped_column(ForeignKey("dashboards.id", ondelete="CASCADE"))
+    dashboard_id: Mapped[str | None] = mapped_column(ForeignKey("dashboards.id", ondelete="CASCADE"), index=True)
     saved_query_id: Mapped[str | None] = mapped_column(ForeignKey("saved_queries.id", ondelete="CASCADE"), index=True)
     # saved_query: {"format": "csv" | "xlsx", "only_if_rows": bool}
-    options: Mapped[dict | None] = mapped_column(JSON, default=dict)
+    options: Mapped[dict | None] = mapped_column(JSONType, default=dict)
     schedule: Mapped[str] = mapped_column(String(8), default="weekly")  # daily | weekly | monthly
     hour: Mapped[int] = mapped_column(Integer, default=9)  # 0-23, in `timezone`
     weekday: Mapped[int] = mapped_column(Integer, default=0)  # 0 = Monday, for weekly
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     period_days: Mapped[int] = mapped_column(Integer, default=7)  # data window the digest covers
-    channels: Mapped[dict] = mapped_column(JSON, default=dict)
+    channels: Mapped[dict] = mapped_column(JSONType, default=dict)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_status: Mapped[str | None] = mapped_column(String(500))
@@ -736,12 +736,12 @@ class AlertEvent(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
-    alert_id: Mapped[str | None] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"))
-    automation_id: Mapped[str | None] = mapped_column(ForeignKey("automations.id", ondelete="CASCADE"))
+    alert_id: Mapped[str | None] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"), index=True)
+    automation_id: Mapped[str | None] = mapped_column(ForeignKey("automations.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(300))
     body: Mapped[str] = mapped_column(Text)
     value: Mapped[float | None] = mapped_column(Float)
-    delivery: Mapped[dict] = mapped_column(JSON, default=dict)  # {inapp: n, email: n, webhook: "ok"|error}
+    delivery: Mapped[dict] = mapped_column(JSONType, default=dict)  # {inapp: n, email: n, webhook: "ok"|error}
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -749,9 +749,14 @@ class Notification(Base):
     """An in-app notification for one person (the bell)."""
 
     __tablename__ = "notifications"
+    __table_args__ = (
+        # The bell's unread count and list.
+        Index("ix_notifications_unread", "user_id", "workspace_id",
+              postgresql_where=text("read_at IS NULL"), sqlite_where=text("read_at IS NULL")),
+    )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[str] = mapped_column(String(64), ForeignKey("user.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(300))
     body: Mapped[str] = mapped_column(Text)
@@ -796,7 +801,7 @@ class Report(Base):
     source_id: Mapped[str] = mapped_column(String(32))
     format: Mapped[str] = mapped_column(String(8))  # pdf | csv | xlsx
     # {period_days, filters: {col: value}, orientation: portrait|landscape, page_size: A4|Letter}
-    options: Mapped[dict] = mapped_column(JSON, default=dict)
+    options: Mapped[dict] = mapped_column(JSONType, default=dict)
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     updated_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     # workspace = everyone in the workspace can find it; private = only its creator (and owners/admins).
@@ -821,10 +826,10 @@ class ReportRun(Base):
     source: Mapped[str] = mapped_column(String(16))
     source_id: Mapped[str] = mapped_column(String(32))
     format: Mapped[str] = mapped_column(String(8))
-    options: Mapped[dict] = mapped_column(JSON, default=dict)
+    options: Mapped[dict] = mapped_column(JSONType, default=dict)
     status: Mapped[str] = mapped_column(String(10), default="queued")  # queued | running | retry | done | failed
     trigger: Mapped[str] = mapped_column(String(10), default="manual")  # manual | schedule
-    automation_id: Mapped[str | None] = mapped_column(ForeignKey("automations.id", ondelete="SET NULL"))
+    automation_id: Mapped[str | None] = mapped_column(ForeignKey("automations.id", ondelete="SET NULL"), index=True)
     file_key: Mapped[str | None] = mapped_column(String(300))
     file_name: Mapped[str | None] = mapped_column(String(255))
     size_bytes: Mapped[int | None] = mapped_column(Integer)
@@ -849,7 +854,7 @@ class KbArticle(Base):
     title: Mapped[str] = mapped_column(String(200))
     summary: Mapped[str] = mapped_column(String(300), default="")
     body: Mapped[str] = mapped_column(Text, default="")  # markdown
-    tags: Mapped[list] = mapped_column(JSON, default=list)
+    tags: Mapped[list] = mapped_column(JSONType, default=list)
     status: Mapped[str] = mapped_column(String(10), default="draft", index=True)  # draft | published
     source_ticket_id: Mapped[str | None] = mapped_column(String(32))
     views: Mapped[int] = mapped_column(Integer, default=0)
@@ -901,7 +906,7 @@ class SupportTicket(Base):
     priority: Mapped[str] = mapped_column(String(8), default="normal")  # low | normal | high | urgent
     status: Mapped[str] = mapped_column(String(10), default="open", index=True)  # open | pending | resolved | closed
     error_event_id: Mapped[str | None] = mapped_column(String(64))  # Sentry/GlitchTip event id from the error screen
-    error_group_id: Mapped[str | None] = mapped_column(ForeignKey("error_groups.id", ondelete="SET NULL"))
+    error_group_id: Mapped[str | None] = mapped_column(ForeignKey("error_groups.id", ondelete="SET NULL"), index=True)
     kb_article_id: Mapped[str | None] = mapped_column(ForeignKey("kb_articles.id", ondelete="SET NULL"))
     page_url: Mapped[str | None] = mapped_column(String(500))
     user_agent: Mapped[str | None] = mapped_column(String(300))
@@ -957,7 +962,7 @@ class KbDeflection(Base):
     __tablename__ = "kb_deflections"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    article_id: Mapped[str] = mapped_column(ForeignKey("kb_articles.id", ondelete="CASCADE"))
+    article_id: Mapped[str] = mapped_column(ForeignKey("kb_articles.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
@@ -981,7 +986,7 @@ class Incident(Base):
     title: Mapped[str] = mapped_column(String(200))
     impact: Mapped[str] = mapped_column(String(12), default="minor")  # minor | major | maintenance
     status: Mapped[str] = mapped_column(String(16), default="investigating")  # investigating | identified | monitoring | resolved
-    components: Mapped[list] = mapped_column(JSON, default=list)
+    components: Mapped[list] = mapped_column(JSONType, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -1020,11 +1025,11 @@ class SemanticMetric(Base):
     currency: Mapped[str | None] = mapped_column(String(3))
     unit: Mapped[str | None] = mapped_column(String(24))
     default_date_column: Mapped[str | None] = mapped_column(String(255))
-    synonyms: Mapped[list] = mapped_column(JSON, default=list)  # other names people use for it
+    synonyms: Mapped[list] = mapped_column(JSONType, default=list)  # other names people use for it
     owner_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     # Versions up to this one are official. None: still a draft, invisible to charts and Ask.
     approved_version: Mapped[int | None] = mapped_column(Integer)
-    tags: Mapped[list | None] = mapped_column(JSON)
+    tags: Mapped[list | None] = mapped_column(JSONType)
     # Deprecated metrics keep computing (charts don't break) but leave Ask and the pickers.
     deprecated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deprecation_note: Mapped[str | None] = mapped_column(String(300))
@@ -1086,7 +1091,7 @@ class MetricTest(Base):
     metric_id: Mapped[str] = mapped_column(ForeignKey("semantic_metrics.id", ondelete="CASCADE"), index=True)
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(120))
-    filters: Mapped[list] = mapped_column(JSON, default=list)
+    filters: Mapped[list] = mapped_column(JSONType, default=list)
     expected: Mapped[float | None] = mapped_column(Float)
     tolerance: Mapped[float] = mapped_column(Float, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -1100,11 +1105,11 @@ class SemanticDimension(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
-    dataset_id: Mapped[str] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"))
+    dataset_id: Mapped[str] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(120))
     column: Mapped[str] = mapped_column(String(255))
     description: Mapped[str | None] = mapped_column(String(1000))
-    synonyms: Mapped[list] = mapped_column(JSON, default=list)
+    synonyms: Mapped[list] = mapped_column(JSONType, default=list)
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -1143,7 +1148,7 @@ class QueryExecution(Base):
     # `dataset_ids` doubles as the data-access log; `ref_*` ties a run to a saved query, pipeline or dynamic table.
     fingerprint: Mapped[str | None] = mapped_column(String(16), index=True)
     scanned_bytes: Mapped[int | None] = mapped_column(Integer)
-    dataset_ids: Mapped[list | None] = mapped_column(JSON)
+    dataset_ids: Mapped[list | None] = mapped_column(JSONType)
     ref_kind: Mapped[str | None] = mapped_column(String(16))
     ref_id: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
@@ -1161,7 +1166,7 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(40))
     target_type: Mapped[str] = mapped_column(String(24))
     target_id: Mapped[str | None] = mapped_column(String(64))
-    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    detail: Mapped[dict] = mapped_column(JSONType, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
 
@@ -1181,7 +1186,7 @@ class LoginEvent(Base):
     device: Mapped[str] = mapped_column(String(80))  # "Chrome on Windows"
     new_device: Mapped[bool] = mapped_column(Boolean, default=False)
     suspicious: Mapped[bool] = mapped_column(Boolean, default=False)
-    reasons: Mapped[list] = mapped_column(JSON, default=list)  # new_device | new_network | many_networks
+    reasons: Mapped[list] = mapped_column(JSONType, default=list)  # new_device | new_network | many_networks
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
 
@@ -1196,7 +1201,7 @@ class RefreshHook(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(120))
-    dataset_ids: Mapped[list] = mapped_column(JSON, default=list)
+    dataset_ids: Mapped[list] = mapped_column(JSONType, default=list)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     token_hint: Mapped[str] = mapped_column(String(8))  # last characters, so people can tell hooks apart
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
@@ -1237,7 +1242,7 @@ class Pipeline(Base):
     project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text)
-    graph: Mapped[dict] = mapped_column(JSON, default=dict)
+    graph: Mapped[dict] = mapped_column(JSONType, default=dict)
     schedule: Mapped[str] = mapped_column(String(8), default="manual")  # manual | hourly | daily | weekly | interval | cron
     hour: Mapped[int] = mapped_column(Integer, default=6)  # hour in `timezone` for daily and weekly runs
     interval_minutes: Mapped[int | None] = mapped_column(Integer)  # for "interval": every N minutes from local midnight
@@ -1250,12 +1255,15 @@ class Pipeline(Base):
     notify_on_success: Mapped[bool] = mapped_column(Boolean, default=False)
     # Retry failed runs by themselves: {"max_retries": 1-5, "delay_minutes": 1-60}. None = off.
     # Only failures that can clear up on their own are retried (app/pipelines.py RETRYABLE).
-    retry_policy: Mapped[dict | None] = mapped_column(JSON)
+    retry_policy: Mapped[dict | None] = mapped_column(JSONType)
     # Run after other pipelines succeed: {"after": [pipeline ids], "since": iso time the list was set}.
     # Only upstream runs that finish after `since` count, so setting a trigger never replays old runs.
-    triggers: Mapped[dict | None] = mapped_column(JSON)
+    triggers: Mapped[dict | None] = mapped_column(JSONType)
     # The definition schedules and normal runs use. `graph` is the draft being edited.
-    published_version_id: Mapped[str | None] = mapped_column(String(32))
+    # pipelines <-> pipeline_versions is a cycle: added after both tables, checked at commit.
+    published_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("pipeline_versions.id", ondelete="SET NULL", use_alter=True, name="fk_pipelines_published_version",
+                   deferrable=True, initially="DEFERRED"), index=True)
     # AI-generated pipelines can't run until someone approves them (and again after an AI edit).
     generated_by_ai: Mapped[bool] = mapped_column(Boolean, default=False)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1278,20 +1286,20 @@ class PipelineRun(Base):
     trigger: Mapped[str] = mapped_column(String(10))  # manual | schedule | retry | backfill | upstream
     status: Mapped[str] = mapped_column(String(10), default="queued")  # queued | running | success | failed | skipped (over plan quota)
     # {node_id: {status, rows, duration_ms, error, logs: [..]}}
-    steps: Mapped[dict] = mapped_column(JSON, default=dict)
-    only_steps: Mapped[list | None] = mapped_column(JSON)  # a retry of selected steps
-    options: Mapped[dict | None] = mapped_column(JSON)  # {"confirm_overwrite": true}
+    steps: Mapped[dict] = mapped_column(JSONType, default=dict)
+    only_steps: Mapped[list | None] = mapped_column(JSONType)  # a retry of selected steps
+    options: Mapped[dict | None] = mapped_column(JSONType)  # {"confirm_overwrite": true}
     retry_of: Mapped[str | None] = mapped_column(String(32))
     error: Mapped[str | None] = mapped_column(String(1000))
     rows_written: Mapped[int | None] = mapped_column(Integer)
     duration_ms: Mapped[int | None] = mapped_column(Integer)
-    graph: Mapped[dict | None] = mapped_column(JSON)  # the graph as it ran
+    graph: Mapped[dict | None] = mapped_column(JSONType)  # the graph as it ran
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The version that ran (None = an unsaved draft, or a run from before versions existed).
-    version_id: Mapped[str | None] = mapped_column(String(32))
+    version_id: Mapped[str | None] = mapped_column(ForeignKey("pipeline_versions.id", ondelete="SET NULL"), index=True)
     # all | node (one step) | from (a step and what's downstream) | retry | backfill
     mode: Mapped[str] = mapped_column(String(10), default="all")
     target_node: Mapped[str | None] = mapped_column(String(64))
@@ -1305,9 +1313,16 @@ class PipelineRun(Base):
     attempt: Mapped[int] = mapped_column(Integer, default=1)  # 1 + how many runs this one retries in a chain
     error_category: Mapped[str | None] = mapped_column(String(16))  # definition | data | resource | dependency | cancelled | internal
     # trigger "upstream": the other pipeline's successful run that started this one.
-    triggered_by_run_id: Mapped[str | None] = mapped_column(String(32))
+    triggered_by_run_id: Mapped[str | None] = mapped_column(ForeignKey("pipeline_runs.id", ondelete="SET NULL"), index=True)
     # An automatic retry waits until then; the scheduler starts it (app/jobs.py).
     not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        # The scheduler's poll for automatic retries that are due (app/jobs.py).
+        Index("ix_pipeline_runs_retry_due", "not_before",
+              postgresql_where=text("status = 'queued' AND not_before IS NOT NULL"),
+              sqlite_where=text("status = 'queued' AND not_before IS NOT NULL")),
+    )
 
 
 class PipelineVersion(Base):
@@ -1320,7 +1335,7 @@ class PipelineVersion(Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     pipeline_id: Mapped[str] = mapped_column(ForeignKey("pipelines.id", ondelete="CASCADE"), index=True)
     number: Mapped[int] = mapped_column(Integer)
-    graph: Mapped[dict] = mapped_column(JSON)
+    graph: Mapped[dict] = mapped_column(JSONType)
     summary: Mapped[str] = mapped_column(String(300))  # what changed, generated from the diff
     note: Mapped[str | None] = mapped_column(String(500))  # the person's own description
     restored_from: Mapped[int | None] = mapped_column(Integer)
@@ -1342,8 +1357,8 @@ class DynamicTable(Base):
     dataset_id: Mapped[str] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"), unique=True)
     name: Mapped[str] = mapped_column(String(200))
     sql: Mapped[str] = mapped_column(Text)
-    params: Mapped[list] = mapped_column(JSON, default=list)
-    upstream_ids: Mapped[list] = mapped_column(JSON, default=list)  # dataset ids the query reads
+    params: Mapped[list] = mapped_column(JSONType, default=list)
+    upstream_ids: Mapped[list] = mapped_column(JSONType, default=list)  # dataset ids the query reads
     # Target freshness: refresh every N minutes (None = manual only).
     interval_minutes: Mapped[int | None] = mapped_column(Integer)
     on_upstream_change: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -1379,7 +1394,7 @@ class DynamicRefresh(Base):
     rows_added: Mapped[int | None] = mapped_column(Integer)
     duration_ms: Mapped[int | None] = mapped_column(Integer)
     error: Mapped[str | None] = mapped_column(String(1000))
-    schema_change: Mapped[dict | None] = mapped_column(JSON)  # {added: [], removed: [], retyped: []}
+    schema_change: Mapped[dict | None] = mapped_column(JSONType)  # {added: [], removed: [], retyped: []}
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1408,7 +1423,7 @@ class AiAction(Base):
     input_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
     duration_ms: Mapped[int | None] = mapped_column(Integer)
-    output: Mapped[dict | None] = mapped_column(JSON)
+    output: Mapped[dict | None] = mapped_column(JSONType)
     outcome: Mapped[str | None] = mapped_column(String(16))  # proposed | applied | approved | executed | rejected
     ref_kind: Mapped[str | None] = mapped_column(String(16))
     ref_id: Mapped[str | None] = mapped_column(String(32))
@@ -1468,7 +1483,7 @@ class GovernancePolicy(Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(14))  # masking | classification | retention
     name: Mapped[str] = mapped_column(String(120))
-    rules: Mapped[dict] = mapped_column(JSON, default=dict)
+    rules: Mapped[dict] = mapped_column(JSONType, default=dict)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
