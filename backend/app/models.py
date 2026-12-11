@@ -1152,6 +1152,9 @@ class QueryExecution(Base):
     ref_kind: Mapped[str | None] = mapped_column(String(16))
     ref_id: Mapped[str | None] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    # Which engine answered (app/engines/router.py) and, after a failover, which one it took over from.
+    engine: Mapped[str | None] = mapped_column(String(16))
+    fallback_from: Mapped[str | None] = mapped_column(String(16))
 
 
 class AuditLog(Base):

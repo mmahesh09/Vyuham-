@@ -29,9 +29,11 @@ from sqlglot import exp
 
 from app import cache
 from app.config import get_settings
+from app.engines import router
+from app.engines.base import BuildContext, QueryError  # QueryError lives with the engines; imported from here as before
 from app.ingest import DATE_FORMATS, NUMBER_RE
 from app.models import Dataset
-from app.telemetry import count, span, timed
+from app.telemetry import count
 
 AGGS = {"sum": "SUM", "count": "COUNT", "avg": "AVG", "min": "MIN", "max": "MAX", "count_distinct": "COUNT_DISTINCT"}
 NUMERIC_AGGS = {"sum", "avg"}
@@ -44,10 +46,6 @@ MAX_ROWS = 5_000
 TIMEOUT_SECONDS = 10
 QUERY_WAIT_SECONDS = 8  # how long a query waits for a free slot before asking the person to retry
 QUERY_SLOTS = threading.BoundedSemaphore(get_settings().max_concurrent_queries)
-
-
-class QueryError(ValueError):
-    """A problem with the request the user can fix; the message is shown as-is."""
 
 
 def quote(name: str) -> str:
@@ -246,6 +244,7 @@ def connect(workspace_id: str, datasets: list[Dataset], access: dict | None = No
     present = [d for d in datasets if os.path.exists(os.path.join(folder, f"{d.id}.parquet"))]
     for ds_id, alias in table_names(present).items():
         con.execute(f"CREATE VIEW {quote(alias)} AS SELECT * FROM {view_name(ds_id)}")  # quoted identifiers  # nosec B608
+    router.remember(con, BuildContext(workspace_id, tuple(d.id for d in present), access))
     return con
 
 
@@ -261,33 +260,8 @@ def _run(con: duckdb.DuckDBPyConnection, sql: str, params: list[Any], op: str = 
 
 
 def _execute(con: duckdb.DuckDBPyConnection, sql: str, params: list[Any], op: str) -> tuple[list[str], list[tuple]]:
-    """Execute with a wall-clock timeout.
-
-    Traced as `vyuham.query` with the kind of query (`op`), row count and outcome only: the SQL text
-    and its parameters are customer data and are never put on the span.
-    """
-    with span("vyuham.query", **{"vyuham.query.op": op, "db.system": "duckdb"}) as s, timed("vyuham.query.duration", op=op) as m:
-        timer = threading.Timer(TIMEOUT_SECONDS, con.interrupt)
-        timer.start()
-        try:
-            cur = con.execute(sql, params)
-            names = [d[0] for d in cur.description]
-            rows = cur.fetchmany(MAX_ROWS)
-            s.set_attribute("vyuham.query.rows", len(rows))
-            s.set_attribute("vyuham.query.truncated", len(rows) >= MAX_ROWS)
-            m["outcome"] = "ok"
-            return names, rows
-        except duckdb.InterruptException as e:
-            m["outcome"] = "timeout"
-            raise QueryError("That query took too long. Try a shorter date range or fewer groups.") from e
-        except duckdb.OutOfMemoryException as e:
-            m["outcome"] = "memory"
-            raise QueryError("That query needs too much memory. Try fewer groups or a filter.") from e
-        except Exception:
-            m["outcome"] = "error"
-            raise
-        finally:
-            timer.cancel()
+    """Run through the engine router (app/engines/router.py), with this module's row cap and timeout."""
+    return router.run(con, sql, params, op, max_rows=MAX_ROWS, timeout=TIMEOUT_SECONDS)
 
 
 def to_json(v: Any) -> Any:

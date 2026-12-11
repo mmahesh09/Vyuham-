@@ -53,6 +53,9 @@ def log_query(
     With `sql` and `datasets`, the run also records a fingerprint of the SQL, which datasets it read (the
     data-access log) and their Parquet size (an upper bound on the data scanned).
     """
+    from app.engines.router import answered as engine_answered
+
+    answered = engine_answered()
     try:
         read = datasets or []
         if sql is not None and read:
@@ -66,6 +69,7 @@ def log_query(
             dataset_ids=[d.id for d in read] or None,
             scanned_bytes=sum(d.file_size or 0 for d in read) if read else None,
             ref_kind=ref_kind, ref_id=ref_id,
+            engine=answered[0] if answered else None, fallback_from=answered[1] if answered else None,
         ))
         from app.analytics.semantic import METRIC_USES
         from app.models import MetricUse
