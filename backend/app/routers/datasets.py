@@ -150,7 +150,8 @@ def keep_upload(
     tmp.replace(path)
     from app.config import get_settings as _settings
 
-    row.storage_key = path.relative_to(Path(_settings().data_dir)).as_posix()
+    # workspace_dir() is absolute; DATA_DIR may be relative (the local default "./data"), so compare both resolved.
+    row.storage_key = path.resolve().relative_to(Path(_settings().data_dir).resolve()).as_posix()
     db.add(row)
     db.flush()
     _prune_uploads(db, dataset.id)  # this one is the newest, so it is kept

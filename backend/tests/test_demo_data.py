@@ -32,3 +32,15 @@ def test_demo_files_load_as_the_walkthrough_says(client, engine):
                                               "USING (customer_id) GROUP BY 1 ORDER BY 2 DESC"})
     assert r.status_code == 200, r.text
     assert sorted(row["region"] for row in r.json()["rows"]) == ["East", "North", "South", "West"]
+
+
+def test_upload_works_with_a_relative_data_dir(client, engine, tmp_path, monkeypatch):
+    """Local dev runs with DATA_DIR=./data (relative); uploads used to fail there with a 500."""
+    from app.config import get_settings
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(get_settings(), "data_dir", "./data")
+    sign_in(client, engine)
+    ds = _load(client, "sales.csv")
+    assert ds["row_count"] == 123
+    assert client.get(f"/datasets/{ds['id']}/rows").status_code == 200
