@@ -69,7 +69,7 @@ def candidate_columns(con: duckdb.DuckDBPyConnection, ds: Dataset, group_by: str
     """Text and category columns the reader can see unmasked, other than the axis and filters fixed to one value."""
     if "*" in masked:
         return []
-    visible = {d[0] for d in con.execute(f"SELECT * FROM {view_name(ds.id)} LIMIT 0").description}
+    visible = {d[0] for d in con.execute(f"SELECT * FROM {view_name(ds.id)} LIMIT 0").description}  # server-built view name (hex id)  # nosec B608
     return [
         c["name"] for c in ds.columns
         if c["type"] in ("category", "text") and c["name"] in visible

@@ -39,7 +39,7 @@
     "@opentelemetry/exporter-logs-otlp-http": "0.223.2",
     "@opentelemetry/resources": "2.12.1",
     "@opentelemetry/sdk-logs": "0.223.2",
-    "@sentry/nextjs": "11.10.0",
+    "@sentry/nextjs": "11.27.0",
     "@shikijs/rehype": "4.6.0",
     "@stylexjs/stylex": "^0.19.2",
     "@tanstack/react-query": "^5.106.1",
@@ -111,6 +111,9 @@
     "next": {
       "postcss": "8.5.32"
     },
-    "@better-auth/core": "1.7.25"
+    "@better-auth/core": "1.7.25",
+    "monaco-editor": {
+      "dompurify": "3.5.1"
+    }
   }
 }

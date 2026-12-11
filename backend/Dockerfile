@@ -4,8 +4,9 @@ FROM python:3.13-slim AS api
 # place for the worker's Chromium so the non-root user can find it.
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 WORKDIR /app
-# Security fixes newer than the base image: zlib1g (CVE-2026-85091) and the image's own setuptools (CVE-2025-47273).
-RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade zlib1g && rm -rf /var/lib/apt/lists/*
+# Debian security fixes newer than the base image (glibc, openssl, zstd, zlib, ...): image scans flag them otherwise.
+# The image's own setuptools (CVE-2025-47273) is handled below.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir --upgrade "setuptools>=78.1.1"
 COPY requirements.txt .
 # pip is only needed to build the image. It carries its own old copies of msgpack, setuptools and urllib3
