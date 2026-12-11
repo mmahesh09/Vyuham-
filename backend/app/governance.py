@@ -19,13 +19,13 @@ import duckdb
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AccessGrant, ColumnClassification, Dataset, GovernancePolicy, WorkspaceMember
+from app.models import AccessGrant, ColumnClassification, Dataset, GovernancePolicy, WorkspaceMember, canonical_role
 from app.permissions import FULL_ACCESS
 
 LABELS = ("public", "internal", "confidential", "restricted")
 PII_TYPES = ("email", "phone", "person_name", "address", "financial", "government_id", "sensitive")
 METHODS = ("partial", "hash", "redact", "full", "hide")  # least to most restrictive
-ROLES = ("owner", "admin", "analyst", "viewer", "public")
+ROLES = ("owner", "admin", "data_engineer", "viewer", "public")
 _STRENGTH = {m: i for i, m in enumerate(METHODS)}
 
 
@@ -47,11 +47,12 @@ def _stronger(a: str | None, b: str) -> str:
 
 
 def role_of(member: WorkspaceMember | None) -> str:
-    return member.role if member is not None else "public"
+    return canonical_role(member.role) if member is not None else "public"
 
 
 def access_for(db: Session, workspace_id: str, role: str) -> Access:
     """What `role` may see of each dataset in the workspace. Empty (everything) for owners and admins."""
+    role = canonical_role(role)
     if role in FULL_ACCESS:
         return {}
     out: Access = {}
@@ -91,7 +92,8 @@ def access_for(db: Session, workspace_id: str, role: str) -> Access:
 
 def policy_method(rules: dict, label: str, pii_type: str | None, role: str) -> str | None:
     """The method a masking policy applies to a column with this label/type for this role, or None."""
-    if role in (rules.get("exempt_roles") or []) or role in FULL_ACCESS:
+    role = canonical_role(role)
+    if role in {canonical_role(r) for r in rules.get("exempt_roles") or []} or role in FULL_ACCESS:
         return None
     labels = rules.get("labels") or []
     types = rules.get("pii_types") or []
@@ -312,7 +314,7 @@ def scan_dataset(con: duckdb.DuckDBPyConnection, ds: Dataset, sample: int = 200)
 
 DEFAULT_POLICIES = [
     {"name": "Restricted data: hidden values for everyone but owners", "rules": {"labels": ["restricted"], "method": "full", "exempt_roles": []}},
-    {"name": "Confidential data: partial values for viewers and shared links", "rules": {"labels": ["confidential"], "method": "partial", "exempt_roles": ["analyst"]}},
+    {"name": "Confidential data: partial values for viewers and shared links", "rules": {"labels": ["confidential"], "method": "partial", "exempt_roles": ["data_engineer"]}},
 ]
 
 

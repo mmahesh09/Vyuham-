@@ -27,12 +27,12 @@ def world(client, engine):
     people = upload(client, PEOPLE, "people.csv")
     orders = upload(client, ORDERS, "orders.csv")
     for body in (
-        {"dataset_id": people["id"], "column": "email", "role": "analyst", "access": "masked"},
-        {"dataset_id": people["id"], "column": "phone", "role": "analyst", "access": "none"},
-        {"dataset_id": orders["id"], "role": "analyst", "access": "none"},
+        {"dataset_id": people["id"], "column": "email", "role": "data_engineer", "access": "masked"},
+        {"dataset_id": people["id"], "column": "phone", "role": "data_engineer", "access": "none"},
+        {"dataset_id": orders["id"], "role": "data_engineer", "access": "none"},
     ):
         assert client.put("/governance/access", json=body).status_code == 200
-    join_as(client, engine, ws, "e1", "analyst")
+    join_as(client, engine, ws, "e1", "data_engineer")
     owner_again(client, engine)
     return {"ws": ws, "people": people, "orders": orders}
 
@@ -111,7 +111,7 @@ def test_print_page_uses_the_requesters_access(client, engine, world):
     with Session(engine) as db:
         dash = db.get(Dashboard, d["id"])
         as_owner = runner.print_token(dash, {}, "owner")
-        as_viewer_of_nothing = runner.print_token(dash, {}, "analyst")
+        as_viewer_of_nothing = runner.print_token(dash, {}, "data_engineer")
     client.cookies.clear()
     assert any(c["rows"] for c in client.get(f"/print/dashboards/{as_owner}/view").json()["charts"])
     assert not any(c["rows"] for c in client.get(f"/print/dashboards/{as_viewer_of_nothing}/view").json()["charts"])
@@ -182,7 +182,7 @@ def test_account_export_is_masked(client, engine, world):
     as_analyst(client)
     mine = upload(client, PEOPLE, "mine.csv")
     owner_again(client, engine)
-    assert client.put("/governance/access", json={"dataset_id": mine["id"], "column": "email", "role": "analyst", "access": "masked"}).status_code == 200
+    assert client.put("/governance/access", json={"dataset_id": mine["id"], "column": "email", "role": "data_engineer", "access": "masked"}).status_code == 200
     as_analyst(client)
     r = client.get("/account/export")
     assert r.status_code == 200, r.text

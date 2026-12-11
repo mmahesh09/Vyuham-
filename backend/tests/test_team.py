@@ -19,11 +19,11 @@ def test_roles_and_owner_guards(client, engine):
     token = invite(client, "u2@acme.co", "viewer")
     as_user(client, new_user(engine, "u2", "tok-2"))
     assert accept(client, token).status_code == 200
-    assert client.post("/invitations", json={"emails": ["x@acme.co"], "role": "analyst"}).status_code == 403  # viewers can't invite
+    assert client.post("/invitations", json={"emails": ["x@acme.co"], "role": "data_engineer"}).status_code == 403  # viewers can't invite
     as_user(client, U1)
-    assert client.patch("/workspace/members/u1", json={"role": "analyst"}).status_code == 409  # not your own role
+    assert client.patch("/workspace/members/u1", json={"role": "data_engineer"}).status_code == 409  # not your own role
     assert client.delete("/workspace/members/u1").status_code == 409
-    assert client.patch("/workspace/members/u2", json={"role": "analyst"}).json()["role"] == "analyst"
+    assert client.patch("/workspace/members/u2", json={"role": "data_engineer"}).json()["role"] == "data_engineer"
     assert client.delete("/workspace/members/u2").status_code == 204
     assert [m["id"] for m in client.get("/workspace/members").json()] == ["u1"]
 

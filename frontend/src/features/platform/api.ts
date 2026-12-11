@@ -516,7 +516,7 @@ export type MaskMethod = "partial" | "hash" | "redact" | "full" | "hide";
 export type Classification = {
   id: string; dataset_id: string; dataset: string; layer: string | null; column: string; column_type: string | null; label: GovLabel;
   pii_type: PiiType | null; source: "scanner" | "manual"; confidence: number | null; matched: number | null; sampled: number | null;
-  status: "active" | "dismissed"; updated_at: string; masked_for: Record<"analyst" | "viewer" | "public", string | null>;
+  status: "active" | "dismissed"; updated_at: string; masked_for: Record<"data_engineer" | "viewer" | "public", string | null>;
 };
 export type Policy = { id: string; kind: "masking" | "classification" | "retention"; name: string; rules: Record<string, unknown>; enabled: boolean; created_at: string; updated_at: string };
 export type GovOverview = {
@@ -558,7 +558,7 @@ export function useGovMutations() {
     }),
     deletePolicy: useMutation({ mutationFn: (id: string) => api(`/governance/policies/${id}`, { method: "DELETE" }), onSuccess: done }),
     grant: useMutation({
-      mutationFn: (b: { dataset_id: string; column: string; role: "analyst" | "viewer" | "public"; access: "none" | "masked" | "read" | "default" }) =>
+      mutationFn: (b: { dataset_id: string; column: string; role: "data_engineer" | "viewer" | "public"; access: "none" | "masked" | "read" | "default" }) =>
         api("/governance/access", { method: "PUT", body: JSON.stringify(b) }),
       onSuccess: done,
     }),

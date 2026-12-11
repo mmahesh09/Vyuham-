@@ -25,7 +25,7 @@ class UserOut(BaseModel):
     id: str
     email: str
     name: str
-    # Effective role in the current workspace (owner | admin | analyst | viewer); null before onboarding.
+    # Effective role in the current workspace (owner | admin | data_engineer | viewer); null before onboarding.
     role: str | None
     org_role: str | None = None
     # What the role allows (app/permissions.py). The web app uses it to hide controls; the API enforces it.

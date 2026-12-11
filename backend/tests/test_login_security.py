@@ -197,7 +197,7 @@ def test_admin_without_2fa_is_blocked_until_they_turn_it_on(client, engine):
     add_user(engine, uid="adm", token="tok-adm", onboarded=False)
     join(engine, "adm", ws_id, role="admin")
     add_user(engine, uid="ana", token="tok-ana", onboarded=False)
-    join(engine, "ana", ws_id, role="analyst")
+    join(engine, "ana", ws_id, role="data_engineer")
 
     client.cookies.set("better-auth.session_token", "tok-adm.c2ln")
     me = client.get("/me")

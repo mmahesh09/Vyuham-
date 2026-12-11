@@ -15,7 +15,8 @@ type Node = { name: string; caption?: string; initials?: string; status?: Member
 
 const ROLE_GROUPS: { role: Role; label: string }[] = [
   { role: "owner", label: "Owners" },
-  { role: "editor", label: "Editors" },
+  { role: "admin", label: "Admins" },
+  { role: "data_engineer", label: "Data engineers" },
   { role: "viewer", label: "Viewers" },
 ];
 

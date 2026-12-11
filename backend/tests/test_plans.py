@@ -98,7 +98,7 @@ def test_seat_limit_blocks_invitations(client, engine, owner, enforced):
         from app.auth_tables import user_table
 
         conn.execute(update(user_table).values(emailVerified=True))
-    r = client.post("/invitations", json={"emails": ["new@acme.co"], "role": "analyst"})
+    r = client.post("/invitations", json={"emails": ["new@acme.co"], "role": "data_engineer"})
     assert r.status_code == 402 and r.json()["detail"]["metric"] == "seats"
 
 

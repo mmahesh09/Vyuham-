@@ -110,7 +110,7 @@ def add_org(engine, uid, name="Acme Co", workspace_name=None):
         return org.id, ws.id
 
 
-def join(engine, uid, workspace_id, role="analyst"):
+def join(engine, uid, workspace_id, role="data_engineer"):
     """Add `uid` to the workspace's organization (and that workspace) with `role`."""
     from sqlalchemy.orm import Session
 
@@ -149,7 +149,7 @@ def set_role(engine, uid="u1", role="viewer"):
 
 
 
-def invite(client, email, role="analyst", workspace_id=None):
+def invite(client, email, role="data_engineer", workspace_id=None):
     """Invite `email` as the signed-in person; returns the token from the one-time accept link."""
     body = {"emails": [email], "role": role}
     if workspace_id:

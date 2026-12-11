@@ -13,7 +13,7 @@ from app.auth_tables import user_table
 from app.db import get_db
 from app.models import Dashboard, Dataset, LeaveRecord, Task, WorkspaceMember
 from app.schemas import UtcDatetime
-from app.permissions import WRITERS
+from app.permissions import WRITERS, AssignableRole
 from app.security import current_membership
 
 router = APIRouter(tags=["team"])
@@ -31,7 +31,7 @@ def _now() -> datetime:
 
 
 class RoleIn(BaseModel):
-    role: Literal["admin", "analyst", "viewer"]
+    role: AssignableRole
 
 
 @router.patch("/workspace/members/{user_id}")

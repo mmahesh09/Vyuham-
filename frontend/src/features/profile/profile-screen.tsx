@@ -33,8 +33,8 @@ import { profileSchema, ROLE_MAX, type ProfileForm } from "./schema";
 import { SignatureField } from "./signature-field";
 import { TeamStatusPopover } from "./team-status-popover";
 import { initials, TeamTree } from "./team-tree";
+import { ROLE_LABEL } from "@/lib/roles";
 
-const ROLE_LABEL: Record<User["role"], string> = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 
 const VISIBILITY = [
   {

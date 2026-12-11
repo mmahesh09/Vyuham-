@@ -1,10 +1,12 @@
 export type Workspace = { id: string; name: string };
-export type Role = "owner" | "editor" | "viewer";
+export type Role = "owner" | "admin" | "data_engineer" | "viewer";
 export type User = {
   id: string;
   email: string;
   name: string;
   role: Role;
+  /** What this role may do here (app/permissions.py), e.g. "ml.write". */
+  permissions?: string[];
   /** What the person does; null until they save their profile. */
   job_role: string | null;
   /** Confirmed their email address (Better Auth verification). */

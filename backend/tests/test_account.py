@@ -50,7 +50,7 @@ def test_delete_solo_account_erases_everything(client, engine, data_dir):
 
 def test_last_owner_with_teammates_cannot_delete_or_leave(client, engine):
     ws = sign_in(client, engine)
-    token = invite(client, "u2@acme.co", "analyst")
+    token = invite(client, "u2@acme.co", "data_engineer")
     client.cookies.set("better-auth.session_token", add_user(engine, uid="u2", token="tok-2", name="Ravi", company="R"))
     assert accept(client, token).status_code == 200
     client.cookies.set("better-auth.session_token", U1)
@@ -65,7 +65,7 @@ def test_last_owner_with_teammates_cannot_delete_or_leave(client, engine):
 
 def test_member_deleting_account_keeps_shared_work(client, engine):
     sign_in(client, engine)
-    token = invite(client, "u2@acme.co", "analyst")
+    token = invite(client, "u2@acme.co", "data_engineer")
     client.cookies.set("better-auth.session_token", add_user(engine, uid="u2", token="tok-2", name="Ravi", company="R"))
     assert accept(client, token).status_code == 200
     ds = upload(client)

@@ -19,6 +19,7 @@ PROTECTED = (
     "sync_runs", "pipeline_versions", "saved_query_stars", "saved_query_comments", "sql_history",
     "metric_favorites", "metric_uses", "chart_annotations",
     "connection_secrets", "connection_schemas", "connection_tables", "uploaded_files",
+    "secrets",
 )
 # Protected tables added after c5e9a1f3b7d2, with the migration that creates their policy.
 ADDED_LATER = {
@@ -34,6 +35,7 @@ ADDED_LATER = {
     "connection_schemas": "b2c6d8e0f413_connector_catalog_and_uploads.py",
     "connection_tables": "b2c6d8e0f413_connector_catalog_and_uploads.py",
     "uploaded_files": "b2c6d8e0f413_connector_catalog_and_uploads.py",
+    "secrets": "d4f8b2a6c913_data_engineer_role_and_secrets.py",
 }
 
 # Have a workspace_id but are filtered by the app instead, with the reason.

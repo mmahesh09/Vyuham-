@@ -95,7 +95,7 @@ def _cost(s: CostSettings, compute_ms: float = 0, scanned: float = 0, storage_by
 @router.get("/summary")
 def summary(days: int = Query(30, ge=1, le=365), member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     if member.role not in CAN_SEE_USAGE:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Usage is for analysts, admins and owners.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Usage is for data engineers, admins and owners.")
     ws = member.workspace_id
     now = datetime.now(timezone.utc)
     since = now - timedelta(days=days)

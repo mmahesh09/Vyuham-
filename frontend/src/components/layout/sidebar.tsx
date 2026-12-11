@@ -37,63 +37,85 @@ import { useEffect, useState } from "react";
 import { LogoMark } from "@/components/layout/logo";
 import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { useLogout } from "@/features/auth/hooks";
+import { useLogout, useMe } from "@/features/auth/hooks";
 import { StatusMenu } from "@/features/presence/status-menu";
 import { TeamStatusPopover } from "@/features/profile/team-status-popover";
 import { initials } from "@/features/profile/team-tree";
 import { useTour } from "@/features/tour/guided-tour";
 import { cn } from "@/lib/utils";
 
-type NavItem = { href: string; label: string; icon: LucideIcon; external?: boolean };
+type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  external?: boolean;
+  /** Shown only to roles with this permission (app/permissions.py); the API refuses the page to everyone else. */
+  perm?: string;
+};
 type NavGroup = { label?: string; items: NavItem[]; /** Folded away under a disclosure ("More"). */ secondary?: boolean };
 
-/** Grouped by the work: find data, build on it, trust it, run the workspace. Rarely used pages fold under More. */
+/**
+ * Grouped by platform module (docs/plans/platform-roadmap-2026-12.md). A module appears here once it has real
+ * screens: Lakehouse, Data Science, Machine Learning, Generative AI, AI Governance and AI Evaluation join as they ship.
+ * Rarely used pages fold under More.
+ */
 export const NAV_GROUPS: NavGroup[] = [
   {
+    items: [{ href: "/home", label: "Overview", icon: House }],
+  },
+  {
+    label: "Data Engineering",
     items: [
-      { href: "/home", label: "Overview", icon: House },
       { href: "/data", label: "Datasets", icon: Database },
       { href: "/connections", label: "Connections", icon: Cable },
-    ],
-  },
-  {
-    label: "Build",
-    items: [
-      { href: "/sql", label: "SQL Workbench", icon: Code2 },
       { href: "/pipelines", label: "Pipelines", icon: Workflow },
       { href: "/dynamic-tables", label: "Dynamic tables", icon: RefreshCcwDot },
+      { href: "/sql", label: "SQL Workbench", icon: Code2, perm: "data.write" },
+      { href: "/lineage", label: "Lineage", icon: Network },
+    ],
+  },
+  {
+    label: "Analytics",
+    items: [
       { href: "/dashboards", label: "Dashboards", icon: LayoutDashboard },
       { href: "/metrics", label: "Metrics", icon: Sigma },
+      { href: "/alerts", label: "Alerts", icon: BellRing },
+      { href: "/reports", label: "Reports", icon: FileText },
     ],
   },
   {
-    label: "Trust",
+    label: "Administration",
     items: [
-      { href: "/lineage", label: "Lineage", icon: Network },
-      { href: "/governance", label: "Governance", icon: ShieldCheck },
+      { href: "/governance", label: "Governance", icon: ShieldCheck, perm: "governance.view" },
+      { href: "/team", label: "Team", icon: Users },
+      { href: "/usage", label: "Workload & cost", icon: Gauge, perm: "usage.view" },
+      { href: "/billing", label: "Billing", icon: CreditCard },
     ],
-  },
-  {
-    label: "Workspace",
-    items: [{ href: "/team", label: "Team", icon: Users }],
   },
   {
     label: "More",
     secondary: true,
     items: [
-      { href: "/alerts", label: "Alerts", icon: BellRing },
-      { href: "/reports", label: "Reports", icon: FileText },
       { href: "/templates", label: "Templates", icon: LayoutTemplate },
       { href: "/lab", label: "Dashboard Lab", icon: LayoutGrid },
       // The open-slide deck app (my-deck/): a separate static app, so a full page load, not <Link>.
       { href: "/decks", label: "Decks", icon: Presentation, external: true },
-      { href: "/usage", label: "Workload & cost", icon: Gauge },
-      { href: "/billing", label: "Billing", icon: CreditCard },
       { href: "/support", label: "Help & support", icon: LifeBuoy },
       { href: "/whats-new", label: "What's new", icon: ScrollText },
     ],
   },
 ];
+
+/**
+ * The groups this person may use: items behind a permission they lack are left out, and so are empty groups.
+ * Until /me has loaded (`permissions` undefined) everything shows, so the sidebar never flickers empty.
+ */
+export function visibleGroups(permissions: string[] | undefined): NavGroup[] {
+  if (!permissions) return NAV_GROUPS;
+  return NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || permissions.includes(i.perm)) })).filter(
+    (g) => g.items.length > 0,
+  );
+}
 
 const COLLAPSE_KEY = "vyuham:sidebar-collapsed";
 const MORE_KEY = "vyuham:sidebar-more";
@@ -152,6 +174,7 @@ export function SidebarNav({
   const logout = useLogout();
   const startTour = useTour((s) => s.start);
   const touring = useTour((s) => s.open);
+  const groups = visibleGroups(useMe().data?.permissions);
 
   // "More" stays open when you're on one of its pages, during the tour, or when you left it open.
   const [moreOpen, setMoreOpen] = useState(false);
@@ -175,7 +198,7 @@ export function SidebarNav({
   return (
     <>
       <div className="-mx-1 flex flex-1 flex-col gap-4 overflow-y-auto px-1 py-1">
-        {NAV_GROUPS.map((group, gi) => {
+        {groups.map((group, gi) => {
           const hasActive = group.items.some((i) => isActive(pathname, i.href));
           const open = !group.secondary || collapsed || moreOpen || hasActive || touring;
           return (

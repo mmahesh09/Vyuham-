@@ -28,7 +28,7 @@ router = APIRouter(prefix="/sql", tags=["sql"])
 
 def _editor(member: WorkspaceMember) -> None:
     if member.role not in CAN_UPLOAD:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "SQL Lab is for analysts, admins and owners.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "SQL Lab is for data engineers, admins and owners.")
 
 
 def _datasets(db: Session, member: WorkspaceMember) -> list[Dataset]:

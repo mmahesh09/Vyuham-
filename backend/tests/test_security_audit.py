@@ -76,7 +76,7 @@ def world(client, engine):
     metric = a.post("/metrics", json={"name": "Total pay", "dataset_id": ds["id"], "formula": "SUM(salary)"}).json()
     column = a.post("/calculated-columns", json={"dataset_id": ds["id"], "name": "Double", "formula": "salary * 2"}).json()
     dimension = a.post("/dimensions", json={"name": "Client", "dataset_id": ds["id"], "column": "customer"}).json()
-    invitation = a.post("/invitations", json={"emails": ["friend@alpha.co"], "role": "analyst"}).json()[0]["invitation"]
+    invitation = a.post("/invitations", json={"emails": ["friend@alpha.co"], "role": "data_engineer"}).json()[0]["invitation"]
     metric_test = a.post(f"/metrics/{metric['id']}/tests", json={"name": "t", "expected": 999}).json()
     ids = {
         "metric": metric["id"], "column": column["id"], "dimension": dimension["id"], "metric_test": metric_test["id"],
@@ -225,7 +225,7 @@ def test_invite_sent_to_an_address_only_works_for_that_address(client, engine):
     assert r.status_code == 403 and r.json()["detail"]["code"] == "wrong_email"
     assert stranger.get("/me").json()["workspace"]["id"] != owner.workspace
     invited = Tenant(client, engine, "invited")
-    token = token_for("INVITED@acme.co", "analyst")
+    token = token_for("INVITED@acme.co", "data_engineer")
     assert invited.post("/invitations/accept", json={"token": token}).status_code == 200
 
 

@@ -70,7 +70,7 @@ MAX_CHARTS = 40
 
 
 def _editor(member: WorkspaceMember) -> None:
-    require(member, Perm.CONTENT_WRITE, "Viewers can't change dashboards. Ask an admin for analyst access.")
+    require(member, Perm.CONTENT_WRITE, "Viewers can't change dashboards. Ask an admin for data engineer access.")
 
 
 def _dashboard(db: Session, member: WorkspaceMember, dashboard_id: str) -> Dashboard:

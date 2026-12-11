@@ -77,7 +77,7 @@ def test_only_owners_and_admins_personalize(client, engine):
     client.post("/onboarding/complete")
     from tests.conftest import accept, invite
 
-    token = invite(client, "u2@acme.co", "analyst")
+    token = invite(client, "u2@acme.co", "data_engineer")
     client.cookies.set("better-auth.session_token", add_user(engine, uid="u2", token="tok-2", onboarded=False))
     accept(client, token)
     assert client.get("/me").json()["needs_onboarding"] is False  # joining by invite skips setup

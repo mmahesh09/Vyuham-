@@ -30,8 +30,38 @@ export type Task = {
 
 export type TaskInput = Partial<Omit<Task, "id" | "created_by" | "position" | "created_at" | "updated_at" | "completed_at">> & { title?: string };
 
-export type Invite = { token: string; role: Role; email: string | null; created_at: string; expires_at: string };
-export type InviteInfo = { workspace_name: string; role: Role | ""; invited_by: string | null; valid: boolean; reason: string | null };
+/** Mirrors backend/app/routers/invitations.py. Links carry a token the server keeps only as a hash. */
+export type Invite = {
+  id: string;
+  email: string;
+  role: Role;
+  status: string;
+  workspace_id: string | null;
+  workspace_name: string | null;
+  invited_by_name: string | null;
+  expires_at: string;
+  created_at: string;
+  last_sent_at: string | null;
+  send_count: number;
+};
+export type InviteResult = {
+  email: string;
+  result: "invited" | "already_member" | "already_invited" | "invalid";
+  message: string | null;
+  invitation: Invite | null;
+  /** Shown once, so it can be shared when email isn't configured. */
+  accept_url: string | null;
+};
+export type InviteInfo = {
+  valid: boolean;
+  reason: string | null;
+  code: "ok" | "not_found" | "expired" | "revoked" | "used";
+  organization_name: string | null;
+  workspace_name: string | null;
+  role: Role | null;
+  invited_by: string | null;
+  email_hint: string | null;
+};
 export type LeaveEvent = {
   id: string;
   user_id: string;
@@ -121,13 +151,22 @@ export function useWorkspaceLeaves() {
 }
 
 export function useInvites(enabled: boolean) {
-  return useQuery({ queryKey: teamKeys.invites, queryFn: () => api<Invite[]>("/workspace/invites"), enabled });
+  return useQuery({ queryKey: teamKeys.invites, queryFn: () => api<Invite[]>("/invitations"), enabled });
 }
 
 export function useCreateInvite() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { role: Role; email?: string | null }) => api<Invite>("/workspace/invites", { method: "POST", body: JSON.stringify(body) }),
+    mutationFn: (body: { role: Role; emails: string[] }) =>
+      api<InviteResult[]>("/invitations", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: teamKeys.invites }),
+  });
+}
+
+export function useResendInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<InviteResult>(`/invitations/${id}/resend`, { method: "POST" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: teamKeys.invites }),
   });
 }
@@ -135,7 +174,7 @@ export function useCreateInvite() {
 export function useRevokeInvite() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (token: string) => api<void>(`/workspace/invites/${token}`, { method: "DELETE" }),
+    mutationFn: (id: string) => api<void>(`/invitations/${id}`, { method: "DELETE" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: teamKeys.invites }),
   });
 }

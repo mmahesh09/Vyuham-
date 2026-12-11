@@ -16,7 +16,7 @@ from tests.test_reports import _csv, _export
 U2_COOKIE = "tok-2.c2lnbmF0dXJl"
 
 
-def _join_as(client, engine, role="analyst"):
+def _join_as(client, engine, role="data_engineer"):
     """u2 joins u1's workspace through an invite; leaves the client signed in as u2."""
     from tests.conftest import accept, invite
 

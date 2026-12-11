@@ -21,7 +21,7 @@ def ws_with_sales(client, engine):
     return ws
 
 
-def as_second(client, engine, ws, role="analyst"):
+def as_second(client, engine, ws, role="data_engineer"):
     client.cookies.set("better-auth.session_token", add_user(engine, "u2", token="tok-2", company="Acme", onboarded=False))
     join(engine, "u2", ws, role)
 

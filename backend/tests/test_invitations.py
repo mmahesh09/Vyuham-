@@ -59,13 +59,13 @@ def test_new_user_joins_with_exactly_the_invited_role(client, engine):
 
 def test_existing_user_with_their_own_org_joins_a_second_one(client, engine):
     sign_in(client, engine)
-    token = invite(client, "u2@acme.co", "analyst")
+    token = invite(client, "u2@acme.co", "data_engineer")
     as_user(client, add_user(engine, uid="u2", token="tok-2", company="Ravi Co"))
     own = client.get("/me").json()["workspace"]["id"]
     upload(client)  # their own data stays put
     assert accept(client, token).status_code == 200
     me = client.get("/me").json()
-    assert me["workspace"]["id"] != own and me["role"] == "analyst"
+    assert me["workspace"]["id"] != own and me["role"] == "data_engineer"
     assert {w["organization_name"] for w in me["workspaces"]} == {"Acme", "Ravi Co"}
     assert client.put("/me/workspace", json={"workspace_id": own}).status_code == 200
     assert len(client.get("/datasets").json()) == 1
@@ -141,7 +141,7 @@ def test_one_open_invitation_per_address_and_resend_rotates_the_link(client, eng
 def test_roles_can_only_be_invited_up_to_your_own(client, engine):
     ws = sign_in(client, engine)
     assert client.post("/invitations", json={"emails": ["x@acme.co"], "role": "owner"}).status_code == 422
-    token = invite(client, "u2@acme.co", "analyst")
+    token = invite(client, "u2@acme.co", "data_engineer")
     as_user(client, newcomer(engine))
     accept(client, token)
     r = client.post("/invitations", json={"emails": ["x@acme.co"], "role": "viewer"})

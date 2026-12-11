@@ -78,16 +78,16 @@ def test_restricted_columns_and_hidden_datasets(client, engine):
     ws = sign_in(client, engine)
     ds = upload(client, PEOPLE, "people.csv")
     other = upload(client, ORDERS, "orders.csv")
-    assert client.put("/governance/access", json={"dataset_id": ds["id"], "column": "phone", "role": "analyst", "access": "none"}).status_code == 200
-    assert client.put("/governance/access", json={"dataset_id": other["id"], "role": "analyst", "access": "none"}).status_code == 200
+    assert client.put("/governance/access", json={"dataset_id": ds["id"], "column": "phone", "role": "data_engineer", "access": "none"}).status_code == 200
+    assert client.put("/governance/access", json={"dataset_id": other["id"], "role": "data_engineer", "access": "none"}).status_code == 200
     # The permission review has an entry for every role the UI shows (it used to omit admin and say "editor").
     review = client.get("/governance/access").json()
     rows = {r["dataset_id"]: r["roles"] for r in review["matrix"]}
-    assert set(rows[ds["id"]]) == {"owner", "admin", "analyst", "viewer", "public"}
-    assert rows[ds["id"]]["admin"]["access"] == "full" and rows[ds["id"]]["analyst"] == {"access": "partial", "masked_columns": 0, "hidden_columns": 1}
-    assert rows[other["id"]]["analyst"]["access"] == "none"
+    assert set(rows[ds["id"]]) == {"owner", "admin", "data_engineer", "viewer", "public"}
+    assert rows[ds["id"]]["admin"]["access"] == "full" and rows[ds["id"]]["data_engineer"] == {"access": "partial", "masked_columns": 0, "hidden_columns": 1}
+    assert rows[other["id"]]["data_engineer"]["access"] == "none"
 
-    join_as(client, engine, ws, "e1", "analyst")
+    join_as(client, engine, ws, "e1", "data_engineer")
     r = client.post("/sql/run", json={"sql": "SELECT * FROM people"})
     assert r.status_code == 200, r.text
     assert "phone" not in r.json()["columns"]
@@ -97,7 +97,7 @@ def test_restricted_columns_and_hidden_datasets(client, engine):
     tables = {t["table"] for t in client.get("/sql/schema").json()}
     assert "orders" not in tables
     # Only owners change governance.
-    assert client.put("/governance/access", json={"dataset_id": ds["id"], "role": "analyst", "access": "read"}).status_code == 403
+    assert client.put("/governance/access", json={"dataset_id": ds["id"], "role": "data_engineer", "access": "read"}).status_code == 403
 
     owner_again(client, engine)
     events = client.get("/governance/audit?group=permissions").json()["events"]

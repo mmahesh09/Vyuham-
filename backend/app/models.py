@@ -23,7 +23,15 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-ROLES = ("owner", "admin", "analyst", "viewer")  # highest first; see app/permissions.py
+ROLES = ("owner", "admin", "data_engineer", "viewer")  # highest first; see app/permissions.py
+# The data_engineer role was called "analyst" before 2026-12 (migration d4f8b2a6c913 renames stored rows).
+# Old API callers, invitations and policy rules may still say "analyst"; canonical_role maps it.
+LEGACY_ROLES = {"analyst": "data_engineer"}
+
+
+def canonical_role(role):
+    """The current name for a role; "analyst" becomes "data_engineer", anything else is unchanged."""
+    return LEGACY_ROLES.get(role, role) if isinstance(role, str) else role
 
 
 class Organization(Base):
@@ -70,7 +78,7 @@ class OrganizationMember(Base):
 
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True)
     user_id: Mapped[str] = mapped_column(String(64), ForeignKey("user.id", ondelete="CASCADE"), primary_key=True, index=True)
-    role: Mapped[str] = mapped_column(String(16))  # owner | admin | analyst | viewer
+    role: Mapped[str] = mapped_column(String(16))  # owner | admin | data_engineer | viewer
     status: Mapped[str] = mapped_column(String(10), default="active")  # active | removed
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -109,7 +117,7 @@ class WorkspaceMember(Base):
 
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
     user_id: Mapped[str] = mapped_column(String(64), ForeignKey("user.id", ondelete="CASCADE"), primary_key=True, index=True)
-    role: Mapped[str] = mapped_column(String(16), default="viewer")  # owner | admin | analyst | viewer
+    role: Mapped[str] = mapped_column(String(16), default="viewer")  # owner | admin | data_engineer | viewer
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
@@ -177,6 +185,26 @@ class ConnectionSecret(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
     connection: Mapped[Connection] = relationship(back_populates="secret")
+
+
+class Secret(Base):
+    """A workspace secret (LLM provider key, MLflow token, catalog credential), encrypted with app/crypto.py.
+
+    Read and written only through app/secrets_store.py; the API returns `last4` at most, never the value.
+    """
+
+    __tablename__ = "secrets"
+    __table_args__ = (UniqueConstraint("workspace_id", "kind", "name", name="uq_secret_name"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(32))  # llm_provider | mlflow | catalog | ...
+    name: Mapped[str] = mapped_column(String(120))
+    value_enc: Mapped[str] = mapped_column(Text)
+    last4: Mapped[str] = mapped_column(String(4), default="")
+    created_by: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    rotated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class ConnectionSchema(Base):
@@ -535,7 +563,7 @@ class Invitation(Base):
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     workspace_id: Mapped[str | None] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     email: Mapped[str] = mapped_column(String(320))  # lowercased
-    role: Mapped[str] = mapped_column(String(16))  # admin | analyst | viewer (never owner)
+    role: Mapped[str] = mapped_column(String(16))  # admin | data_engineer | viewer (never owner)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | accepted | revoked | expired
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -1470,7 +1498,7 @@ class AccessGrant(Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     dataset_id: Mapped[str] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"), index=True)
     column: Mapped[str] = mapped_column(String(200), default="")  # "" = the whole dataset
-    role: Mapped[str] = mapped_column(String(10))  # analyst | viewer | public (shared links)
+    role: Mapped[str] = mapped_column(String(16))  # data_engineer | viewer | public (shared links)
     access: Mapped[str] = mapped_column(String(8))  # none | masked | read
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

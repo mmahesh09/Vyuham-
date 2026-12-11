@@ -35,6 +35,14 @@ celery_app.conf.update(
     worker_concurrency=settings.worker_concurrency,
     broker_connection_retry_on_startup=True,
     timezone="UTC",
+    # Platform modules get their own queues so heavy work never blocks syncs and pipelines, and each queue can run on
+    # its own worker with its own image and limits (docker-compose profiles `ml` and `ai`). Existing tasks keep the
+    # default queue, which is all the plain `worker` service consumes.
+    task_routes={
+        "vyuham.ml.*": {"queue": "ml"},
+        "vyuham.ai.*": {"queue": "ai"},
+        "vyuham.sandbox.*": {"queue": "sandbox"},
+    },
     beat_schedule={
         "tick": {"task": "vyuham.tick", "schedule": 60.0, "options": {"expires": 55}},
         "prune": {"task": "vyuham.prune", "schedule": 24 * 3600.0},

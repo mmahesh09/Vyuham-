@@ -121,7 +121,7 @@ class ReportOut(BaseModel):
 
 def _editor(member: WorkspaceMember, what: str = "Saving reports") -> None:
     if member.role not in CAN_UPLOAD:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, f"{what} is for analysts, admins and owners.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"{what} is for data engineers, admins and owners.")
 
 
 def _source_name(db: Session, member: WorkspaceMember, source: str, source_id: str) -> str:

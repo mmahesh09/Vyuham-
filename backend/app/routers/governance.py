@@ -20,10 +20,10 @@ from app import governance as gov
 from app.audit import record_action
 from app.auth_tables import user_table
 from app.db import get_db
-from app.models import AccessGrant, AuditLog, ColumnClassification, Dataset, GovernancePolicy, QueryExecution, WorkspaceMember
+from app.models import AccessGrant, AuditLog, ColumnClassification, Dataset, GovernancePolicy, QueryExecution, WorkspaceMember, canonical_role
 from app.routers.datasets import owned_dataset
 from app.schemas import UtcDatetime
-from app.permissions import FULL_ACCESS
+from app.permissions import FULL_ACCESS, WRITERS
 from app.security import current_membership
 
 router = APIRouter(prefix="/governance", tags=["governance"])
@@ -32,12 +32,12 @@ log = logging.getLogger("app.routers.governance")
 Label = Literal["public", "internal", "confidential", "restricted"]
 PiiType = Literal["email", "phone", "person_name", "address", "financial", "government_id", "sensitive"]
 Method = Literal["partial", "hash", "redact", "full", "hide"]
-GrantRole = Literal["analyst", "viewer", "public"]
+from app.permissions import GrantRole  # noqa: E402
 
 
 def _reader(member: WorkspaceMember) -> None:
-    if member.role not in ("owner", "admin", "analyst"):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "The Governance Center is for analysts, admins and owners.")
+    if member.role not in WRITERS:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "The Governance Center is for data engineers, admins and owners.")
 
 
 def _owner(member: WorkspaceMember) -> None:
@@ -77,7 +77,7 @@ def overview(member: WorkspaceMember = Depends(current_membership), db: Session 
     for c in active:
         if c.label not in ("confidential", "restricted"):
             continue
-        roles_seeing = [r for r in ("analyst", "viewer", "public") if not any(gov.policy_method(p.rules or {}, c.label, c.pii_type, r) for p in masking)]
+        roles_seeing = [r for r in ("data_engineer", "viewer", "public") if not any(gov.policy_method(p.rules or {}, c.label, c.pii_type, r) for p in masking)]
         if "viewer" in roles_seeing or "public" in roles_seeing:
             unprotected.append({"dataset_id": c.dataset_id, "dataset": ds[c.dataset_id].name, "column": c.column, "label": c.label,
                                 "pii_type": c.pii_type, "visible_to": roles_seeing})
@@ -138,7 +138,7 @@ def classifications(include_dismissed: bool = False, member: WorkspaceMember = D
     _reader(member)
     ws = member.workspace_id
     ds = _datasets(db, ws)
-    access = {r: gov.access_for(db, ws, r) for r in ("analyst", "viewer", "public")}
+    access = {r: gov.access_for(db, ws, r) for r in ("data_engineer", "viewer", "public")}
     out = []
     for c in db.scalars(select(ColumnClassification).where(ColumnClassification.workspace_id == ws).order_by(ColumnClassification.label.desc())).all():
         if c.dataset_id not in ds or (c.status == "dismissed" and not include_dismissed):
@@ -212,7 +212,7 @@ def _check_rules(kind: str, rules: dict) -> dict:
         method = rules.get("method", "full")
         if method not in gov.METHODS:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown masking method.")
-        exempt = [r for r in rules.get("exempt_roles") or [] if r in ("analyst", "viewer")]
+        exempt = [canonical_role(r) for r in rules.get("exempt_roles") or [] if canonical_role(r) in ("data_engineer", "viewer")]
         return {"labels": labels, "pii_types": types, "method": method, "exempt_roles": exempt}
     if kind == "classification":
         # Column-name patterns that get a label on the next scan (applied by the scanner as manual suggestions).
@@ -301,7 +301,7 @@ def access(member: WorkspaceMember = Depends(current_membership), db: Session = 
     names = _names(db, {m.user_id for m in members})
     emails = {r.id: r.email for r in db.execute(select(user_table.c.id, user_table.c.email).where(user_table.c.id.in_([m.user_id for m in members])))} if members else {}
     grants = db.scalars(select(AccessGrant).where(AccessGrant.workspace_id == ws)).all()
-    eff = {r: gov.access_for(db, ws, r) for r in ("analyst", "viewer", "public")}
+    eff = {r: gov.access_for(db, ws, r) for r in ("data_engineer", "viewer", "public")}
     matrix = []
     for d in ds.values():
         row = {"dataset_id": d.id, "dataset": d.name, "layer": d.layer, "roles": {r: {"access": "full", "masked_columns": 0, "hidden_columns": 0} for r in ("owner", "admin")}}  # never masked
@@ -319,7 +319,7 @@ def access(member: WorkspaceMember = Depends(current_membership), db: Session = 
         "grants": [{"id": g.id, "dataset_id": g.dataset_id, "dataset": ds[g.dataset_id].name if g.dataset_id in ds else "(deleted)",
                     "column": g.column, "role": g.role, "access": g.access, "created_at": g.created_at} for g in grants],
         "matrix": matrix,
-        "roles": {"owner": "Full access to everything, always.", "admin": "Full access to data; manages members and settings.", "analyst": "Builds with data; can run SQL and pipelines.",
+        "roles": {"owner": "Full access to everything, always.", "admin": "Full access to data; manages members and settings.", "data_engineer": "Builds with data; runs SQL and pipelines, trains models and builds AI apps.",
                   "viewer": "Reads dashboards and datasets.", "public": "Anyone with a shared dashboard link."},
     }
 

@@ -71,6 +71,26 @@ services:
       backend: { condition: service_healthy }
       frontend: { condition: service_started }
 
+  # Platform module workers: one queue each (app/worker.py task_routes). Off by default; start with
+  # `docker compose --profile ml --profile ai up`. They use the worker image until their modules add packages.
+  ml-worker:
+    profiles: ["ml"]
+    build: { context: ./backend, target: worker }
+    command: ["celery", "-A", "app.worker", "worker", "-Q", "ml", "--concurrency", "1", "--loglevel=info", "-n", "ml@%h"]
+    environment: *backend-env
+    volumes: [appdata:/data]
+    depends_on:
+      backend: { condition: service_healthy }
+
+  ai-worker:
+    profiles: ["ai"]
+    build: { context: ./backend, target: worker }
+    command: ["celery", "-A", "app.worker", "worker", "-Q", "ai", "--concurrency", "2", "--loglevel=info", "-n", "ai@%h"]
+    environment: *backend-env
+    volumes: [appdata:/data]
+    depends_on:
+      backend: { condition: service_healthy }
+
   # Queues a scheduler tick every minute. Exactly one beat, however many workers.
   beat:
     build: { context: ./backend, target: api }

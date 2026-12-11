@@ -37,8 +37,7 @@ from app.security import MFA_REQUIRED, AuthUser, current_membership, current_use
 router = APIRouter(tags=["organizations"])
 
 CompanySize = Literal["1", "2-10", "11-50", "51-200", "201-1000", "1000+"]
-MemberRole = Literal["admin", "analyst", "viewer"]
-WorkspaceRole = Literal["analyst", "viewer"]
+from app.permissions import AssignableRole as MemberRole, WorkspaceRole  # noqa: E402
 
 
 def _now() -> datetime:
@@ -559,7 +558,7 @@ class WorkspaceRoleIn(BaseModel):
 
 @router.put("/workspaces/{workspace_id}/members/{user_id}")
 def set_workspace_member(workspace_id: str, user_id: str, body: WorkspaceRoleIn, user: AuthUser = Depends(current_user), db: Session = Depends(get_db)):
-    """Add an organization member to a workspace, or change their role there (analyst or viewer)."""
+    """Add an organization member to a workspace, or change their role there (data engineer or viewer)."""
     ws, role = _workspace_for(db, user, workspace_id)
     if Perm.MEMBERS_MANAGE not in permissions_for(role):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only owners and admins can manage workspace members.")

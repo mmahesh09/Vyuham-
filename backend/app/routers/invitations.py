@@ -38,10 +38,10 @@ from app.security import AuthUser, current_membership, current_user, require_ver
 router = APIRouter(tags=["invitations"])
 log = logging.getLogger("app.invitations")
 
-InviteRole = Literal["admin", "analyst", "viewer"]
+from app.permissions import AssignableRole as InviteRole  # noqa: E402
 EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 RESEND_COOLDOWN = timedelta(seconds=60)
-ROLE_WORDS = {"admin": "an admin", "analyst": "an analyst", "viewer": "a viewer"}
+ROLE_WORDS = {"admin": "an admin", "data_engineer": "a data engineer", "viewer": "a viewer"}
 
 
 def _now() -> datetime:
@@ -117,7 +117,7 @@ def _send(db: Session, inv: Invitation, token: str, org: Organization, ws: Works
 
 class InvitationsIn(BaseModel):
     emails: list[str] = Field(min_length=1, max_length=20)
-    role: InviteRole = "analyst"
+    role: InviteRole = "data_engineer"
     workspace_id: str | None = None  # defaults to the current workspace
 
 

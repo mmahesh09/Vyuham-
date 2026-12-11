@@ -39,7 +39,7 @@ export const stats: Stat[] = [
   {
     label: "Roles in every workspace",
     value: 4,
-    detail: "Owner, admin, analyst and viewer",
+    detail: "Owner, admin, data engineer and viewer",
     context: "Every export and policy change goes into the audit log",
   },
   {

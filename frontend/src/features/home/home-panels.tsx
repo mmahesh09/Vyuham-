@@ -24,6 +24,7 @@ import { formatBytes, useDynamicTables, usePipelines, type DynamicTable, type Pi
 import { useActivity, useMembers, type Activity } from "@/features/profile/api";
 import { useTasks } from "@/features/team/api";
 import { cn } from "@/lib/utils";
+import { PlatformStrip } from "./platform-strip";
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -512,6 +513,7 @@ export function HomeScreen() {
       ) : (
         <>
           {canAdd && <GettingStarted />}
+          {me?.permissions?.includes("usage.view") && <PlatformStrip />}
           <Overview canAdd={canAdd} />
         </>
       )}

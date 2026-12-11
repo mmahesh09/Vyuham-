@@ -187,7 +187,7 @@ def inspect_upload(
     first rows. The upload wizard shows this so a person can correct it before saving."""
     from app.query import to_json
 
-    require(member, Perm.DATA_WRITE, "Viewers can't add data. Ask an admin for analyst access.")
+    require(member, Perm.DATA_WRITE, "Viewers can't add data. Ask an admin for data engineer access.")
     s = get_settings()
     filename = Path(file.filename or "").name
     opts = upload_options(options)
@@ -238,7 +238,7 @@ def upload_dataset(
     member: WorkspaceMember = Depends(current_membership),
     db: Session = Depends(get_db),
 ):
-    require(member, Perm.DATA_WRITE, "Viewers can't add data. Ask an admin for analyst access.")
+    require(member, Perm.DATA_WRITE, "Viewers can't add data. Ask an admin for data engineer access.")
     s = get_settings()
     check_quota(db, member.workspace_id, new_datasets=1)
     filename = Path(file.filename or "").name  # never trust a client path
