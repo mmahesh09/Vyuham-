@@ -51,6 +51,7 @@ def test_invitation_by_old_role_name_is_stored_as_data_engineer(client, engine):
 
 
 def test_secrets_are_encrypted_rotated_audited_and_never_described(engine):
+    add_user(engine, uid="u9", token="tok-9", onboarded=False)  # the owner must exist: Postgres checks the FK
     _, ws = add_org(engine, "u9", "Secret Co")
     with Session(engine) as db:
         member = db.scalar(select(WorkspaceMember).where(WorkspaceMember.workspace_id == ws))
@@ -75,6 +76,7 @@ def test_secrets_are_encrypted_rotated_audited_and_never_described(engine):
 
 
 def test_secret_kinds_and_empty_values_are_refused(engine):
+    add_user(engine, uid="u8", token="tok-8", onboarded=False)  # the owner must exist: Postgres checks the FK
     _, ws = add_org(engine, "u8", "Strict Co")
     with Session(engine) as db:
         member = db.scalar(select(WorkspaceMember).where(WorkspaceMember.workspace_id == ws))
