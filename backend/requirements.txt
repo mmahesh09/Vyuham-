@@ -19,6 +19,7 @@ openpyxl==3.1.5
 # openpyxl picks this up on its own: refuses XML entity bombs in uploaded .xlsx files.
 defusedxml==0.7.1
 duckdb==1.5.6
+datafusion==55.0.0  # fallback query engine (app/engines/datafusion_engine.py)
 sqlglot==30.29.0
 celery[redis]==5.7.0
 redis==8.1.0

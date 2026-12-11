@@ -208,6 +208,8 @@ def connect(workspace_id: str, datasets: list[Dataset], access: dict | None = No
     )
     for macro in _NUMBER_MACROS:
         con.execute(macro)
+    statements: list[str] = []  # every view, in order, for the fallback engine (app/engines/router.py)
+    sources: list[str] = []
     con.execute("SET allowed_directories=[?]", [folder + os.sep])
     con.execute("SET enable_external_access=false")
     con.execute("SET lock_configuration=true")
@@ -239,12 +241,17 @@ def connect(workspace_id: str, datasets: list[Dataset], access: dict | None = No
             f", ({c['sql']}) AS {quote(c['name'])}" for c in d.columns
             if c.get("sql") and not any(quote(h) in c["sql"] for h in hidden) and column_method(access, d.id, c["name"]) != "hide"
         )
-        con.execute(f"CREATE VIEW {view_name(d.id)} AS SELECT *{extra} FROM ({typed})")  # nosec B608
+        statement = f"CREATE VIEW {view_name(d.id)} AS SELECT *{extra} FROM ({typed})"  # nosec B608
+        con.execute(statement)
+        statements.append(statement)
+        sources.append(path)
     # Friendly names for SQL Lab: SELECT * FROM sales
     present = [d for d in datasets if os.path.exists(os.path.join(folder, f"{d.id}.parquet"))]
     for ds_id, alias in table_names(present).items():
-        con.execute(f"CREATE VIEW {quote(alias)} AS SELECT * FROM {view_name(ds_id)}")  # quoted identifiers  # nosec B608
-    router.remember(con, BuildContext(workspace_id, tuple(d.id for d in present), access))
+        statement = f"CREATE VIEW {quote(alias)} AS SELECT * FROM {view_name(ds_id)}"  # quoted identifiers  # nosec B608
+        con.execute(statement)
+        statements.append(statement)
+    router.remember(con, BuildContext(workspace_id, tuple(d.id for d in present), access, tuple(statements), tuple(sources)))
     return con
 
 

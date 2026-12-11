@@ -19,7 +19,11 @@ export type JoinHint = {
   sql: string;
 };
 export type Cell = string | number | boolean | null;
-export type RunResult = { columns: string[]; rows: Record<string, Cell>[]; row_count: number; truncated: boolean; elapsed_ms: number };
+export type RunResult = {
+  columns: string[]; rows: Record<string, Cell>[]; row_count: number; truncated: boolean; elapsed_ms: number;
+  /** Set when a second engine answered because the first failed (e.g. DuckDB ran out of memory). */
+  engine?: string | null; fallback_from?: string | null;
+};
 export type Saved = {
   id: string;
   name: string;

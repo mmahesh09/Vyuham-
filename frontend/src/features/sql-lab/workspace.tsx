@@ -37,6 +37,8 @@ type MobileView = "schema" | "query" | "results";
  */
 const MonacoSqlEditor = lazy(() => import("./monaco-sql-editor"));
 const editorFallback = <div className="h-full min-h-[120px] animate-pulse bg-surface-2/30" aria-label="Loading the editor" />;
+const ENGINE_NAMES: Record<string, string> = { duckdb: "DuckDB", datafusion: "DataFusion", trino: "Trino" };
+const engineName = (e?: string | null) => (e ? (ENGINE_NAMES[e] ?? e) : "another engine");
 
 /** True once the page is running in the browser, so phones never start downloading Monaco during hydration. */
 const useMounted = () =>
@@ -659,6 +661,7 @@ export function SqlWorkspace() {
           {out.result.row_count.toLocaleString()} rows · {out.result.elapsed_ms} ms
           {out.result.truncated ? " · first 5,000 shown (export for all)" : ""}
           {out.error ? " · showing the last successful run" : ""}
+          {out.result.fallback_from ? ` · answered by ${engineName(out.result.engine)} because ${engineName(out.result.fallback_from)} couldn't` : ""}
         </p>
       )}
     </div>

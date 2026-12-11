@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # DuckDB queries running at once in one API process (each may use up to 512 MB). With several
     # processes (WEB_CONCURRENCY), the server-wide limit is processes × this.
     max_concurrent_queries: int = 4
+    # When DuckDB fails with an engine fault (out of memory, internal error), answer from DataFusion with the
+    # same masked views (app/engines/router.py). ENGINE_FALLBACK=false turns that off.
+    engine_fallback: bool = True
     # Postgres connections per process (the API, each Celery worker and beat each have their own pool).
     # Keep processes × (size + overflow) under the managed database's connection limit.
     db_pool_size: int = 5

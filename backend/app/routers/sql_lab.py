@@ -16,6 +16,7 @@ from app.audit import log_query
 from app.db import get_db
 from app.models import Automation, Dataset, Project, SavedQuery, SavedQueryComment, SavedQueryStar, SqlHistory, WorkspaceMember
 from app.product_analytics import track
+from app.engines import router as engines
 from app.query import MAX_ROWS, QUERY_SLOTS, QUERY_WAIT_SECONDS, QueryError, connect, explain_sql, run_sql, stream_rows, table_names, validate_select
 from app.routers.datasets import CAN_UPLOAD
 from app.schemas import ColumnOut, SqlParam, UtcDatetime
@@ -64,6 +65,9 @@ class RunOut(BaseModel):
     truncated: bool
     elapsed_ms: int
     offset: int = 0
+    # Which engine answered; fallback_from is set when it took over after the first engine failed.
+    engine: str | None = None
+    fallback_from: str | None = None
 
 
 class ExplainOut(BaseModel):
@@ -269,6 +273,7 @@ def run(body: RunIn, member: WorkspaceMember = Depends(current_membership), db: 
             validate_select(sql)
             sql = f"SELECT * FROM ({sql}) AS vyuham_page LIMIT {MAX_ROWS} OFFSET {int(body.offset)}"  # nosec B608 - validated SELECT, integer offset
         rows = run_sql(con, sql, params)
+        answered = engines.peek() or (None, None)
     except QueryError as e:
         cancelled = key is not None and key in _CANCELLED
         log_query(db, member.workspace_id, member.user_id, "sql", started, "error", sql=body.sql, datasets=datasets, **ref)
@@ -288,7 +293,8 @@ def run(body: RunIn, member: WorkspaceMember = Depends(current_membership), db: 
     columns = list(rows[0].keys()) if rows else []
     track("sql_query_run", {"row_count": len(rows), "duration_ms": int((time.perf_counter() - started) * 1000), "is_saved_query": bool(body.saved_id), "has_params": bool(body.params)})
     return RunOut(columns=columns, rows=rows, row_count=len(rows), truncated=len(rows) >= MAX_ROWS,
-                  elapsed_ms=int((time.perf_counter() - started) * 1000), offset=body.offset)
+                  elapsed_ms=int((time.perf_counter() - started) * 1000), offset=body.offset,
+                  engine=answered[0], fallback_from=answered[1])
 
 
 def _history(db: Session, member: WorkspaceMember, body: RunIn, status_: str, rows: int | None, started: float, error: str | None) -> None:

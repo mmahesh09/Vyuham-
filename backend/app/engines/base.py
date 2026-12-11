@@ -32,3 +32,7 @@ class BuildContext:
     workspace_id: str
     dataset_ids: tuple[str, ...]
     access: Any  # app.governance.Access (per-dataset hide/mask rules), or None for full access
+    # The DuckDB CREATE VIEW statements, masking included, in order, and the Parquet file each dataset view
+    # reads (`read_parquet('<path>')` in its statement). Another engine translates these, so it can't see more.
+    views: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
