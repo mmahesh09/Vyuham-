@@ -4,6 +4,27 @@ What changed in `backend/` in the database, engines, testing and backend-program
 newest first. Each entry says what changed, why, how it was checked, and how to undo it. Findings referenced as
 "#n" are in [backend-roadmap.md](backend-roadmap.md).
 
+## Migrations: one at a time, never queueing on locks (finding #25)
+
+**Problem.** Every API container ran `alembic upgrade head` when it started, and no migration set a
+`lock_timeout`. With two or more instances (a goal of this phase) migrations would race, and a migration waiting
+for a table lock makes every query on that table queue behind it, which is an outage.
+
+**Change.**
+- `migrations/env.py`: on Postgres, the migrator takes a session advisory lock first (other migrators wait, then
+  find nothing to do), then sets `lock_timeout` for the session (`MIGRATION_LOCK_TIMEOUT`, default `10s`), which
+  also covers the `CONCURRENTLY` steps run outside the transaction. Requires a direct connection, which
+  `MIGRATIONS_DATABASE_URL` (Neon's unpooled URL) already is.
+- `render.yaml`: migrations run as `preDeployCommand`, once per deploy, before new instances start; the start
+  command only starts uvicorn. A failed migration stops the deploy and the old version keeps serving.
+- The Docker image's own start command still migrates first (Compose, self-hosted), now safe with replicas.
+- `DEPLOY.md`, "Render" step 4 updated.
+
+**Tests.** CI's Postgres job runs `alembic upgrade head && alembic downgrade base && alembic upgrade head`
+through this `env.py`. Not tested: Render's pre-deploy step itself (the service isn't live yet).
+
+**Undo.** Revert the commit. `MIGRATION_LOCK_TIMEOUT=0` turns the lock timeout off.
+
 ## SQL Lab exports are sent from disk (finding #24)
 
 **Problem.** `export_bytes` wrote the CSV or Excel file to a temporary folder, then read the whole file into

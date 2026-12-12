@@ -24,6 +24,12 @@ def _migrations_url() -> str:
 
 
 DATABASE_URL = _migrations_url()
+# One migrator at a time: every API container runs `alembic upgrade head` when it starts (Dockerfile), so with
+# several replicas the others wait here and then find nothing to do.
+MIGRATION_LOCK_ID = 720_261_212
+# A migration that can't get a table lock quickly fails instead of queueing: while it waits, every query on that
+# table queues behind it, which is an outage. A failed migration stops the deploy; the old version keeps serving.
+LOCK_TIMEOUT = os.environ.get("MIGRATION_LOCK_TIMEOUT", "10s")
 
 
 def run_migrations_offline() -> None:
@@ -41,6 +47,13 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     connectable = create_engine(DATABASE_URL, poolclass=pool.NullPool)
     with connectable.connect() as connection:
+        if connection.dialect.name == "postgresql":
+            # Session-level, so they hold across every migration, including CONCURRENTLY steps run outside the
+            # transaction. The advisory lock is taken first: lock_timeout would cut that wait short too.
+            # Needs a direct (unpooled) connection, as MIGRATIONS_DATABASE_URL is (DEPLOY.md, "Render").
+            connection.exec_driver_sql(f"SELECT pg_advisory_lock({MIGRATION_LOCK_ID})")
+            connection.exec_driver_sql("SELECT set_config('lock_timeout', %s, false)", (LOCK_TIMEOUT,))
+            connection.commit()
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

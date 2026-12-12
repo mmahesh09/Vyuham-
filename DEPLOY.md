@@ -194,7 +194,9 @@ scheduled jobs itself, so keep one instance with one process (`WEB_CONCURRENCY=1
    - `RESEND_API_KEY`, `EMAIL_FROM`; optionally `ANTHROPIC_API_KEY`, `SENTRY_DSN`, `SUPPORT_STAFF_EMAILS`.
      `ANTHROPIC_API_KEY` turns on the AI features: SQL help, pipeline help, and Ask reading questions
      (1 AI credit per question, plus 1 if its first reading needs a repair). Without it, Ask answers by keyword matching.
-4. **First deploy:** migrations run before the API starts. Check `https://<service>.onrender.com/health/ready`
+4. **First deploy:** migrations run once per deploy as Render's pre-deploy command, before any new instance starts;
+   if one fails (for example it can't get a table lock within `MIGRATION_LOCK_TIMEOUT`, default 10 s), the deploy
+   stops and the previous version keeps serving. Check `https://<service>.onrender.com/health/ready`
    says `"status":"ok"`. If it reports `data_dir: fail`, the disk isn't writable by the API's user (uid 10001):
    open the service's Shell and run `ls -ld /data` and tell us what it shows.
 5. **Connect Vercel:** set `BACKEND_URL=https://<service>.onrender.com` for Production in the Vercel project, and

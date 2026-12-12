@@ -14,9 +14,11 @@ services:
     branch: main
     autoDeploy: true
     healthCheckPath: /health/ready
+    # Migrations run once per deploy, before any new instance starts, as the schema owner
+    # (MIGRATIONS_DATABASE_URL). A failed migration stops the deploy and the old version keeps serving.
+    preDeployCommand: alembic upgrade head
     # Render builds the Dockerfile's last stage (API + Chromium for PDF fallback); run the API from it.
-    # Migrations run first as the schema owner (MIGRATIONS_DATABASE_URL); a failed migration stops the deploy.
-    dockerCommand: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1} --timeout-graceful-shutdown 25"
+    dockerCommand: sh -c "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1} --timeout-graceful-shutdown 25"
     disk:
       name: vyuham-data
       mountPath: /data # uploaded datasets (Parquet) and report files: the only copy, so keep snapshots on
