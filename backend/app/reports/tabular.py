@@ -15,6 +15,7 @@ import csv
 import io
 import math
 import os
+import shutil
 import tempfile
 import re
 import zipfile
@@ -103,10 +104,15 @@ def _write_csv(path: str, columns: list[str], batches: Iterable[Iterable]) -> in
     return n
 
 
-def export_bytes(fmt: str, columns: list[str], batches: Iterable[Iterable]) -> tuple[bytes, int]:
-    """(file content, rows written) for a result that is downloaded straight away rather than stored."""
-    with tempfile.TemporaryDirectory() as tmp:
-        path = os.path.join(tmp, f"query.{fmt}")
+def export_file(fmt: str, columns: list[str], batches: Iterable[Iterable]) -> tuple[str, int]:
+    """(path of a temporary file, rows written) for a result that is downloaded straight away rather than stored.
+
+    The file is sent from disk in chunks, so a million-row export never sits in memory whole. The caller
+    deletes it with `remove_export` once it has been sent (or if sending fails).
+    """
+    tmp = tempfile.mkdtemp(prefix="vyuham-export-")
+    path = os.path.join(tmp, f"query.{fmt}")
+    try:
         if fmt == "csv":
             rows = _write_csv(path, columns, batches)
         else:
@@ -119,8 +125,15 @@ def export_bytes(fmt: str, columns: list[str], batches: Iterable[Iterable]) -> t
                     ws.append([_excel_value(v) for v in row])
                     rows += 1
             wb.save(path)
-        with open(path, "rb") as f:
-            return f.read(), rows
+    except BaseException:
+        remove_export(path)
+        raise
+    return path, rows
+
+
+def remove_export(path: str) -> None:
+    """Delete a file from `export_file` and its folder."""
+    shutil.rmtree(os.path.dirname(path), ignore_errors=True)
 
 
 def dashboard_csv(tables: list[Table], name: str, out_dir: str) -> Built:

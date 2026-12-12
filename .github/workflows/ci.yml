@@ -27,12 +27,19 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U app" --health-interval 3s --health-retries 20
+      # Real Redis for the rate-limit tests (tests/test_ratelimit_redis.py); used by the Postgres job only.
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
     defaults:
       run:
         working-directory: backend
     env:
       SCHEDULER_ENABLED: "false"
       TEST_DATABASE_URL: ${{ matrix.db == 'postgres' && 'postgresql+psycopg://app:app@localhost:5432/app_test' || '' }}
+      TEST_REDIS_URL: ${{ matrix.db == 'postgres' && 'redis://localhost:6379/0' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

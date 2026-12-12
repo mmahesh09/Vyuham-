@@ -104,3 +104,48 @@ def test_a_long_export_survives_the_idle_limit(client, engine, monkeypatch):
     monkeypatch.setattr(sql_lab, "stream_rows", slow)
     r = client.post("/sql/export", json={"sql": "SELECT region FROM sales"})
     assert r.status_code == 200, r.text
+
+
+# ---------- exports are sent from disk (finding #24) ----------
+
+
+def test_export_file_is_sent_and_then_deleted(client, engine, monkeypatch):
+    from app.reports import tabular
+
+    made: list[str] = []
+    real = tabular.export_file
+
+    def spy(*args, **kwargs):
+        path, rows = real(*args, **kwargs)
+        made.append(path)
+        return path, rows
+
+    monkeypatch.setattr(tabular, "export_file", spy)
+    ws_with_sales(client, engine)
+    r = client.post("/sql/export", json={"sql": "SELECT region FROM sales"})
+    assert r.status_code == 200 and r.headers["content-disposition"] == 'attachment; filename="query.csv"'
+    assert len(r.text.lstrip("\ufeff").splitlines()) == 5
+    import os
+
+    assert made and not os.path.exists(os.path.dirname(made[0]))  # removed after sending
+
+
+def test_export_file_is_removed_when_writing_fails():
+    import os
+
+    from app.reports import tabular
+
+    def broken():
+        yield [("a",)]
+        raise RuntimeError("cut off")
+
+    before = set(os.listdir(tempfile_dir()))
+    with pytest.raises(RuntimeError):
+        tabular.export_file("csv", ["x"], broken())
+    assert {d for d in os.listdir(tempfile_dir()) if d.startswith("vyuham-export-")} <= before
+
+
+def tempfile_dir() -> str:
+    import tempfile
+
+    return tempfile.gettempdir()

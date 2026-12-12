@@ -6,6 +6,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -364,7 +366,7 @@ def export(body: ExportIn, member: WorkspaceMember = Depends(current_membership)
             raise QueryError("Vyuham is busy right now. Try again in a moment.")
         try:
             columns, batches = stream_rows(con, sql, params, max_rows=cap)
-            content, count = tabular.export_bytes(body.format, columns, batches)
+            path, count = tabular.export_file(body.format, columns, batches)
         finally:
             QUERY_SLOTS.release()
     except QueryError as e:
@@ -374,11 +376,16 @@ def export(body: ExportIn, member: WorkspaceMember = Depends(current_membership)
     from app.materialize import referenced
 
     read = referenced(bind(body.sql, body.params)[0], datasets)
-    log_query(db, member.workspace_id, member.user_id, "sql", started, rows=count, sql=body.sql, datasets=datasets)
-    record_action(db, member, "data.export", "query", body.saved_id, {"rows": count, "format": body.format, "datasets": [d.id for d in read]})
-    db.commit()
+    try:
+        log_query(db, member.workspace_id, member.user_id, "sql", started, rows=count, sql=body.sql, datasets=datasets)
+        record_action(db, member, "data.export", "query", body.saved_id, {"rows": count, "format": body.format, "datasets": [d.id for d in read]})
+        db.commit()
+    except BaseException:
+        tabular.remove_export(path)
+        raise
     media = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if body.format == "xlsx" else "text/csv; charset=utf-8")
-    return Response(content, media_type=media, headers={"Content-Disposition": f'attachment; filename="query.{body.format}"'})
+    # Sent from disk in chunks, then deleted (also when the download is cut off).
+    return FileResponse(path, media_type=media, filename=f"query.{body.format}", background=BackgroundTask(tabular.remove_export, path))
 
 
 # ---------- projects ----------

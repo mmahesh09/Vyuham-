@@ -4,6 +4,60 @@ What changed in `backend/` in the database, engines, testing and backend-program
 newest first. Each entry says what changed, why, how it was checked, and how to undo it. Findings referenced as
 "#n" are in [backend-roadmap.md](backend-roadmap.md).
 
+## SQL Lab exports are sent from disk (finding #24)
+
+**Problem.** `export_bytes` wrote the CSV or Excel file to a temporary folder, then read the whole file into
+memory to send it. With `REPORT_MAX_ROWS` at 1,000,000, one export could hold 100 MB+ in the API process; a few
+at once next to four 512 MB DuckDB queries risked running a 2 GB instance out of memory.
+
+**Change.** `app/reports/tabular.py`: `export_file` returns the temporary file's path; `remove_export` deletes it.
+`app/routers/sql_lab.py` `export` answers with a `FileResponse` (sent in chunks) and deletes the file after
+sending, or straight away if recording the export fails. Same filename and content type as before; the response
+now also carries `Content-Length`.
+
+**Tests.** In `tests/test_db_limits.py`: the file is sent and then deleted; a failure while writing leaves no
+folder behind. Existing export tests (SQL IDE, reliability, platform) pass.
+
+**Undo.** Revert the commit; no data change.
+
+## A down Redis no longer slows every chart (finding #23)
+
+**Problem.** The query cache's Redis client had 0.5 s timeouts but no memory of failures: with Redis down, every
+cached call paid up to two timeouts (read and write), about 1 s per chart, 12 s for a 12-chart dashboard.
+
+**Change.** `app/cache.py`: after a Redis read or write fails, the in-process LRU stands in for 30 s
+(`SKIP_AFTER_FAILURE`), then Redis is tried again. Failures are counted (`vyuham.cache.redis_errors`) and
+logged once per pause. Keys are unchanged, so results stay scoped to each role's view and data version.
+
+**Tests.** `tests/test_cache_redis.py`: an unreachable Redis falls back to the local cache and the next call
+doesn't wait; Redis is retried after the pause; with real Redis (CI), results are stored in and read from Redis.
+Existing cache and tenancy tests pass.
+
+**Undo.** Revert the commit; no data change.
+
+## The rate limiter can't stall the API on Redis (finding #22)
+
+**Problem.** `RateLimitMiddleware` called the blocking Redis client from async middleware on every request, with
+no socket timeout. Each request blocked the event loop (which serves all requests) for a Redis round trip, and a
+Redis that accepted connections but never answered would have stalled the whole API. Latent today (production
+has no Redis), but switching Redis on in this phase would have made it live.
+
+**Change.**
+- `app/ratelimit.py`: with Redis, the middleware uses `limits`' async Redis storage (redis-py's asyncio client)
+  with 0.5 s timeouts and an overall 1 s cap. After a failure it lets requests through unchecked for 30 s
+  (logged) instead of paying the timeout on each one. Without Redis nothing changes: the in-memory counter
+  does no I/O.
+- The blocking storage, still used by `hit()` from sync code (the site-wide enquiry cap), got the same timeouts.
+  Both use the same Redis keys, so they share one budget.
+- `.github/workflows/ci.yml`: a Redis service; `TEST_REDIS_URL` set in the Postgres job.
+
+**Tests.** `tests/test_ratelimit_redis.py`: an unreachable Redis lets requests through and the next request
+doesn't wait again; a Redis that accepts and never answers costs at most the timeout; `hit()` times out too.
+With real Redis (CI): the pilot form's 5/hour limit still answers 429 on the 6th request; sync and async paths
+share one budget. Existing rate-limit tests (pilots, enquiry, invitations) pass.
+
+**Undo.** Revert the commit; no data change.
+
 ## Postgres time limits for API requests (findings #5 and #21)
 
 **Problem.** Nothing stopped a slow statement or a transaction left open from holding a pooled Postgres

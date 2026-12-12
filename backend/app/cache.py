@@ -5,7 +5,8 @@ new metric version is a different key: nothing has to be invalidated by hand, an
 never be stale data. In Redis entries expire after TTL_SECONDS; locally an LRU bounds memory.
 
 Redis when REDIS_URL is set (shared by every API process), otherwise a small in-process LRU. A cache
-failure is logged and treated as a miss: it never breaks the request.
+failure is logged and treated as a miss: it never breaks the request. After a Redis failure the in-process
+LRU stands in for SKIP_AFTER_FAILURE seconds, so a down Redis doesn't add a timeout to every chart.
 """
 
 from __future__ import annotations
@@ -29,17 +30,19 @@ TTL_SECONDS = 600
 MAX_LOCAL_ENTRIES = 256
 MAX_CACHED_ROWS = 2_000  # bigger results (data grids, exports) aren't worth the memory
 PREFIX = "vyuham:qc:"
+SKIP_AFTER_FAILURE = 30.0  # seconds to use the in-process cache after Redis fails
 
 _local: OrderedDict[str, str] = OrderedDict()  # JSON text, like Redis: every hit is a fresh copy
 _lock = threading.Lock()
 _redis = None
 _redis_failed = False
+_redis_down_until = 0.0
 
 
 def _client():
     global _redis, _redis_failed
     url = get_settings().redis_url
-    if not url or _redis_failed:
+    if not url or _redis_failed or time.monotonic() < _redis_down_until:
         return None
     if _redis is None:
         try:
@@ -51,6 +54,13 @@ def _client():
             _redis_failed = True
             return None
     return _redis
+
+
+def _redis_trouble(op: str, e: Exception) -> None:
+    global _redis_down_until
+    _redis_down_until = time.monotonic() + SKIP_AFTER_FAILURE
+    count("vyuham.cache.redis_errors", op=op)
+    log.warning("query cache %s failed (%s); using the in-process cache for %.0f s", op, type(e).__name__, SKIP_AFTER_FAILURE)
 
 
 def key(*parts: Any) -> str:
@@ -76,7 +86,7 @@ def _get(k: str) -> Any | None:
         try:
             raw = r.get(k)
         except Exception as e:  # Redis down or slow: a miss, never an error
-            log.warning("query cache read failed: %s", type(e).__name__)
+            _redis_trouble("read", e)
             return None
     else:
         with _lock:
@@ -94,7 +104,7 @@ def _set(k: str, value: Any) -> None:
         try:
             r.set(k, raw, ex=TTL_SECONDS)
         except Exception as e:
-            log.warning("query cache write failed: %s", type(e).__name__)
+            _redis_trouble("write", e)
         return
     with _lock:
         _local[k] = raw
@@ -129,6 +139,8 @@ def cached(k: str, compute: Callable[[], list], kind: str) -> list:
 
 
 def clear() -> None:
-    """Empty the in-process cache (tests)."""
+    """Empty the in-process cache and forget Redis failures (tests)."""
+    global _redis_down_until
+    _redis_down_until = 0.0
     with _lock:
         _local.clear()

@@ -13,15 +13,22 @@ Who is counted:
   spread their own requests over more budgets, so anonymous limits are a speed bump, not a wall.
 
 If Redis is down, requests are let through (and logged) rather than taking the whole API down with it.
+The middleware talks to Redis with the async client and short timeouts, so a slow or hung Redis never
+blocks the event loop that serves every request; after a failure it stops asking for SKIP_AFTER_FAILURE
+seconds instead of paying the timeout on each request.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
+import time
 from functools import lru_cache
 
 from limits import RateLimitItem, parse
+from limits.aio.storage import RedisStorage as AsyncRedisStorage
+from limits.aio.strategies import MovingWindowRateLimiter as AsyncMovingWindowRateLimiter
 from limits.storage import MemoryStorage, Storage, storage_from_string
 from limits.strategies import MovingWindowRateLimiter
 from starlette.requests import Request
@@ -97,15 +104,50 @@ def _parsed(limit: str) -> RateLimitItem:
     return parse(limit)
 
 
+REDIS_TIMEOUT = 0.5  # seconds per Redis call; a counter isn't worth making anyone wait longer
+SKIP_AFTER_FAILURE = 30.0  # after a Redis failure, let requests through unchecked for this long
+
 _storage: Storage | None = None
+_async_storage: AsyncRedisStorage | None = None
+_redis_down_until = 0.0
 
 
 def storage() -> Storage:
+    """Blocking storage, for `hit` from sync code (it runs on a worker thread) and the in-memory middleware."""
     global _storage
     if _storage is None:
         url = get_settings().redis_url
-        _storage = storage_from_string(url) if url else MemoryStorage()
+        _storage = (
+            storage_from_string(url, socket_timeout=REDIS_TIMEOUT, socket_connect_timeout=REDIS_TIMEOUT) if url else MemoryStorage()
+        )
     return _storage
+
+
+def _async_redis() -> AsyncRedisStorage:
+    """Async Redis storage for the middleware. Same keys as `storage()`, so both count against one budget.
+    Created on first use, inside the server's event loop."""
+    global _async_storage
+    if _async_storage is None:
+        _async_storage = AsyncRedisStorage(
+            "async+" + get_settings().redis_url, implementation="redispy",
+            socket_timeout=REDIS_TIMEOUT, socket_connect_timeout=REDIS_TIMEOUT,
+        )
+    return _async_storage
+
+
+async def _allowed(item: RateLimitItem, bucket: str, key: str) -> bool:
+    """Count this request. Never blocks the event loop on Redis; any Redis trouble lets it through."""
+    global _redis_down_until
+    if not get_settings().redis_url:
+        return MovingWindowRateLimiter(storage()).hit(item, bucket, key)  # in memory: no I/O
+    if time.monotonic() < _redis_down_until:
+        return True
+    try:
+        return await asyncio.wait_for(AsyncMovingWindowRateLimiter(_async_redis()).hit(item, bucket, key), REDIS_TIMEOUT * 2)
+    except Exception:
+        _redis_down_until = time.monotonic() + SKIP_AFTER_FAILURE
+        log.exception("rate limit check failed; letting requests through for %.0f s", SKIP_AFTER_FAILURE)
+        return True
 
 
 def hit(limit: str, bucket: str, key: str) -> bool:
@@ -115,8 +157,8 @@ def hit(limit: str, bucket: str, key: str) -> bool:
 
 def reset() -> None:
     """Forget every counter (tests)."""
-    global _storage
-    _storage = None
+    global _storage, _async_storage, _redis_down_until
+    _storage, _async_storage, _redis_down_until = None, None, 0.0
 
 
 class RateLimitMiddleware:
@@ -135,13 +177,7 @@ class RateLimitMiddleware:
         bucket, limit = rule
         item = _parsed(limit)
         key = client_key(request)
-        try:
-            limiter = MovingWindowRateLimiter(storage())
-            allowed = limiter.hit(item, bucket, key)
-        except Exception:  # Redis trouble: serve the request rather than fail it
-            log.exception("rate limit check failed; letting the request through")
-            allowed = True
-        if not allowed:
+        if not await _allowed(item, bucket, key):
             retry = item.get_expiry()
             response = JSONResponse(
                 {"detail": "Too many requests. Wait a minute and try again."},
