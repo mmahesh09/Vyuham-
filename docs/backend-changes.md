@@ -4,6 +4,34 @@ What changed in `backend/` in the database, engines, testing and backend-program
 newest first. Each entry says what changed, why, how it was checked, and how to undo it. Findings referenced as
 "#n" are in [backend-roadmap.md](backend-roadmap.md).
 
+## Postgres time limits for API requests (findings #5 and #21)
+
+**Problem.** Nothing stopped a slow statement or a transaction left open from holding a pooled Postgres
+connection indefinitely (#5). The planned fix, a 30 s idle-in-transaction limit, would have broken SQL Lab
+exports: a request keeps its transaction open from sign-in to response, including the up to 120 s DuckDB spends
+on an export, so Postgres would have closed the connection before the export was recorded (#21).
+
+**Change.**
+- `app/db.py`: each API transaction now sets `statement_timeout` and `idle_in_transaction_session_timeout`
+  with `set_config(..., true)` in the same statement as the RLS settings (no extra round trip). Transaction-local
+  because Neon's pooled endpoint doesn't pass connection options through. Worker sessions (`worker_session()`,
+  and the in-process job and report runners used without Redis) get no limits: syncs and pipelines run long.
+- `app/db.py` `release_connection(db)`: ends a read-only transaction so its connection goes back to the pool
+  during slow work; the next call opens a new transaction with the same workspace (RLS) and limits. It leaves a
+  transaction alone if it has pending, flushed or raw writes (tracked by session events), so writes still commit
+  or roll back together.
+- `app/routers/sql_lab.py`: run and export call it after the DuckDB connection is built.
+- `app/config.py`: `DB_STATEMENT_TIMEOUT_MS` (default 30 000) and `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`
+  (default 300 000); 0 turns either off. The idle limit is 5 min, not 30 s, because other routes still keep their
+  transaction across slow non-database calls (an AI answer can take minutes with retries).
+
+**Tests.** `tests/test_db_limits.py`: release ends read-only transactions and keeps ones with pending, flushed or
+raw writes; SQL Lab still records history and exports. Postgres only (CI): API transactions show the limits,
+worker sessions don't; `pg_sleep(2)` is stopped at a 200 ms limit; an export slower than a 500 ms idle limit still
+succeeds.
+
+**Undo.** Set both variables to 0 (no deploy of code), or revert the commit; no schema change.
+
 ## Queries only set up the datasets they use (finding #3)
 
 **Problem.** Every SQL request built a DuckDB view for *every* dataset in the workspace (a file `stat`, a Parquet

@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from sqlalchemy import JSON, create_engine, event, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.sql.elements import TextClause
 
 from app.config import get_settings
 
@@ -35,29 +36,77 @@ engine = _make_engine(get_settings().database_url)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 _SET = text("SELECT set_config('app.workspace_id', :ws, true), set_config('app.bypass_rls', :bypass, true)")
+_SET_WITH_LIMITS = text(
+    "SELECT set_config('app.workspace_id', :ws, true), set_config('app.bypass_rls', :bypass, true), "
+    "set_config('statement_timeout', :statement, true), set_config('idle_in_transaction_session_timeout', :idle, true)"
+)
 
 
-def apply_rls(session: Session, connection) -> None:
+def apply_rls(session: Session, connection, *, limits: bool = False) -> None:
     """Tell Postgres row-level security which workspace this transaction acts for (app/tenancy.py).
 
     Transaction-local (`set_config(..., true)`), so a pooled connection never carries one request's
     workspace into the next. Unset means "no rows" for the protected tables. SQLite has no RLS.
+
+    With `limits`, an API session's transaction also gets the statement and idle-in-transaction timeouts
+    (DB_STATEMENT_TIMEOUT_MS, DB_IDLE_IN_TRANSACTION_TIMEOUT_MS). They're transaction-local too: Neon's pooler
+    doesn't pass connection options through. Worker sessions keep the server's defaults.
     """
     if connection.dialect.name != "postgresql":
         return
-    bypass = "on" if session.info.get("rls_bypass") else "off"
-    connection.execute(_SET, {"ws": session.info.get("rls_workspace_id") or "", "bypass": bypass})
+    params = {"ws": session.info.get("rls_workspace_id") or "", "bypass": "on" if session.info.get("rls_bypass") else "off"}
+    if limits and not session.info.get("worker"):
+        s = get_settings()
+        connection.execute(_SET_WITH_LIMITS, {**params, "statement": str(s.db_statement_timeout_ms), "idle": str(s.db_idle_in_transaction_timeout_ms)})
+    else:
+        connection.execute(_SET, params)
 
 
 @event.listens_for(Session, "after_begin")
 def _rls_on_begin(session: Session, transaction, connection) -> None:
-    apply_rls(session, connection)
+    apply_rls(session, connection, limits=True)
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _note_writes(state) -> None:
+    """Remember that this transaction may have written, so `release_connection` leaves it open.
+    Anything that isn't plainly a SELECT counts as a write."""
+    stmt = state.statement
+    if state.is_select or (isinstance(stmt, TextClause) and stmt.text.lstrip()[:6].upper() == "SELECT"):
+        return
+    state.session.info["wrote"] = True
+
+
+@event.listens_for(Session, "after_flush")
+def _note_flush(session: Session, flush_context) -> None:
+    session.info["wrote"] = True
+
+
+@event.listens_for(Session, "after_transaction_end")
+def _forget_writes(session: Session, transaction) -> None:
+    if transaction.parent is None:  # the outermost transaction ended: its writes are committed or gone
+        session.info.pop("wrote", None)
+
+
+def release_connection(db: Session) -> None:
+    """End a read-only transaction so its pooled connection goes back before slow work that doesn't touch
+    the database (a DuckDB query, an export), and Postgres doesn't count it as idle in a transaction.
+
+    The next database call starts a new transaction with the same workspace (row-level security) and
+    limits. Loaded objects stay usable (`expire_on_commit=False`). When the transaction has written
+    anything, it's left alone: those writes must commit or roll back together, as before.
+    """
+    if not db.in_transaction() or db.new or db.dirty or db.deleted or db.info.get("wrote"):
+        return
+    db.commit()
 
 
 def worker_session() -> Session:
-    """A session for trusted background code (jobs, schedulers): it may work across workspaces."""
+    """A session for trusted background code (jobs, schedulers): it may work across workspaces, and its
+    transactions get no API time limits (pipelines and syncs legitimately run long)."""
     db = SessionLocal()
     db.info["rls_bypass"] = True
+    db.info["worker"] = True
     return db
 
 

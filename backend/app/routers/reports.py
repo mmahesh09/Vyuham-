@@ -147,6 +147,7 @@ def _run_inline(bind, run_id: str) -> None:
     """No Redis (local dev): generate after the response, in this process."""
     db = Session(bind=bind, expire_on_commit=False)
     db.info["rls_bypass"] = True  # background job: trusted, like the worker
+    db.info["worker"] = True  # and, like the worker, no API time limits (app/db.py)
     try:
         runner.generate(db, run_id)
     except Exception as e:

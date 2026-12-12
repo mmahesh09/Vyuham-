@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.governance import column_method, member_access
 from app.governance import connect_as
 from app.audit import log_query
-from app.db import get_db
+from app.db import get_db, release_connection
 from app.models import Automation, Dataset, Project, SavedQuery, SavedQueryComment, SavedQueryStar, SqlHistory, WorkspaceMember
 from app.product_analytics import track
 from app.engines import router as engines
@@ -270,6 +270,7 @@ def run(body: RunIn, member: WorkspaceMember = Depends(current_membership), db: 
     _editor(member)
     datasets = _datasets(db, member)
     con = connect_as(db, member, datasets, sql=_scope(body.sql, body.params))
+    release_connection(db)  # no database work while DuckDB runs: give the connection back meanwhile
     key = f"{member.user_id}:{body.run_id}" if body.run_id else None
     if key:
         with _RUNNING_LOCK:
@@ -354,6 +355,8 @@ def export(body: ExportIn, member: WorkspaceMember = Depends(current_membership)
         cap = min(cap, tabular.XLSX_MAX_ROWS)
     started = time.perf_counter()
     con = connect_as(db, member, datasets, sql=_scope(body.sql, body.params))
+    # An export can run for two minutes: don't hold a database connection idle in a transaction meanwhile.
+    release_connection(db)
     try:
         sql, params = bind(body.sql, body.params)
         validate_select(sql)

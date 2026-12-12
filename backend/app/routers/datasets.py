@@ -513,6 +513,7 @@ def _run_job_inline(bind, job_id: str) -> None:
 
     db = _Session(bind)
     db.info["rls_bypass"] = True  # background job: trusted, like the worker
+    db.info["worker"] = True  # and, like the worker, no API time limits (app/db.py)
     try:
         jobs.run_job(db, job_id)
     except Exception as e:
