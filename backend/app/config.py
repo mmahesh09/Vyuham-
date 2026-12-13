@@ -74,7 +74,14 @@ class Settings(BaseSettings):
     # Background jobs (alerts, automations, reports) run on a Celery worker fed by Redis.
     # Without REDIS_URL (local dev), the API runs them in a thread instead: one process only.
     redis_url: str = ""
+    # Optional separate Redis for the query result cache (app/cache.py), e.g. one with allkeys-lru, so cached
+    # results can never fill the job queue's Redis. Empty = use REDIS_URL.
+    cache_redis_url: str = ""
     worker_concurrency: int = 2
+    # Replace a worker process after this many jobs, or once it holds more than this much memory (checked after
+    # each job): pandas, DuckDB and PDF rendering can leave memory behind that a long-lived process never returns.
+    worker_max_tasks_per_child: int = 200
+    worker_max_memory_per_child_mb: int = 1024
     # The in-process fallback; off in tests and ignored when REDIS_URL is set.
     scheduler_enabled: bool = True
     # Email through Resend; without a key, emails are only logged (local dev).

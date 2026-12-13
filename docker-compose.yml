@@ -53,8 +53,11 @@ services:
 
   redis:
     image: redis:7-alpine
-    # Job messages only; a lost queue is re-filled by the next tick, so no persistence needed.
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    # Job messages, cache and rate-limit counters. The append-only file keeps queued jobs across a restart:
+    # the next tick re-queues scheduled work, but one-off jobs (exports, report runs) would otherwise be lost.
+    # Written once a second, so a crash loses at most about a second of messages.
+    command: ["redis-server", "--save", "", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes: [redisdata:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -269,6 +272,7 @@ services:
 
 volumes:
   pgdata:
+  redisdata:
   appdata:
   glitchtip-pg:
   glitchtip-uploads:

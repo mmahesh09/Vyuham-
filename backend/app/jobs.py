@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import and_, delete, or_, select
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -38,6 +38,9 @@ FINISHED = ("done", "failed")
 STALE_AFTER = timedelta(minutes=45)
 RETRY_FAILED_AFTER = timedelta(hours=1)
 QUEUED_STALE_AFTER = timedelta(hours=6)  # a long backlog is legitimate; a lost message is not
+# A job still marked running after this long has no live worker: Celery kills `run_job` at 360 s (app/worker.py).
+# A redelivered message may take it over then; before, a second copy of the message is ignored.
+RUNNING_ABANDONED_AFTER = timedelta(minutes=7)
 STOPPED = "The run stopped before finishing (the worker was restarted or ran out of time). Run it again."
 
 
@@ -237,11 +240,23 @@ def _run_job(db: Session, job_id: str, now: datetime | None = None) -> JobRun | 
     not retried. Anything else (database or network trouble) is recorded and re-raised so the
     worker can retry it.
     """
-    run = db.get(JobRun, job_id)
-    if run is None or run.status in FINISHED:
-        return run
-    run.status, run.attempts, run.started_at = "running", run.attempts + 1, datetime.now(timezone.utc)
+    started = datetime.now(timezone.utc)
+    # Claimed in one conditional UPDATE, so two copies of the same message can't both run it (an alert would
+    # send its email twice): only a queued or retrying job, or one whose worker is gone, is taken.
+    taken = db.execute(
+        update(JobRun)
+        .where(JobRun.id == job_id, or_(
+            JobRun.status.in_(("queued", "retry")),
+            and_(JobRun.status == "running", JobRun.started_at < started - RUNNING_ABANDONED_AFTER),
+        ))
+        .values(status="running", attempts=JobRun.attempts + 1, started_at=started)
+        .execution_options(synchronize_session=False)
+    ).rowcount
     db.commit()
+    run = db.get(JobRun, job_id)
+    if run is None or not taken:
+        return run  # finished, or running elsewhere
+    db.refresh(run)
     try:
         if run.kind in (PIPELINE, PIPELINE_AFTER, PIPELINE_RUN, DYNAMIC, DYNAMIC_REFRESH):
             run.status, run.error = _run_platform_job(db, run)

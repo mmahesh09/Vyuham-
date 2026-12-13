@@ -4,6 +4,53 @@ What changed in `backend/` in the database, engines, testing and backend-program
 newest first. Each entry says what changed, why, how it was checked, and how to undo it. Findings referenced as
 "#n" are in [backend-roadmap.md](backend-roadmap.md).
 
+## Cached results can't fill the job queue's Redis (finding #30)
+
+**Problem.** In `docker-compose.prod.yml` one Redis (200 MB, `noeviction`) held the job queue, the query cache
+and the rate-limit counters. `noeviction` is right for job messages, but once cached results filled it, Redis
+would refuse every write, including new job messages.
+
+**Change.**
+- `app/config.py` `CACHE_REDIS_URL` (optional): when set, `app/cache.py` keeps query results there; otherwise in
+  `REDIS_URL` as before.
+- `docker-compose.prod.yml`: a `redis-cache` service (100 MB, `allkeys-lru`, no persistence) used through
+  `CACHE_REDIS_URL`; the queue's Redis keeps `noeviction` and its append-only file. If the cache Redis is down,
+  the API uses its in-process cache (finding #23). Local Compose is unchanged (one Redis, no memory cap).
+- For a managed production Redis: a second, evicting instance for `CACHE_REDIS_URL`, or one instance with
+  `allkeys-lru` reserved for the cache.
+
+**Tests.** `tests/test_cache_redis.py`: the cache uses `CACHE_REDIS_URL` when set and `REDIS_URL` otherwise.
+`tests/test_worker_reliability.py`: the production Compose file keeps the queue at `noeviction` and the cache at
+`allkeys-lru`, wired through `CACHE_REDIS_URL`.
+
+**Undo.** Unset `CACHE_REDIS_URL`; no data change.
+
+## Background jobs: run once, recycled workers, queue kept on disk (findings #18, #19, #26, #27)
+
+**Problems.**
+- #26: `_run_job` marked a job running without checking that nobody else had, so two copies of one message
+  could both run it (an alert email sent twice).
+- #19: worker processes lived forever; memory left behind by pandas, DuckDB or PDF rendering was never returned.
+- #18: Redis ran without persistence, so a Redis restart lost queued one-off jobs (exports, report runs).
+- #27: the GlitchTip webhook was `async def` but did blocking database work and sent emails on the event loop.
+
+**Change.**
+- `app/jobs.py`: a job is taken with one conditional `UPDATE`: only when queued or retrying, or when it has been
+  "running" longer than `RUNNING_ABANDONED_AFTER` (7 min; Celery kills `run_job` at 360 s, so its worker is gone).
+  A second copy of the message finds nothing to take and leaves it alone.
+- `app/worker.py`, `app/config.py`: `worker_max_tasks_per_child` (200) and `worker_max_memory_per_child`
+  (1024 MB, checked after each job), from `WORKER_MAX_TASKS_PER_CHILD` and `WORKER_MAX_MEMORY_PER_CHILD_MB`.
+- `docker-compose.yml`, `docker-compose.prod.yml`: Redis writes an append-only file once a second to a
+  `redisdata` volume. A managed Redis in production must have persistence on too.
+- `app/routers/support.py`: the webhook reads the body asynchronously, then records issues and emails staff in
+  a worker thread (`_record_glitchtip`). Responses unchanged.
+
+**Tests.** `tests/test_worker_reliability.py`: a job running elsewhere isn't run again and sends nothing; an
+abandoned one is taken over; a retrying one runs; worker recycling settings; both Compose files keep Redis on
+disk. Job, sync, alert, tenancy and support suites pass (559 tests).
+
+**Undo.** Revert the commit; no schema change. Recycling can be loosened with the two variables.
+
 ## Migrations: one at a time, never queueing on locks (finding #25)
 
 **Problem.** Every API container ran `alembic upgrade head` when it started, and no migration set a

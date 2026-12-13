@@ -4,7 +4,7 @@ Keys include the data's version (see `dataset_version`), so an upload, a sync, a
 new metric version is a different key: nothing has to be invalidated by hand, and a cached result can
 never be stale data. In Redis entries expire after TTL_SECONDS; locally an LRU bounds memory.
 
-Redis when REDIS_URL is set (shared by every API process), otherwise a small in-process LRU. A cache
+Redis when CACHE_REDIS_URL or REDIS_URL is set (shared by every API process), otherwise a small in-process LRU. A cache
 failure is logged and treated as a miss: it never breaks the request. After a Redis failure the in-process
 LRU stands in for SKIP_AFTER_FAILURE seconds, so a down Redis doesn't add a timeout to every chart.
 """
@@ -41,7 +41,8 @@ _redis_down_until = 0.0
 
 def _client():
     global _redis, _redis_failed
-    url = get_settings().redis_url
+    s = get_settings()
+    url = s.cache_redis_url or s.redis_url
     if not url or _redis_failed or time.monotonic() < _redis_down_until:
         return None
     if _redis is None:

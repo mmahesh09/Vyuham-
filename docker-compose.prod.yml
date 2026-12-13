@@ -16,6 +16,9 @@ x-backend-env: &backend-env
   DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (managed Postgres) in .env.prod}
   DATA_DIR: /data
   REDIS_URL: redis://redis:6379/0
+  # Query results go to their own Redis, which drops old entries when full: in the job queue's Redis
+  # (noeviction) a full cache would refuse new job messages.
+  CACHE_REDIS_URL: redis://redis-cache:6379/0
   WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
   # The web app's public address: links in emails, and where reports are rendered (/internal/pdf).
   APP_URL: ${APP_URL:?set APP_URL (the Vercel address) in .env.prod}
@@ -76,9 +79,24 @@ services:
 
   redis:
     image: redis:7-alpine
-    # Job messages only; a lost queue is re-filled by the next tick, so no persistence needed.
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction"]
+    # Job messages and rate-limit counters (query results use redis-cache). The append-only file keeps queued jobs across a restart:
+    # the next tick re-queues scheduled work, but one-off jobs (exports, report runs) would otherwise be lost.
+    # Written once a second, so a crash loses at most about a second of messages.
+    command: ["redis-server", "--save", "", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
     mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Query result cache only: anything in it can be recomputed, so no persistence, and the least recently used
+  # entries go when it's full. If it's down, the API uses an in-process cache (app/cache.py).
+  redis-cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "100mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 128m
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -200,6 +218,7 @@ services:
 
 volumes:
   appdata:
+  redisdata:
   caddy_data:
   caddy_config:
   tempo_data:

@@ -65,3 +65,16 @@ def test_cache_through_real_redis(monkeypatch):
     rows, when = cache.cached_at(k, compute, "test")
     assert rows == [{"n": 1}] and when is not None and len(calls) == 1
     assert cache._client().get(k) is not None  # it's in Redis, not only in this process
+
+
+def test_cache_uses_its_own_redis_when_set(monkeypatch):
+    """CACHE_REDIS_URL keeps cached results out of the job queue's Redis (finding #30)."""
+    monkeypatch.setattr(get_settings(), "redis_url", "redis://queue.invalid:6379/0")
+    monkeypatch.setattr(get_settings(), "cache_redis_url", "redis://cache.invalid:6379/0")
+    assert cache._client().connection_pool.connection_kwargs["host"] == "cache.invalid"
+
+
+def test_cache_falls_back_to_the_main_redis(monkeypatch):
+    monkeypatch.setattr(get_settings(), "redis_url", "redis://queue.invalid:6379/0")
+    monkeypatch.setattr(get_settings(), "cache_redis_url", "")
+    assert cache._client().connection_pool.connection_kwargs["host"] == "queue.invalid"

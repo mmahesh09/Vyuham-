@@ -33,6 +33,10 @@ celery_app.conf.update(
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,  # long jobs (PDF reports) shouldn't sit behind each other on one worker
     worker_concurrency=settings.worker_concurrency,
+    # Recycle worker processes (WORKER_MAX_TASKS_PER_CHILD, WORKER_MAX_MEMORY_PER_CHILD_MB): the replacement starts
+    # clean, and a running job always finishes first. Celery counts memory in KiB.
+    worker_max_tasks_per_child=settings.worker_max_tasks_per_child,
+    worker_max_memory_per_child=settings.worker_max_memory_per_child_mb * 1024,
     broker_connection_retry_on_startup=True,
     timezone="UTC",
     # Platform modules get their own queues so heavy work never blocks syncs and pipelines, and each queue can run on
