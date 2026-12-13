@@ -1,5 +1,8 @@
 x-backend-env: &backend-env
-  DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
+  # The API and workers connect as vyuham_api, which can't bypass row-level security (database/init/02-roles.sql),
+  # so tenant isolation is live locally as in production. Migrations run as the owner `app`.
+  DATABASE_URL: postgresql+psycopg://vyuham_api:vyuham_api@db:5432/app
+  MIGRATIONS_DATABASE_URL: postgresql+psycopg://app:app@db:5432/app
   DATA_DIR: /data
   REDIS_URL: redis://redis:6379/0
   WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
@@ -31,12 +34,22 @@ services:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
       POSTGRES_DB: app
-    ports: ["5432:5432"]
+    # DB_PORT: another host port when a native Postgres already uses 5432 (database/README.md).
+    ports: ["${DB_PORT:-5432}:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app"]
       interval: 3s
       retries: 20
+
+  # Applies database/init (extensions, the vyuham_api role and grants) on every `up`, then exits. Idempotent, so
+  # it also upgrades a pgdata volume created before the role existed. See database/README.md.
+  db-init:
+    image: pgvector/pgvector:pg16
+    volumes: ["./database/init:/init:ro"]
+    entrypoint: ["sh", "-c", "for f in /init/*.sql; do psql postgresql://app:app@db:5432/app -v ON_ERROR_STOP=1 -q -f \"$$f\" || exit 1; done"]
+    depends_on:
+      db: { condition: service_healthy }
 
   redis:
     image: redis:7-alpine
@@ -50,10 +63,11 @@ services:
   backend:
     build: { context: ./backend, target: api }
     environment: *backend-env
-    volumes: [appdata:/data]
+    # database/ and docs/demo let `dbctl.py seed` run inside this container (read-only).
+    volumes: [appdata:/data, "./database:/database:ro", "./docs/demo:/demo:ro"]
     ports: ["8000:8000"]
     depends_on:
-      db: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"]
