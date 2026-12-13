@@ -9,7 +9,10 @@ const posthogToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
 
 if (posthogToken) {
   posthog.init(posthogToken, {
-    api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+    // Same-origin reverse proxy (next.config.ts rewrites /relay to PostHog), so ad blockers don't drop events.
+    api_host: "/relay",
+    // Links PostHog builds (toolbar, "view in PostHog") still point at the PostHog app, not at /relay.
+    ui_host: (process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com").replace(".i.posthog.com", ".posthog.com"),
     defaults: "2026-08-30",
     capture_exceptions: true,
     // The browser calls the backend same-origin via the /api rewrite, so tag requests to this host with the

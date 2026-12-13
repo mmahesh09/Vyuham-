@@ -11,7 +11,15 @@ if (process.env.VERCEL_ENV === "production" && !process.env.BACKEND_URL) {
   );
 }
 
+// PostHog reverse proxy: the browser sends analytics to /relay on our own domain (src/instrumentation-client.ts),
+// so ad blockers that block *.posthog.com don't drop events. The path avoids words blockers match
+// ("analytics", "posthog", "ingest").
+const POSTHOG_HOST = (process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com").replace(/\/$/, "");
+const POSTHOG_ASSETS = POSTHOG_HOST.replace("://us.i.", "://us-assets.i.").replace("://eu.i.", "://eu-assets.i.");
+
 const nextConfig: NextConfig = {
+  // PostHog calls end in a slash (/e/, /flags/); a trailing-slash redirect would break them behind /relay.
+  skipTrailingSlashRedirect: true,
   // Forme (PDF reports, src/app/internal/pdf) loads a WebAssembly engine at runtime; let Node require it
   // instead of bundling it.
   serverExternalPackages: ["@formepdf/core", "@formepdf/react"],
@@ -55,7 +63,11 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [{ source: "/decks", destination: "/decks/index.html" }],
-      afterFiles: [],
+      afterFiles: [
+        { source: "/relay/static/:path*", destination: `${POSTHOG_ASSETS}/static/:path*` },
+        { source: "/relay/array/:path*", destination: `${POSTHOG_ASSETS}/array/:path*` },
+        { source: "/relay/:path*", destination: `${POSTHOG_HOST}/:path*` },
+      ],
       fallback: [
         { source: "/api/:path*", destination: `${BACKEND_URL}/:path*` },
         { source: "/decks/:path*", destination: "/decks/index.html" },

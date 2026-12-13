@@ -28,6 +28,6 @@ export const middleware = createMiddleware({
 });
 
 export const config = {
-  // Pages only: static assets and the API proxy don't need these headers.
-  matcher: ["/((?!api/|_next/static|_next/image|favicon.ico|icon.svg).*)"],
+  // Pages only: static assets, the API proxy and the PostHog proxy (/relay) don't need these headers.
+  matcher: ["/((?!api/|relay/|_next/static|_next/image|favicon.ico|icon.svg).*)"],
 };
