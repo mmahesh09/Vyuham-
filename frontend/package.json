@@ -115,5 +115,9 @@
     "monaco-editor": {
       "dompurify": "3.5.1"
     }
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "esbuild@0.28.2": true
   }
 }
