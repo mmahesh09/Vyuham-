@@ -25,6 +25,7 @@ coverage/
 frontend/public/decks/
 # Local database backups (contain sessions and user data)
 backend/*.db.bak*
+database/backups/
 
 # Local non-app material (strategy notes, video projects, client reels)
 founder/

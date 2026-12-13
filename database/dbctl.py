@@ -13,6 +13,9 @@ Commands
     reset    drop every table and start over (local servers only; asks first unless --yes)
     psql     open psql as the owner
     docs     regenerate database/docs from the models
+    check    read-only safety check as the API's role (tools/check.py): RLS, grants, migrations
+    backup   pg_dump -Fc into BACKUP_DIR, verified, kept KEEP_DAYS days; copied to BACKUP_S3_URI if set
+    restore  pg_restore a backup (asks first); --to NAME restores into another database instead
 
 Two modes:
     Docker (default when `docker compose` works): the `db` service from docker-compose.yml. The seed runs inside
@@ -24,12 +27,16 @@ Connection settings (environment):
     DB_PORT       host port of the compose db (default 5432); set e.g. 5433 when a native Postgres has 5432
     DB_ADMIN_URL  the owner, used for roles and migrations   default postgresql://app:app@localhost:5432/app
     DB_API_URL    what the API connects as (RLS applies)     default postgresql://vyuham_api:vyuham_api@localhost:5432/app
+    BACKUP_DIR    where backups go (default database/backups, git-ignored); KEEP_DAYS (default 14)
+    BACKUP_S3_URI also copy each backup there with the aws CLI, e.g. s3://bucket/vyuham/db
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import time
+from datetime import datetime, timezone
 import shutil
 import subprocess
 import sys
@@ -43,6 +50,8 @@ PORT = os.environ.get("DB_PORT", "5432")  # the compose db's host port (docker-c
 ADMIN_URL = os.environ.get("DB_ADMIN_URL", f"postgresql://app:app@localhost:{PORT}/app")
 API_URL = os.environ.get("DB_API_URL", f"postgresql://vyuham_api:vyuham_api@localhost:{PORT}/app")
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "db"}
+BACKUP_DIR = Path(os.environ.get("BACKUP_DIR", ROOT / "database" / "backups"))
+KEEP_DAYS = int(os.environ.get("KEEP_DAYS", "14"))
 
 
 def _sa(url: str) -> str:
@@ -163,15 +172,89 @@ def cmd_docs(args) -> None:
     _run([sys.executable, str(ROOT / "database" / "tools" / "gen_docs.py")], cwd=BACKEND)
 
 
+def cmd_check(args) -> None:
+    sys.exit(subprocess.call([sys.executable, str(ROOT / "database" / "tools" / "check.py"), "--api-url", API_URL], cwd=BACKEND))
+
+
+def _db_name() -> str:
+    return urlsplit(ADMIN_URL).path.lstrip("/")
+
+
+def _pg(tool: str, docker: bool, args: list[str], **kw) -> subprocess.CompletedProcess:
+    """Run pg_dump / pg_restore / psql: inside the db container (no host port needed) or from PATH."""
+    if docker:
+        cmd = ["docker", "compose", "exec", "-T", "db", tool, "-U", "app", *args]
+    else:
+        exe = shutil.which(tool) or sys.exit(f"{tool} isn't on PATH (it comes with the PostgreSQL client tools)")
+        cmd = [exe, *args]
+    return subprocess.run(cmd, cwd=ROOT, **kw)
+
+
+def cmd_backup(args) -> None:
+    docker = _mode(args) == "docker"
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    db = _db_name()
+    path = BACKUP_DIR / f"{db}-{datetime.now(timezone.utc):%Y-%m-%dT%H%MZ}.dump"
+    with open(path, "wb") as f:
+        r = _pg("pg_dump", docker, ["-Fc", db] if docker else ["-Fc", ADMIN_URL], stdout=f)
+    # A backup that can't be read back is worse than none: it looks fine until the day it's needed.
+    ok = r.returncode == 0 and path.stat().st_size > 0
+    if ok:
+        with open(path, "rb") as f:
+            ok = _pg("pg_restore", docker, ["--list"] if docker else ["--list", str(path)], stdin=f, capture_output=True).returncode == 0
+    if not ok:
+        path.unlink(missing_ok=True)
+        sys.exit(f"backup failed or unreadable; removed {path.name}. Check disk space and that the database is up.")
+    print(f"wrote {path} ({path.stat().st_size / 1e6:.1f} MB), verified")
+    cutoff = time.time() - KEEP_DAYS * 86400
+    for old in BACKUP_DIR.glob(f"{db}-*.dump"):
+        if old.stat().st_mtime < cutoff:
+            old.unlink()
+            print(f"removed {old.name} (older than {KEEP_DAYS} days)")
+    s3 = os.environ.get("BACKUP_S3_URI")
+    if s3:
+        aws = shutil.which("aws") or sys.exit("BACKUP_S3_URI is set but the aws CLI isn't on PATH")
+        _run([aws, "s3", "cp", str(path), f"{s3.rstrip('/')}/{path.name}"])
+
+
+def cmd_restore(args) -> None:
+    if not args.file:
+        sys.exit("restore needs --file: a .dump written by `dbctl.py backup`")
+    path = Path(args.file)
+    if not path.is_file():
+        sys.exit(f"no such file: {path}")
+    host = urlsplit(ADMIN_URL).hostname or ""
+    if host not in LOCAL_HOSTS:
+        sys.exit(f"restore only runs against a local server, not {host}. Managed Postgres restores from its own backups (Neon: branch from a point in time).")
+    docker = _mode(args) == "docker"
+    target = args.to or _db_name()
+    if args.to:
+        r = _pg("psql", docker, (["-d", _db_name()] if docker else [ADMIN_URL]) + ["-qAtc", f"SELECT 1 FROM pg_database WHERE datname = '{target}'"],
+                capture_output=True, text=True)
+        if r.stdout.strip() != "1":
+            _pg("psql", docker, (["-d", _db_name()] if docker else [ADMIN_URL]) + ["-qc", f'CREATE DATABASE "{target}"'], check=True)
+    elif not args.yes and input(f"Replace everything in '{target}' with {path.name}? Type the database name to confirm: ").strip() != target:
+        sys.exit("cancelled")
+    dest = ["-d", target] if docker else ["-d", ADMIN_URL.rsplit("/", 1)[0] + "/" + target]
+    with open(path, "rb") as f:
+        r = _pg("pg_restore", docker, ["--clean", "--if-exists", "--single-transaction", "--exit-on-error", *dest] + ([] if docker else [str(path)]),
+                stdin=f if docker else None)
+    if r.returncode != 0:
+        sys.exit("restore failed; with --single-transaction nothing was changed")
+    print(f"restored {path.name} into {target}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["up", "init", "migrate", "seed", "reset", "psql", "docs"])
+    ap.add_argument("command", choices=["up", "init", "migrate", "seed", "reset", "psql", "docs", "check", "backup", "restore"])
     ap.add_argument("--email", help="seed the demo workspace for this (already signed-up) account")
     ap.add_argument("--native", action="store_true", help="use DB_ADMIN_URL instead of the compose db service")
-    ap.add_argument("--yes", action="store_true", help="reset without asking")
+    ap.add_argument("--yes", action="store_true", help="reset or restore without asking")
+    ap.add_argument("--file", help="restore: the .dump to restore")
+    ap.add_argument("--to", help="restore: into this database (created if missing) instead of the main one")
     args = ap.parse_args()
     {"up": cmd_up, "init": cmd_init, "migrate": cmd_migrate, "seed": cmd_seed, "reset": cmd_reset,
-     "psql": cmd_psql, "docs": cmd_docs}[args.command](args)
+     "psql": cmd_psql, "docs": cmd_docs, "check": cmd_check, "backup": cmd_backup, "restore": cmd_restore}[args.command](args)
 
 
 if __name__ == "__main__":
