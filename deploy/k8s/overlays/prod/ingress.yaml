@@ -1,0 +1,30 @@
+# The API's public address. Only the Vercel app calls it (it proxies /api/* to BACKEND_URL).
+# Replace api.example.com with your domain (deploy.sh refuses to deploy the placeholder) and point its DNS
+# at the ingress controller's load balancer.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api
+  labels:
+    vyuham.dev/stage: infra
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    # Uploads are capped at 10 MB by the API; a little room for the form encoding.
+    nginx.ingress.kubernetes.io/proxy-body-size: 12m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [api.example.com]
+      secretName: api-tls
+  rules:
+    - host: api.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  name: http

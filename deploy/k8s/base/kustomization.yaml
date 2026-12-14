@@ -1,0 +1,21 @@
+# Vyuham API on Kubernetes: the same pieces as docker-compose.prod.yml (API, Celery worker, beat, two Redis).
+# Apply an overlay, never the base: ./deploy/k8s/deploy.sh overlays/local  (DEPLOY.md, "Kubernetes").
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: vyuham
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: vyuham
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - pvc-appdata.yaml
+  - redis.yaml
+  - redis-cache.yaml
+  - migrate-job.yaml
+  - api.yaml
+  - worker.yaml
+  - beat.yaml
+images:
+  - name: vyuham-api
+  - name: vyuham-worker

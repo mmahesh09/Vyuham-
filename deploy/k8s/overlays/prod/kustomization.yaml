@@ -1,0 +1,15 @@
+# Production. The cluster needs ingress-nginx, cert-manager (with a ClusterIssuer named letsencrypt) and a default
+# StorageClass; see DEPLOY.md, "Kubernetes". The backend-deploy workflow sets the image tags to the commit SHA.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - ingress.yaml
+  - backup-cronjob.yaml
+images:
+  - name: vyuham-api
+    newName: ghcr.io/mmahesh09/vyuham-api
+    newTag: latest
+  - name: vyuham-worker
+    newName: ghcr.io/mmahesh09/vyuham-worker
+    newTag: latest

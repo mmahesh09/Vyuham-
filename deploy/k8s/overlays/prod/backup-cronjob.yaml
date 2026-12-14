@@ -1,0 +1,61 @@
+# Nightly copy of the data volume to S3/R2 (same archive as deploy/backup-data.sh, so restore-data.sh reads it).
+# Needs the `vyuham-backup` Secret: BACKUP_S3_URI, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and for R2
+# AWS_ENDPOINT_URL. Postgres is backed up by Neon. Runs on the API's node: the volume is ReadWriteOnce.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-data
+  labels:
+    vyuham.dev/stage: infra
+spec:
+  schedule: "15 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            vyuham.dev/appdata: "true"
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            fsGroup: 10001
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      vyuham.dev/appdata: "true"
+                  topologyKey: kubernetes.io/hostname
+          initContainers:
+            # A backup that can't be read back is worse than none, so the archive is listed before upload.
+            - name: archive
+              image: alpine:3.20
+              command: ["sh", "-c", "set -eu; f=/backup/data-$(date -u +%Y-%m-%dT%H%MZ).tar.gz; tar -czf \"$f\" -C /data . && tar -tzf \"$f\" >/dev/null && ls -l \"$f\""]
+              volumeMounts:
+                - { name: appdata, mountPath: /data, readOnly: true }
+                - { name: backup, mountPath: /backup }
+          containers:
+            - name: upload
+              image: amazon/aws-cli:2.43.7
+              command: ["sh", "-c", "set -eu; for f in /backup/data-*.tar.gz; do aws s3 cp \"$f\" \"$BACKUP_S3_URI/$(basename \"$f\")\"; done"]
+              env:
+                - { name: HOME, value: /tmp }
+              envFrom:
+                - secretRef:
+                    name: vyuham-backup
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          volumes:
+            - name: appdata
+              persistentVolumeClaim:
+                claimName: appdata
+                readOnly: true
+            - name: backup
+              emptyDir: {}

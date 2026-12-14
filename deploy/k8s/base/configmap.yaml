@@ -1,0 +1,33 @@
+# Settings that aren't secret; the same values as x-backend-env in docker-compose.prod.yml.
+# Secrets come from the `vyuham-env` Secret, created by hand (DEPLOY.md, "Kubernetes"); a key set in both wins there.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vyuham-config
+  labels:
+    vyuham.dev/stage: infra
+data:
+  ENVIRONMENT: production
+  LOG_FORMAT: json
+  WEB_CONCURRENCY: "2"
+  WORKER_CONCURRENCY: "2"
+  GRACEFUL_TIMEOUT: "25"
+  DATA_DIR: /data
+  # The image's home (/app) is read-only for the app user; anything that writes under ~ goes to /tmp.
+  HOME: /tmp
+  REDIS_URL: redis://redis:6379/0
+  # Query results go to their own Redis, which drops old entries when full (the job queue's Redis never does).
+  CACHE_REDIS_URL: redis://redis-cache:6379/0
+  STATUS_API_URL: http://api:8000
+  # The web app's public address: links in emails, and where reports are rendered (/internal/pdf).
+  APP_URL: https://vyuham-six.vercel.app
+  PRINT_BASE_URL: https://vyuham-six.vercel.app
+  PDF_RENDERER: forme
+  PDF_CHROMIUM_FALLBACK: "true"
+  REPORT_STORAGE: local
+  S3_REGION: us-east-1
+  POSTHOG_HOST: https://us.i.posthog.com
+  OTEL_EXPORTER_OTLP_TIMEOUT: "5"
+  OTEL_SEMCONV_STABILITY_OPT_IN: http
+  OTEL_TRACES_SAMPLER: parentbased_always_on
+  OTEL_TRACES_SAMPLER_ARG: "1.0"
