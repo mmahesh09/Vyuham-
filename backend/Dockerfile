@@ -37,3 +37,5 @@ CMD ["celery", "-A", "app.worker", "worker", "--loglevel=info"]
 # worker stage and its Chromium install. Render's free setup runs jobs in the API process, with
 # PDF_CHROMIUM_FALLBACK=false (render.yaml). Compose and CI name their targets, so they're unaffected.
 FROM api AS render
+# Migrations, then the API on Render's $PORT, so the service needs no Docker Command set in the dashboard.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1} --timeout-graceful-shutdown ${GRACEFUL_TIMEOUT:-25}"]
