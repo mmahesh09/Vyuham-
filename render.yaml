@@ -10,26 +10,31 @@ services:
     dockerContext: .
     # Same region as the Neon database: the API talks to Postgres on almost every request.
     region: singapore
-    plan: standard # 2 GB memory: DuckDB queries take up to 512 MB each
+    # Free plan: 512 MB memory, sleeps after 15 minutes without traffic (about a minute to wake), no disk.
+    # Uploaded datasets live in /tmp and are lost on every restart or deploy. Moving to `standard` with the
+    # disk below (DEPLOY.md, "Render") keeps them; it needs a payment card.
+    plan: free
     branch: main
     autoDeploy: true
     healthCheckPath: /health/ready
-    # Migrations run once per deploy, before any new instance starts, as the schema owner
-    # (MIGRATIONS_DATABASE_URL). A failed migration stops the deploy and the old version keeps serving.
-    preDeployCommand: alembic upgrade head
+    # Free plans have no pre-deploy command, so migrations run at start, as the schema owner
+    # (MIGRATIONS_DATABASE_URL). If one fails the instance doesn't start and the previous one keeps serving.
     # Render builds the Dockerfile's last stage (API + Chromium for PDF fallback); run the API from it.
-    dockerCommand: sh -c "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1} --timeout-graceful-shutdown 25"
-    disk:
-      name: vyuham-data
-      mountPath: /data # uploaded datasets (Parquet) and report files: the only copy, so keep snapshots on
-      sizeGB: 10
+    dockerCommand: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1} --timeout-graceful-shutdown 25"
     envVars:
       - key: ENVIRONMENT
         value: production
       - key: PORT
         value: "8000"
       - key: DATA_DIR
-        value: /data
+        value: /tmp/vyuham-data # not persistent on the free plan (see `plan` above)
+      # Fit in 512 MB: one query at a time, each capped at 160 MB, and no Chromium for PDFs.
+      - key: MAX_CONCURRENT_QUERIES
+        value: "1"
+      - key: DUCKDB_MEMORY_LIMIT
+        value: 160MB
+      - key: PDF_CHROMIUM_FALLBACK
+        value: "false"
       - key: WEB_CONCURRENCY
         value: "1" # no Redis: the API runs scheduled jobs itself, so one process per instance, one instance
       - key: LOG_FORMAT

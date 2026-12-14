@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     # DuckDB queries running at once in one API process (each may use up to 512 MB). With several
     # processes (WEB_CONCURRENCY), the server-wide limit is processes × this.
     max_concurrent_queries: int = 4
+    # Memory one DuckDB query may use. Lower it on small instances (Render free: 512 MB for everything).
+    duckdb_memory_limit: str = "512MB"
     # When DuckDB fails with an engine fault (out of memory, internal error), answer from DataFusion with the
     # same masked views (app/engines/router.py). ENGINE_FALLBACK=false turns that off.
     engine_fallback: bool = True

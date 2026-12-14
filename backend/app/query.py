@@ -229,7 +229,7 @@ def connect(
     con = duckdb.connect(
         ":memory:",
         config={
-            "autoinstall_known_extensions": False, "autoload_known_extensions": False, "threads": 2, "memory_limit": "512MB",
+            "autoinstall_known_extensions": False, "autoload_known_extensions": False, "threads": 2, "memory_limit": get_settings().duckdb_memory_limit,
             "temp_directory": "",  # no spilling to disk: a big sort can't fill the volume every customer shares
         },
     )

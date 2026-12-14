@@ -43,6 +43,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 
+from app.config import get_settings
 from app.ingest import ColumnProfile, clean_headers, profile_frame
 
 log = logging.getLogger("app.incremental")
@@ -282,7 +283,7 @@ def _target(base: str, incoming: str) -> str:
 
 def _connect(workdir: Path) -> duckdb.DuckDBPyConnection:
     return duckdb.connect(config={
-        "memory_limit": "512MB", "threads": 2, "temp_directory": str(workdir / "spill"),
+        "memory_limit": get_settings().duckdb_memory_limit, "threads": 2, "temp_directory": str(workdir / "spill"),
         "autoinstall_known_extensions": False, "autoload_known_extensions": False,
     })
 

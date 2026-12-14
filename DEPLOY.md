@@ -174,6 +174,12 @@ without a session (public dashboards, refresh hooks) share Vercel's addresses' l
 One web service from `render.yaml`, in the same region as the Neon database. No Redis: the API runs the
 scheduled jobs itself, so keep one instance with one process (`WEB_CONCURRENCY=1`).
 
+`render.yaml` is set to Render's **free plan** (no card): 512 MB, asleep after 15 idle minutes, and no disk,
+so uploaded datasets sit in `/tmp` and are lost on every restart or deploy; migrations run at start. To keep
+data, switch to `plan: standard`, add back a `disk` (`mountPath: /data`, `DATA_DIR=/data`), move
+`alembic upgrade head` to `preDeployCommand`, and drop the free-plan memory caps (`MAX_CONCURRENT_QUERIES`,
+`DUCKDB_MEMORY_LIMIT`, `PDF_CHROMIUM_FALLBACK`). Steps 4 and 6 below assume the paid setup.
+
 1. **Back up Neon.** In the Neon console, create a branch of the production branch (a restore point).
 2. **A role for the API.** Row-level security only applies to a role without `BYPASSRLS`, and the API refuses to
    start in production as one that has it. In the Neon SQL editor, as the owner (replace the password):
