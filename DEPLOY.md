@@ -210,61 +210,6 @@ scheduled jobs itself, so keep one instance with one process (`WEB_CONCURRENCY=1
 Preview deployments on Vercel use the same `DATABASE_URL` as Production unless you give Preview a Neon branch of
 its own; do that so previews never touch real data.
 
-## Kubernetes
-The same pieces as the VPS (API, Celery worker, beat, Redis for jobs, Redis for the query cache), as Kustomize
-manifests in `deploy/k8s/`, for any provider. `base/` holds everything, `overlays/local` targets a kind cluster
-on this machine, and `overlays/prod` adds the ingress and the nightly backup. Vercel and Neon stay as they are.
-
-**One node for the data volume.** Datasets are Parquet files on the `appdata` volume. The API, the worker and the
-backup job all mount it, and portable block storage is ReadWriteOnce, so every pod that mounts it carries the
-`vyuham.dev/appdata` label and a required podAffinity to it. You can add API replicas, but only on that node.
-Running across nodes needs datasets moved to S3/R2 first.
-
-**Cluster prerequisites:** ingress-nginx, cert-manager with a ClusterIssuer named `letsencrypt`, and a default
-StorageClass. Most managed clusters (DOKS, GKE, AKS, EKS) have the StorageClass already.
-
-1. **Neon role:** as in "Render" step 2: the API connects as `vyuham_api` (NOBYPASSRLS), and migrations run as the owner.
-2. **Namespace and secrets** (never in git):
-   ```sh
-   kubectl create namespace vyuham
-   # DATABASE_URL (pooled, vyuham_api), SIGNING_SECRET, CONNECTIONS_KEY, RESEND_API_KEY, EMAIL_FROM,
-   # ANTHROPIC_API_KEY, SENTRY_DSN, POSTHOG_PROJECT_TOKEN, SUPPORT_STAFF_EMAILS, ...: keys as in deploy/.env.prod.example
-   kubectl -n vyuham create secret generic vyuham-env --from-env-file=.env.k8s
-   # Only the migrate Job sees this one: Neon's unpooled URL as the owner.
-   kubectl -n vyuham create secret generic vyuham-migrations --from-literal=MIGRATIONS_DATABASE_URL='postgresql://...'
-   # Nightly /data backup: BACKUP_S3_URI=s3://bucket/vyuham-backups, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
-   # and for Cloudflare R2 AWS_ENDPOINT_URL=https://<account>.r2.cloudflarestorage.com
-   kubectl -n vyuham create secret generic vyuham-backup --from-env-file=.env.backup
-   ```
-   Non-secret settings (APP_URL, Redis URLs, concurrency) are in `deploy/k8s/base/configmap.yaml`.
-   A key you also put in `vyuham-env` overrides it.
-3. **Domain:** replace `api.example.com` in `deploy/k8s/overlays/prod/ingress.yaml` with your domain, and point
-   its DNS at the ingress controller's load balancer (`kubectl -n ingress-nginx get svc`).
-4. **Deploys:** the `Backend deploy` GitHub workflow runs after CI passes on `main`. It validates the
-   manifests, then builds both images to `ghcr.io/mmahesh09/vyuham-{api,worker}`, tagged with the hash of
-   `backend/`, so a push that doesn't change the backend restarts nothing. Last, it runs `deploy/k8s/deploy.sh`:
-   1. infra;
-   2. the migrate Job (`alembic upgrade head`). If it fails, the deploy stops and the old pods keep serving;
-   3. the API, worker and beat, then a wait for each rollout.
-
-   The deploy step runs only once the repository secret `KUBECONFIG` holds a kubeconfig for the cluster.
-   Until then, the workflow pushes images and nothing else. If pods can't pull them (`ImagePullBackOff`, 401),
-   make both GHCR packages public under the repository's Packages.
-   By hand: `deploy/k8s/deploy.sh overlays/prod <kube-context>`. The script refuses to run without a context, so it never
-   deploys to whichever cluster happens to be current.
-5. **Connect Vercel:** set `BACKEND_URL=https://api.<domain>` for Production (and Preview), then redeploy the frontend.
-   `https://vyuham-six.vercel.app/api/health/ready` should answer 200.
-6. **Backups and restore:** the `backup-data` CronJob writes `data-<time>.tar.gz` to `BACKUP_S3_URI` at 02:15 UTC,
-   the same archive as `deploy/backup-data.sh`. Run one now with
-   `kubectl -n vyuham create job --from=cronjob/backup-data backup-now`. To restore, scale `api` and `worker` to 0,
-   then run a pod that mounts the `appdata` claim and extracts the archive into it. Postgres has Neon's point-in-time restore.
-
-**Try it locally** (kind, with Postgres from the `database/` kit on the host). The steps are at the top of
-`deploy/k8s/overlays/local/kustomization.yaml`. Put `DATABASE_URL=postgresql://vyuham_api:...@host.docker.internal:5433/...`
-in `vyuham-env`, and the owner URL in `vyuham-migrations`.
-
-Useful: `kubectl -n vyuham get pods`, `kubectl -n vyuham logs deploy/api`, `kubectl -n vyuham rollout undo deploy/api`.
-
 ## Updating
 ```sh
 cd /opt/vyuham && git pull && docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
