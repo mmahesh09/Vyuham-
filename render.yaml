@@ -19,7 +19,7 @@ services:
     healthCheckPath: /health/ready
     # Free plans have no pre-deploy command, so migrations run at start, as the schema owner
     # (MIGRATIONS_DATABASE_URL). If one fails the instance doesn't start and the previous one keeps serving.
-    # Render builds the Dockerfile's last stage (API + Chromium for PDF fallback); run the API from it.
+    # Render builds the Dockerfile's last stage, `render`: the API image without Chromium.
     dockerCommand: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1} --timeout-graceful-shutdown 25"
     envVars:
       - key: ENVIRONMENT

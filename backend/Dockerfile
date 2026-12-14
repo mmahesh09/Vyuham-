@@ -32,3 +32,8 @@ USER vyuham
 # Celery's warm shutdown on SIGTERM: finish running jobs, take no new ones. A job cut off by the platform's
 # kill is re-delivered (task_acks_late), so nothing is lost.
 CMD ["celery", "-A", "app.worker", "worker", "--loglevel=info"]
+
+# Render builds the last stage and can't pick a target. This one is the API image only: Docker skips the
+# worker stage and its Chromium install. Render's free setup runs jobs in the API process, with
+# PDF_CHROMIUM_FALLBACK=false (render.yaml). Compose and CI name their targets, so they're unaffected.
+FROM api AS render
