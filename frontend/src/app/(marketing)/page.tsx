@@ -9,6 +9,7 @@ import { Hero } from "@/components/marketing/hero";
 import { IntelligenceSection } from "@/components/marketing/intelligence-section";
 import { HowItWorks } from "@/components/marketing/how-it-works";
 import { Reveal } from "@/components/marketing/reveal";
+import { Key, SectionHead } from "@/components/marketing/section-head";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 import { PricingSection } from "@/components/ui/pricing-section";
@@ -168,11 +169,9 @@ export default function LandingPage() {
 
         <section id="numbers" aria-labelledby="numbers-title" className="s-section s-rule s-anchor">
           <div className="s-container">
-            <div className="s-head" data-animate>
-              <h2 id="numbers-title" className="s-h2">
-                What you get on day one
-              </h2>
-            </div>
+            <SectionHead id="numbers-title" label="At a glance">
+              What you get on <Key>day one</Key>
+            </SectionHead>
             <StatsBand layout="divided" />
           </div>
         </section>
@@ -181,7 +180,11 @@ export default function LandingPage() {
           <PricingSection
             as="h2"
             align="start"
-            title="Free during the beta."
+            title={
+              <>
+                Free during <Key>the beta.</Key>
+              </>
+            }
             subtitle="Start on Free with no card. Keep everything you build."
             plans={PRICING_PLANS.filter((p) => FEATURED_PLANS.includes(p.id))}
             maxHighlights={4}
@@ -222,7 +225,13 @@ export default function LandingPage() {
       {/* 8. Footer */}
       {/* The close: the idea behind the name (vyuha, a formation), and one action. */}
       <SiteFooter
-        close={<FooterCta id="final-cta" place="closing" title="Your data, lined up around the answer that matters." />}
+        close={<FooterCta id="final-cta" place="closing" title={
+              <>
+                Your data, lined up around <Key>the answer that matters.</Key>
+              </>
+            }
+          />
+        }
       />
     </>
   );

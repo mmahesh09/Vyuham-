@@ -7,7 +7,6 @@
   --ask-display: var(--font-display-face), var(--font-inter), system-ui, sans-serif;
   --ask-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ask-snap: cubic-bezier(0.77, 0, 0.175, 1);
-  --ask-glow: color-mix(in oklch, var(--primary), transparent 55%);
   position: fixed;
   z-index: 55; /* under the cookie notice (60), which is dismissed once */
   right: max(16px, env(safe-area-inset-right));
@@ -38,19 +37,8 @@
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 16px 40px -18px rgb(0 0 0 / 0.8);
   transition: border-color 220ms var(--ask-out), transform 140ms var(--ask-out), box-shadow 420ms var(--ask-out);
 }
-/* A slow orange edge that travels around the pill, so it reads as live without blinking */
-.ask__launcher::before {
-  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
-  background: conic-gradient(from var(--ask-angle, 0deg), transparent 0 70%, var(--ask-glow) 85%, transparent 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: ask-orbit 6s linear infinite;
-}
-@property --ask-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@keyframes ask-orbit { to { --ask-angle: 360deg; } }
-.ask__launcher:hover { border-color: var(--muted); box-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 20px 50px -18px var(--ask-glow); }
+.ask__launcher:hover { border-color: var(--muted); }
 .ask__launcher:active { transform: translateY(1px) scale(0.99); }
-.ask[data-open] .ask__launcher::before { animation: none; opacity: 0; }
 .ask__launcher-mark {
   display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
   background: var(--bg); border: 1px solid var(--line);
@@ -107,11 +95,6 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ask__pip { position: relative; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); flex: none; }
-.ask__pip::after {
-  content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1px solid var(--primary); opacity: 0;
-  animation: ask-ping 2.8s var(--ask-out) infinite;
-}
-@keyframes ask-ping { 0% { transform: scale(0.6); opacity: 0.7; } 70%, 100% { transform: scale(1.7); opacity: 0; } }
 .ask__head-actions { display: flex; align-items: center; gap: 2px; }
 .ask__icon-btn {
   display: grid; place-items: center; width: 36px; height: 36px;
@@ -177,8 +160,8 @@
   display: grid; place-items: center; width: 24px; height: 24px; margin-top: 1px;
   border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface);
 }
-.ask__avatar--live { box-shadow: 0 0 0 0 var(--ask-glow); animation: ask-breathe 1.6s ease-in-out infinite; }
-@keyframes ask-breathe { 50% { box-shadow: 0 0 0 5px transparent, 0 0 18px -2px var(--ask-glow); } }
+.ask__avatar--live { animation: ask-breathe 1.6s ease-in-out infinite; }
+@keyframes ask-breathe { 50% { opacity: 0.55; } }
 .ask__a-body { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .ask__a-text { margin: 0; font-size: 0.9375rem; line-height: 1.65; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ask__w { display: inline-block; animation: ask-word 380ms var(--ask-out) both; }
@@ -249,10 +232,9 @@
   min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px;
   background: var(--primary); color: var(--primary-foreground);
   font: 600 0.875rem/1 var(--ask-body); cursor: pointer;
-  box-shadow: 0 8px 24px -10px var(--ask-glow);
-  transition: background-color 220ms var(--ask-out), transform 120ms, box-shadow 320ms var(--ask-out);
+  transition: background-color 220ms var(--ask-out), transform 120ms;
 }
-.ask__primary:hover { background: color-mix(in oklch, var(--primary), var(--text) 12%); box-shadow: 0 10px 30px -8px var(--ask-glow); }
+.ask__primary:hover { background: color-mix(in oklch, var(--primary), var(--text) 12%); }
 .ask__primary:active { transform: translateY(1px); }
 .ask__primary:disabled { opacity: 0.55; cursor: not-allowed; }
 
@@ -300,8 +282,7 @@
 .ask__send {
   display: grid; place-items: center; width: 32px; height: 32px; flex: none;
   border: 0; border-radius: 9px; background: var(--primary); color: var(--primary-foreground); cursor: pointer;
-  transition: background-color 220ms, transform 140ms var(--ask-out), box-shadow 320ms;
-  box-shadow: 0 6px 18px -8px var(--ask-glow);
+  transition: background-color 220ms, transform 140ms var(--ask-out);
 }
 .ask__send:disabled { background: var(--surface-2); color: var(--faint); box-shadow: none; cursor: not-allowed; }
 .ask__send:not(:disabled):hover { transform: translateY(-1px); }

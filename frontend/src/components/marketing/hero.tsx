@@ -1,9 +1,14 @@
 import Image from "next/image";
 
+import { ArrowRight, Check, Lock, MessageSquareText, Workflow } from "lucide-react";
+
+import { HeroAsk } from "@/components/marketing/hero-ask";
+import { HeroLayers } from "@/components/marketing/hero-layers";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 
 const HEADLINE = ["Connect your data.", "Ask it anything."] as const;
+const TRUST = ["Free during the beta, no card", "Read-only connections", "Masked columns never reach the AI"];
 
 /** One headline clause, word by word: each word rises out of its mask 55ms after the one before (see .s-mw). */
 function Words({ text, from }: { text: string; from: number }) {
@@ -20,40 +25,81 @@ function Words({ text, from }: { text: string; from: number }) {
 }
 
 /**
- * Homepage hero (Banner): the two-tone headline, one sentence and the two actions, then the real Sales
- * dashboard across the container, starting above the fold.
+ * Homepage hero (Stage): a dark stage lit orange from below. On the left the two-tone headline (quiet first
+ * clause, bright second), one sentence and the actions; on the right Bronze, Silver and Gold as isometric
+ * layers with the Ask plane over Gold. The real Sales dashboard follows in its own band.
  */
 export function Hero() {
   return (
     <div className="relative isolate">
-      <SiteNav variant="overlay" />
-      <section id="top" aria-labelledby="hero-title" className="s-hero">
-        <div className="s-container">
-          <h1 id="hero-title" className="s-h1 s-h1--s"aria-label={`${HEADLINE[0]} ${HEADLINE[1]}`}>
-            <Words text={HEADLINE[0]} from={0} />{" "}
-            <span className="s-quiet">
-              <Words text={HEADLINE[1]} from={HEADLINE[0].split(" ").length} />
-            </span>
-          </h1>
-
-          <div className="s-grid s-hero__row">
-            <p className="s-lead s-hero__lead s-rise" style={{ "--i": 11 } as React.CSSProperties}>
-              Ask in plain English, see why a number changed and where it is heading, and catch unusual changes, on one copy of your data. Every answer is checked against your tables before the chart is drawn.
-            </p>
-            <div className="s-hero__act s-rise" style={{ "--i": 13 } as React.CSSProperties}>
-              <div className="s-actions">
-                <TrackedLink place="hero" href="/signup" className="s-btn s-btn--primary">
-                  Start for free
-                </TrackedLink>
-                <TrackedLink place="hero" href="/try" className="s-btn s-btn--ghost">
-                  Try the sample data
-                </TrackedLink>
+      <div className="s-stage">
+        <SiteNav variant="overlay" />
+        <section id="top" aria-labelledby="hero-title" className="s-hero s-hero--stage">
+          <div className="s-container s-hero__split">
+            <div className="s-hero__copy">
+              <TrackedLink place="hero:announce" href="/product/analytics" className="s-announce s-rise" style={{ "--i": 0 } as React.CSSProperties}>
+                <span className="s-announce__tag">New</span>
+                <span className="s-announce__text">Why did it change, on your dashboards</span>
+                <ArrowRight size={14} aria-hidden className="s-announce__arrow" />
+              </TrackedLink>
+              <h1 id="hero-title" className="s-h1 s-h1--stage" aria-label={`${HEADLINE[0]} ${HEADLINE[1]}`}>
+                <span className="s-quiet">
+                  <Words text={HEADLINE[0]} from={0} />
+                </span>{" "}
+                <Words text={HEADLINE[1]} from={HEADLINE[0].split(" ").length} />
+              </h1>
+              <p className="s-lead s-hero__lead s-rise" style={{ "--i": 11 } as React.CSSProperties}>
+                Ask in plain English, see why a number changed and where it is heading, and catch unusual changes, on one copy of your data. Every answer is checked against your tables before the chart is drawn.
+              </p>
+              <div className="s-hero__act s-rise" style={{ "--i": 13 } as React.CSSProperties}>
+                <div className="s-actions">
+                  <TrackedLink place="hero" href="/signup" className="s-btn s-btn--primary s-btn--split">
+                    <span className="s-btn__label">Start for free</span>
+                    <span className="s-btn__arrow" aria-hidden>
+                      <span>→</span>
+                    </span>
+                  </TrackedLink>
+                  <HeroAsk />
+                </div>
+                <ul className="s-trust" aria-label="What you get">
+                  {TRUST.map((t) => (
+                    <li key={t}>
+                      <Check size={14} aria-hidden />
+                      {t}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <p className="s-terms">Free during the beta. No card needed.</p>
+            </div>
+            <div className="s-hero__art">
+              <HeroLayers />
+              {/* The product, in three moments from the sample workspace */}
+              <div className="s-float s-float--answer" aria-hidden>
+                <p className="s-float__head">
+                  <MessageSquareText size={12} /> Ask · Revenue by month
+                </p>
+                <p className="s-float__body">Total revenue is up 27% in October.</p>
+                <p className="s-float__meta">
+                  <Check size={12} /> Columns, filters and dates checked
+                </p>
+              </div>
+              <div className="s-float s-float--run" aria-hidden>
+                <p className="s-float__head">
+                  <Workflow size={12} /> Pipeline · orders → Gold
+                </p>
+                <p className="s-float__meta">
+                  <span className="s-float__dot" /> Quality gate passed · merged by key
+                </p>
+              </div>
+              <div className="s-float s-float--mask" aria-hidden>
+                <Lock size={12} />
+                <span className="s-float__mono">customer_email</span>
+                <span className="s-float__pill">Masked</span>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <section aria-label="The product: a Sales dashboard" className="s-shot-band">
         <div className="s-container">

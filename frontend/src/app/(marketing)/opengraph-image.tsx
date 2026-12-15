@@ -51,8 +51,8 @@ export default function Image() {
             </svg>
             <div style={{ fontSize: 34, fontWeight: 600, letterSpacing: -1 }}>Vyuham</div>
           </div>
-          <div style={{ display: "flex", fontSize: 20, letterSpacing: 3, color: "#ff9a3d", textTransform: "uppercase" }}>
-            AI data intelligence
+          <div style={{ display: "flex", fontSize: 22, color: "#ff9a3d" }}>
+            AI data intelligence platform
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", fontSize: 84, fontWeight: 700, lineHeight: 1, letterSpacing: -3 }}>

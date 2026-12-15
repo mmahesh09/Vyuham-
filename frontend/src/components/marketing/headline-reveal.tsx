@@ -30,7 +30,12 @@ export function HeadlineReveal() {
     );
     waiting.forEach((el) => el.classList.add("hr-wait"));
 
-    const done = (e: AnimationEvent) => (e.currentTarget as HTMLElement).classList.remove("hr-in");
+    // Only the headline's own sweep ends the reveal: animations inside it (a <Key> phrase) bubble here too.
+    const done = (e: AnimationEvent) => {
+      if (e.target !== e.currentTarget) return;
+      (e.currentTarget as HTMLElement).classList.remove("hr-in");
+      e.currentTarget?.removeEventListener("animationend", done as EventListener);
+    };
     let frame = 0;
     const check = () => {
       frame = 0;
@@ -40,7 +45,7 @@ export function HeadlineReveal() {
         waiting.delete(el);
         el.classList.remove("hr-wait");
         if (box.bottom > 0) {
-          el.addEventListener("animationend", done, { once: true });
+          el.addEventListener("animationend", done);
           el.classList.add("hr-in");
         }
       }

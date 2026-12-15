@@ -1,5 +1,6 @@
 import { Shot } from "@/components/marketing/product-story";
 import { RoleLens } from "@/components/marketing/role-lens";
+import { Key, SectionHead } from "@/components/marketing/section-head";
 
 /**
  * Homepage: the whole product in three pictures. Each step is a short title, one line and the real screen,
@@ -9,11 +10,9 @@ export function HowItWorks() {
   return (
     <section id="how" aria-labelledby="how-title" className="s-section s-rule s-anchor">
       <div className="s-container">
-        <div className="s-head" data-animate>
-          <h2 id="how-title" className="s-h2">
-            Clean it. Ask it. Share it safely.
-          </h2>
-        </div>
+        <SectionHead id="how-title" label="How it works">
+          Clean it. Ask it. <Key>Share it safely.</Key>
+        </SectionHead>
 
         <div className="s-split" data-animate>
           <div className="s-split__text s-stack-md">

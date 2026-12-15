@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
+import { Key, SectionHead } from "@/components/marketing/section-head";
 
 /** Databases first, then the hosts they can run on. */
 const DATABASES = new Set(["PostgreSQL", "MySQL", "MariaDB"]);
@@ -17,11 +18,9 @@ export function DatabaseSection() {
   return (
     <section id="databases" aria-labelledby="databases-title" className="s-section s-rule s-anchor">
       <div className="s-container">
-        <div className="s-head" data-animate>
-          <h2 id="databases-title" className="s-h2">
-            Works with the databases you already run.
-          </h2>
-        </div>
+        <SectionHead id="databases-title" label="Sources">
+          Works with the databases <Key>you already run.</Key>
+        </SectionHead>
         <ul className="s-logos__grid" data-animate>
           {LOGOS.map((l) => (
             <li key={l.name}>

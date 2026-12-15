@@ -5,6 +5,7 @@ import { linkHorizontal, linkVertical } from "d3-shape";
 import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 
 import { LazyMount } from "@/components/marketing/lazy-mount";
+import { Key, SectionHead } from "@/components/marketing/section-head";
 
 /** Sources named on the homepage; examples of what Vyuham reads, not a full list. */
 const SOURCES = ["PostgreSQL", "MySQL", "SQL Server", "Redshift"];
@@ -146,14 +147,13 @@ export function DataFlowSection() {
   return (
     <section id="flow" aria-labelledby="flow-title" className="s-section s-rule s-anchor">
       <div className="s-container">
-        <div className="s-head" data-animate>
-          <h2 id="flow-title" className="s-h2">
-            From raw tables to trusted ones
-          </h2>
-          <p className="s-body">
-            Vyuham copies each source as it is, cleans it in Silver and publishes Gold tables your teams can rely on. Each sync saves a version of the dataset, and the lineage graph shows which dashboards read it.
-          </p>
-        </div>
+        <SectionHead
+          id="flow-title"
+          label="Data engineering"
+          body="Vyuham copies each source as it is, cleans it in Silver and publishes Gold tables your teams can rely on. Each sync saves a version of the dataset, and the lineage graph shows which dashboards read it."
+        >
+          From raw tables to <Key>trusted ones</Key>
+        </SectionHead>
         <ol className="sr-only">
           <li>Sources: PostgreSQL, MySQL, MariaDB, SQL Server, Redshift, files and Google Sheets.</li>
           {LAYERS.map((l) => (
