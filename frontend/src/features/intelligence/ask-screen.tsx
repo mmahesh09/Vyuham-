@@ -21,7 +21,7 @@ export function AskScreen() {
       )}
       {/* useSearchParams (?q= from the command menu) needs a Suspense boundary. */}
       <Suspense fallback={<div className="h-10 rounded-lg border border-line-strong bg-surface" />}>
-        <AskBox />
+        <AskBox figure />
       </Suspense>
     </>
   );

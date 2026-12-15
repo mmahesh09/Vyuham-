@@ -1,8 +1,11 @@
 "use client";
 
 import { History, Loader2, Sparkle } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+
+import type { ParticleAgentState } from "@/components/ui/particle-agent";
 
 import { ChartBody, InsightHeadline } from "@/features/dashboards/insight-card";
 
@@ -11,14 +14,45 @@ import { useAsk, useAskFeedback, useAskSuggestions } from "./ask-api";
 import { clearQuestions, rememberQuestion, useRecentQuestions } from "./recent-questions";
 import { SaveToDashboard } from "./save-to-dashboard";
 
-/** Home's question box: the AI reads the question when it's set up (keyword matching otherwise), each answer a chart you can save. */
-export function AskBox() {
+// WebGL, client-only, loaded only where the figure is shown.
+const ParticleAgent = dynamic(() => import("@/components/ui/particle-agent").then((m) => m.ParticleAgent), { ssr: false });
+
+/** A short state the figure holds after a question settles: the chart being drawn, or the failure. */
+type Beat = "analyse" | "error" | null;
+
+/**
+ * Home's question box: the AI reads the question when it's set up (keyword matching otherwise), each answer a chart you can save.
+ * With `figure`, a particle figure beside the box shows what is happening: listening while you type, thinking while the
+ * question runs, then a moment of drawing (or the error) before it rests.
+ */
+export function AskBox({ figure = false }: { figure?: boolean } = {}) {
   const params = useSearchParams();
   const [q, setQ] = useState(params.get("q") ?? "");
   const ask = useAsk();
   const suggestions = useAskSuggestions();
   const recent = useRecentQuestions();
   const asked = useRef<string | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [beat, setBeat] = useState<Beat>(null);
+  const beatTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(beatTimer.current), []);
+  const flash = (next: Exclude<Beat, null>, ms: number) => {
+    window.clearTimeout(beatTimer.current);
+    setBeat(next);
+    beatTimer.current = window.setTimeout(() => setBeat(null), ms);
+  };
+  const run = (question: string) => {
+    window.clearTimeout(beatTimer.current);
+    setBeat(null);
+    ask.mutate(question, {
+      onSuccess: (a) => {
+        if (a.answered) rememberQuestion(question);
+        flash("analyse", 1800);
+      },
+      onError: () => flash("error", 2200),
+    });
+  };
+  const agent: ParticleAgentState = ask.isPending ? "thinking" : (beat ?? (focused ? "listening" : "idle"));
 
   // A question passed in from the command menu (?q=…) is asked straight away.
   useEffect(() => {
@@ -26,27 +60,35 @@ export function AskBox() {
     if (fromUrl && asked.current !== fromUrl) {
       asked.current = fromUrl;
       setQ(fromUrl);
-      ask.mutate(fromUrl, { onSuccess: (a) => a.answered && rememberQuestion(fromUrl) });
+      run(fromUrl);
     }
-  }, [params, ask]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run only when the ?q= value changes
+  }, [params]);
 
   const submit = (question: string) => {
     if (question.trim().length < 2) return;
     setQ(question);
     const asking = question.trim();
-    ask.mutate(asking, { onSuccess: (a) => a.answered && rememberQuestion(asking) });
+    run(asking);
   };
   const answer = ask.data;
 
   return (
     <div className="flex flex-col gap-2.5">
+      {figure && (
+        <ParticleAgent
+          state={agent}
+          particles={9000}
+          className="relative mx-auto -mb-6 hidden h-[170px] w-full max-w-[260px] sm:block"
+        />
+      )}
       <form
         data-tour="ask"
         onSubmit={(e) => {
           e.preventDefault();
           submit(q);
         }}
-        className="flex flex-wrap items-center gap-1.5 rounded-lg border border-line-strong bg-surface p-1 pl-1 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20"
+        className="relative flex flex-wrap items-center gap-1.5 rounded-lg border border-line-strong bg-surface p-1 pl-1 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20"
       >
         <label htmlFor="ask" className="sr-only">
           Ask a question about your data
@@ -57,6 +99,8 @@ export function AskBox() {
           value={q}
           maxLength={300}
           onChange={(e) => setQ(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           placeholder="e.g. Top 5 clients by revenue this year"
           className="h-8 min-w-0 flex-[1_1_260px] bg-transparent px-2.5 text-[13.5px] text-text placeholder:text-faint focus:outline-none"
         />
