@@ -44,6 +44,7 @@ const resourcesActive = (p: string) => p.startsWith("/docs") || p.startsWith("/b
 export const NAV: NavLink[] = [
   { href: "/", label: "Home", match: (p) => p === "/" },
   { href: "/pricing", label: "Pricing", match: (p) => p.startsWith("/pricing") },
+  { href: "/downloads", label: "Downloads", match: (p) => p.startsWith("/downloads") },
   { href: "/about", label: "About", match: (p) => p.startsWith("/about") },
   {
     href: "/support-center",

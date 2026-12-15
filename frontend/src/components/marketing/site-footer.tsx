@@ -18,6 +18,7 @@ const COLUMNS: { title: string; links: LinkList }[] = [
     links: [
       ["Try Vyuham", "/try"],
       ["Pricing", "/pricing"],
+      ["Downloads", "/downloads"],
       ["Log in", "/login"],
     ],
   },

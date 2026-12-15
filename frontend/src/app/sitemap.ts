@@ -28,6 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/try`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/product/analytics`, lastModified, changeFrequency: "monthly", priority: 0.9 },
     { url: `${SITE_URL}/product/data-engineering`, lastModified, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${SITE_URL}/downloads`, lastModified, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/integrations`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     ...INTEGRATIONS.map((i) => ({
       url: `${SITE_URL}/integrations/${i.slug}`,
