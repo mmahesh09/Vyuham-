@@ -38,7 +38,7 @@ export function Hero() {
 
           <div className="s-grid s-hero__row">
             <p className="s-lead s-hero__lead s-rise" style={{ "--i": 11 } as React.CSSProperties}>
-              Pipelines, dashboards and plain-English answers on one copy of your data. Every answer is checked against your tables before the chart is drawn.
+              Ask in plain English, see why a number changed and where it is heading, and catch unusual changes, on one copy of your data. Every answer is checked against your tables before the chart is drawn.
             </p>
             <div className="s-hero__act s-rise" style={{ "--i": 13 } as React.CSSProperties}>
               <div className="s-actions">

@@ -292,6 +292,42 @@ def export_quality_run(dataset_id: str, run_id: str, member: WorkspaceMember = D
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="quality-{name}.csv"'})
 
 
+class LatestRunOut(BaseModel):
+    dataset_id: str
+    dataset_name: str
+    status: str
+    created_at: UtcDatetime
+    failed: int
+    anomaly: bool
+    blocked: bool
+    first: str
+
+
+@router.get("/quality/latest", response_model=list[LatestRunOut])
+def quality_latest(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """The newest run of each dataset this member can see, only where it didn't pass: Home's Signals list."""
+    access = member_access(db, member)
+    datasets = {d.id: d for d in visible_datasets(db, member, list(db.scalars(select(Dataset).where(Dataset.workspace_id == member.workspace_id))), access)}
+    if not datasets:
+        return []
+    runs = db.scalars(select(QualityRun).where(QualityRun.dataset_id.in_(datasets)).order_by(QualityRun.created_at.desc()).limit(1000)).all()
+    latest: dict[str, QualityRun] = {}
+    for r in runs:
+        latest.setdefault(r.dataset_id, r)
+    out = []
+    for r in latest.values():
+        if r.status == "pass":
+            continue
+        results = redact(r.results, r.dataset_id, access)
+        failed = [x for x in results if x.get("status") in ("fail", "error")]
+        out.append({
+            "dataset_id": r.dataset_id, "dataset_name": datasets[r.dataset_id].name, "status": r.status, "created_at": r.created_at,
+            "failed": len(failed), "anomaly": any(x.get("kind") == "anomaly" for x in failed), "blocked": bool(r.blocked),
+            "first": (failed[0].get("description") or failed[0].get("message") or "") if failed else "",
+        })
+    return sorted(out, key=lambda x: x["created_at"], reverse=True)
+
+
 @router.get("/quality/library")
 def quality_library(member: WorkspaceMember = Depends(current_membership)):
     """Every kind of check, what it's for, and how the score is calculated."""

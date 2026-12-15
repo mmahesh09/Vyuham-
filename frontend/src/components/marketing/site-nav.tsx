@@ -34,7 +34,7 @@ export const PRODUCTS: MenuItem[] = [
 /** The "Resources" menu: the product docs, the blog and the help center. */
 export const RESOURCES: MenuItem[] = [
   { href: "/docs", name: "Documentation", text: "Step-by-step guides from first upload to Gold tables and roles.", icon: BookOpen },
-  { href: "/blog", name: "Blog", text: "Guides to analytics and data engineering, and product news.", icon: Newspaper },
+  { href: "/blog", name: "Blog", text: "Guides to AI, analytics and data engineering, and product news.", icon: Newspaper },
   { href: "/help", name: "Help center", text: "Short answers to common questions.", icon: LifeBuoy },
 ];
 const TRY = { href: "/try", label: "Try Vyuham with sample data" };

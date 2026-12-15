@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Activity,
   BellRing,
   Cable,
   ChevronRight,
@@ -25,6 +26,7 @@ import {
   ScrollText,
   ShieldCheck,
   Sigma,
+  Sparkles,
   UserRound,
   Users,
   Workflow,
@@ -55,13 +57,19 @@ type NavItem = {
 type NavGroup = { label?: string; items: NavItem[]; /** Folded away under a disclosure ("More"). */ secondary?: boolean };
 
 /**
- * Grouped by platform module (docs/plans/platform-roadmap-2026-12.md). A module appears here once it has real
- * screens: Lakehouse, Data Science, Machine Learning, Generative AI, AI Governance and AI Evaluation join as they ship.
- * Rarely used pages fold under More.
+ * Grouped by platform module (docs/plans/platform-roadmap-2026-12.md). Intelligence comes first: Vyuham is an AI data
+ * intelligence platform, so asking and the AI's own record lead, with the data work underneath. A module appears here
+ * once it has real screens: Lakehouse, Data Science, Machine Learning, Generative AI, AI Governance and AI Evaluation
+ * join as they ship. Rarely used pages fold under More.
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
-    items: [{ href: "/home", label: "Overview", icon: House }],
+    label: "Intelligence",
+    items: [
+      { href: "/home", label: "Overview", icon: House },
+      { href: "/ask", label: "Ask", icon: Sparkles },
+      { href: "/ai-activity", label: "AI activity", icon: Activity },
+    ],
   },
   {
     label: "Data Engineering",

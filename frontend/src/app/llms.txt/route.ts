@@ -13,7 +13,7 @@ export async function GET() {
 
   const body = `# ${SITE_NAME}
 
-> ${SITE_NAME} is a web app for business analytics and data engineering. You upload spreadsheets or connect a PostgreSQL, MySQL, SQL Server or Amazon Redshift database, ask questions in plain English, build dashboards, and build SQL pipelines and self-refreshing tables on the same data. It is free during the beta.
+> ${SITE_NAME} is an AI data intelligence platform. You upload spreadsheets or connect a PostgreSQL, MySQL, SQL Server or Amazon Redshift database and ask questions in plain English; answers are checked against your tables. Dashboards can forecast a line and explain why a number changed, quality checks flag unusual changes, and AI drafts SQL and pipelines for a person to approve. Pipelines and self-refreshing tables run on the same data. It is free during the beta.
 
 Key facts:
 - File uploads: CSV, Excel (.xlsx), JSON and Parquet, up to 10 MB per file during the beta.

@@ -4,11 +4,11 @@ import { LOGO_PIECES, LOGO_VIEW_BOX } from "@/components/layout/logo-shapes";
 
 // The share image for the homepage and the marketing pages that don't set their own (link previews on
 // LinkedIn, WhatsApp, X…). Blog posts override it with their own title.
-export const alt = "Vyuham: the analytics and data engineering platform. Ask the question. Build what answers it.";
+export const alt = "Vyuham: the AI data intelligence platform. Ask your data anything. Get answers you can check.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const FACTS = ["Plain-English questions", "Pipelines and SQL", "Masking and audit log"];
+const FACTS = ["Plain-English answers", "Why it changed", "Forecasts and anomalies"];
 
 export default function Image() {
   return new ImageResponse(
@@ -52,12 +52,12 @@ export default function Image() {
             <div style={{ fontSize: 34, fontWeight: 600, letterSpacing: -1 }}>Vyuham</div>
           </div>
           <div style={{ display: "flex", fontSize: 20, letterSpacing: 3, color: "#ff9a3d", textTransform: "uppercase" }}>
-            Analytics + data engineering
+            AI data intelligence
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", fontSize: 84, fontWeight: 700, lineHeight: 1, letterSpacing: -3 }}>
-          <div style={{ display: "flex" }}>Ask the question.</div>
-          <div style={{ display: "flex", color: "#8a827b" }}>Build what answers it.</div>
+          <div style={{ display: "flex" }}>Ask your data anything.</div>
+          <div style={{ display: "flex", color: "#8a827b" }}>Get answers you can check.</div>
         </div>
         <div style={{ display: "flex", gap: 14, borderTop: "1px solid #2a2522", paddingTop: 28 }}>
           {FACTS.map((fact) => (

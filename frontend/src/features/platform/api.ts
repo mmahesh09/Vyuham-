@@ -576,3 +576,23 @@ export const askSqlAi = (body: { action: SqlAiAction; question?: string; sql?: s
   api<SqlAiResult>("/ai/sql", { method: "POST", body: JSON.stringify(body) });
 export const setAiOutcome = (id: string, outcome: "applied" | "rejected") =>
   api(`/ai/actions/${id}/outcome`, { method: "POST", body: JSON.stringify({ outcome }) }).catch(() => undefined);
+
+/** Mirrors backend/app/routers/ai.py ActionOut: one AI request in this workspace (newest 200). */
+export type AiActionRecord = {
+  id: string;
+  kind: string;
+  model: string | null;
+  status: string;
+  outcome: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  duration_ms: number | null;
+  ref_kind: string | null;
+  ref_id: string | null;
+  user_id: string | null;
+  created_at: string;
+};
+
+export function useAiActions() {
+  return useQuery({ queryKey: ["ai", "actions"], queryFn: () => api<AiActionRecord[]>("/ai/actions") });
+}

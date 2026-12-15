@@ -7,7 +7,7 @@ import { SiteHeader } from "@/components/marketing/site-header";
 export const metadata: Metadata = {
   title: "About: who builds it and why",
   description:
-    "Vyuham puts analytics and data engineering in one workspace: plain-English answers and dashboards, plus pipelines, SQL, dynamic tables and governance on the same data. Learn who it is for and what the name means.",
+    "Vyuham is an AI data intelligence platform: plain-English answers, forecasts and a Why panel on top of pipelines, SQL, dynamic tables and governance, all on the same data. Learn who it is for and what the name means.",
   alternates: { canonical: "/about" },
 };
 
@@ -45,8 +45,8 @@ export default function AboutPage() {
                 anyone reads them.
               </p>
               <p className="s-body col-span-12 lg:col-start-8 lg:col-span-5">
-                Each step keeps its own copy and its own access rules. Vyuham puts the asking and the building in one
-                workspace, so a question and the pipeline that answers it read the same tables.
+                Each step keeps its own copy and its own access rules. Vyuham puts the asking, the AI and the building in
+                one workspace, so a question, the answer the AI checks and the pipeline behind it all read the same tables.
               </p>
             </div>
           </div>

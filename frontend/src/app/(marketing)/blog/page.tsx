@@ -8,10 +8,10 @@ import { formatDate, getAllPosts, tagLabel, type PostMeta } from "@/lib/blog";
 import { RSS_ALTERNATE, SITE_NAME, SITE_URL } from "@/lib/site";
 
 const description =
-  "Guides to analytics and data engineering with Vyuham: dashboards, plain-English questions, pipelines, SQL and data governance.";
+  "Guides to AI data intelligence with Vyuham: plain-English questions, forecasts, dashboards, pipelines, SQL and data governance.";
 
 export const metadata: Metadata = {
-  title: "Blog: Analytics and Data Engineering Guides",
+  title: "Blog: AI Data Intelligence Guides",
   description,
   alternates: { canonical: "/blog", types: RSS_ALTERNATE },
   openGraph: { type: "website", url: "/blog", title: `${SITE_NAME} blog`, description },
@@ -60,7 +60,7 @@ export default async function BlogIndex() {
       <main>
         <header className="s-hero">
           <div className="s-container s-grid items-end">
-            <h1 className="s-h1 s-h1--s col-span-12 lg:col-span-8">Guides to analytics and data engineering.</h1>
+            <h1 className="s-h1 s-h1--s col-span-12 lg:col-span-8">Guides to AI, analytics and data engineering.</h1>
             <div className="col-span-12 lg:col-start-9 lg:col-span-4 s-stack-md">
               <p className="s-body">
                 How to get answers, dashboards and clean pipelines out of the data you already have, with Vyuham.

@@ -6,6 +6,7 @@ import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { DataFlowSection } from "@/components/marketing/data-flow";
 import { DatabaseSection } from "@/components/marketing/database-section";
 import { Hero } from "@/components/marketing/hero";
+import { IntelligenceSection } from "@/components/marketing/intelligence-section";
 import { HowItWorks } from "@/components/marketing/how-it-works";
 import { Reveal } from "@/components/marketing/reveal";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
@@ -19,33 +20,35 @@ const SITE_NAME = "Vyuham";
 /** The plans shown on the homepage; /pricing shows all of them. */
 const FEATURED_PLANS = ["free", "starter", "pro"];
 const DESCRIPTION =
-  "Vyuham is an analytics and data engineering platform. Connect PostgreSQL, MySQL, SQL Server or Redshift, build pipelines, ask in plain English with answers checked against your tables, and mask sensitive columns. Free in beta.";
+  "Vyuham is an AI data intelligence platform. Connect PostgreSQL, MySQL, SQL Server or Redshift and ask in plain English: answers are checked against your tables, with forecasts, unusual-value flags and a Why panel, plus pipelines and masking underneath. Free in beta.";
 
 export const metadata: Metadata = {
-  title: "Analytics and Data Engineering Platform",
+  title: "AI Data Intelligence Platform",
   description: DESCRIPTION,
   alternates: { canonical: "/", types: RSS_ALTERNATE },
   openGraph: {
     type: "website",
     url: "/",
     siteName: SITE_NAME,
-    title: "Vyuham: analytics and data engineering on one copy of your data",
+    title: "Vyuham: the AI data intelligence platform for your own data",
     description: DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Vyuham: analytics and data engineering on one copy of your data",
+    title: "Vyuham: the AI data intelligence platform for your own data",
     description: DESCRIPTION,
   },
 };
 
 /** What the product does, for the structured data. The page tells the same story in chapters. */
 const FEATURES = [
+  "Ask questions in plain English, checked against your data",
+  "Dashboards with forecasts, unusual-point flags and a Why panel",
+  "AI Data Engineer that drafts pipelines for your approval",
+  "AI SQL help: write, explain, fix and optimize queries",
   "Pipelines with merge destinations and run-after triggers",
   "CSV, Excel, JSON and Parquet uploads, and Google Sheets import",
   "SQL Workbench and dynamic tables",
-  "Ask questions in plain English, checked against your data",
-  "Dashboards with forecasts, unusual-point flags and a Why panel",
   "Metrics catalog with versions, tests and approval",
   "Dataset versions and lineage",
   "Data quality checks, including an Unusual change rule",
@@ -154,6 +157,8 @@ export default function LandingPage() {
         <Reveal />
         {/* 1. Hero */}
         <Hero />
+
+        <IntelligenceSection />
 
         <DatabaseSection />
 

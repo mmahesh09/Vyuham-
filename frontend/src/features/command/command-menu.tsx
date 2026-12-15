@@ -103,7 +103,7 @@ export function CommandMenu() {
             value="ask question"
             className={item}
             forceMount
-            onSelect={() => go(search.trim() ? `/home?q=${encodeURIComponent(search.trim())}` : "/home")}
+            onSelect={() => go(search.trim() ? `/ask?q=${encodeURIComponent(search.trim())}` : "/ask")}
           >
             <Sparkle className="size-4 text-accent" strokeWidth={1.8} aria-hidden />
             <span className="min-w-0 flex-1 truncate">{search.trim() ? `Ask: “${search.trim()}”` : "Ask your data in plain English"}</span>

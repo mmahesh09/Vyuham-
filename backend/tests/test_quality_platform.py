@@ -218,3 +218,16 @@ def test_anomaly_rules_are_validated(client, shop):
     for body in bad:
         r = client.post(f"/datasets/{orders['id']}/quality/rules", json={"severity": "error", **body})
         assert r.status_code == 422, (body, r.text)
+
+
+def test_latest_lists_only_runs_that_did_not_pass(client, shop):
+    orders, customers = shop
+    rule(client, orders["id"], kind="type_valid", column="email", params={"type": "email"})
+    rule(client, customers["id"], kind="not_null", column="customer_id")
+    run(client, orders["id"])
+    run(client, customers["id"])
+    latest = client.get("/quality/latest")
+    assert latest.status_code == 200, latest.text
+    rows = latest.json()
+    assert [r["dataset_id"] for r in rows] == [orders["id"]]
+    assert rows[0]["status"] == "fail" and rows[0]["failed"] == 1 and rows[0]["first"] and rows[0]["anomaly"] is False

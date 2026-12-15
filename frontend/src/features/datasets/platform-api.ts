@@ -196,3 +196,19 @@ export const LAYERS: { value: Layer; label: string; hint: string }[] = [
   { value: "silver", label: "Silver", hint: "Cleaned and checked" },
   { value: "gold", label: "Gold", hint: "Joined and summarised, ready for dashboards" },
 ];
+
+/** Mirrors backend/app/routers/data_platform.py LatestRunOut: each visible dataset's newest run that didn't pass. */
+export type LatestQualityRun = {
+  dataset_id: string;
+  dataset_name: string;
+  status: "warn" | "fail" | "error";
+  created_at: string;
+  failed: number;
+  anomaly: boolean;
+  blocked: boolean;
+  first: string;
+};
+
+export function useLatestQualityRuns() {
+  return useQuery({ queryKey: ["quality", "latest"], queryFn: () => api<LatestQualityRun[]>("/quality/latest"), refetchInterval: 5 * 60_000 });
+}

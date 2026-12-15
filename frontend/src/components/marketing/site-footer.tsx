@@ -112,7 +112,7 @@ export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close
               <LogoMark />
               <span>{SITE_NAME}</span>
             </Link>
-            <p className="s-foot__line">Analytics and data engineering in one workspace.</p>
+            <p className="s-foot__line">The AI data intelligence platform.</p>
           </div>
           {COLUMNS.map((col) => (
             <div key={col.title} className="s-foot__col">

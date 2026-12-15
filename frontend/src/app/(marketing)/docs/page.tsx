@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { getAllDocs, groupDocs } from "@/lib/docs";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
-const TITLE = "Documentation: guides for analytics and data engineering";
+const TITLE = "Documentation: guides for the AI data intelligence platform";
 const DESCRIPTION =
   "How to use Vyuham and Kaveri: upload or connect data, ask questions in plain English, build dashboards and alerts, run Bronze to Gold pipelines and set up roles and masking.";
 

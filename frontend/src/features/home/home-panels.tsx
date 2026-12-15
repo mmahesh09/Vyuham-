@@ -20,6 +20,7 @@ import type { DashboardSummary } from "@/features/dashboards/api";
 import { useDashboards } from "@/features/dashboards/hooks";
 import { useDatasets, type Dataset } from "@/features/datasets/api";
 import { freshnessOf } from "@/features/datasets/freshness";
+import { useLatestQualityRuns } from "@/features/datasets/platform-api";
 import { formatBytes, useDynamicTables, usePipelines, type DynamicTable, type Pipeline } from "@/features/platform/api";
 import { useActivity, useMembers, type Activity } from "@/features/profile/api";
 import { useTasks } from "@/features/team/api";
@@ -119,6 +120,7 @@ function useIssues() {
   const dynamic = useDynamicTables();
   const alerts = useAlerts();
   const tasks = useTasks();
+  const quality = useLatestQualityRuns();
   const { data: me } = useMe();
 
   const issues = useMemo(() => {
@@ -136,6 +138,22 @@ function useIssues() {
         out.push({ key: `d${d.id}`, kind: "Dataset", name: d.name, problem: d.sync_error ?? "Sync failed", tone: "failed", at: d.sync_finished_at ?? d.last_synced_at ?? null, href: `/data/${d.id}` });
       else if (f.tone === "stale")
         out.push({ key: `d${d.id}`, kind: "Dataset", name: d.name, problem: `No ${d.refresh} sync since ${since(d.last_synced_at)}`, tone: "stale", at: d.last_synced_at ?? null, href: `/data/${d.id}` });
+    }
+    for (const q of quality.data ?? []) {
+      const problem = q.anomaly
+        ? "Unusual change found by a quality check"
+        : q.status === "error"
+          ? "Quality checks couldn't run"
+          : `${q.failed} quality check${q.failed === 1 ? "" : "s"} failed${q.first ? `: ${q.first}` : ""}`;
+      out.push({
+        key: `q${q.dataset_id}`,
+        kind: q.anomaly ? "Anomaly" : "Data quality",
+        name: q.dataset_name,
+        problem: q.blocked ? `${problem} (pipeline gate held)` : problem,
+        tone: q.status === "warn" ? "warning" : "failed",
+        at: q.created_at,
+        href: `/data/${q.dataset_id}?tab=quality`,
+      });
     }
     for (const t of dynamic.data ?? []) {
       if (behind(t, now))
@@ -168,9 +186,9 @@ function useIssues() {
     }
     const rank: Record<StatusTone, number> = { failed: 0, stale: 1, warning: 2, running: 3, queued: 4, paused: 5, idle: 6, success: 7 };
     return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
-  }, [datasets.data, pipelines.data, dynamic.data, alerts.data, tasks.data, me?.id]);
+  }, [datasets.data, pipelines.data, dynamic.data, alerts.data, tasks.data, quality.data, me?.id]);
 
-  const sources = [datasets, pipelines, dynamic, alerts, tasks];
+  const sources = [datasets, pipelines, dynamic, alerts, tasks, quality];
   return { issues, loading: sources.some((s) => s.isPending), incomplete: sources.some((s) => s.isError) };
 }
 
@@ -201,7 +219,7 @@ function SummaryStrip({ issues, loading, incomplete }: { issues: Issue[]; loadin
         { label: "Rows managed", value: datasets.data ? formatNumber(rows) : "–", hint: "Across all datasets" },
         { label: "Dashboards", value: dashboards.data ? formatNumber(dashboards.data.length) : "–", href: "/dashboards" },
         {
-          label: "Needs attention",
+          label: "Signals",
           // A count that is missing a source can't honestly say zero.
           value: incomplete && !issues.length ? "–" : issues.length,
           hint: failed ? `${failed} failed` : incomplete ? "Some checks didn't load" : issues.length ? "Late or waiting" : "All healthy",
@@ -308,18 +326,18 @@ function Overview({ canAdd }: { canAdd: boolean }) {
       <SummaryStrip issues={issues} loading={loading} incomplete={incomplete} />
       <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-5">
-          <section className="flex flex-col gap-2" aria-label="Needs attention">
-            <SectionHead title="Needs attention" count={loading || (incomplete && !issues.length) ? undefined : issues.length} />
+          <section className="flex flex-col gap-2" aria-label="Signals">
+            <SectionHead title="Signals" count={loading || (incomplete && !issues.length) ? undefined : issues.length} />
             {!loading && !issues.length ? (
               <Panel className="px-4 py-3">
                 <Status
                   tone={incomplete ? "warning" : "success"}
-                  label={incomplete ? "Some checks couldn't be loaded. Refresh to try again." : "Nothing is failing or late."}
+                  label={incomplete ? "Some checks couldn't be loaded. Refresh to try again." : "Nothing is failing, late or out of the ordinary."}
                 />
               </Panel>
             ) : (
               <DataTable
-                caption="Needs attention"
+                caption="Signals"
                 columns={ISSUE_COLUMNS}
                 rows={loading ? undefined : issues}
                 loading={loading}
