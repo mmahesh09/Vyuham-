@@ -3,7 +3,7 @@
  * Uses the product's own tokens (globals.css), so the light theme follows. */
 .ask {
   --ask-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-  --ask-body: var(--font-mulish), var(--font-inter), system-ui, sans-serif;
+  --ask-body: var(--font-inter), system-ui, sans-serif;
   --ask-display: var(--font-display-face), var(--font-inter), system-ui, sans-serif;
   --ask-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ask-snap: cubic-bezier(0.77, 0, 0.175, 1);

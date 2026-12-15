@@ -36,7 +36,7 @@
   --color-success: var(--success);
 
   --font-display: var(--font-display-face), var(--font-inter), system-ui, sans-serif;
-  --font-body: var(--font-mulish), var(--font-inter), system-ui, sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
   --font-outlier: var(--font-jetbrains-mono), ui-monospace, monospace;
 
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px;

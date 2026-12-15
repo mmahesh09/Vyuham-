@@ -155,7 +155,7 @@ export function DataFlowSection() {
           </p>
         </div>
         <ol className="sr-only">
-          <li>Sources: PostgreSQL, MySQL, SQL Server, Redshift.</li>
+          <li>Sources: PostgreSQL, MySQL, MariaDB, SQL Server, Redshift, files and Google Sheets.</li>
           {LAYERS.map((l) => (
             <li key={l.id}>
               {l.label}: {l.caption}.

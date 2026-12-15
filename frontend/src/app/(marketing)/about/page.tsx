@@ -15,18 +15,18 @@ const DIFFERENCES = [
   ["Asking and building share one copy of the data", "A pipeline writes a Gold table, and the dashboard reads it. Nobody copies data between tools."],
   ["You can start with a question", "Type “Revenue by month” and you have your first chart, with a one-line headline above it."],
   ["Data work you can see", "Pipelines are steps on a canvas with a log for each one, and dynamic tables keep a history of every refresh."],
-  ["The AI shows its work and waits", "It drafts SQL and pipelines from your real tables, checks them first, and nothing it writes runs until a person approves it."],
+  ["The AI shows its work and waits", "Ask answers name the datasets they came from, and every column, filter and date is checked before the query runs. The AI drafts SQL and pipelines from your real tables, and nothing it writes runs until a person approves it."],
   ["Access rules hold everywhere", "Masking and column access are applied in the query engine, so they cover queries, exports, shared links and AI requests."],
   ["Your database stays yours", "PostgreSQL, MySQL, SQL Server and Redshift are read, never written to. What Vyuham builds lives in your workspace."],
   ["One price per company", "Paid plans will be flat, so the people who ask and the people who build never add to the bill."],
 ];
 
 const LIMITS = [
-  "Plain-English questions follow rules, so they handle totals, rankings, trends and breakdowns better than open-ended questions. Use the SQL Workbench for the rest.",
+  "Ask answers questions a chart can show: totals, rankings, trends and breakdowns. Use the SQL Workbench for the rest.",
   "Pipeline steps run SQL. The AI also writes a pandas version of each step, which you can export but Vyuham doesn't run.",
   "Incremental refresh appends rows newer than a date or ID column. It suits tables that only grow; a full refresh handles the rest.",
   "Workload and cost reports measure Vyuham's own work and use rates you enter. They aren't connected to a cloud bill.",
-  "Google Sheets isn't connected yet, and there are no notebooks.",
+  "Google Sheets import needs a sheet shared by link and refreshes hourly or daily. There are no notebooks yet.",
 ];
 
 export default function AboutPage() {

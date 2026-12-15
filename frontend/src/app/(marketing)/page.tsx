@@ -42,12 +42,13 @@ export const metadata: Metadata = {
 /** What the product does, for the structured data. The page tells the same story in chapters. */
 const FEATURES = [
   "Pipelines with merge destinations and run-after triggers",
-  "CSV, Excel, JSON and Parquet uploads",
+  "CSV, Excel, JSON and Parquet uploads, and Google Sheets import",
   "SQL Workbench and dynamic tables",
   "Ask questions in plain English, checked against your data",
-  "Dashboards with forecasts and unusual-point flags",
+  "Dashboards with forecasts, unusual-point flags and a Why panel",
+  "Metrics catalog with versions, tests and approval",
   "Dataset versions and lineage",
-  "Data quality checks",
+  "Data quality checks, including an Unusual change rule",
   "Access rules and masking",
 ];
 

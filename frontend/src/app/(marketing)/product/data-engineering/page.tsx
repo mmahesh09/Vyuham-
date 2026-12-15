@@ -34,10 +34,12 @@ const CONTENT: ProductPageContent = {
   },
   featuresTitle: "What engineers get",
   features: [
-    ["Incremental sync", "Connect PostgreSQL, MySQL, SQL Server or Amazon Redshift read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table."],
-    ["Pipelines on a canvas", "Read, join, union, filter, aggregate, sort, rename, cast, add calculated columns, remove duplicates, branch and validate, as steps you can see, each with its own log. Compare versions and restore an old one, run backfills, cancel a run and watch its metrics."],
-    ["Schedules that fit", "Run a pipeline when you start it, every hour, day or week, every few minutes or hours, or on a cron expression, in the timezone you choose. Get told when a run fails, or when it succeeds."],
-    ["Quality gates", "Not-null, unique, range and pattern rules, a quality score per table and drift detection. A failed check stops bad rows before they land."],
+    ["Incremental sync", "Connect PostgreSQL, MySQL, MariaDB, SQL Server or Amazon Redshift read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table. PostgreSQL can use CA and client certificates, and each connection has a schema catalog to browse before you copy anything."],
+    ["Files and sheets", "Upload CSV, Excel, JSON or Parquet, including a zipped folder of partitioned Parquet, or import a Google Sheet shared by link and refresh it hourly or daily."],
+    ["Pipelines on a canvas", "Read, join, union, filter, aggregate, sort, rename, cast, add calculated columns, remove duplicates, branch and validate, as steps you can see, each with its own log. Compare versions and restore an old one, run backfills, cancel a run and watch its metrics. A destination can append, replace or merge new rows into a Gold table by key."],
+    ["Schedules that fit", "Run a pipeline when you start it, every hour, day or week, every few minutes or hours, on a cron expression in the timezone you choose, or when another pipeline finishes. Get told when a run fails, or when it succeeds."],
+    ["Quality gates", "Not-null, unique, range and pattern rules, a quality score per table and drift detection. The Unusual change rule learns a table's normal row count, or a daily count, total or average, and fails when the latest value falls outside its usual range. A failed check stops bad rows before they land."],
+    ["Versions and lineage", "Every time a dataset is rewritten, the old copy is kept as a version you can preview and restore, and a restore can be undone. The lineage graph shows where each dataset comes from and which dashboards read it."],
     ["SQL Workbench and dynamic tables", "Write a query, then save it as a dynamic table. Vyuham finds what it depends on and refreshes the upstream tables first, keeping a history of every refresh."],
     ["SQL performance advisor", "Findings from the query and its plan, with the rewrite run next to yours and both times shown. Join hints spot columns that match across tables."],
     ["AI Data Engineer", "It drafts a pipeline from your real tables and checks it against them first. Nothing runs until a person approves it."],
@@ -48,7 +50,7 @@ const CONTENT: ProductPageContent = {
     "Incremental refresh uses a date or ID column, so it suits tables that only grow. A full refresh handles the rest.",
     "Change data capture from a database's log isn't supported yet.",
     "Workload and cost reports measure Vyuham's own work at rates you enter. They aren't connected to a cloud bill.",
-    "There are no notebooks, and Google Sheets isn't connected yet.",
+    "There are no notebooks yet, and Google Sheets import needs a sheet shared by link.",
   ],
   faq: [
     {

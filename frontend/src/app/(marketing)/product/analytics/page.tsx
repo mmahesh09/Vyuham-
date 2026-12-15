@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { ProductPage, type ProductPageContent } from "@/components/marketing/product-page";
 
 const PATH = "/product/analytics";
-const TITLE = "Ask your data in plain English: analytics and dashboards that explain";
+const TITLE = "Ask your data in plain English: answers checked against your tables";
 const DESCRIPTION =
-  "Vyuham's analytics workspace answers plain-English questions with a chart and a one-line headline, worked out by a real query. Dashboards, templates, alerts and share links, with masking that holds everywhere.";
+  "Ask a question and get a chart with a one-line headline and the datasets it came from. Claude plans the answer and Vyuham checks every column, filter and date before the query runs. Dashboards with forecasts and a Why panel, metrics, alerts and share links.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -20,7 +20,7 @@ const CONTENT: ProductPageContent = {
   name: "Vyuham, for analytics teams",
   breadcrumb: "Analytics",
   headline: "Ask in plain English. Share the answer.",
-  lead: "Type a question and get the chart with a one-line headline, worked out by a real query on your data. Then put it on a dashboard everyone reads.",
+  lead: "Type a question and get the chart with a one-line headline. Claude plans it, Vyuham checks it against your tables, and the answer names the datasets it used. Then put it on a dashboard everyone reads.",
   shot: {
     src: "/product/ask.webp",
     width: 2400,
@@ -34,21 +34,27 @@ const CONTENT: ProductPageContent = {
   },
   featuresTitle: "What analysts and managers get",
   features: [
-    ["Ask in plain English", "Type “revenue by month” and get the chart with a one-line headline. Every number in the sentence comes from a real query you can open."],
+    ["Ask in plain English", "Press ⌘K and type “revenue by month”. Claude turns the question into a short plan, Vyuham checks every column, filter and date in it, and the answer cites the datasets it read. Every number comes from a query you can open."],
     ["Dashboards that explain", "Every chart opens with a sentence saying what changed, and one date filter moves them all. Variables, auto-refresh, annotations and pivot tables are built in."],
+    ["Forecasts and “Why did it change”", "Turn on a forecast and a line chart continues with a dashed line and a range, and past points that were far off are flagged. Open Why on a chart to see which segments drove the change between two periods."],
     ["Templates", "Sales, startup metrics and expenses. Map your columns once and get the whole dashboard, then lay it out freely in Dashboard Lab."],
-    ["Metrics catalog", "Agreed definitions your whole workspace can rely on, with search, tags, usage and lineage, and a guard against duplicate definitions."],
+    ["Metrics catalog", "Agreed definitions your whole workspace can rely on. Each metric has versions, tests and an approval step, with search, tags, usage, lineage and a guard against duplicates."],
     ["Alerts and reports", "“Tell me when revenue over the last 7 days drops below 50,000.” Dashboard PDFs and Excel or CSV exports go out on a schedule."],
     ["Share links", "Send a read-only dashboard to people outside the workspace. Masked columns stay masked, and you can turn a link off at any time."],
   ],
   limits: [
-    "Plain-English questions follow rules, so they handle totals, rankings, trends and breakdowns better than open-ended questions. Use the SQL Workbench for the rest.",
-    "Google Sheets isn't connected yet. Upload Excel or CSV, or connect a database.",
+    "Ask answers questions a chart can show: totals, rankings, trends and breakdowns. For anything else, use the SQL Workbench.",
+    "Forecasts continue the chart's own history. They can't know about a sale, a price change or anything else the data doesn't show.",
+    "Google Sheets import works for sheets shared by link and refreshes hourly or daily. Private sheets and live sync aren't supported yet.",
   ],
   faq: [
     {
-      q: "Is this an AI chatbot?",
-      a: "No. Plain-English questions use rules and a real query, so every number comes from your data, and you can open the query behind an answer. AI is used for SQL help and for drafting pipelines, only when it is switched on.",
+      q: "Can the AI make up a number?",
+      a: "No. Claude returns a short plan, not SQL and not numbers. Vyuham checks every column, filter and date in the plan against your tables, runs the query and writes the headline from its result. If Claude isn't available, keyword matching answers instead.",
+    },
+    {
+      q: "What does the AI see?",
+      a: "The datasets and columns you can access, with a few example values from columns that aren't masked. Hidden columns are left out, and masked columns never send values.",
     },
     {
       q: "What kinds of questions work best?",
@@ -60,7 +66,7 @@ const CONTENT: ProductPageContent = {
     },
     {
       q: "Do I need a database to start?",
-      a: "No. Upload an Excel or CSV file, or try the sample data, and ask your first question straight away.",
+      a: "No. Upload an Excel, CSV, JSON or Parquet file, import a Google Sheet shared by link, or try the sample data, and ask your first question straight away.",
     },
     {
       q: "Where does the data come from?",

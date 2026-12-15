@@ -35,7 +35,7 @@ export function HowItWorks() {
           <div className="s-split__text s-stack-md">
             <p className="s-step-n">02 · Vyuham</p>
             <h3 className="s-h3">Ask in plain English</h3>
-            <p className="s-body">Claude reads the question. Vyuham checks every column, filter and date against your tables, then draws the chart with a one-line answer. On dashboards, line charts can show a forecast and flag unusual points.</p>
+            <p className="s-body">Claude reads the question. Vyuham checks every column, filter and date against your tables, then draws the chart with a one-line answer. On dashboards, a line chart can show a forecast and flag unusual points, and Why shows which segments drove a change.</p>
           </div>
           <Shot
             className="s-split__media"
