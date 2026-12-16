@@ -4,6 +4,9 @@ import os
 from datetime import datetime, timedelta, timezone
 
 os.environ.setdefault("SCHEDULER_ENABLED", "false")  # tests drive alerts.tick() directly
+# Never report to the real PostHog project: tests raise deliberate errors, and backend/.env holds the live token.
+# Set before app.main is imported, since the client is built at import; an env var outranks .env.
+os.environ["POSTHOG_PROJECT_TOKEN"] = ""
 
 import pytest
 from fastapi.testclient import TestClient
