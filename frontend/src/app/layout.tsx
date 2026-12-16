@@ -11,11 +11,11 @@ const SITE_NAME = "Vyuham";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `${SITE_NAME}: the AI data intelligence platform`,
+    default: `${SITE_NAME}: the unified enterprise data and AI platform`,
     template: `%s | ${SITE_NAME}`,
   },
   description:
-    "Connect your data and ask it anything. Vyuham answers in plain English, explains why a number changed, forecasts trends and flags unusual values, on top of pipelines, masking and an audit log.",
+    "One platform for data engineering, analytics and BI, AI, workflow automation, operations and governance. Connect your own databases, run Vyuham in our cloud or on your own server, and keep control of your data.",
   applicationName: SITE_NAME,
   // Lets feed readers find the blog from any page.
   alternates: { types: RSS_ALTERNATE },

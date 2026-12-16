@@ -7,7 +7,7 @@ import { HeroLayers } from "@/components/marketing/hero-layers";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 
-const HEADLINE = ["Connect your data.", "Ask it anything."] as const;
+const HEADLINE = ["One platform. Your data.", "Your infrastructure. Your intelligence."] as const;
 const TRUST = ["Free during the beta, no card", "Read-only connections", "Masked columns never reach the AI"];
 
 /** One headline clause, word by word: each word rises out of its mask 55ms after the one before (see .s-mw). */
@@ -37,9 +37,9 @@ export function Hero() {
         <section id="top" aria-labelledby="hero-title" className="s-hero s-hero--stage">
           <div className="s-container s-hero__split">
             <div className="s-hero__copy">
-              <TrackedLink place="hero:announce" href="/product/analytics" className="s-announce s-rise" style={{ "--i": 0 } as React.CSSProperties}>
-                <span className="s-announce__tag">New</span>
-                <span className="s-announce__text">Why did it change, on your dashboards</span>
+              <TrackedLink place="hero:announce" href="/platform" className="s-announce s-rise" style={{ "--i": 0 } as React.CSSProperties}>
+                <span className="s-announce__tag">Platform</span>
+                <span className="s-announce__text">Six areas in one workspace</span>
                 <ArrowRight size={14} aria-hidden className="s-announce__arrow" />
               </TrackedLink>
               <h1 id="hero-title" className="s-h1 s-h1--stage" aria-label={`${HEADLINE[0]} ${HEADLINE[1]}`}>
@@ -49,7 +49,7 @@ export function Hero() {
                 <Words text={HEADLINE[1]} from={HEADLINE[0].split(" ").length} />
               </h1>
               <p className="s-lead s-hero__lead s-rise" style={{ "--i": 11 } as React.CSSProperties}>
-                Ask in plain English, see why a number changed and where it is heading, and catch unusual changes, on one copy of your data. Every answer is checked against your tables before the chart is drawn.
+                Vyuham brings data engineering, analytics, AI, automation and operations into one workspace. Connect the databases you already run, use it in our cloud or on your own server, and keep control of your data and of who sees it.
               </p>
               <div className="s-hero__act s-rise" style={{ "--i": 13 } as React.CSSProperties}>
                 <div className="s-actions">

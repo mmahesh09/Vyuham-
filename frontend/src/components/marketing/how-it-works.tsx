@@ -11,12 +11,12 @@ export function HowItWorks() {
     <section id="how" aria-labelledby="how-title" className="s-section s-rule s-anchor">
       <div className="s-container">
         <SectionHead id="how-title" label="How it works">
-          Clean it. Ask it. <Key>Share it safely.</Key>
+          Build it. Ask it. <Key>Govern it.</Key>
         </SectionHead>
 
         <div className="s-split" data-animate>
           <div className="s-split__text s-stack-md">
-            <p className="s-step-n">01 · Kaveri</p>
+            <p className="s-step-n">01 · Data Engineering</p>
             <h3 className="s-h3">Clean your data on a canvas</h3>
             <p className="s-body">Pipelines turn raw tables into trusted ones and stop bad rows at a quality gate. A pipeline can merge new rows into Gold by key, or start when another one finishes.</p>
           </div>
@@ -32,7 +32,7 @@ export function HowItWorks() {
 
         <div className="s-split s-split--rev s-mt-3xl" data-animate>
           <div className="s-split__text s-stack-md">
-            <p className="s-step-n">02 · Vyuham</p>
+            <p className="s-step-n">02 · Analytics & BI</p>
             <h3 className="s-h3">Ask in plain English</h3>
             <p className="s-body">Claude reads the question. Vyuham checks every column, filter and date against your tables, then draws the chart with a one-line answer. On dashboards, a line chart can show a forecast and flag unusual points, and Why shows which segments drove a change.</p>
           </div>
@@ -48,7 +48,7 @@ export function HowItWorks() {
 
         <div className="s-split s-mt-3xl" data-animate>
           <div className="s-split__text s-stack-md">
-            <p className="s-step-n">03 · Governance</p>
+            <p className="s-step-n">03 · Governance & Security</p>
             <h3 className="s-h3">Each role sees only what it should</h3>
             <p className="s-body">Mask a column once. It stays masked in every query, dashboard, export and link, and the AI never sees its values.</p>
           </div>

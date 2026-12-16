@@ -1,12 +1,29 @@
 "use client";
 
-import { ArrowRight, BarChart3, BookOpen, ChevronDown, LifeBuoy, Menu, MousePointerClick, Newspaper, Workflow, type LucideIcon } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  BarChart3,
+  BookOpen,
+  CalendarClock,
+  ChevronDown,
+  LayoutGrid,
+  LifeBuoy,
+  Menu,
+  MessageSquareText,
+  MousePointerClick,
+  Newspaper,
+  ShieldCheck,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 
 import { Logo } from "@/components/layout/logo";
 import { TrackedLink } from "@/components/marketing/tracked-link";
+import { AREAS, type AreaSlug } from "@/content/platform";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -14,31 +31,27 @@ import { cn } from "@/lib/utils";
 type NavLink = { href: string; label: string; match: (path: string) => boolean };
 type MenuItem = { href: string; name: string; kind?: string; text: string; icon: LucideIcon };
 
-/** The two products in the "Products" menu: Vyuham for analytics, Kaveri for data engineering. */
+const AREA_ICONS: Record<AreaSlug, LucideIcon> = {
+  "data-engineering": Workflow,
+  analytics: BarChart3,
+  "ai-ml": MessageSquareText,
+  automation: CalendarClock,
+  operations: Activity,
+  governance: ShieldCheck,
+};
+/** The "Platform" menu: the overview, then the six areas from src/content/platform.ts. */
 export const PRODUCTS: MenuItem[] = [
-  {
-    href: "/product/analytics",
-    name: "Vyuham",
-    kind: "Analytics",
-    text: "Ask in plain English, dashboards, metrics, alerts and share links.",
-    icon: BarChart3,
-  },
-  {
-    href: "/product/data-engineering",
-    name: "Kaveri",
-    kind: "Engineering platform",
-    text: "Pipelines, the AI Data Engineer, SQL Workbench, dynamic tables and governance.",
-    icon: Workflow,
-  },
+  { href: "/platform", name: "Platform overview", text: "How the six areas work together on your own data.", icon: LayoutGrid },
+  ...AREAS.map((a) => ({ href: a.href, name: a.name, text: a.summary, icon: AREA_ICONS[a.slug] })),
 ];
 /** The "Resources" menu: the product docs, the blog and the help center. */
 export const RESOURCES: MenuItem[] = [
   { href: "/docs", name: "Documentation", text: "Step-by-step guides from first upload to Gold tables and roles.", icon: BookOpen },
-  { href: "/blog", name: "Blog", text: "Guides to AI, analytics and data engineering, and product news.", icon: Newspaper },
+  { href: "/blog", name: "Blog", text: "Guides to data engineering, analytics and AI, and product news.", icon: Newspaper },
   { href: "/help", name: "Help center", text: "Short answers to common questions.", icon: LifeBuoy },
 ];
 const TRY = { href: "/try", label: "Try Vyuham with sample data" };
-const productsActive = (p: string) => p.startsWith("/try") || p.startsWith("/product");
+const productsActive = (p: string) => p.startsWith("/try") || p.startsWith("/product") || p.startsWith("/platform");
 const resourcesActive = (p: string) => p.startsWith("/docs") || p.startsWith("/blog");
 
 export const NAV: NavLink[] = [
@@ -120,7 +133,7 @@ function MobileGroup({ label, items, pathname, onNavigate, children }: { label: 
 }
 
 /**
- * The marketing navbar: a floating glass pill with the logo, the links centred (Product (Vyuham, Kaveri) ·
+ * The marketing navbar: a floating glass pill with the logo, the links centred (Platform (overview and six areas) ·
  * Pricing · About · Resources (Docs, Blog, Help) · Support), then log in and the free-account action. `bar` keeps the pill stuck
  * 12px below the top of the window; `overlay` is the same pill without the stickiness, for pages that place
  * it over their own first section. Once the page scrolls the pill turns more solid and gains a shadow.
@@ -160,7 +173,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
         <div className="s-nav__pill">
           <Logo href="/" />
           <nav aria-label="Main" className="s-nav__links max-lg:hidden">
-            <NavMenu label="Product" items={PRODUCTS} active={productsActive(pathname)} extra={TRY} />
+            <NavMenu label="Platform" items={PRODUCTS} active={productsActive(pathname)} extra={TRY} />
             {NAV.slice(1, 3).map(link)}
             <NavMenu label="Resources" items={RESOURCES} active={resourcesActive(pathname)} />
             {NAV.slice(3).map(link)}
@@ -213,7 +226,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
                     {l.label}
                   </Link>
                   {i === 0 && (
-                    <MobileGroup label="Product" items={PRODUCTS} pathname={pathname} onNavigate={() => setOpen(false)}>
+                    <MobileGroup label="Platform" items={PRODUCTS} pathname={pathname} onNavigate={() => setOpen(false)}>
                       <Link
                         href={TRY.href}
                         onClick={() => setOpen(false)}

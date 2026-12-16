@@ -7,6 +7,7 @@ import { DataFlowSection } from "@/components/marketing/data-flow";
 import { DatabaseSection } from "@/components/marketing/database-section";
 import { Hero } from "@/components/marketing/hero";
 import { IntelligenceSection } from "@/components/marketing/intelligence-section";
+import { PlatformSection } from "@/components/marketing/platform-section";
 import { HowItWorks } from "@/components/marketing/how-it-works";
 import { Reveal } from "@/components/marketing/reveal";
 import { Key, SectionHead } from "@/components/marketing/section-head";
@@ -21,39 +22,37 @@ const SITE_NAME = "Vyuham";
 /** The plans shown on the homepage; /pricing shows all of them. */
 const FEATURED_PLANS = ["free", "starter", "pro"];
 const DESCRIPTION =
-  "Vyuham is an AI data intelligence platform. Connect PostgreSQL, MySQL, SQL Server or Redshift and ask in plain English: answers are checked against your tables, with forecasts, unusual-value flags and a Why panel, plus pipelines and masking underneath. Free in beta.";
+  "Vyuham is a unified enterprise data and AI platform. Data engineering, analytics and BI, AI, workflow automation, operations and governance in one workspace, on data from your own databases. Free in beta.";
 
 export const metadata: Metadata = {
-  title: "AI Data Intelligence Platform",
+  title: "Unified Enterprise Data & AI Platform",
   description: DESCRIPTION,
   alternates: { canonical: "/", types: RSS_ALTERNATE },
   openGraph: {
     type: "website",
     url: "/",
     siteName: SITE_NAME,
-    title: "Vyuham: the AI data intelligence platform for your own data",
+    title: "Vyuham: one platform for your data, infrastructure and intelligence",
     description: DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Vyuham: the AI data intelligence platform for your own data",
+    title: "Vyuham: one platform for your data, infrastructure and intelligence",
     description: DESCRIPTION,
   },
 };
 
 /** What the product does, for the structured data. The page tells the same story in chapters. */
 const FEATURES = [
-  "Ask questions in plain English, checked against your data",
-  "Dashboards with forecasts, unusual-point flags and a Why panel",
-  "AI Data Engineer that drafts pipelines for your approval",
-  "AI SQL help: write, explain, fix and optimize queries",
-  "Pipelines with merge destinations and run-after triggers",
-  "CSV, Excel, JSON and Parquet uploads, and Google Sheets import",
-  "SQL Workbench and dynamic tables",
-  "Metrics catalog with versions, tests and approval",
-  "Dataset versions and lineage",
-  "Data quality checks, including an Unusual change rule",
-  "Access rules and masking",
+  "Read-only connections to PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift",
+  "Incremental sync and Bronze to Gold pipelines with quality gates",
+  "SQL Workbench, dynamic tables, dataset versions and lineage",
+  "Plain-English questions, checked against your tables",
+  "Dashboards with forecasts and a Why panel, and a metrics catalog",
+  "AI SQL help and an AI Data Engineer that drafts pipelines for approval",
+  "Schedules, run-after triggers, alerts, digests and refresh hooks",
+  "Self-hosting with Docker Compose, OpenTelemetry monitoring, run history and workload reports",
+  "Roles, column masking, a sensitive-data scan and an audit log",
 ];
 
 /** `text` is the plain-text answer used for the FAQPage structured data. */
@@ -78,6 +77,32 @@ const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
         PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift, read-only. PostgreSQL connections can use CA and
         client certificates. You can also upload CSV, Excel, JSON and Parquet files, including a zipped folder of
         partitioned Parquet.
+      </>
+    ),
+  },
+  {
+    q: "What does “your infrastructure” mean today?",
+    text: "You connect the databases you already run, read-only, and Vyuham never writes to them. You can use Vyuham in our cloud or run the whole platform on your own server with Docker Compose, where AI and outgoing email stay off until an administrator turns them on. Running Vyuham's work on your own Spark, Trino or MLflow is on the roadmap.",
+    a: (
+      <>
+        You connect the databases you already run, read-only, and Vyuham never writes to them. You can use Vyuham
+        in our cloud or run the whole platform on your own server with Docker Compose, where AI and outgoing email
+        stay off until an administrator turns them on. Running Vyuham&apos;s work on your own Spark, Trino or MLflow
+        is on the roadmap.
+      </>
+    ),
+  },
+  {
+    q: "Which parts are built, and which are planned?",
+    text: "Data engineering, analytics and BI, governance and security, and scheduling, alerts and run history are built. AI works today for questions, SQL and pipeline drafts. Machine learning, retrieval over documents, agents and monitoring of your other compute are planned. Each area page lists what is available now and what is on the roadmap.",
+    a: (
+      <>
+        Data engineering, analytics and BI, governance and security, and scheduling, alerts and run history are
+        built. AI works today for questions, SQL and pipeline drafts. Machine learning, retrieval over documents, agents and monitoring of your other
+        compute are planned. Each area page lists what is available now and what is on the roadmap.{" "}
+        <Link href="/platform" className="s-link s-nowrap">
+          See the platform
+        </Link>
       </>
     ),
   },
@@ -158,6 +183,8 @@ export default function LandingPage() {
         <Reveal />
         {/* 1. Hero */}
         <Hero />
+
+        <PlatformSection />
 
         <IntelligenceSection />
 

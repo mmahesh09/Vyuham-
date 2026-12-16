@@ -7,12 +7,13 @@ import { SiteHeader } from "@/components/marketing/site-header";
 export const metadata: Metadata = {
   title: "About: who builds it and why",
   description:
-    "Vyuham is an AI data intelligence platform: plain-English answers, forecasts and a Why panel on top of pipelines, SQL, dynamic tables and governance, all on the same data. Learn who it is for and what the name means.",
+    "Vyuham is a unified enterprise data and AI platform: data engineering, analytics, AI, automation, operations and governance on the same data, in our cloud or on your own server. Who it is for, how it differs and what the name means.",
   alternates: { canonical: "/about" },
 };
 
 const DIFFERENCES = [
-  ["Asking and building share one copy of the data", "A pipeline writes a Gold table, and the dashboard reads it. Nobody copies data between tools."],
+  ["One platform instead of five tools", "Sync, pipelines, SQL, dashboards, AI, schedules and access rules live in one workspace. A pipeline writes a Gold table, and the dashboard and the AI read that same table."],
+  ["Run it where your data lives", "Use Vyuham in our cloud, or run the whole platform on your own server with Docker Compose. Connections are read-only either way."],
   ["You can start with a question", "Type “Revenue by month” and you have your first chart, with a one-line headline above it."],
   ["Data work you can see", "Pipelines are steps on a canvas with a log for each one, and dynamic tables keep a history of every refresh."],
   ["The AI shows its work and waits", "Ask answers name the datasets they came from, and every column, filter and date is checked before the query runs. The AI drafts SQL and pipelines from your real tables, and nothing it writes runs until a person approves it."],
@@ -37,16 +38,17 @@ export default function AboutPage() {
         <section aria-labelledby="about-title" className="s-hero">
           <div className="s-container s-stack-xl">
             <h1 id="about-title" className="s-h1 s-h1--s">
-              The people who ask and the people who build, on the same data.
+              One platform for your data, on your terms
             </h1>
             <div className="s-grid">
               <p className="s-lead col-span-12 lg:col-span-6">
-                In most companies the numbers pass through a spreadsheet, a script, a pipeline tool and a BI tool before
-                anyone reads them.
+                In most companies data passes through a sync tool, a pipeline tool, a BI tool, an AI tool and a
+                monitoring tool before anyone trusts a number.
               </p>
               <p className="s-body col-span-12 lg:col-start-8 lg:col-span-5">
-                Each step keeps its own copy and its own access rules. Vyuham puts the asking, the AI and the building in
-                one workspace, so a question, the answer the AI checks and the pipeline behind it all read the same tables.
+                Each tool keeps its own copy and its own access rules. Vyuham brings data engineering, analytics, AI,
+                automation, operations and governance into one workspace, on databases you already run, so one set of
+                tables and one set of rules serve everyone.
               </p>
             </div>
           </div>
@@ -58,9 +60,10 @@ export default function AboutPage() {
               Who it&apos;s for
             </h2>
             <p className="s-lead">
-              Growing companies where some people need answers and someone prepares the data. Founders, owners and managers
-              ask questions and read dashboards. Analysts and data engineers build pipelines, SQL and dynamic tables. In a
-              small team, that can be the same person on the same afternoon.
+              Companies that want their data, analytics and AI in one place and under their own control. Managers ask
+              questions and read dashboards. Analysts and data engineers build pipelines, SQL and dynamic tables. Admins
+              decide who sees what and where the platform runs. In a small team, that can be the same person on the same
+              afternoon.
             </p>
           </div>
         </section>
@@ -96,6 +99,14 @@ export default function AboutPage() {
                   </li>
                 ))}
               </ul>
+              <p className="s-body">
+                Planned work, such as machine learning on your own MLflow and monitoring for the rest of your compute, is
+                listed on{" "}
+                <Link href="/platform" className="s-link">
+                  the platform page
+                </Link>
+                , marked as planned.
+              </p>
               <p className="s-body">
                 If you need custom data models across many systems or a large orchestration platform, tools like Power BI and
                 Airflow go deeper. Vyuham connects to them where it can: a refresh hook lets Airflow, Airbyte or cron trigger

@@ -149,7 +149,7 @@ export function DataFlowSection() {
       <div className="s-container">
         <SectionHead
           id="flow-title"
-          label="Data engineering"
+          label="Data Engineering"
           body="Vyuham copies each source as it is, cleans it in Silver and publishes Gold tables your teams can rely on. Each sync saves a version of the dataset, and the lineage graph shows which dashboards read it."
         >
           From raw tables to <Key>trusted ones</Key>

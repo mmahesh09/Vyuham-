@@ -3,19 +3,19 @@ import Link from "next/link";
 
 import { LogoMark } from "@/components/layout/logo";
 import { TrackedLink } from "@/components/marketing/tracked-link";
+import { AREAS } from "@/content/platform";
 import { LINKEDIN_URL, SITE_NAME } from "@/lib/site";
 
 type LinkList = [label: string, href: string][];
 
-const PRODUCTS: { name: string; line: string; href: string }[] = [
-  { name: "Vyuham", line: "Ask questions, build dashboards", href: "/product/analytics" },
-  { name: "Kaveri", line: "Pipelines and SQL", href: "/product/data-engineering" },
-];
+/** The six areas of the platform, from src/content/platform.ts. */
+const PRODUCTS = AREAS.map((a) => ({ name: a.name, line: a.short, href: a.href }));
 
 const COLUMNS: { title: string; links: LinkList }[] = [
   {
     title: "Get started",
     links: [
+      ["Platform overview", "/platform"],
       ["Try Vyuham", "/try"],
       ["Pricing", "/pricing"],
       ["Downloads", "/downloads"],
@@ -94,7 +94,7 @@ export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close
 
         <nav aria-label="Footer" className="s-foot">
           <div className="s-foot__products">
-            <h2>Products</h2>
+            <h2>Platform</h2>
             <ol>
               {PRODUCTS.map((p, i) => (
                 <li key={p.name}>
@@ -113,7 +113,7 @@ export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close
               <LogoMark />
               <span>{SITE_NAME}</span>
             </Link>
-            <p className="s-foot__line">The AI data intelligence platform.</p>
+            <p className="s-foot__line">One platform for your data, infrastructure and intelligence.</p>
           </div>
           {COLUMNS.map((col) => (
             <div key={col.title} className="s-foot__col">

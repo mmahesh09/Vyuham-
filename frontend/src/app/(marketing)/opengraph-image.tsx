@@ -4,11 +4,11 @@ import { LOGO_PIECES, LOGO_VIEW_BOX } from "@/components/layout/logo-shapes";
 
 // The share image for the homepage and the marketing pages that don't set their own (link previews on
 // LinkedIn, WhatsApp, X…). Blog posts override it with their own title.
-export const alt = "Vyuham: the AI data intelligence platform. Ask your data anything. Get answers you can check.";
+export const alt = "Vyuham: the unified enterprise data and AI platform. One platform. Your data. Your infrastructure. Your intelligence.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const FACTS = ["Plain-English answers", "Why it changed", "Forecasts and anomalies"];
+const FACTS = ["Data Engineering", "Analytics & BI", "AI", "Automation", "Operations", "Governance"];
 
 export default function Image() {
   return new ImageResponse(
@@ -52,16 +52,17 @@ export default function Image() {
             <div style={{ fontSize: 34, fontWeight: 600, letterSpacing: -1 }}>Vyuham</div>
           </div>
           <div style={{ display: "flex", fontSize: 22, color: "#ff9a3d" }}>
-            AI data intelligence platform
+            Unified data and AI platform
           </div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", fontSize: 84, fontWeight: 700, lineHeight: 1, letterSpacing: -3 }}>
-          <div style={{ display: "flex" }}>Ask your data anything.</div>
-          <div style={{ display: "flex", color: "#8a827b" }}>Get answers you can check.</div>
+        <div style={{ display: "flex", flexDirection: "column", fontSize: 76, fontWeight: 600, lineHeight: 1.02, letterSpacing: -3 }}>
+          <div style={{ display: "flex", color: "#8a827b" }}>One platform. Your data.</div>
+          <div style={{ display: "flex" }}>Your infrastructure.</div>
+          <div style={{ display: "flex" }}>Your intelligence.</div>
         </div>
         <div style={{ display: "flex", gap: 14, borderTop: "1px solid #2a2522", paddingTop: 28 }}>
           {FACTS.map((fact) => (
-            <div key={fact} style={{ display: "flex", fontSize: 24, color: "#aaa29b", border: "1px solid #3a3430", borderRadius: 6, padding: "8px 16px" }}>
+            <div key={fact} style={{ display: "flex", fontSize: 21, color: "#aaa29b", border: "1px solid #3a3430", borderRadius: 6, padding: "7px 14px" }}>
               {fact}
             </div>
           ))}

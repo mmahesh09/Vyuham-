@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Vyuham plans for analytics, data engineering and AI in one workspace. Start free; see what each plan includes in users, storage, AI credits and pipeline runs.",
+    "Vyuham plans for the whole platform: data engineering, analytics and BI, AI, automation and governance in one workspace. Start free; see what each plan includes in users, storage, AI credits and pipeline runs.",
   alternates: { canonical: "/pricing" },
 };
 

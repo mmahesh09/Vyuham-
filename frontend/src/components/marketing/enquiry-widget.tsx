@@ -25,7 +25,7 @@ const STORE_KEY = "vyuham:ask";
 const STARTERS = [
   "Can I connect my PostgreSQL database?",
   "What does the Pro plan include?",
-  "How is Kaveri different from Vyuham?",
+  "Can I run Vyuham on my own server?",
   "Is there a free plan?",
 ];
 

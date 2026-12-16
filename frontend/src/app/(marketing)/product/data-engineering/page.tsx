@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { ProductPage, type ProductPageContent } from "@/components/marketing/product-page";
 
 const PATH = "/product/data-engineering";
-const TITLE = "Data pipeline tool: Bronze to Gold pipelines, quality gates and SQL";
+const TITLE = "Data engineering platform: sync, Bronze to Gold pipelines and quality gates";
 const DESCRIPTION =
-  "Kaveri is Vyuham's data engineering workspace. Sync databases incrementally, build Bronze to Gold pipelines on a canvas, stop bad rows with quality gates, and keep SQL tables fresh on a schedule.";
+  "Data Engineering in Vyuham: sync your databases incrementally, build Bronze to Gold pipelines on a canvas, stop bad rows with quality gates, and keep SQL tables fresh on a schedule.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -17,8 +17,8 @@ export const metadata: Metadata = {
 /* Every statement here matches the product: the pipeline editor, the connectors and the About page's limits. */
 const CONTENT: ProductPageContent = {
   path: PATH,
-  name: "Kaveri, for engineering teams",
-  breadcrumb: "Data engineering",
+  name: "Data Engineering, for engineering teams",
+  breadcrumb: "Data Engineering",
   headline: "Build the tables everyone trusts, step by step.",
   lead: "Sync your databases, clean and check the data on a canvas, and write Gold tables on a schedule that analysts read the moment they land.",
   shot: {
@@ -50,7 +50,13 @@ const CONTENT: ProductPageContent = {
     "Incremental refresh uses a date or ID column, so it suits tables that only grow. A full refresh handles the rest.",
     "Change data capture from a database's log isn't supported yet.",
     "Workload and cost reports measure Vyuham's own work at rates you enter. They aren't connected to a cloud bill.",
-    "There are no notebooks yet, and Google Sheets import needs a sheet shared by link.",
+    "Google Sheets import needs a sheet shared by link.",
+  ],
+  roadmap: [
+    "Apache Iceberg tables, with your own catalog",
+    "Pipelines that run on your own Spark or Trino",
+    "Kafka as a streaming source",
+    "Notebooks",
   ],
   faq: [
     {
@@ -74,7 +80,6 @@ const CONTENT: ProductPageContent = {
       a: "No. Connections are read-only. Pipeline outputs and dynamic tables are stored in your Vyuham workspace.",
     },
   ],
-  other: { href: "/product/analytics", text: "See what analysts do with your Gold tables" },
   close: "Write your first Gold table today.",
 };
 

@@ -1,4 +1,5 @@
 import { getAllPosts } from "@/lib/blog";
+import { AREAS } from "@/content/platform";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-static";
@@ -13,7 +14,7 @@ export async function GET() {
 
   const body = `# ${SITE_NAME}
 
-> ${SITE_NAME} is an AI data intelligence platform. You upload spreadsheets or connect a PostgreSQL, MySQL, SQL Server or Amazon Redshift database and ask questions in plain English; answers are checked against your tables. Dashboards can forecast a line and explain why a number changed, quality checks flag unusual changes, and AI drafts SQL and pipelines for a person to approve. Pipelines and self-refreshing tables run on the same data. It is free during the beta.
+> ${SITE_NAME} is a unified enterprise data and AI platform: data engineering, analytics and BI, AI, workflow automation, infrastructure and operations, and governance and security in one workspace. You connect your own databases read-only or upload files, and run Vyuham in its cloud or on your own server with Docker Compose. AI answers are checked against your tables, and AI drafts of SQL and pipelines wait for a person to approve them. Machine learning, retrieval over documents, agents and monitoring of other compute are on the roadmap, not available yet. It is free during the beta.
 
 Key facts:
 - File uploads: CSV, Excel (.xlsx), JSON and Parquet, up to 10 MB per file during the beta.
@@ -22,14 +23,16 @@ Key facts:
 - Data engineering: pipelines of SQL steps, dynamic tables that refresh on a schedule, data quality rules and lineage.
 - Governance: roles per workspace, column masking and hidden columns, enforced inside the query engine.
 - AI: an assistant that writes, explains and fixes SQL and drafts pipelines. Changes it proposes are shown for approval before anything runs.
+- Automation: pipeline schedules, cron and run-after triggers, alerts by app, email or webhook, scheduled digests, reports and SQL, and refresh hooks for Airflow, Airbyte or cron.
+- Operations: self-hosting with Docker Compose, optional OpenTelemetry traces, metrics and logs in Grafana, pipeline run history with per-step logs, and workload reports.
 
 ## Product
 - [Home](${u("/")}): what Vyuham does and who it is for
 - [Pricing](${u("/pricing")}): plans, limits, AI credits and a feature comparison
 - [Try with sample data](${u("/try")}): ask questions about a sample dataset without signing up
 - [About](${u("/about")}): why it exists and what it doesn't do yet
-- [Analytics](${u("/product/analytics")}): plain-English questions, dashboards, templates, alerts and share links
-- [Data engineering](${u("/product/data-engineering")}): incremental sync, Bronze to Gold pipelines, quality gates, SQL and dynamic tables
+- [Platform](${u("/platform")}): the six areas, with what is available now and what is planned
+${AREAS.map((a) => `- [${a.name}](${u(a.href)}): ${a.summary}`).join("\n")}
 - [Integrations](${u("/integrations")}): PostgreSQL, MySQL, SQL Server, Amazon Redshift and file uploads, with a page for each database
 
 ## Help

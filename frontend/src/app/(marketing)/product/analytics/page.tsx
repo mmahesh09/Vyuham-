@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { ProductPage, type ProductPageContent } from "@/components/marketing/product-page";
 
 const PATH = "/product/analytics";
-const TITLE = "Ask your data in plain English: answers checked against your tables";
+const TITLE = "Unified analytics platform: plain-English questions, dashboards and BI";
 const DESCRIPTION =
-  "Ask a question and get a chart with a one-line headline and the datasets it came from. Claude plans the answer and Vyuham checks every column, filter and date before the query runs. Dashboards with forecasts and a Why panel, metrics, alerts and share links.";
+  "Analytics & BI in Vyuham: ask in plain English and get a chart checked against your tables, then build dashboards with forecasts and a Why panel, a metrics catalog, scheduled reports and share links.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -17,8 +17,8 @@ export const metadata: Metadata = {
 /* Every statement here matches the product and the homepage FAQ. */
 const CONTENT: ProductPageContent = {
   path: PATH,
-  name: "Vyuham, for analytics teams",
-  breadcrumb: "Analytics",
+  name: "Analytics & BI, for analysts and managers",
+  breadcrumb: "Analytics & BI",
   headline: "Ask in plain English. Share the answer.",
   lead: "Type a question and get the chart with a one-line headline. Claude plans it, Vyuham checks it against your tables, and the answer names the datasets it used. Then put it on a dashboard everyone reads.",
   shot: {
@@ -47,6 +47,7 @@ const CONTENT: ProductPageContent = {
     "Forecasts continue the chart's own history. They can't know about a sale, a price change or anything else the data doesn't show.",
     "Google Sheets import works for sheets shared by link and refreshes hourly or daily. Private sheets and live sync aren't supported yet.",
   ],
+  roadmap: ["Notebooks for analysis that goes past a chart"],
   faq: [
     {
       q: "Can the AI make up a number?",
@@ -70,10 +71,9 @@ const CONTENT: ProductPageContent = {
     },
     {
       q: "Where does the data come from?",
-      a: "Uploaded files, connected PostgreSQL, MySQL, SQL Server or Amazon Redshift databases, and the Gold tables your engineers build in Kaveri, all in one workspace.",
+      a: "Uploaded files, connected PostgreSQL, MySQL, SQL Server or Amazon Redshift databases, and the Gold tables your engineers build with Vyuham pipelines, all in one workspace.",
     },
   ],
-  other: { href: "/product/data-engineering", text: "See how engineers build the tables behind the answers" },
   close: "Upload a file and ask your first question.",
 };
 

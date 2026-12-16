@@ -208,7 +208,7 @@ export function IntelligenceSection() {
       <div className="s-container">
         <SectionHead
           id="intelligence-title"
-          label="Intelligence"
+          label="AI & Machine Learning"
           body="Every answer is checked against your tables. The AI sees only the datasets and columns the person asking is allowed to see, never the values in masked columns, and every AI request is logged."
         >
           AI that works on <Key>your own data</Key>

@@ -18,8 +18,8 @@ export function DatabaseSection() {
   return (
     <section id="databases" aria-labelledby="databases-title" className="s-section s-rule s-anchor">
       <div className="s-container">
-        <SectionHead id="databases-title" label="Sources">
-          Works with the databases <Key>you already run.</Key>
+        <SectionHead id="databases-title" label="Bring your own data">
+          Connect the databases <Key>you already run.</Key>
         </SectionHead>
         <ul className="s-logos__grid" data-animate>
           {LOGOS.map((l) => (

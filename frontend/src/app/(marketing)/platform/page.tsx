@@ -1,0 +1,135 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
+import { PlatformSection } from "@/components/marketing/platform-section";
+import { Reveal } from "@/components/marketing/reveal";
+import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
+import { SiteHeader } from "@/components/marketing/site-header";
+import { TrackedLink } from "@/components/marketing/tracked-link";
+import { CATEGORY, SUMMARY, TAGLINE } from "@/content/platform";
+
+const PATH = "/platform";
+const TITLE = "AI operating platform for enterprise data: the Vyuham platform";
+const DESCRIPTION =
+  "How Vyuham works as one platform for data engineering, analytics and BI, AI, workflow automation, operations and governance, on your own data, with what is available now and what is planned.";
+
+export const metadata: Metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: PATH },
+  openGraph: { type: "website", url: PATH, title: TITLE, description: DESCRIPTION },
+};
+
+/** The philosophy, with what each line means in the product today. */
+const PRINCIPLES: [string, string][] = [
+  ["Bring your own data", "Connect PostgreSQL, MySQL, MariaDB, SQL Server or Amazon Redshift read-only, or upload files and Google Sheets. Vyuham never writes to your sources."],
+  ["Bring your own infrastructure", "Use Vyuham in our cloud, or run the whole platform on your own server with Docker Compose and reach databases on your private network. Running its pipelines and models on your own Spark, Trino or MLflow is on the roadmap."],
+  ["Use the tools you prefer", "Airflow, Airbyte or cron can trigger refreshes through a hook, alerts can post to any webhook, and results export to Excel, CSV and PDF."],
+  ["Keep control of your data", "Roles, column access and masking apply everywhere, including AI requests. Every action and query is logged, and each workspace is isolated from the others."],
+  ["Run it all from Vyuham", "One workspace for building tables, asking questions, automating jobs and checking what ran, so the people and the data stay in one place."],
+];
+
+/** What plugs in today, and what is planned. Only real integrations. */
+const TOOLS_NOW = [
+  "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift, read-only",
+  "CSV, Excel, JSON and Parquet files, and Google Sheets shared by link",
+  "Airflow, Airbyte and cron, through refresh hooks",
+  "Email and webhooks for alerts and digests",
+  "Docker Compose on your own server, with OpenTelemetry, Prometheus, Loki, Tempo and Grafana for monitoring",
+  "Claude for Ask, AI SQL and pipeline drafts, with masked values never sent",
+];
+const TOOLS_LATER = ["Apache Iceberg tables", "Your own Spark and Trino", "Your own MLflow", "Kafka as a source", "The LLM provider you choose"];
+
+export default function PlatformPage() {
+  return (
+    <div className="flex min-h-screen flex-col">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            breadcrumbs([
+              ["Home", "/"],
+              ["Platform", PATH],
+            ]),
+          ],
+        }}
+      />
+      <SiteHeader />
+      <main className="flex-1">
+        <Reveal />
+        <section aria-labelledby="p-title" className="s-hero">
+          <div className="s-container s-stack-xl">
+            <p className="s-caption">{CATEGORY}</p>
+            <h1 id="p-title" className="s-h1 s-h1--s">
+              {TAGLINE}
+            </h1>
+            <div className="s-grid">
+              <p className="s-lead col-span-12 lg:col-span-6">{SUMMARY}</p>
+              <div className="col-span-12 lg:col-start-8 lg:col-span-5 s-stack-md">
+                <div className="s-actions">
+                  <TrackedLink place="platform" href="/signup" className="s-btn s-btn--primary">
+                    Start for free
+                  </TrackedLink>
+                  <TrackedLink place="platform" href="/try" className="s-btn s-btn--ghost">
+                    Try the sample data
+                  </TrackedLink>
+                </div>
+                <p className="s-terms">Free during the beta. No card needed.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="principles-title" className="s-section s-rule">
+          <div className="s-container">
+            <h2 id="principles-title" className="s-h2 s-gap-head">
+              How Vyuham thinks about your stack
+            </h2>
+            <dl className="s-rows">
+              {PRINCIPLES.map(([title, text]) => (
+                <div key={title}>
+                  <dt>{title}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <PlatformSection />
+
+        <section aria-labelledby="tools-title" className="s-section s-rule">
+          <div className="s-container s-grid">
+            <div className="col-span-12 lg:col-span-5 s-stack-md">
+              <h2 id="tools-title" className="s-h2">
+                How your tools fit in
+              </h2>
+              <p className="s-body">
+                Vyuham connects to what you already run instead of replacing it. This is the full list today, and{" "}
+                <Link href="/integrations" className="s-link">
+                  each database has its own page
+                </Link>
+                .
+              </p>
+            </div>
+            <div className="col-span-12 lg:col-start-7 lg:col-span-6 s-stack-xl">
+              <ul className="s-list s-list--plain" aria-label="Works with today">
+                {TOOLS_NOW.map((t) => (
+                  <li key={t}>
+                    <p className="s-body">{t}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="s-stack-md">
+                <h3 className="s-h3">On the roadmap</h3>
+                <p className="s-body">{TOOLS_LATER.join(", ")}.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <SiteFooter close={<FooterCta place="platform" title="Connect a database and see the whole platform on your own data." />} />
+    </div>
+  );
+}

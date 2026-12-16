@@ -7,11 +7,12 @@ import { Reveal } from "@/components/marketing/reveal";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { TrackedLink } from "@/components/marketing/tracked-link";
+import { AREAS } from "@/content/platform";
 import { SITE_URL } from "@/lib/site";
 
 export type ProductPageContent = {
   path: string;
-  /** The product's own name and who it is for, e.g. "Kaveri, for engineering teams". */
+  /** The area and who it is for, e.g. "Data Engineering, for engineering teams". */
   name: string;
   breadcrumb: string;
   headline: string;
@@ -21,13 +22,13 @@ export type ProductPageContent = {
   featuresTitle: string;
   features: [string, string][];
   limits: string[];
+  /** Planned, not built: shown under "On the roadmap" so it never reads as available. */
+  roadmap?: string[];
   faq: { q: string; a: string }[];
-  /** The other product, for the closing link. */
-  other: { href: string; text: string };
   close: string;
 };
 
-/** A product page: hero, the real capture, how it works, the features, what it doesn't do yet, and questions. */
+/** An area page: hero, the real capture, how it works, the features, what it doesn't do yet, the roadmap, and questions. */
 export function ProductPage({ c, description }: { c: ProductPageContent; description: string }) {
   return (
     <div className="flex min-h-screen flex-col">
@@ -127,6 +128,26 @@ export function ProductPage({ c, description }: { c: ProductPageContent; descrip
           </div>
         </section>
 
+        {c.roadmap && c.roadmap.length > 0 && (
+          <section aria-labelledby="roadmap-title" className="s-section s-rule">
+            <div className="s-container s-grid">
+              <div className="col-span-12 lg:col-span-5 s-stack-md">
+                <h2 id="roadmap-title" className="s-h2">
+                  On the roadmap
+                </h2>
+                <p className="s-body">Planned and not available yet. We&apos;ll say so here when each one ships.</p>
+              </div>
+              <ul className="s-list s-list--plain col-span-12 lg:col-start-7 lg:col-span-6">
+                {c.roadmap.map((r) => (
+                  <li key={r}>
+                    <p className="s-body">{r}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+
         <section aria-labelledby="faq-title" className="s-section s-rule">
           <div className="s-container s-grid">
             <h2 id="faq-title" className="s-h2 col-span-12 lg:col-span-4">
@@ -146,20 +167,24 @@ export function ProductPage({ c, description }: { c: ProductPageContent; descrip
           </div>
         </section>
 
-        <section aria-label="More" className="s-section--s s-rule">
-          <div className="s-container">
-            <p className="s-lead">
-              <Link href={c.other.href} className="s-link">
-                {c.other.text}
+        <nav aria-label="Other areas of the platform" className="s-section--s s-rule">
+          <div className="s-container s-stack-md">
+            <p className="s-caption">
+              <Link href="/platform" className="s-link">
+                The platform
               </Link>
-              , or see{" "}
-              <Link href="/integrations" className="s-link">
-                the databases it connects to
-              </Link>
-              .
             </p>
+            <ul className="s-areas">
+              {AREAS.filter((a) => a.href !== c.path).map((a) => (
+                <li key={a.slug}>
+                  <Link href={a.href} className="s-link">
+                    {a.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
-        </section>
+        </nav>
       </main>
       <SiteFooter close={<FooterCta place={`product:${c.path}`} title={c.close} />} />
     </div>
