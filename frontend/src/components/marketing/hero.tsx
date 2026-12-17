@@ -1,9 +1,8 @@
-import Image from "next/image";
-
 import { ArrowRight, Check, Lock, MessageSquareText, Workflow } from "lucide-react";
 
 import { HeroAsk } from "@/components/marketing/hero-ask";
 import { HeroLayers } from "@/components/marketing/hero-layers";
+import { LazyLiveDashboard } from "@/components/marketing/lazy-demos";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 
@@ -27,7 +26,7 @@ function Words({ text, from }: { text: string; from: number }) {
 /**
  * Homepage hero (Stage): a dark stage lit orange from below. On the left the two-tone headline (quiet first
  * clause, bright second), one sentence and the actions; on the right Bronze, Silver and Gold as isometric
- * layers with the Ask plane over Gold. The real Sales dashboard follows in its own band.
+ * layers with the Ask plane over Gold. The Sales dashboard follows in its own band, live with sample data.
  */
 export function Hero() {
   return (
@@ -103,18 +102,7 @@ export function Hero() {
 
       <section aria-label="The product: a Sales dashboard" className="s-shot-band">
         <div className="s-container">
-          <figure className="s-figure">
-            <div className="s-shot">
-              <Image
-                src="/product/dashboard.webp"
-                width={2400}
-                height={1500}
-                alt="A Sales dashboard in Vyuham: revenue, orders, average order and customers, with revenue over time and revenue by product, each chart opening with a sentence such as “Total amount up 25% in Nov 2026”."
-                priority
-                sizes="(min-width: 1440px) 1312px, 100vw"
-              />
-            </div>
-          </figure>
+          <LazyLiveDashboard />
         </div>
       </section>
     </div>

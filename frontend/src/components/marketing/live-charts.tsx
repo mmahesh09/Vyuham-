@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, RefreshCw, Sparkle } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   Area,
@@ -8,8 +8,6 @@ import {
   Bar,
   BarChart,
   Cell,
-  Line,
-  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -72,17 +70,17 @@ function Fit({ children }: { children: React.ReactElement }) {
   );
 }
 
-/** Sample amounts in rupees, short form: ₹1.8k. */
-const inr = (v: number) => `₹${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0)}`;
+/** Sample amounts in rupees, short form: ₹48.2K, ₹7.8M. */
+const money = (v: number) => `₹${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v)}`;
 
 function GlassTooltip({ active, payload, label }: TooltipContentProps<number, string>) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-lg border border-line-strong bg-surface-2/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
-      {label !== undefined && <p className="text-white/55">{label}</p>}
+      {label !== undefined && <p className="text-muted">{label}</p>}
       {payload.map((p) => (
-        <p key={String(p.dataKey)} className="font-semibold text-white">
-          {typeof p.value === "number" ? inr(p.value) : p.value}
+        <p key={String(p.dataKey)} className="font-semibold text-text">
+          {typeof p.value === "number" ? money(p.value) : p.value}
         </p>
       ))}
     </div>
@@ -101,144 +99,231 @@ export function LiveBadge({ label = "Live" }: { label?: string }) {
   );
 }
 
-/* ---------------- Live dashboard (product showcase) ---------------- */
+/* ---------------- Live Sales dashboard (homepage) ---------------- */
 
-type Point = { t: string; v: number };
+/*
+ * The Sales dashboard from the app, with sample data that moves: every few seconds a new day of orders
+ * arrives, the oldest drops off, and every figure, sentence and chart is recomputed from the same numbers.
+ * Each day is generated from its own seed, so the whole state is one number: the first day on screen.
+ */
 
-function initialStream(n: number): Point[] {
-  const r = seeded(7);
-  let v = 1800;
-  return Array.from({ length: n }, (_, i) => {
-    v = Math.max(900, v + (r() - 0.42) * 260);
-    return { t: `${String(9 + Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`, v: Math.round(v) };
-  });
-}
-
-function nextTime(t: string) {
-  const [h, m] = t.split(":").map(Number);
-  const total = (h * 60 + m + 15) % (24 * 60);
-  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-}
-
-const CHANNELS = [
-  { name: "Direct", v: 42 },
-  { name: "Email", v: 28 },
-  { name: "Ads", v: 19 },
-  { name: "Referral", v: 11 },
+const PRODUCTS = [
+  { name: "Brass lamp", base: 82_000, phase: 0 },
+  { name: "Teak tray", base: 58_000, phase: 2.1 },
+  { name: "Linen throw", base: 46_000, phase: 4.2 },
+  { name: "Clay vase", base: 41_000, phase: 1.3 },
+  { name: "Copper mug", base: 37_000, phase: 3.4 },
+  { name: "Jute rug", base: 22_000, phase: 5.1 },
 ];
+const WINDOW = 28; // days on screen
+const FIRST_DAY = Date.UTC(2026, 9, 1); // day 0: 1 Oct 2026
 
-function Kpi({ label, value, delta, up, spark }: { label: string; value: string; delta: string; up: boolean; spark: number[] }) {
-  const data = spark.map((v, i) => ({ i, v }));
+function makeDay(d: number) {
+  const r = seeded(d * 31 + 11);
+  const weekend = [0, 6].includes(new Date(FIRST_DAY + d * 86_400_000).getUTCDay()) ? 1.18 : 1;
+  const products = PRODUCTS.map((p) => Math.round(p.base * (1 + 0.22 * Math.sin(d / 8 + p.phase)) * (0.85 + r() * 0.3) * weekend));
+  const total = products.reduce((a, v) => a + v, 0);
+  const aov = 1380 + 70 * Math.sin(d / 11) + (r() - 0.5) * 30;
+  return { d, products, total, orders: Math.round(total / aov) };
+}
+
+const dayLabel = (d: number, withYear = false) =>
+  new Date(FIRST_DAY + d * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: withYear ? "numeric" : undefined, timeZone: "UTC" });
+const sum = (xs: number[]) => xs.reduce((a, v) => a + v, 0);
+/** Last 7 days against the 7 before, as a whole percentage. */
+const weekOnWeek = (xs: number[]) => Math.round((sum(xs.slice(-7)) / sum(xs.slice(-14, -7)) - 1) * 100);
+
+/** Eases a shown number to its new value, so figures count rather than jump. */
+function useEased(target: number) {
+  const [shown, setShown] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    const a = from.current;
+    if (a === target) return;
+    const start = performance.now();
+    let id = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / 700);
+      const v = a + (target - a) * (1 - (1 - k) ** 3);
+      from.current = v;
+      setShown(v);
+      if (k < 1) id = requestAnimationFrame(step);
+    };
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  }, [target]);
+  return shown;
+}
+
+function Spark({ values, className }: { values: number[]; className?: string }) {
+  const min = Math.min(...values);
+  const span = Math.max(...values) - min || 1;
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${28 - ((v - min) / span) * 24}`).join(" ");
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-line bg-bg p-4">
-      <p className="text-[13px] text-white/60">{label}</p>
-      <p className="font-display text-[26px] font-medium tracking-[-0.02em] text-white tabular-nums">{value}</p>
+    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className={className} aria-hidden>
+      <polyline points={pts} fill="none" stroke="currentColor" strokeWidth={1.6} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Change({ pct }: { pct: number }) {
+  const Icon = pct > 0 ? ArrowUpRight : pct < 0 ? ArrowDownRight : null;
+  return (
+    <span className={`inline-flex items-center gap-0.5 text-xs font-semibold tabular-nums ${pct > 0 ? "text-highlight" : "text-faint"}`}>
+      {Icon && <Icon className="size-3.5" strokeWidth={2.6} aria-hidden />}
+      <span className="sr-only">{pct > 0 ? "up" : pct < 0 ? "down" : "no change,"}</span>
+      {Math.abs(pct)}%
+    </span>
+  );
+}
+
+function Kpi({ label, value, format, pct, spark }: { label: string; value: number; format: (v: number) => string; pct: number; spark: number[] }) {
+  const shown = useEased(value);
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-line bg-bg p-4">
+      <p className="text-[13px] text-muted">{label}</p>
+      <p className="font-display text-[28px] font-medium leading-none tracking-[-0.02em] text-text tabular-nums">{format(shown)}</p>
       <div className="flex items-end justify-between gap-2">
-        <span className={`flex items-center gap-1 text-xs font-semibold ${up ? "text-highlight" : "text-accent"}`}>
-          {up ? <ArrowUpRight className="size-3.5" strokeWidth={2.6} aria-hidden /> : <ArrowDownRight className="size-3.5" strokeWidth={2.6} aria-hidden />}
-          {delta}
+        <span className="flex items-center gap-1.5">
+          <Change pct={pct} />
+          <span className="hidden text-xs text-faint sm:inline">vs last week</span>
         </span>
-        <div className="h-8 w-20" aria-hidden>
-          <Fit>
-            <LineChart data={data}>
-              <Line type="monotone" dataKey="v" stroke={up ? C.line : C.hot} strokeWidth={1.8} dot={false} isAnimationActive={false} />
-            </LineChart>
-          </Fit>
-        </div>
+        <Spark values={spark} className="h-7 w-16 text-highlight" />
       </div>
     </div>
   );
 }
 
+function Panel({ title, headline, up, children, className = "" }: { title: string; headline: string; up?: boolean; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`flex min-w-0 flex-col rounded-xl border border-line bg-bg p-4 ${className}`}>
+      <p className="font-outlier text-[11px] uppercase tracking-[0.12em] text-faint">{title}</p>
+      <p className="mt-2 flex items-start gap-1.5 text-[15px] font-semibold leading-snug text-text" aria-live="polite">
+        {up !== undefined &&
+          (up ? <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-highlight" strokeWidth={2.6} aria-hidden /> : <ArrowDownRight className="mt-0.5 size-4 shrink-0 text-faint" strokeWidth={2.6} aria-hidden />)}
+        {headline}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function GroupLabel({ children }: { children: React.ReactNode }) {
+  return <h3 className="px-1 pb-3 pt-6 text-sm font-semibold text-text first:pt-2">{children}</h3>;
+}
+
 export function LiveDashboard() {
   const ref = useRef<HTMLDivElement>(null);
   const live = useLive(ref);
-  const [stream, setStream] = useState<Point[]>(() => initialStream(28));
-  const [orders, setOrders] = useState(3184);
-  const [visitors, setVisitors] = useState(142);
-  const [channels, setChannels] = useState(CHANNELS);
+  const [first, setFirst] = useState(31); // first day on screen: 1 Nov 2026
+  useTick(live, 2600, () => setFirst((f) => f + 1));
 
-  useTick(live, 1600, () => {
-    setStream((s) => {
-      const last = s[s.length - 1];
-      const v = Math.max(900, Math.round(last.v + (Math.random() - 0.42) * 260));
-      return [...s.slice(1), { t: nextTime(last.t), v }];
-    });
-    if (Math.random() > 0.4) setOrders((o) => o + 1 + Math.floor(Math.random() * 3));
-    setVisitors((n) => Math.max(90, n + Math.round((Math.random() - 0.5) * 12)));
-    setChannels((cs) => cs.map((c) => ({ ...c, v: Math.max(6, c.v + Math.round((Math.random() - 0.5) * 4)) })));
-  });
+  const days = Array.from({ length: WINDOW }, (_, i) => makeDay(first + i));
+  const totals = days.map((x) => x.total);
+  const orders = days.map((x) => x.orders);
+  const aovs = days.map((x) => x.total / x.orders);
+  const revenue = sum(totals);
+  const orderCount = sum(orders);
+  const revPct = weekOnWeek(totals);
+  const aovPct = Math.round(((sum(totals.slice(-7)) / sum(orders.slice(-7))) / (sum(totals.slice(-14, -7)) / sum(orders.slice(-14, -7))) - 1) * 100);
 
-  const revenue = stream.reduce((a, p) => a + p.v, 0) * 1.6;
-  const lastTwo = stream.slice(-2);
-  const rising = lastTwo[1].v >= lastTwo[0].v;
-  const topChannel = channels.reduce((a, c) => (c.v > a.v ? c : a));
-  const topShare = Math.round((topChannel.v / channels.reduce((a, c) => a + c.v, 0)) * 100);
+  const trend = days.map((x) => ({ t: dayLabel(x.d), v: x.total }));
+  const products = PRODUCTS.map((p, i) => {
+    const series = days.map((x) => x.products[i]);
+    return { name: p.name, v: sum(series), pct: weekOnWeek(series), spark: series.slice(-14) };
+  }).sort((a, b) => b.v - a.v);
+  const leader = products[0];
+  const leaderShare = Math.round((leader.v / revenue) * 100);
+  const rising = products.filter((p) => p.pct > 0).length;
 
   return (
-    <div ref={ref} className="rounded-2xl border border-line bg-surface p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] sm:p-4">
-      {/* Ask bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/35 bg-bg px-4 py-3">
-        <Sparkle className="size-5 shrink-0 text-highlight" strokeWidth={2} aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-[15px] text-white">
-          Orders by channel
-          <span className="ml-0.5 inline-block h-4 w-px translate-y-0.5 bg-primary" aria-hidden />
-        </span>
-        <LiveBadge />
+    <div ref={ref} className="overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-[0_30px_80px_-40px_rgb(0_0_0/0.6)]">
+      {/* App bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+        <p className="text-sm text-muted">
+          Dashboards <span className="px-1 text-faint">›</span> <span className="font-medium text-text">Sales</span>
+        </p>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-xs text-faint sm:inline">
+            {dayLabel(first)} – {dayLabel(first + WINDOW - 1, true)} · sample data
+          </span>
+          <LiveBadge label={live ? "Live" : "Sample"} />
+        </div>
       </div>
 
-      <p className="flex items-start gap-2 px-2 pb-1 pt-5 text-lg font-medium tracking-tight text-white sm:text-xl">
-        <ArrowUpRight className="mt-1 size-5 shrink-0 text-highlight" strokeWidth={2.4} aria-hidden />
-        {topChannel.name} leads with {topShare}% of orders.
-      </p>
-
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Revenue today" value={inr(revenue)} delta="12%" up spark={stream.slice(-12).map((p) => p.v)} />
-        <Kpi label="Orders this month" value={orders.toLocaleString("en-IN")} delta="6%" up spark={[30, 32, 31, 35, 34, 38, 37, 41, 40, 44]} />
-        <Kpi label="Average order" value="₹1,296" delta="3%" up={false} spark={[48, 46, 47, 44, 45, 43, 44, 42, 43, 41]} />
-        <Kpi label="Active customers" value={String(visitors)} delta="today" up spark={stream.slice(-12).map((p) => p.v * 0.08)} />
-      </div>
-
-      <div className="mt-3 grid gap-3 lg:grid-cols-[2fr_1fr]">
-        <div className="rounded-xl border border-line bg-bg p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-sm text-white/70">Revenue today</p>
-            <span className={`text-xs font-semibold tabular-nums ${rising ? "text-highlight" : "text-accent"}`}>
-              {inr(lastTwo[1].v)} {rising ? "▲" : "▼"}
-            </span>
-          </div>
-          <div className="h-[220px]" role="img" aria-label="Area chart of revenue today">
+      <div className="p-3 sm:p-5">
+        <GroupLabel>Business performance</GroupLabel>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="Revenue" value={revenue} format={money} pct={revPct} spark={totals.slice(-14)} />
+          <Kpi label="Orders" value={orderCount} format={(v) => Math.round(v).toLocaleString("en-IN")} pct={weekOnWeek(orders)} spark={orders.slice(-14)} />
+          <Kpi label="Average order" value={revenue / orderCount} format={(v) => `₹${Math.round(v).toLocaleString("en-IN")}`} pct={aovPct} spark={aovs.slice(-14)} />
+          <Kpi label="Customers" value={Math.round(orderCount / 26)} format={(v) => Math.round(v).toLocaleString("en-IN")} pct={weekOnWeek(orders)} spark={orders.slice(-14)} />
+        </div>
+        <Panel
+          className="mt-3"
+          title="Revenue over time"
+          up={revPct === 0 ? undefined : revPct > 0}
+          headline={revPct === 0 ? "Revenue level with the week before" : `Revenue ${revPct > 0 ? "up" : "down"} ${Math.abs(revPct)}% on the week before`}
+        >
+          <div className="mt-3 h-[200px] sm:h-[220px]" role="img" aria-label={`Area chart of daily revenue, ${dayLabel(first)} to ${dayLabel(first + WINDOW - 1)}`}>
             <Fit>
-              <AreaChart data={stream} margin={{ top: 6, right: 4, left: -16, bottom: 0 }}>
+              <AreaChart data={trend} margin={{ top: 6, right: 4, left: -8, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={C.hot} stopOpacity={0.45} />
-                    <stop offset="100%" stopColor={C.bar} stopOpacity={0} />
+                  <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <XAxis dataKey="t" tick={{ fill: C.axis, fontSize: 11 }} tickLine={false} axisLine={false} interval={6} />
-                <YAxis tick={{ fill: C.axis, fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={inr} width={52} />
-                <Tooltip content={(p) => <GlassTooltip {...(p as TooltipContentProps<number, string>)} />} cursor={{ stroke: "rgba(255,255,255,0.15)" }} />
-                <Area type="monotone" dataKey="v" stroke={C.line} strokeWidth={2.5} fill="url(#revFill)" isAnimationActive animationDuration={600} />
+                <XAxis dataKey="t" tick={{ fill: "var(--faint)", fontSize: 11 }} tickLine={false} axisLine={false} interval={6} />
+                <YAxis tick={{ fill: "var(--faint)", fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={money} width={56} domain={[0, "auto"]} />
+                <Tooltip content={(p) => <GlassTooltip {...(p as TooltipContentProps<number, string>)} />} cursor={{ stroke: "var(--line-strong)" }} />
+                <Area type="monotone" dataKey="v" stroke="var(--primary)" strokeWidth={2.2} fill="url(#salesFill)" isAnimationActive animationDuration={700} />
               </AreaChart>
             </Fit>
           </div>
-        </div>
-        <div className="rounded-xl border border-line bg-bg p-4">
-          <p className="mb-3 text-sm text-white/70">Where orders come from</p>
-          <div className="h-[220px]" role="img" aria-label="Bar chart of orders by channel">
-            <Fit>
-              <BarChart data={channels} layout="vertical" margin={{ top: 0, right: 8, left: 0, bottom: 0 }}>
-                <XAxis type="number" hide />
-                <YAxis type="category" dataKey="name" tick={{ fill: "#f2ded2", fontSize: 12 }} tickLine={false} axisLine={false} width={64} />
-                <Bar dataKey="v" radius={[0, 8, 8, 0]} barSize={18} isAnimationActive animationDuration={500}>
-                  {channels.map((c, i) => (
-                    <Cell key={c.name} fill={i === 0 ? C.hot : C.bar} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </Fit>
-          </div>
+        </Panel>
+
+        <GroupLabel>Product performance</GroupLabel>
+        <div className="grid gap-3 lg:grid-cols-[3fr_2fr]">
+          <Panel title="Revenue by product" headline={`${leader.name} leads with ${leaderShare}% of revenue`}>
+            <div className="mt-3 h-[220px]" role="img" aria-label={`Bar chart of revenue by product. ${products.map((p) => `${p.name} ${money(p.v)}`).join(", ")}`}>
+              <Fit>
+                <BarChart data={products} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }}>
+                  <XAxis type="number" hide />
+                  <YAxis type="category" dataKey="name" tick={{ fill: "var(--muted)", fontSize: 12 }} tickLine={false} axisLine={false} width={96} />
+                  <Tooltip content={(p) => <GlassTooltip {...(p as TooltipContentProps<number, string>)} />} cursor={{ fill: "var(--surface-2)" }} />
+                  <Bar dataKey="v" radius={[0, 6, 6, 0]} barSize={18} isAnimationActive animationDuration={600}>
+                    {products.map((p, i) => (
+                      <Cell key={p.name} fill="var(--primary)" fillOpacity={i === 0 ? 1 : 0.55} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </Fit>
+            </div>
+          </Panel>
+          <Panel title="Week on week" headline={`${rising} of ${products.length} products growing`}>
+            <table className="mt-3 w-full text-sm">
+              <caption className="sr-only">Revenue by product over the last 28 days, with the change from the week before</caption>
+              <thead>
+                <tr className="text-left text-xs text-faint">
+                  <th scope="col" className="pb-2 font-normal">Product</th>
+                  <th scope="col" className="pb-2 text-right font-normal">Revenue</th>
+                  <th scope="col" className="pb-2 text-right font-normal">Change</th>
+                  <th scope="col" className="pb-2 font-normal"><span className="sr-only">Last 14 days</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((p) => (
+                  <tr key={p.name} className="border-t border-line">
+                    <th scope="row" className="py-2 text-left font-normal text-text">{p.name}</th>
+                    <td className="py-2 text-right tabular-nums text-muted">{money(p.v)}</td>
+                    <td className="py-2 text-right"><Change pct={p.pct} /></td>
+                    <td className="w-16 py-2 pl-3"><Spark values={p.spark} className={`h-5 w-14 ${p.pct > 0 ? "text-highlight" : "text-faint"}`} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Panel>
         </div>
       </div>
     </div>

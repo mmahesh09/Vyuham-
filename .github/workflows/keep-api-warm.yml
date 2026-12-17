@@ -1,0 +1,20 @@
+# The production API runs on Render's free plan, which puts it to sleep after 15 minutes without traffic.
+# The first request after that waits about 70 s while it starts again, and the datasets kept in /tmp are lost.
+# A ping every 10 minutes keeps it awake. One always-on service fits the free plan's 750 hours a month.
+# It calls /health/live, which doesn't touch the database, so Neon can still suspend when nobody is using it.
+name: Keep API warm
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping the API
+        run: curl --fail --silent --show-error --retry 3 --retry-delay 10 --max-time 120 -o /dev/null -w "%{http_code} in %{time_total}s\n" https://vyuham-rscd.onrender.com/health/live

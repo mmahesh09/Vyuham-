@@ -17,7 +17,7 @@ const FilterDemoImpl = dynamic(() => import("./live-charts").then((m) => m.Filte
 
 export function LazyLiveDashboard() {
   return (
-    <LazyMount minHeight="clamp(520px, 60vw, 600px)">
+    <LazyMount minHeight="clamp(1000px, calc(1660px - 46vw), 1480px)">
       <LiveDashboardImpl />
     </LazyMount>
   );
