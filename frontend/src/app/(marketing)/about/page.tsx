@@ -7,7 +7,7 @@ import { SiteHeader } from "@/components/marketing/site-header";
 export const metadata: Metadata = {
   title: "About: who builds it and why",
   description:
-    "Vyuham is a unified enterprise data and AI platform: data engineering, analytics, AI, automation, operations and governance on the same data, in our cloud or on your own server. Who it is for, how it differs and what the name means.",
+    "Vyuham is a unified enterprise data and AI platform: data engineering and analytics on the same data, in our cloud or on your own server. Who it is for, how it differs and what the name means.",
   alternates: { canonical: "/about" },
 };
 
@@ -46,8 +46,8 @@ export default function AboutPage() {
                 monitoring tool before anyone trusts a number.
               </p>
               <p className="s-body col-span-12 lg:col-start-8 lg:col-span-5">
-                Each tool keeps its own copy and its own access rules. Vyuham brings data engineering, analytics, AI,
-                automation, operations and governance into one workspace, on databases you already run, so one set of
+                Each tool keeps its own copy and its own access rules. Vyuham brings data engineering and analytics into one
+                workspace, on databases you already run, so one set of
                 tables and one set of rules serve everyone.
               </p>
             </div>

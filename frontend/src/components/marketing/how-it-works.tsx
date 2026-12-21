@@ -48,7 +48,7 @@ export function HowItWorks() {
 
         <div className="s-split s-mt-3xl" data-animate>
           <div className="s-split__text s-stack-md">
-            <p className="s-step-n">03 · Governance & Security</p>
+            <p className="s-step-n">03 · Access and masking</p>
             <h3 className="s-h3">Each role sees only what it should</h3>
             <p className="s-body">Mask a column once. It stays masked in every query, dashboard, export and link, and the AI never sees its values.</p>
           </div>

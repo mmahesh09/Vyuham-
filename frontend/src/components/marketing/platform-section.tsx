@@ -4,7 +4,7 @@ import { AREAS } from "@/content/platform";
 import { Key, SectionHead } from "@/components/marketing/section-head";
 
 /**
- * The six areas of the platform, each with what works today and, quietly, what is planned.
+ * The two areas of the platform, each with what works today and, quietly, what is planned.
  * Content comes from src/content/platform.ts so it matches the nav, the area pages and /platform.
  */
 export function PlatformSection() {
@@ -14,9 +14,9 @@ export function PlatformSection() {
         <SectionHead
           id="platform-title"
           label="The platform"
-          body="Each area works on the same data, the same roles and the same audit log, so a table built by an engineer is the table an analyst asks about and the AI reads."
+          body="Both work on the same data, the same roles and the same audit log, so a table built by an engineer is the table an analyst asks about and the AI reads."
         >
-          Six areas. <Key>One workspace.</Key>
+          Engineering and analytics. <Key>One workspace.</Key>
         </SectionHead>
         <ul className="s-areagrid" data-animate data-stagger>
           {AREAS.map((a) => (

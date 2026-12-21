@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     template: `%s | ${SITE_NAME}`,
   },
   description:
-    "One platform for data engineering, analytics and BI, AI, workflow automation, operations and governance. Connect your own databases, run Vyuham in our cloud or on your own server, and keep control of your data.",
+    "One platform for data engineering and analytics. Connect your own databases, run Vyuham in our cloud or on your own server, and keep control of your data.",
   applicationName: SITE_NAME,
   // Lets feed readers find the blog from any page.
   alternates: { types: RSS_ALTERNATE },

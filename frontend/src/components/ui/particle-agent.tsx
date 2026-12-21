@@ -249,6 +249,9 @@ uniform vec3 uHugFlow;
 uniform float uPx;
 uniform float uDpr;
 uniform float uDensity;
+/** Particle colour, and the colour where light hits it. */
+uniform vec3 uTint;
+uniform vec3 uLit;
 
 varying float vAlpha;
 varying vec3 vColor;
@@ -640,7 +643,7 @@ void main() {
   float deep = step(core4.x, screen.x) * step(screen.x, core4.z) * step(core4.w, screen.y) * step(screen.y, core4.y);
   light *= 1.0 - mix(inside * uOccOn.x * (1.0 - hugW), deep * armC.z, isLimb);
 
-  vColor = mix(vec3(1.0), vec3(1.0, 0.72, 0.44), armC.y * isHand);
+  vColor = mix(mix(uTint, uLit, clamp(light, 0.0, 1.0) * 0.6), vec3(1.0, 0.72, 0.44), armC.y * isHand);
 
   float bodySize = max(1.0, uSize * (0.8 + 0.7 * light) * persp * (0.75 + 0.5 * aSeed.y) * (1.0 + isRing * (1.0 + 3.0 * isDisc)));
   float fxSize = uDpr * (1.0 + 0.8 * aSeed.y);
@@ -714,6 +717,8 @@ interface Options {
   particles: number;
   pointer: { readonly current: PointerState };
   level: { readonly current: number };
+  /** Brand orange instead of white. */
+  accent: boolean;
 }
 
 function compile(gl: WebGLRenderingContext, type: number, source: string) {
@@ -727,7 +732,7 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
 /** Returns null where WebGL is unavailable; the page stands without it. */
-function createFigure(canvas: HTMLCanvasElement, { reduced, particles, pointer, level }: Options): FigureEngine | null {
+function createFigure(canvas: HTMLCanvasElement, { reduced, particles, pointer, level, accent }: Options): FigureEngine | null {
   const gl = canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true });
   if (!gl) return null;
 
@@ -803,6 +808,9 @@ function createFigure(canvas: HTMLCanvasElement, { reduced, particles, pointer, 
   const uPx = uniform("uPx");
   const uDpr = uniform("uDpr");
   const uDensity = uniform("uDensity");
+  // White, or the brand orange (#f76b15) going to #fb8a3c where lit.
+  gl.uniform3fv(uniform("uTint"), accent ? [0.969, 0.42, 0.082] : [1, 1, 1]);
+  gl.uniform3fv(uniform("uLit"), accent ? [0.984, 0.541, 0.235] : [1, 1, 1]);
   const patternNames = Object.keys(PATTERNS) as PatternState[];
   const patternUniforms = patternNames.map((name) => uniform(PATTERNS[name]));
   const weights = patternNames.map(() => 0);
@@ -1032,11 +1040,13 @@ export interface ParticleAgentProps {
    * fewer for a small one. Default 24,000 (12,000 on narrow screens).
    */
   particles?: number;
+  /** Draw the figure in the brand orange instead of white. Default false. */
+  accent?: boolean;
   /** Size and place it with this, e.g. "h-[600px] w-full" or "absolute inset-0". The figure fills about 80% of its height. */
   className?: string;
 }
 
-export function ParticleAgent({ state = "idle", level, followCursor = true, particles, className }: ParticleAgentProps) {
+export function ParticleAgent({ state = "idle", level, followCursor = true, particles, accent = false, className }: ParticleAgentProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const slot = useRef<HTMLDivElement>(null);
   const engine = useRef<FigureEngine | null>(null);
@@ -1049,7 +1059,7 @@ export function ParticleAgent({ state = "idle", level, followCursor = true, part
     const home = slot.current;
     if (!el || !home) return;
     const count = particles ?? (window.innerWidth < 640 ? 12000 : 24000);
-    const figure = createFigure(el, { reduced, particles: count, pointer, level: loudness });
+    const figure = createFigure(el, { reduced, particles: count, pointer, level: loudness, accent });
     if (!figure) return;
     engine.current = figure;
 
@@ -1069,11 +1079,11 @@ export function ParticleAgent({ state = "idle", level, followCursor = true, part
       figure.destroy();
       engine.current = null;
     };
-  }, [reduced, particles]);
+  }, [reduced, particles, accent]);
 
   useEffect(() => {
     engine.current?.setState(state);
-  }, [state, reduced, particles]);
+  }, [state, reduced, particles, accent]);
 
   // Loudness: the caller's, or a made-up voice of syllables inside phrases.
   useEffect(() => {

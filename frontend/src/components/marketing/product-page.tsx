@@ -167,7 +167,7 @@ export function ProductPage({ c, description }: { c: ProductPageContent; descrip
           </div>
         </section>
 
-        <nav aria-label="Other areas of the platform" className="s-section--s s-rule">
+        <nav aria-label="The other area of the platform" className="s-section--s s-rule">
           <div className="s-container s-stack-md">
             <p className="s-caption">
               <Link href="/platform" className="s-link">

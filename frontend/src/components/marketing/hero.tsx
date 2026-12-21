@@ -2,7 +2,7 @@ import { ArrowRight, Check, Lock, MessageSquareText, Workflow } from "lucide-rea
 
 import { HeroAsk } from "@/components/marketing/hero-ask";
 import { HeroLayers } from "@/components/marketing/hero-layers";
-import { LazyLiveDashboard } from "@/components/marketing/lazy-demos";
+import { Shot } from "@/components/marketing/product-story";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 
@@ -26,7 +26,7 @@ function Words({ text, from }: { text: string; from: number }) {
 /**
  * Homepage hero (Stage): a dark stage lit orange from below. On the left the two-tone headline (quiet first
  * clause, bright second), one sentence and the actions; on the right Bronze, Silver and Gold as isometric
- * layers with the Ask plane over Gold. The Sales dashboard follows in its own band, live with sample data.
+ * layers with the Ask plane over Gold. The real Sales dashboard from the app follows in its own band.
  */
 export function Hero() {
   return (
@@ -38,7 +38,7 @@ export function Hero() {
             <div className="s-hero__copy">
               <TrackedLink place="hero:announce" href="/platform" className="s-announce s-rise" style={{ "--i": 0 } as React.CSSProperties}>
                 <span className="s-announce__tag">Platform</span>
-                <span className="s-announce__text">Six areas in one workspace</span>
+                <span className="s-announce__text">Engineering and analytics in one workspace</span>
                 <ArrowRight size={14} aria-hidden className="s-announce__arrow" />
               </TrackedLink>
               <h1 id="hero-title" className="s-h1 s-h1--stage" aria-label={`${HEADLINE[0]} ${HEADLINE[1]}`}>
@@ -48,7 +48,7 @@ export function Hero() {
                 <Words text={HEADLINE[1]} from={HEADLINE[0].split(" ").length} />
               </h1>
               <p className="s-lead s-hero__lead s-rise" style={{ "--i": 11 } as React.CSSProperties}>
-                Vyuham brings data engineering, analytics, AI, automation and operations into one workspace. Connect the databases you already run, use it in our cloud or on your own server, and keep control of your data and of who sees it.
+                Vyuham brings data engineering and analytics into one workspace. Connect the databases you already run, use it in our cloud or on your own server, and keep control of your data and of who sees it.
               </p>
               <div className="s-hero__act s-rise" style={{ "--i": 13 } as React.CSSProperties}>
                 <div className="s-actions">
@@ -102,7 +102,12 @@ export function Hero() {
 
       <section aria-label="The product: a Sales dashboard" className="s-shot-band">
         <div className="s-container">
-          <LazyLiveDashboard />
+          <Shot
+            src="/product/dashboard.webp"
+            width={2400}
+            height={1500}
+            alt="The Sales dashboard in Vyuham: revenue, orders, average order and customers, revenue over time, revenue by product, and a filters panel for date range, region and product."
+          />
         </div>
       </section>
     </div>

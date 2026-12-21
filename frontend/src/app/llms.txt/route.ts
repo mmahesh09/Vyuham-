@@ -31,7 +31,7 @@ Key facts:
 - [Pricing](${u("/pricing")}): plans, limits, AI credits and a feature comparison
 - [Try with sample data](${u("/try")}): ask questions about a sample dataset without signing up
 - [About](${u("/about")}): why it exists and what it doesn't do yet
-- [Platform](${u("/platform")}): the six areas, with what is available now and what is planned
+- [Platform](${u("/platform")}): data engineering and analytics, with what is available now and what is planned
 ${AREAS.map((a) => `- [${a.name}](${u(a.href)}): ${a.summary}`).join("\n")}
 - [Integrations](${u("/integrations")}): PostgreSQL, MySQL, SQL Server, Amazon Redshift and file uploads, with a page for each database
 

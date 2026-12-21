@@ -22,7 +22,7 @@ const SITE_NAME = "Vyuham";
 /** The plans shown on the homepage; /pricing shows all of them. */
 const FEATURED_PLANS = ["free", "starter", "pro"];
 const DESCRIPTION =
-  "Vyuham is a unified enterprise data and AI platform. Data engineering, analytics and BI, AI, workflow automation, operations and governance in one workspace, on data from your own databases. Free in beta.";
+  "Vyuham is a unified enterprise data and AI platform. Data engineering and analytics in one workspace, on data from your own databases. Free in beta.";
 
 export const metadata: Metadata = {
   title: "Unified Enterprise Data & AI Platform",

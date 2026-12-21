@@ -12,7 +12,7 @@ import { CATEGORY, SUMMARY, TAGLINE } from "@/content/platform";
 const PATH = "/platform";
 const TITLE = "AI operating platform for enterprise data: the Vyuham platform";
 const DESCRIPTION =
-  "How Vyuham works as one platform for data engineering, analytics and BI, AI, workflow automation, operations and governance, on your own data, with what is available now and what is planned.";
+  "How Vyuham works as one platform for data engineering and analytics, on your own data, with what is available now and what is planned.";
 
 export const metadata: Metadata = {
   title: TITLE,

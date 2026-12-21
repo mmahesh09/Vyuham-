@@ -10,18 +10,9 @@ import { LazyMount } from "./lazy-mount";
  * Each wrapper reserves roughly the demo's height so the page doesn't jump when it appears.
  */
 
-const LiveDashboardImpl = dynamic(() => import("./live-charts").then((m) => m.LiveDashboard), { ssr: false });
 const StoryFeedImpl = dynamic(() => import("./live-charts").then((m) => m.StoryFeed), { ssr: false });
 const SyncCardImpl = dynamic(() => import("./live-charts").then((m) => m.SyncCard), { ssr: false });
 const FilterDemoImpl = dynamic(() => import("./live-charts").then((m) => m.FilterDemo), { ssr: false });
-
-export function LazyLiveDashboard() {
-  return (
-    <LazyMount minHeight="clamp(1000px, calc(1660px - 46vw), 1480px)">
-      <LiveDashboardImpl />
-    </LazyMount>
-  );
-}
 
 export function LazyStoryFeed() {
   return (

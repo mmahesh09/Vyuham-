@@ -1,19 +1,16 @@
 "use client";
 
 import {
-  Activity,
   ArrowRight,
   BarChart3,
   BookOpen,
-  CalendarClock,
   ChevronDown,
+  Download,
   LayoutGrid,
   LifeBuoy,
   Menu,
-  MessageSquareText,
   MousePointerClick,
   Newspaper,
-  ShieldCheck,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -34,36 +31,28 @@ type MenuItem = { href: string; name: string; kind?: string; text: string; icon:
 const AREA_ICONS: Record<AreaSlug, LucideIcon> = {
   "data-engineering": Workflow,
   analytics: BarChart3,
-  "ai-ml": MessageSquareText,
-  automation: CalendarClock,
-  operations: Activity,
-  governance: ShieldCheck,
 };
-/** The "Platform" menu: the overview, then the six areas from src/content/platform.ts. */
+/** The "Platform" menu: the overview, then the two areas from src/content/platform.ts. */
 export const PRODUCTS: MenuItem[] = [
-  { href: "/platform", name: "Platform overview", text: "How the six areas work together on your own data.", icon: LayoutGrid },
+  { href: "/platform", name: "Platform overview", text: "How data engineering and analytics work together on your own data.", icon: LayoutGrid },
   ...AREAS.map((a) => ({ href: a.href, name: a.name, text: a.summary, icon: AREA_ICONS[a.slug] })),
 ];
-/** The "Resources" menu: the product docs, the blog and the help center. */
+/** The "Resources" menu: the docs, the blog, help and support, and the downloads. */
 export const RESOURCES: MenuItem[] = [
   { href: "/docs", name: "Documentation", text: "Step-by-step guides from first upload to Gold tables and roles.", icon: BookOpen },
   { href: "/blog", name: "Blog", text: "Guides to data engineering, analytics and AI, and product news.", icon: Newspaper },
-  { href: "/help", name: "Help center", text: "Short answers to common questions.", icon: LifeBuoy },
+  { href: "/support-center", name: "Help & support", text: "Help articles, system status and a way to reach the team.", icon: LifeBuoy },
+  { href: "/downloads", name: "Downloads", text: "Vyuham for Windows and for your own server, coming soon.", icon: Download },
 ];
 const TRY = { href: "/try", label: "Try Vyuham with sample data" };
 const productsActive = (p: string) => p.startsWith("/try") || p.startsWith("/product") || p.startsWith("/platform");
-const resourcesActive = (p: string) => p.startsWith("/docs") || p.startsWith("/blog");
+const resourcesActive = (p: string) =>
+  ["/docs", "/blog", "/help", "/support-center", "/status", "/downloads"].some((r) => p.startsWith(r));
 
 export const NAV: NavLink[] = [
   { href: "/", label: "Home", match: (p) => p === "/" },
   { href: "/pricing", label: "Pricing", match: (p) => p.startsWith("/pricing") },
-  { href: "/downloads", label: "Downloads", match: (p) => p.startsWith("/downloads") },
   { href: "/about", label: "About", match: (p) => p.startsWith("/about") },
-  {
-    href: "/support-center",
-    label: "Support",
-    match: (p) => p.startsWith("/support-center") || p.startsWith("/help") || p.startsWith("/status"),
-  },
 ];
 
 /** A desktop menu button (Product, Resources): a card per item, and an optional last link under a rule. */
@@ -76,7 +65,7 @@ function NavMenu({ label, items, active, extra }: { label: string; items: MenuIt
         {label}
         <ChevronDown className="size-3.5 opacity-70 transition-transform duration-200 group-data-[popup-open]:rotate-180 motion-reduce:transition-none" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" sideOffset={14} className="w-[min(360px,90vw)] rounded-xl p-1.5 font-display">
+      <DropdownMenuContent align="start" sideOffset={14} className="w-[min(360px,90vw)] rounded-xl p-1.5 font-display">
         {items.map(({ href, name, kind, text, icon: Icon }) => (
           <DropdownMenuItem key={name} render={<Link href={href} />} className="items-start gap-3 rounded-md p-3">
             <Icon className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
@@ -133,10 +122,11 @@ function MobileGroup({ label, items, pathname, onNavigate, children }: { label: 
 }
 
 /**
- * The marketing navbar: a floating glass pill with the logo, the links centred (Platform (overview and six areas) ·
- * Pricing · About · Resources (Docs, Blog, Help) · Support), then log in and the free-account action. `bar` keeps the pill stuck
- * 12px below the top of the window; `overlay` is the same pill without the stickiness, for pages that place
- * it over their own first section. Once the page scrolls the pill turns more solid and gains a shadow.
+ * The marketing navbar: a plain full-width bar with a hairline under it. The logo and four links on the left
+ * (Platform ▾ (overview and two areas) · Resources ▾ (Docs, Blog, Help & support, Downloads) · Pricing · About), log in
+ * and a square orange free-account button on the right. `bar` sticks to the top of the window; `overlay` is the same
+ * bar without the stickiness, for pages that place it over their own first section. Once the page scrolls the bar
+ * gains a solid ground.
  * Below lg the links move into a slide-in sheet, where the products are listed under their own heading.
  */
 export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
@@ -174,21 +164,20 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
           <Logo href="/" />
           <nav aria-label="Main" className="s-nav__links max-lg:hidden">
             <NavMenu label="Platform" items={PRODUCTS} active={productsActive(pathname)} extra={TRY} />
-            {NAV.slice(1, 3).map(link)}
             <NavMenu label="Resources" items={RESOURCES} active={resourcesActive(pathname)} />
-            {NAV.slice(3).map(link)}
+            {NAV.slice(1).map(link)}
           </nav>
 
-          <div className="flex items-center gap-1">
+          <div className="s-nav__actions">
             <Link href="/login" className="s-nav__link max-sm:hidden">
               Log in
             </Link>
             <TrackedLink
               place="nav"
               href="/signup"
-              className="s-btn s-btn--primary s-btn--s s-nav__cta max-sm:hidden"
+              className="s-btn s-btn--primary s-nav__cta max-sm:hidden"
             >
-              Start for free <ArrowRight className="size-3.5" aria-hidden />
+              Start for free
             </TrackedLink>
             <button
               type="button"
@@ -241,7 +230,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
                       </Link>
                     </MobileGroup>
                   )}
-                  {i === 2 && <MobileGroup label="Resources" items={RESOURCES} pathname={pathname} onNavigate={() => setOpen(false)} />}
+                  {i === 0 && <MobileGroup label="Resources" items={RESOURCES} pathname={pathname} onNavigate={() => setOpen(false)} />}
                 </Fragment>
               );
             })}

@@ -8,7 +8,7 @@ import { LINKEDIN_URL, SITE_NAME } from "@/lib/site";
 
 type LinkList = [label: string, href: string][];
 
-/** The six areas of the platform, from src/content/platform.ts. */
+/** The two areas of the platform, from src/content/platform.ts. */
 const PRODUCTS = AREAS.map((a) => ({ name: a.name, line: a.short, href: a.href }));
 
 const COLUMNS: { title: string; links: LinkList }[] = [

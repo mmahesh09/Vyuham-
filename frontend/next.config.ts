@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/blog/tag/:tag*", destination: "/blog", permanent: false },
       { source: "/blog/how-vyuham-works", destination: "/blog/what-is-vyuham", permanent: true },
+      // Areas no longer offered as products (2026-12-21) lead to the platform page. Temporary, so they can return.
+      { source: "/product/:area(ai-ml|automation|operations|governance)", destination: "/platform", permanent: false },
       // RFC 9116 puts security.txt under /.well-known; some scanners still ask at the root.
       { source: "/security.txt", destination: "/.well-known/security.txt", permanent: true },
     ];
