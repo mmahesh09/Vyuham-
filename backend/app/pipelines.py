@@ -33,14 +33,16 @@ import shutil
 import threading
 import time
 from collections import deque
+from collections.abc import Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import duckdb
 import pandas as pd
 import pyarrow.parquet as pq
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -910,21 +912,76 @@ def run_checks_step(con: duckdb.DuckDBPyConnection, node: dict, name: str, log: 
     return int(con.execute(f"SELECT COUNT(*) FROM {src}").fetchone()[0])  # nosec B608
 
 
+WRITE_WAIT_SECONDS = 600  # how long a run waits for another run that is writing the same table
+_write_locks: dict[str, threading.Lock] = {}
+_write_locks_guard = threading.Lock()
+
+
+@contextmanager
+def _write_lock(db: Session, key: str) -> Iterator[None]:
+    """One writer at a time for a table (its dataset id) or for a name about to become one.
+
+    A write reads the table, changes it and saves it whole, so two at once would lose one run's rows. The
+    thread lock covers this process; on Postgres an advisory lock covers the other API and worker processes.
+    That one ends with the transaction, so commit the write inside the block, and only once. Don't nest these.
+    """
+    db.commit()  # wait without holding a transaction or a pooled connection
+    with _write_locks_guard:
+        lock = _write_locks.setdefault(key, threading.Lock())
+    deadline = time.monotonic() + WRITE_WAIT_SECONDS
+    busy = "Another run is still writing this table. Try again when it has finished."
+    if not lock.acquire(timeout=WRITE_WAIT_SECONDS):
+        raise PipelineError(busy)
+    try:
+        if db.get_bind().dialect.name == "postgresql":
+            while not db.scalar(select(func.pg_try_advisory_xact_lock(func.hashtextextended(key, 0)))):
+                db.commit()
+                if time.monotonic() > deadline:
+                    raise PipelineError(busy)
+                time.sleep(0.2)
+        yield
+    finally:
+        lock.release()
+
+
+def _find_target(db: Session, run: PipelineRun, c: dict) -> Dataset | None:
+    """The dataset a destination writes to, looked up now: another run may have created it since this one started."""
+    target = db.get(Dataset, c["dataset_id"]) if c.get("dataset_id") else None
+    if target is not None and target.workspace_id != run.workspace_id:
+        target = None
+    if target is None and c.get("target_name"):
+        target = db.scalar(select(Dataset).where(Dataset.workspace_id == run.workspace_id, Dataset.name == c["target_name"].strip())
+                           .order_by(Dataset.created_at).limit(1))
+    return target
+
+
 def write_destination(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: str, con: duckdb.DuckDBPyConnection,
                       datasets: list[Dataset]) -> tuple[int, str]:
     """Write the upstream step's rows to the target dataset. Returns (rows written, log line)."""
+    c = config(node)
+    target = _find_target(db, run, c)
+    if target is None:
+        with _write_lock(db, f"{run.workspace_id}:{(c.get('target_name') or '').strip()}"):
+            target = _find_target(db, run, c)
+            if target is None:
+                return _write_target(db, run, p, node, src, con, datasets, None)
+        # Another run created it while this one waited: write to that table instead of making a second.
+    with _write_lock(db, target.id):
+        target = db.get(Dataset, target.id, populate_existing=True)
+        if target is None:
+            raise PipelineError("The target dataset was deleted while this run was waiting to write to it.")
+        return _write_target(db, run, p, node, src, con, datasets, target)
+
+
+def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: str, con: duckdb.DuckDBPyConnection,
+                  datasets: list[Dataset], target: Dataset | None) -> tuple[int, str]:
+    """The write itself, under the target's lock. No target means create it."""
     from app.ingest import profile_frame, write_parquet
     from app.materialize import record_lineage
     from app.routers.datasets import _unique_name, check_quota, parquet_path
 
     c = config(node)
     mode = c.get("mode", "replace")
-    target = db.get(Dataset, c["dataset_id"]) if c.get("dataset_id") else None
-    if target is not None and target.workspace_id != run.workspace_id:
-        target = None
-    if target is None and c.get("target_name"):
-        name = c["target_name"].strip()
-        target = next((d for d in datasets if d.name == name), None)
     frame = con.execute(f"SELECT * FROM {quote(src)}").df()  # nosec B608
     if len(set(frame.columns)) != len(frame.columns):
         raise PipelineError("Two columns have the same name. Rename one with AS.")
