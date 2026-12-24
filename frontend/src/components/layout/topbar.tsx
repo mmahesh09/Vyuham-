@@ -22,6 +22,7 @@ function useCrumbs() {
   const pathname = usePathname();
   const crumb = usePageCrumb((s) => s.crumb);
   const first = `/${pathname.split("/")[1] ?? ""}`;
+  if (SECTIONS[pathname]) return [{ label: SECTIONS[pathname] }];
   const section = SECTIONS[first];
   if (!section) return [];
   const deeper = pathname.split("/").filter(Boolean).length > 1;
@@ -86,7 +87,7 @@ export function Topbar({ workspaceName, userName }: { workspaceName: string; use
         <SheetContent side="left" className="flex w-[264px] flex-col gap-4 bg-sidebar p-3">
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <div className="pl-1.5 pt-1">
-            <WorkspaceBadge workspaceName={workspaceName} />
+            <WorkspaceBadge workspaceName={workspaceName} onNavigate={() => setMenuOpen(false)} />
           </div>
           <SidebarNav workspaceName={workspaceName} userName={userName} onNavigate={() => setMenuOpen(false)} />
         </SheetContent>

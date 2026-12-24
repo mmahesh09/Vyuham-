@@ -24,6 +24,7 @@ import {
   Presentation,
   RefreshCcwDot,
   ScrollText,
+  Settings,
   ShieldCheck,
   Sigma,
   Sparkles,
@@ -98,6 +99,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/team", label: "Team", icon: Users },
       { href: "/usage", label: "Workload & cost", icon: Gauge, perm: "usage.view" },
       { href: "/billing", label: "Billing", icon: CreditCard },
+      { href: "/settings/workspace", label: "Workspace settings", icon: Settings, perm: "workspace.settings" },
     ],
   },
   {
@@ -283,13 +285,13 @@ export function SidebarNav({
 }
 
 /** The mark (links to the overview) and the workspace switcher, at the top of the sidebar and the mobile drawer. */
-export function WorkspaceBadge({ workspaceName, collapsed = false }: { workspaceName: string; collapsed?: boolean }) {
+export function WorkspaceBadge({ workspaceName, collapsed = false, onNavigate }: { workspaceName: string; collapsed?: boolean; onNavigate?: () => void }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Link href="/home" aria-label={`${workspaceName}, overview`} className="shrink-0 rounded-md">
         <LogoMark className="size-6" />
       </Link>
-      {!collapsed && <WorkspaceSwitcher workspaceName={workspaceName} />}
+      {!collapsed && <WorkspaceSwitcher workspaceName={workspaceName} onNavigate={onNavigate} />}
     </div>
   );
 }
