@@ -55,7 +55,7 @@ const CONTENT: ProductPageContent = {
     },
     {
       q: "What does the AI see?",
-      a: "The datasets and columns you can access, with a few example values from columns that aren't masked. Hidden columns are left out, and masked columns never send values.",
+      a: "Your question, the datasets and columns you can access, and up to three example values from some category columns. Hidden columns are left out, and masked or sensitive columns send no values.",
     },
     {
       q: "What kinds of questions work best?",
