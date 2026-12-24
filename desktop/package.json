@@ -1,14 +1,17 @@
 {
   "name": "vyuham-desktop",
   "productName": "Vyuham",
-  "version": "0.1.0",
-  "description": "Vyuham for Windows: the Vyuham workspace in its own window.",
+  "version": "0.2.0",
+  "description": "Vyuham for Windows: the whole Vyuham workspace on your computer, working offline.",
   "author": "Vyuham",
   "license": "UNLICENSED",
   "private": true,
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "build:api": "node scripts/build.mjs api",
+    "build:web": "node scripts/build.mjs web",
+    "build": "npm run build:api && npm run build:web",
     "dist": "electron-builder --win nsis",
     "release": "electron-builder --win nsis --publish always"
   },
@@ -23,18 +26,49 @@
     "appId": "com.vyuham.desktop",
     "productName": "Vyuham",
     "artifactName": "Vyuham-Setup-${version}.${ext}",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["src/**/*", "package.json"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
     "icon": "build/icon.png",
-    "protocols": [{ "name": "Vyuham", "schemes": ["vyuham"] }],
-    "win": { "target": ["nsis"] },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Vyuham"
+      "shortcutName": "Vyuham",
+      "deleteAppDataOnUninstall": false
     },
-    "publish": [{ "provider": "github", "owner": "mmahesh09", "repo": "Vyuham-", "releaseType": "release" }]
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "mmahesh09",
+        "repo": "Vyuham-",
+        "releaseType": "release"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "resources/api",
+        "to": "api"
+      },
+      {
+        "from": "resources/web",
+        "to": "web"
+      },
+      {
+        "from": "resources/node",
+        "to": "node"
+      }
+    ]
   }
 }

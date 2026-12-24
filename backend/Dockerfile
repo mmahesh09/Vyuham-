@@ -1,5 +1,5 @@
 # API (also used for beat and flower): no browser needed.
-FROM python:3.13-slim AS api
+FROM python:3.14-slim AS api
 # Logs straight to stdout (no buffering), no .pyc writes into the read-only app folder, and one shared
 # place for the worker's Chromium so the non-root user can find it.
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PLAYWRIGHT_BROWSERS_PATH=/ms-playwright

@@ -85,8 +85,11 @@ def _start_providers(service_name: str) -> None:
         from opentelemetry.sdk.metrics import MeterProvider
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 
-        reader = PeriodicExportingMetricReader(OTLPMetricExporter(), export_interval_millis=60_000)
+        # OTEL_METRIC_EXPORT_INTERVAL (ms) is the standard variable; 60 s in production, 10 s is handy locally.
+        interval = int(os.environ.get("OTEL_METRIC_EXPORT_INTERVAL") or 60_000)
+        reader = PeriodicExportingMetricReader(OTLPMetricExporter(), export_interval_millis=interval)
         metrics.set_meter_provider(MeterProvider(resource=resource, metric_readers=[reader]))
+        _start_performance_metrics(engine)
 
     if os.environ.get("OTEL_LOGS_EXPORTER", "none").lower() == "otlp":
         from opentelemetry._logs import set_logger_provider
@@ -132,15 +135,118 @@ def setup_telemetry(service_name: str, *, app=None, celery: bool = False) -> boo
         return False
 
 
+# What the process and the machine are doing: enough to see CPU, memory and GC pressure per service.
+SYSTEM_METRICS = {
+    "process.cpu.utilization": None,
+    "process.memory.usage": None,
+    "process.thread.count": None,
+    "cpython.gc.collections": None,
+    "system.cpu.utilization": ["idle", "user", "system"],
+    "system.memory.utilization": ["used", "available"],
+}
+
+
+def _start_performance_metrics(engine) -> None:
+    """Process and runtime metrics, the app database's pool capacity and statement time, and the job queue.
+    Connections in use come from the SQLAlchemy instrumentation (db.client.connections.usage)."""
+    from opentelemetry.instrumentation.system_metrics import SystemMetricsInstrumentor
+    from opentelemetry.metrics import Observation
+    from sqlalchemy import event
+
+    from app.config import get_settings
+
+    SystemMetricsInstrumentor(config=SYSTEM_METRICS).instrument()
+
+    pool = engine.pool
+    if hasattr(pool, "size") and hasattr(pool, "_max_overflow"):
+        capacity = pool.size() + max(pool._max_overflow, 0)
+        meter.create_observable_gauge(
+            "vyuham.db.pool.capacity", callbacks=[lambda _: [Observation(capacity)]],
+            description="Connections the app database pool may open (pool size + overflow)",
+        )
+
+    # The start time lives on the statement's own execution context, so a failed statement leaves nothing behind.
+    @event.listens_for(engine, "before_cursor_execute")
+    def _started_at(conn, cursor, statement, parameters, context, executemany):
+        if context is not None:
+            context._vyuham_started = time.perf_counter()
+
+    @event.listens_for(engine, "after_cursor_execute")
+    def _took(conn, cursor, statement, parameters, context, executemany):
+        started = getattr(context, "_vyuham_started", None)
+        if started is not None:
+            # Only the statement's first keyword: never its text.
+            record("vyuham.db.statement.duration", time.perf_counter() - started, op=_statement_kind(statement))
+
+    meter.create_observable_gauge(
+        "vyuham.jobs.queue", callbacks=[_job_queue_observations], description="Background jobs waiting or running, by status",
+    )
+    if get_settings().redis_url:
+        meter.create_observable_gauge(
+            "vyuham.celery.queue_length", callbacks=[_celery_queue_observations], description="Messages waiting in each Celery queue",
+        )
+
+
+_STATEMENT_KINDS = ("SELECT", "INSERT", "UPDATE", "DELETE", "WITH")
+
+
+def _statement_kind(statement: str) -> str:
+    word = statement.lstrip().split(None, 1)[0].upper() if statement.strip() else ""
+    return word.lower() if word in _STATEMENT_KINDS else "other"
+
+
+JOB_STATUSES = ("queued", "retry", "running")
+
+
+def _job_queue_observations(_options):
+    """Read at each metrics export: one grouped COUNT over job_runs (finished runs are pruned after 30 days)."""
+    from opentelemetry.metrics import Observation
+    from sqlalchemy import func, select
+
+    from app.db import worker_session
+    from app.models import JobRun
+
+    try:
+        with worker_session() as db:
+            counts = dict(db.execute(select(JobRun.status, func.count()).where(JobRun.status.in_(JOB_STATUSES)).group_by(JobRun.status)).all())
+    except Exception:  # a metric must never break anything; the panel just shows a gap
+        log.debug("job queue metric failed", exc_info=True)
+        return []
+    return [Observation(counts.get(s, 0), {"status": s}) for s in JOB_STATUSES]
+
+
+def _celery_queue_observations(_options):
+    from opentelemetry.metrics import Observation
+
+    from app.config import get_settings
+
+    try:
+        import redis
+
+        r = redis.Redis.from_url(get_settings().redis_url, socket_timeout=1, socket_connect_timeout=1)
+        return [Observation(r.llen(q), {"queue": q}) for q in CELERY_QUEUES]
+    except Exception:
+        log.debug("celery queue metric failed", exc_info=True)
+        return []
+
+
+CELERY_QUEUES = ("celery", "ml", "ai", "sandbox")  # app/worker.py: the default queue and task_routes
+
+
 # ---------- logging ----------
 
 
 class _TraceIdFilter(logging.Filter):
-    """Adds `trace_id` to every log record (empty outside a trace), so logs and traces can be joined."""
+    """Adds `trace_id` and `request_id` to every log record ("-" outside a trace or request), so logs, traces
+    and a person's X-Request-ID can be joined."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         if not hasattr(record, "trace_id"):
             record.trace_id = current_trace_id() or "-"
+        if not hasattr(record, "request_id"):
+            from app.request_id import current_request_id
+
+            record.request_id = current_request_id() or "-"
         return True
 
 
@@ -170,6 +276,7 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": scrub(record.getMessage()),
             "trace_id": getattr(record, "trace_id", "-"),
+            "request_id": getattr(record, "request_id", "-"),
         }
         if record.exc_info:
             entry["error"] = type(record.exc_info[1]).__name__ if record.exc_info[1] else None
@@ -195,7 +302,7 @@ def configure_logging(level: str | None = None) -> None:
     if os.environ.get("LOG_FORMAT", "text").lower() == "json":
         handler.setFormatter(JsonFormatter())
     else:
-        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s trace=%(trace_id)s %(message)s"))
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s trace=%(trace_id)s request=%(request_id)s %(message)s"))
     handler.addFilter(_TraceIdFilter())
     root.addHandler(handler)
     logging.getLogger("app").setLevel((level or os.environ.get("LOG_LEVEL", "INFO")).upper())
@@ -336,6 +443,15 @@ def count(name: str, value: int = 1, **attrs: Any) -> None:
         c = _instruments.get(name) or _instruments.setdefault(name, meter.create_counter(name))
         c.add(value, _clean(attrs))
     except Exception:  # a metric must never break the operation it measures
+        log.debug("metric %s failed", name, exc_info=True)
+
+
+def adjust(name: str, delta: int, **attrs: Any) -> None:
+    """Move an up-down counter, e.g. requests currently waiting: adjust(name, 1) ... adjust(name, -1)."""
+    try:
+        c = _instruments.get(name) or _instruments.setdefault(name, meter.create_up_down_counter(name))
+        c.add(delta, _clean(attrs))
+    except Exception:
         log.debug("metric %s failed", name, exc_info=True)
 
 

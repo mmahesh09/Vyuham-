@@ -38,6 +38,7 @@ MAX_TURNS = 8  # the last few messages are enough context for a sales chat, and 
 MAX_MESSAGE_CHARS = 1000
 DAILY_CAP = "2000/day"  # across all visitors: a ceiling on spend if the per-address limit is dodged
 HELP_ARTICLES = 3
+MAX_TOKENS = 4000  # thinking counts towards this too, so leave room beyond the short answer
 
 SCHEMA = {
     "type": "object",
@@ -60,9 +61,13 @@ articles (<help_articles>). Answer only from that material.
 How to answer:
 - Answer the question in the first sentence. Then add only what helps: a step, a limit, a plan name.
 - Keep it short: two to five sentences, or a list of up to five short items when the answer is a list.
+- That length and the 60-character limit on followups are maximums. Aim for about 70% of them, because your
+  replies come out longer than you estimate. Go over a limit rather than leave out safety information.
 - Plain text. You may use "- " list lines and line breaks. No headings, tables, bold or links in the text.
 - Use the product's own words: Vyuham for analytics and dashboards, Kaveri for pipelines and engineering.
 - Quote prices exactly as the plans give them, with the currency. Annual billing discount is in <plans>.
+- Before you give a total, a yearly price or any other number you had to calculate, work it out step by step
+  in your thinking, even when the visitor asks for the number only.
 - If the material doesn't say, say you don't know from the site, and offer to put them in touch with the
   team. Never guess at features, integrations, prices, dates, security certifications or customers.
 - Don't compare unfavourably or make claims about other companies beyond what the site says.
@@ -161,7 +166,7 @@ def answer(db: Session, history: list[dict]) -> Reply:
     try:
         response = client.beta.messages.create(
             model=s.ai_model,
-            max_tokens=2000,
+            max_tokens=MAX_TOKENS,
             system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral", "ttl": "1h"}}],
             messages=turns,
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
@@ -175,7 +180,7 @@ def answer(db: Session, history: list[dict]) -> Reply:
     finally:
         _observe(s.ai_model, system, question, started, response, error)
 
-    if response.stop_reason in ("refusal", "max_tokens"):
+    if response.stop_reason in ("refusal", "max_tokens", "schema_enforcement_failed"):
         raise AiError("Ask Vyuham couldn't answer that one. Try rephrasing it.")
     text = next((b.text for b in response.content if getattr(b, "type", None) == "text"), "")
     try:
@@ -209,7 +214,7 @@ def _observe(model: str, system: str, prompt: str, started: float, response, err
             cache_read_tokens=getattr(usage, "cache_read_input_tokens", None),
             cache_creation_tokens=getattr(usage, "cache_creation_input_tokens", None),
             latency_s=round(time.perf_counter() - started, 3), stop_reason=getattr(response, "stop_reason", None),
-            max_tokens=2000, error=f"{type(error).__name__}" if error is not None else None,
+            max_tokens=MAX_TOKENS, error=f"{type(error).__name__}" if error is not None else None,
             http_status=getattr(error, "status_code", None),
         )
     except Exception:

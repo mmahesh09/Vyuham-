@@ -1,0 +1,39 @@
+/* Backgrounds for the homepage sections. All flat colour, faint, and cleared from behind the words. */
+.a-sec { position: relative; }
+.a-sec > :not(.a-floor) { position: relative; }
+
+
+.a-floor { position: absolute; left: 50%; top: var(--y); width: 2400px; height: 1400px; margin: -900px 0 0 -1200px; pointer-events: none; }
+.a-floor svg { display: block; }
+.a-floor__lines { fill: none; stroke: #1f1f22; stroke-width: 1.5; }
+.a-floor, .a-floor--sides { -webkit-mask-image: linear-gradient(#0000, #000 45%, #000 75%, #0000); mask-image: linear-gradient(#0000, #000 45%, #000 75%, #0000); }
+.a-floor--hero { --y: 78%; -webkit-mask-image: linear-gradient(#0000 12%, #000 42%); mask-image: linear-gradient(#0000 12%, #000 42%); }
+.a-floor--sides { --y: 56%; }
+.a-block { --l: #141416; --r: #0e0e10; --t: #232326; }
+.a-block--warm { --l: #2a1206; --r: #1b0b03; --t: #4a1f08; }
+.a-block--hot { --l: #b8480a; --r: #7a2e05; --t: #f76b15; }
+.a-block path:nth-child(1) { fill: var(--l); }
+.a-block path:nth-child(2) { fill: var(--r); }
+.a-block path:nth-child(3) { fill: var(--t); }
+.a-floor i { position: absolute; left: var(--x); top: var(--ty); width: 760px; height: 3px; overflow: hidden; rotate: var(--a); transform-origin: 0 50%; }
+.a-floor i::before { content: ""; display: block; width: 64px; height: 100%; border-radius: 3px; background: #f76b15; transform: translateX(-70px); }
+
+/* The film is rendered on black: keep only what is lighter than the floor behind it */
+.a-hero .a-head, .a-film__layers { z-index: 1; }
+.a-film video { position: relative; background: none; mix-blend-mode: lighten; }
+
+@media (max-width: 67.99rem) {
+  .a-floor { scale: 0.62; transform-origin: 50% 64.3%; }
+  .a-floor--sides { scale: 0.76; }
+}
+@media (max-width: 47.5rem) {
+  .a-floor, .a-floor--sides { scale: 0.4; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .a-floor--hero .a-block { animation: a-raise 1.1s var(--ease-out) calc(var(--i) * 70ms + 0.2s) backwards; }
+  .a-floor i::before { animation: a-pulse 5.5s linear calc(var(--i) * -2.3s) infinite; }
+}
+@keyframes a-raise { from { translate: 0 60px; opacity: 0; } }
+@keyframes a-pulse { from { transform: translateX(-70px); } 60%, to { transform: translateX(770px); } }
+.a-clip { overflow: clip; }

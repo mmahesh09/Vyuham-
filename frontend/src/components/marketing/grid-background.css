@@ -1,0 +1,57 @@
+/* The animated grid behind homepage sections (GridBackground). Only opacity and transform move. */
+
+.s-gridded { position: relative; isolation: isolate; }
+
+.s-gridbg {
+  --cell: 64px;
+  --grid-line: color-mix(in oklch, var(--color-ink) 7%, transparent);
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  /* A line passes through the page centre, so squares can be placed from it */
+  background-image: linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  background-position: calc(50% + var(--cell) / 2) 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000, #000 160px, transparent 360px);
+  mask-image: linear-gradient(to bottom, #000, #000 160px, transparent 360px);
+}
+/* These have open space further down, so the grid runs the height of the section */
+.s-gridbg--sides {
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+/* Stops before the list on the right, whose own rules would clash with it */
+@media (min-width: 64rem) {
+  .s-gridbg--below {
+    -webkit-mask-image: linear-gradient(to right, #000 22%, transparent 34%);
+    mask-image: linear-gradient(to right, #000 22%, transparent 34%);
+  }
+}
+
+.s-gridbg__cell {
+  position: absolute; top: calc(var(--row) * var(--cell) + 1px); left: calc(50% + var(--col) * var(--cell) + 1px);
+  width: calc(var(--cell) - 1px); height: calc(var(--cell) - 1px);
+  background: color-mix(in oklch, var(--color-ink) 9%, transparent);
+  opacity: 0;
+  animation: s-gridbg-cell 7.8s var(--ease-in-out) calc(var(--i) * 0.6s) infinite;
+}
+.s-gridbg__cell--accent { background: color-mix(in oklch, var(--color-accent) 30%, transparent); }
+@keyframes s-gridbg-cell { 0%, 50%, 100% { opacity: 0; } 12%, 30% { opacity: 1; } }
+
+.s-gridbg__run {
+  position: absolute; top: var(--cell); left: 0; width: 100%; height: 1px;
+  animation: s-gridbg-run 9s linear 1.5s infinite both;
+}
+.s-gridbg__run::before { content: ""; position: absolute; right: 100%; width: calc(var(--cell) * 2); height: 1px; background: linear-gradient(to right, transparent, var(--color-accent)); }
+@keyframes s-gridbg-run { from { transform: translateX(0); } 60%, to { transform: translateX(calc(100% + var(--cell) * 2)); } }
+
+/* Narrow screens stack their text, so only the row above it lights up */
+@media (max-width: 60rem) {
+  .s-gridbg { --cell: 48px; }
+  .s-gridbg__cell:not(.s-gridbg__cell--top) { display: none; }
+}
+
+/* Still: the accent squares stay on, nothing moves */
+@media (prefers-reduced-motion: reduce) {
+  .s-gridbg__cell { animation: none; }
+  .s-gridbg__cell--accent { opacity: 0.6; }
+  .s-gridbg__run { display: none; }
+}

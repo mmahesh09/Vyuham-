@@ -92,7 +92,8 @@ SYSTEM = (
     "- chart_type: kpi for a single number; line for a date group; bar for categories (pie only when asked for a share or split).\n"
     "- Top/bottom N: limit N with sort value_desc / value_asc.\n"
     "- filters: specific values the question names (\"in North\", \"for Acme\"). Values are strings; numbers written plainly.\n"
-    "- Relative dates (\"last month\", \"this year\", \"last 7 days\") become date_from/date_to, worked out from today's date.\n"
+    "- Relative dates (\"last month\", \"this year\", \"last 7 days\") become date_from/date_to, worked out from today's date. "
+    "Work out the first and last day step by step in your thinking before you fill them in.\n"
     "- understood: 2-5 short phrases saying how you read the question, e.g. \"sum of Amount\", \"by Region\", \"last month\".\n"
     "- If no listed dataset can answer it, set answerable false and say what's missing in reason; fill other fields with empty values."
 )

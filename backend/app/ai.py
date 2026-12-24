@@ -125,6 +125,11 @@ def ask_json(
         db.add(action)
         db.commit()
         raise AiError("The answer was too long. Try a smaller request.")
+    if response.stop_reason == "schema_enforcement_failed":  # the output can still be valid JSON, so check before parsing
+        action.status, action.outcome, action.credits = "error", None, 0
+        db.add(action)
+        db.commit()
+        raise AiError("The AI's answer couldn't be read. Try again.")
     text = next((b.text for b in response.content if getattr(b, "type", None) == "text"), "")
     try:
         data = json.loads(text)
@@ -226,6 +231,12 @@ def schema_context(db: Session, member: WorkspaceMember, datasets: list[Dataset]
     return text, tables
 
 
+# For prompts whose written explanations people rely on instead of reading the SQL or logs themselves.
+FULL_DETAIL = (
+    "In the written explanations, do not set yourself a word or item target. Keep each point tight, but never shorten "
+    "the work by leaving points out: the reader uses it as the full record, so anything omitted is lost to them. "
+    "Where a field has its own length limit, keep to that limit."
+)
 ENGINE_NOTES = (
     "The engine is DuckDB. Queries are read-only: one SELECT (WITH ... SELECT is fine). "
     "Quote column names that aren't plain lowercase identifiers with double quotes. "

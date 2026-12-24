@@ -16,9 +16,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 
 import { Logo } from "@/components/layout/logo";
+import { ThemeSwitch } from "@/components/marketing/theme-switch";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 import { AREAS, type AreaSlug } from "@/content/platform";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -122,24 +123,16 @@ function MobileGroup({ label, items, pathname, onNavigate, children }: { label: 
 }
 
 /**
- * The marketing navbar: a plain full-width bar with a hairline under it. The logo and four links on the left
+ * The marketing navbar: a floating rounded bar, the same on every page. The logo on the left, four links in the middle
  * (Platform ▾ (overview and two areas) · Resources ▾ (Docs, Blog, Help & support, Downloads) · Pricing · About), log in
- * and a square orange free-account button on the right. `bar` sticks to the top of the window; `overlay` is the same
- * bar without the stickiness, for pages that place it over their own first section. Once the page scrolls the bar
- * gains a solid ground.
+ * and an orange free-account button on the right. `bar` stays 12px from the top of the window; `overlay` is the same
+ * bar without the stickiness, for pages that place it over their own first section.
  * Below lg the links move into a slide-in sheet, where the products are listed under their own heading.
  */
 export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const overlay = variant === "overlay";
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
   const link = (l: NavLink) => {
     const active = l.match(pathname);
     return (
@@ -156,8 +149,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
 
   return (
     <header
-      data-scrolled={scrolled || undefined}
-      className={cn("s-nav z-30 font-display", overlay ? "relative" : "sticky top-0")}
+      className={cn("s-nav z-30 font-display", overlay ? "relative" : "sticky top-3")}
     >
       <div className="s-container">
         <div className="s-nav__pill">
@@ -169,6 +161,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
           </nav>
 
           <div className="s-nav__actions">
+            <ThemeSwitch />
             <Link href="/login" className="s-nav__link max-sm:hidden">
               Log in
             </Link>
@@ -239,14 +232,14 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
             <Link
               href="/login"
               onClick={() => setOpen(false)}
-              className="btn-ghost flex min-h-12 items-center justify-center rounded-full text-[15px] text-text"
+              className="btn-ghost flex min-h-12 items-center justify-center rounded-xl! text-[15px] text-text"
             >
               Log in
             </Link>
             <Link
               href="/signup"
               onClick={() => setOpen(false)}
-              className="btn-primary flex min-h-12 items-center justify-center gap-2 rounded-full text-[15px] font-medium"
+              className="btn-primary flex min-h-12 items-center justify-center gap-2 rounded-xl! text-[15px] font-medium"
             >
               Start for free <ArrowRight className="size-4" aria-hidden />
             </Link>

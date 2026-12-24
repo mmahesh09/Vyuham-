@@ -478,6 +478,27 @@ erDiagram
         varchar created_by FK
         timestamp_with_time_zone created_at
     }
+    ml_models {
+        varchar id PK
+        varchar workspace_id FK
+        varchar dataset_id FK
+        timestamp_with_time_zone dataset_updated_at
+        varchar target
+        varchar task
+        jsonb inputs
+        jsonb excluded
+        varchar split_by
+        varchar status
+        varchar error
+        jsonb result
+        varchar artifact_path
+        varchar predictions_path
+        varchar predictions_dataset_id FK
+        varchar created_by FK
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone started_at
+        timestamp_with_time_zone finished_at
+    }
     notifications {
         varchar id PK
         varchar workspace_id FK
@@ -1015,6 +1036,8 @@ erDiagram
     datasets ||--o{ charts : "dataset_id"
     datasets ||--o{ column_classifications : "dataset_id"
     datasets ||--o{ dynamic_tables : "dataset_id"
+    datasets ||--o{ ml_models : "dataset_id"
+    datasets ||--o{ ml_models : "predictions_dataset_id"
     datasets ||--o{ quality_rules : "dataset_id"
     datasets ||--o{ quality_runs : "dataset_id"
     datasets ||--o{ semantic_dimensions : "dataset_id"
@@ -1080,6 +1103,7 @@ erDiagram
     user ||--o{ login_events : "user_id"
     user ||--o{ metric_favorites : "user_id"
     user ||--o{ metric_versions : "created_by"
+    user ||--o{ ml_models : "created_by"
     user ||--o{ notifications : "user_id"
     user ||--o{ organization_members : "user_id"
     user ||--o{ organizations : "created_by"
@@ -1144,6 +1168,7 @@ erDiagram
     workspaces ||--o{ metric_tests : "workspace_id"
     workspaces ||--o{ metric_uses : "workspace_id"
     workspaces ||--o{ metric_versions : "workspace_id"
+    workspaces ||--o{ ml_models : "workspace_id"
     workspaces ||--o{ notifications : "workspace_id"
     workspaces ||--o{ pipeline_runs : "workspace_id"
     workspaces ||--o{ pipeline_versions : "workspace_id"

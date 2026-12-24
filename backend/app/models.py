@@ -1527,6 +1527,32 @@ class AccessGrant(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class MlModel(Base):
+    """One "Predict a column" training run on a dataset (app/ml/predict.py), its results and where its files are."""
+
+    __tablename__ = "ml_models"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    dataset_id: Mapped[str] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"), index=True)
+    dataset_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # the version it learned from
+    target: Mapped[str] = mapped_column(String(200))
+    task: Mapped[str] = mapped_column(String(16))  # classification | regression
+    inputs: Mapped[list] = mapped_column(JSONType, default=list)
+    excluded: Mapped[list] = mapped_column(JSONType, default=list)  # [{column, reason, message}]
+    split_by: Mapped[str | None] = mapped_column(String(200))  # a date column: train on older rows, test on newer
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued | running | done | failed
+    error: Mapped[str | None] = mapped_column(String(500))
+    result: Mapped[dict | None] = mapped_column(JSONType)  # TrainResult.to_dict(): metrics, baseline, importances...
+    artifact_path: Mapped[str | None] = mapped_column(String(500))  # the joblib model, written by Vyuham only
+    predictions_path: Mapped[str | None] = mapped_column(String(500))  # every row with its prediction, Parquet
+    predictions_dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="SET NULL"))
+    created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 # ---------- keep denormalised tenant columns filled ----------
 
 from sqlalchemy import event as _event  # noqa: E402

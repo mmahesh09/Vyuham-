@@ -74,6 +74,8 @@ export type StepConfig = {
   /** merge: upsert by `keys` (rows whose key is already in the target replace it). */
   mode?: "replace" | "append" | "incremental" | "merge";
   watermark?: string;
+  /** incremental: also re-read this long before the newest row and update by `keys`, so late rows arrive. */
+  lookback_minutes?: number;
   /** filter, branch */
   condition?: string;
   /** join */

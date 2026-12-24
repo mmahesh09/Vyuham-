@@ -17,6 +17,7 @@ import {
   LayoutTemplate,
   LifeBuoy,
   LogOut,
+  Moon,
   MoreHorizontal,
   Network,
   PanelLeftClose,
@@ -28,11 +29,13 @@ import {
   ShieldCheck,
   Sigma,
   Sparkles,
+  Sun,
   UserRound,
   Users,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
+import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -183,6 +186,8 @@ export function SidebarNav({
   const pathname = usePathname();
   const logout = useLogout();
   const startTour = useTour((s) => s.start);
+  const { resolvedTheme, setTheme } = useTheme();
+  const light = resolvedTheme === "light";
   const touring = useTour((s) => s.open);
   const groups = visibleGroups(useMe().data?.permissions);
 
@@ -272,6 +277,9 @@ export function SidebarNav({
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => (onNavigate?.(), startTour())}>
               <Compass aria-hidden /> Take the tour
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setTheme(light ? "dark" : "light")}>
+              {light ? <Moon aria-hidden /> : <Sun aria-hidden />} {light ? "Dark mode" : "Light mode"}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => logout.mutate()} disabled={logout.isPending}>

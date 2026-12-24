@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * A 2px orange line under the sticky navbar that fills as the article is read. Tracks the element with
+ * A 2px orange line along the top of the window that fills as the article is read. Tracks the element with
  * `targetId` (the article body), not the whole page, so it reaches the end with the last paragraph.
  * Transform-only and rAF-throttled; hidden for people who prefer reduced motion.
  */
@@ -36,7 +36,7 @@ export function ReadingProgress({ targetId }: { targetId: string }) {
   }, [targetId]);
 
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-14 z-30 h-0.5 motion-reduce:hidden">
+    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-0.5 motion-reduce:hidden">
       <div ref={bar} className="h-full origin-left scale-x-0 bg-primary" />
     </div>
   );

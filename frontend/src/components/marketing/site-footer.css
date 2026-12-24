@@ -1,0 +1,67 @@
+/* The footer panel. */
+.f-panel {
+  --f-card: #1d1d1f; --f-soft: #a1a1a6; --f-ink: #f5f5f7; --f-line: #333336; --f-ground: #101012; --f-chip: #2c2c2e; --f-hot: #ff8a3d;
+  overflow: clip; margin: 24px 12px 0; border-radius: 44px 44px 0 0; background: var(--f-ground); color: var(--f-ink);
+}
+:root.light .f-panel { --f-card: #fbfbf9; --f-soft: #56565c; --f-ink: #18181b; --f-line: #d2d2cd; --f-ground: #e9e9e6; --f-chip: #dcdcd8; --f-hot: #b4400a; }
+.f-in { width: min(1320px, 100% - 2 * clamp(20px, 4vw, 56px)); margin-inline: auto; padding-top: clamp(20px, 4vw, 56px); }
+.f-panel :where(ul, p, h2) { margin: 0; padding: 0; list-style: none; }
+.f-panel a { color: inherit; text-decoration: none; }
+.f-panel a:focus-visible { outline: 2px solid var(--f-hot); outline-offset: 3px; border-radius: 6px; }
+
+/* The two areas: a drawing over its name; the whole card turns orange under the pointer */
+.f-areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.f-panel .f-area {
+  --ink: var(--f-ink); --accent: #f76b15; --soft: var(--f-soft);
+  display: flex; flex-direction: column; height: 100%; padding: 32px 32px 28px; border-radius: 30px; background: var(--f-card);
+  font-size: 1.125rem; line-height: 1.4; color: var(--soft); transition: background-color 0.35s ease, color 0.35s ease;
+}
+.f-area > svg { width: min(240px, 60%); height: auto; margin-bottom: 32px; overflow: visible; }
+.f-area__name { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; font-family: var(--font-display); font-weight: 500; font-size: clamp(1.5rem, 2.4vw, 2.125rem); line-height: 1.05; letter-spacing: -0.035em; color: var(--ink); transition: color 0.35s ease; }
+.f-area__name svg { flex: none; width: 0.8em; height: 0.8em; color: var(--accent); transition: translate 0.35s var(--ease-out), color 0.35s ease; }
+.f-area rect, .f-area path { transition: fill 0.35s ease, stroke 0.35s ease, scale 0.5s var(--ease-out); }
+.f-art__ink { fill: var(--ink); }
+.f-art__accent { fill: var(--accent); }
+.f-art__flow { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 2 13; }
+.f-art__bar { transform-box: fill-box; transform-origin: bottom; }
+.f-panel .f-area:is(:hover, :focus-visible) { --ink: #1a0c03; --accent: #fff; --soft: #1a0c03; background: #f76b15; border-radius: 30px; }
+.f-area:is(:hover, :focus-visible) .f-area__name svg { translate: 5px -5px; }
+
+/* Links */
+.f-links { display: grid; grid-template-columns: minmax(0, 5fr) repeat(3, minmax(0, 2fr)); gap: 40px 32px; padding-block: 56px 40px; }
+.f-about p { max-width: 17em; margin: 24px 0 28px; font-family: var(--font-display); font-weight: 500; font-size: clamp(1.375rem, 2vw, 1.75rem); line-height: 1.2; letter-spacing: -0.025em; }
+.f-about > a:first-child { display: inline-block; }
+.f-panel .f-social { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding-inline: 20px; border-radius: 99px; background: var(--f-chip); font-size: 1rem; transition: background-color 0.25s ease; }
+.f-panel .f-social:hover { color: var(--f-hot); }
+.f-panel .f-social:focus-visible { border-radius: 99px; }
+.f-links h2 { margin-bottom: 12px; font-family: inherit; font-size: 1rem; font-weight: 400; letter-spacing: 0; line-height: 1.4; color: var(--f-soft); }
+.f-links li a { display: inline-flex; align-items: center; min-height: 44px; font-size: 1.0625rem; line-height: 1.2; transition: color 0.2s ease; }
+.f-links li a:hover, .f-legal a:hover { color: var(--f-hot); }
+
+/* Kept to the left, clear of the chat button in the corner */
+.f-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; border-top: 1px solid var(--f-line); padding-block: 14px 20px; font-size: 1rem; color: var(--f-soft); }
+.f-legal ul { display: flex; gap: 28px; }
+.f-legal a { display: inline-flex; align-items: center; min-height: 44px; transition: color 0.2s ease; }
+
+@media (max-width: 60rem) {
+  .f-links { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: 48px 32px; }
+  .f-about { grid-column: 1 / -1; }
+}
+@media (max-width: 47.5rem) {
+  .f-panel { margin-inline: 6px; border-radius: 30px 30px 0 0; }
+  .f-areas { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .f-panel .f-area { padding: 28px 24px 24px; border-radius: 22px; font-size: 1.0625rem; }
+  .f-area > svg { width: 200px; margin-bottom: 32px; }
+  .f-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 20px; padding-block: 40px 24px; }
+  .f-links li a { font-size: 1.0625rem; }
+  .f-legal { gap: 0 20px; padding-bottom: 76px; }
+  .f-legal p { width: 100%; }
+  .f-legal ul { gap: 20px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .f-area:is(:hover, :focus-visible) .f-art__flow { animation: f-flow 0.6s linear infinite; }
+  .f-area:is(:hover, :focus-visible) .f-art__bar { animation: f-rise 0.6s var(--ease-out) calc(var(--i) * 50ms) backwards; }
+}
+@media (prefers-reduced-motion: reduce) { .f-panel :is(a, span, svg, rect, path) { transition: none; } }
+@keyframes f-flow { to { stroke-dashoffset: -15; } }
+@keyframes f-rise { from { scale: 1 0.3; } }

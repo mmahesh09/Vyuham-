@@ -1,7 +1,8 @@
 import Link from "next/link";
 
+import { GridBackground } from "@/components/marketing/grid-background";
 import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
-import { Key, SectionHead } from "@/components/marketing/section-head";
+import { SectionHead } from "@/components/marketing/section-head";
 
 /** Databases first, then the hosts they can run on. */
 const DATABASES = new Set(["PostgreSQL", "MySQL", "MariaDB"]);
@@ -16,10 +17,11 @@ const LOGOS = [
  */
 export function DatabaseSection() {
   return (
-    <section id="databases" aria-labelledby="databases-title" className="s-section s-rule s-anchor">
+    <section id="databases" aria-labelledby="databases-title" className="s-section s-rule s-anchor s-gridded">
+      <GridBackground cells="open" />
       <div className="s-container">
         <SectionHead id="databases-title" label="Bring your own data">
-          Connect the databases <Key>you already run.</Key>
+          Connect the databases you already run.
         </SectionHead>
         <ul className="s-logos__grid" data-animate>
           {LOGOS.map((l) => (

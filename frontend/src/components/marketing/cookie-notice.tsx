@@ -9,7 +9,7 @@ const NOTICES: Notice[] = [
   {
     id: "cookie-notice",
     title: "One essential cookie",
-    text: "We set a single cookie to keep you signed in. No tracking or advertising cookies, and our analytics use none.",
+    text: "It keeps you signed in. No tracking or ads.",
     action: { label: "Cookie policy", href: "/cookies" },
     pattern: "none",
   },

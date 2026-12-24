@@ -39,23 +39,23 @@
   color-scheme: dark;
 }
 
-/* Light theme (optional; next-themes puts .light on <html>): the same system by day. Neutral greys and
+/* Light theme (optional; next-themes puts .light on <html>): the same system by day, on off-white. Neutral greys and
  * a deeper orange so every text colour passes WCAG AA on bg, surface and surface-2. */
 :root.light,
 .theme-ivory {
-  --bg: #fafafa;
-  --bg-alt: #f4f4f5;
-  --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --line: #e4e4e7;
-  --line-strong: #d4d4d8;
+  --bg: #f5f5f3;
+  --bg-alt: #efefec;
+  --surface: #fbfbf9;
+  --surface-2: #ebebe8;
+  --line: #dededa;
+  --line-strong: #cbcbc6;
   --primary: #c2410c; /* white text at 5.2:1 */
   --primary-foreground: #ffffff;
   --accent: #c8323c;
   --highlight: #b4400a; /* 5.2:1 on bg */
   --text: #18181b;
   --muted: #52525b;
-  --faint: #6b6b74; /* 5:1 on bg */
+  --faint: #5f5f66; /* 5.3:1 on surface-2 */
   --input: #d4d4d8;
   --destructive: #c8323c;
   --chart-1: #c2410c;
@@ -169,7 +169,20 @@
     background-position: calc(100% + var(--shiny-width)) 0;
     }
   }
-}
+  --animate-marquee: marquee var(--duration) infinite linear;
+  @keyframes marquee {
+    to { transform: translateX(calc(-100% - var(--gap))); }
+  }
+  --animate-orbit: orbit calc(var(--duration)*1s) linear infinite
+;
+  @keyframes orbit {
+  0% {
+    transform: rotate(calc(var(--angle) * 1deg)) translateY(calc(var(--radius) * 1px)) rotate(calc(var(--angle) * -1deg));
+    }
+  100% {
+    transform: rotate(calc(var(--angle) * 1deg + 360deg)) translateY(calc(var(--radius) * 1px)) rotate(calc((var(--angle) * -1deg) - 360deg));
+    }
+  }}
 
 @layer base {
   /* shadcn's border default: a plain `border` gets the brand line colour, not currentColor. */
@@ -193,10 +206,10 @@
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
-  /* Inter for text, Inter Tight for headings, JetBrains Mono for numbers and code. "serif" is an alias of display. */
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-display-face), var(--font-inter), system-ui, sans-serif;
-  --font-serif: var(--font-display-face), var(--font-inter), system-ui, sans-serif;
+  /* Geist for text, Instrument Sans for headings, JetBrains Mono for numbers and code. "serif" is an alias of display. */
+  --font-sans: var(--font-text), system-ui, sans-serif;
+  --font-display: var(--font-display-face), var(--font-text), system-ui, sans-serif;
+  --font-serif: var(--font-display-face), var(--font-text), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
   /* Site: no pure white anywhere, "white" is the brand's warm off-white. The app sets --white to #fff. */
   --color-white: var(--white, var(--text));
@@ -211,19 +224,18 @@
   --color-destructive-foreground: var(--destructive-foreground);
 }
 
-/* Text in Inter everywhere (site, auth, app); headings in Inter Tight, set tight. */
+/* Text in Geist everywhere (site, auth, app); headings in Instrument Sans, set tight. */
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-feature-settings: "cv11", "ss01";
+  font-family: var(--font-text), system-ui, sans-serif;
 }
 
-/* Every heading uses Inter Tight. The vendored Finance Bento sets its own. */
+/* Every heading uses Instrument Sans. The vendored Finance Bento sets its own. */
 @layer base {
   /* Reference the next/font variable directly: it is defined on <body>, not :root. */
   :where(h1, h2, h3, h4, h5, h6):not(.fpb *) {
-    font-family: var(--font-display-face), var(--font-inter), system-ui, sans-serif;
+    font-family: var(--font-display-face), var(--font-text), system-ui, sans-serif;
     letter-spacing: -0.02em;
   }
 }
@@ -352,7 +364,7 @@ html {
   --aui-subtle: rgba(255, 255, 255, 0.06);
   --aui-blue: var(--primary);
   --aui-focus: var(--highlight);
-  --aui-font: var(--font-inter), system-ui, sans-serif;
+  --aui-font: var(--font-text), system-ui, sans-serif;
   --ui-nsc-accent-bg: color-mix(in srgb, var(--primary) 12%, transparent);
   --ui-nsc-shadow: 0 0 0 1px var(--line), 0 16px 40px -12px rgba(0, 0, 0, 0.6);
 }
@@ -668,7 +680,6 @@ html {
   }
 }
 
-
 }
 
 /* ---------- Stat card (components/ui/stat-card.tsx, from chatcn) ---------- */
@@ -823,8 +834,8 @@ details[open] mark.mark {
 }
 
 /* =====================================================================================
- * The signed-in app. It shares the site's palette (direction C, :root above) and is always dark
- * (AppTheme). `.app-shell` is on the app layout's root; these tokens sit on :root via :has() so
+ * The signed-in app. It shares the site's palette (direction C, :root above) and is dark
+ * by default, light if chosen (AppTheme). `.app-shell` is on the app layout's root; these tokens sit on :root via :has() so
  * portalled menus, dialogs and tooltips get them too. Only status colours and the type scale differ.
  * ===================================================================================== */
 :root:has(.app-shell) {
@@ -840,7 +851,7 @@ details[open] mark.mark {
   --sidebar: var(--bg);
   --sidebar-accent: var(--surface-2);
 
-  /* Type: Inter Tight titles set tight and bold, numbers in mono so columns of figures line up. */
+  /* Type: Instrument Sans titles set tight, numbers in mono so columns of figures line up. */
   --type-title: 26px;
   --type-title-weight: 700;
   --type-title-tracking: -0.03em;
@@ -850,6 +861,18 @@ details[open] mark.mark {
   --type-kpi-weight: 500;
   --type-kpi-tracking: -0.03em;
   --type-kpi-font: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+:root.light:has(.app-shell) {
+  --white: #fbfbf9;
+  --destructive: #c8323c;
+  --destructive-foreground: #b42330;
+  --success: #15803d;
+  --success-foreground: #166534;
+  --warning: #a16207;
+  --warning-foreground: #854d0e;
+  --info: #52525b;
+  --info-foreground: #3f3f46;
 }
 
 :root:has(.app-shell) body {
@@ -867,4 +890,3 @@ details[open] mark.mark {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
-

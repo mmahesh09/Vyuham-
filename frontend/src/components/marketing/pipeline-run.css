@@ -1,0 +1,73 @@
+/* The homepage's working pipeline (pipeline-run.tsx), laid out like the app's pipeline editor. */
+.p-run { overflow: hidden; border: 1px solid var(--d-line); border-radius: 16px; background: var(--d-panel); }
+.p-bar { display: flex; align-items: center; gap: 4px 16px; min-height: 60px; padding: 8px 10px 8px 24px; border-bottom: 1px solid var(--d-line); }
+.p-bar b { font-weight: 600; }
+.p-bar > span { flex: 1; font-size: 0.9375rem; color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
+.p-bar button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 16px; border: 0; border-radius: 10px; background: var(--d-raise); font: inherit; font-size: 0.9375rem; font-weight: 500; color: var(--color-ink); cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease; }
+.p-bar button:disabled { color: var(--color-ink-2); cursor: default; }
+.p-bar button svg { width: 15px; height: 15px; }
+
+.p-canvas { position: relative; height: 268px; background: var(--color-paper); }
+.p-canvas > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+.p-canvas > svg path { stroke: var(--color-rule-2); stroke-width: 1.5; }
+.p-canvas > svg path + path { stroke: #f76b15; stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; visibility: hidden; }
+.p-canvas > svg path[data-on] { visibility: visible; stroke-dashoffset: 0; transition: stroke-dashoffset 0.7s cubic-bezier(0.65, 0, 0.35, 1); }
+.p-canvas ol { margin: 0; padding: 0; list-style: none; }
+.p-canvas li { position: absolute; left: calc(3% + var(--c) * 24%); top: 28px; width: 20%; height: 76px; --c: 0; }
+.p-canvas li:nth-child(4n + 2) { --c: 1; }
+.p-canvas li:nth-child(4n + 3) { --c: 2; }
+.p-canvas li:nth-child(4n) { --c: 3; }
+.p-canvas li:nth-child(n + 5) { top: 164px; }
+.p-canvas button { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); align-content: center; gap: 0 12px; width: 100%; height: 100%; padding: 0 16px; border: 1px solid var(--color-rule-2); border-radius: 12px; background: var(--d-panel); font: inherit; color: var(--color-ink); text-align: left; cursor: pointer; transition: border-color 0.25s ease, background-color 0.25s ease; }
+.p-canvas button > svg { width: 20px; height: 20px; margin-top: 2px; color: var(--d-hot); }
+.p-canvas button b { display: block; overflow: hidden; font-size: 0.9375rem; font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.p-canvas button small { display: none; }
+.p-canvas button em { grid-column: 2; font-size: 0.875rem; font-style: normal; line-height: 1.4; color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
+.p-canvas button[aria-pressed="true"] { border-color: #f76b15; background: var(--d-raise); }
+.p-canvas button[data-state="waiting"] :is(b, svg) { opacity: 0.6; }
+.p-canvas button[data-state="running"] em { color: var(--d-hot); }
+@media (hover: hover) { .p-canvas button:hover { background: var(--d-raise); } .p-bar button:enabled:hover { background: var(--color-rule-2); } }
+
+.p-out { display: grid; grid-template-columns: 3fr 8fr; gap: 24px 40px; padding: 24px; border-top: 1px solid var(--d-line); }
+.p-out p { margin: 6px 0 0; line-height: 1.5; color: var(--color-ink-2); }
+/* Room for all eight orders, so the page stays still while the steps change */
+.p-table { min-height: 306px; }
+.p-table table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
+.p-table :is(th, td) { height: 34px; padding: 0 16px 0 0; }
+.p-table th { font-family: var(--font-mono), monospace; font-size: 0.8125rem; font-weight: 400; color: var(--color-muted); }
+.p-table tbody td { border-top: 1px solid var(--d-line); }
+.p-table [data-num] { text-align: right; }
+.p-table :is(th, td):last-child { width: 118px; padding: 0 0 0 16px; text-align: right; }
+.p-table [data-dropped] td { color: var(--color-muted); }
+.p-table [data-dropped] td:not(:last-child) { text-decoration: line-through; text-decoration-color: var(--d-hot); }
+.p-table td span { padding: 3px 9px; border-radius: 6px; background: var(--d-tint); font-size: 0.8125rem; color: var(--d-hot); }
+@media (prefers-reduced-motion: no-preference) {
+  .p-table [data-dropped] td { animation: p-drop 0.5s ease-out backwards; }
+  @keyframes p-drop { from { color: var(--color-ink); text-decoration-color: transparent; background: var(--d-tint); } }
+}
+@media (prefers-reduced-motion: reduce) { .p-canvas > svg path[data-on], .p-canvas button, .p-bar button { transition: none; } }
+
+/* Narrow screens: the same steps as a list, joined top to bottom */
+@media (max-width: 60rem) {
+  .p-canvas { height: auto; padding: 16px; }
+  .p-canvas > svg { display: none; }
+  .p-canvas li, .p-canvas li:nth-child(n + 5) { position: relative; inset: auto; width: auto; height: 52px; }
+  .p-canvas li + li { margin-top: 12px; }
+  .p-canvas li + li::before { content: ""; position: absolute; left: 25px; top: -12px; width: 2px; height: 12px; background: var(--color-rule-2); }
+  .p-canvas li:has([data-state="done"]) + li::before { background: #f76b15; }
+  .p-canvas button { grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; }
+  .p-canvas button > svg { margin: 0; }
+  .p-canvas button em { grid-column: auto; }
+  .p-out { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .p-out > div:first-child { min-height: 102px; }
+}
+@media (max-width: 40rem) {
+  .p-bar { flex-wrap: wrap; padding: 12px 12px 12px 16px; }
+  .p-bar b { width: 100%; }
+  .p-bar > span { font-size: 0.875rem; }
+  .p-out { padding: 18px 16px; }
+  .p-table [data-col="customer_id"]:not(:first-child), .p-table [data-col="ordered_at"] { display: none; }
+  .p-table table { font-size: 0.875rem; }
+  .p-table :is(th, td) { padding-right: 10px; }
+  .p-table :is(th, td):last-child { width: auto; padding-left: 6px; }
+}

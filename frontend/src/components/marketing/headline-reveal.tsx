@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import "./headline-reveal.css";
 
 /** `.s-words` headings play their own word rise (RevealWords), so they are left out here. */
-const HEADLINES = ".site :is(.s-h2, .s-statement):not(.s-words)";
+const HEADLINES = ".site :is(.s-h2, .s-statement, .d-h2):not(.s-words)";
 
 /**
  * Section headlines reveal line by line as they scroll into view (see headline-reveal.css).

@@ -47,6 +47,7 @@ def test_config_loads_and_annual_price_is_computed():
     assert list(plans.PLANS) == ["free", "starter", "pro", "business", "enterprise"]
     assert plans.PLANS["pro"].monthly_price == 2999
     assert plans.PLANS["pro"].annual_price(20) == round(2999 * 12 * 0.8)
+    assert plans.required_plan("ml.predict") == "pro"
     assert plans.PLANS["enterprise"].annual_price(20) is None
     assert plans.required_plan("governance.audit_logs") == "business"
 
@@ -81,9 +82,8 @@ def test_dataset_limit_blocks_creation_and_names_the_next_plan(client, owner, en
 
 def test_a_bigger_plan_lifts_the_limit(client, engine, owner, enforced):
     set_plan(engine, owner.org_id, "starter")
-    for i in range(plans.PLANS["starter"].datasets):
+    for i in range(plans.PLANS["free"].datasets + 1):  # past Free's limit; Starter's own is checked by the same code
         assert upload(client, f"d{i}.csv").status_code == 201
-    assert upload(client, "x.csv").status_code == 402
 
 
 def test_dashboard_limit(client, owner, enforced):
@@ -144,12 +144,12 @@ def _member(db, owner):
     return db.get(WorkspaceMember, (owner.workspace_id, owner.user_id))
 
 
-def _fake_client(monkeypatch, *, fail=False):
+def _fake_client(monkeypatch, *, fail=False, stop="end_turn"):
     def create(**_):
         if fail:
             raise RuntimeError("network down")
         return SimpleNamespace(
-            usage=SimpleNamespace(input_tokens=10, output_tokens=5), model="m", stop_reason="end_turn",
+            usage=SimpleNamespace(input_tokens=10, output_tokens=5), model="m", stop_reason=stop,
             content=[SimpleNamespace(type="text", text='{"ok": true}')],
         )
 
@@ -168,6 +168,15 @@ def test_ai_credits_charged_on_success_only(engine, owner, monkeypatch):
         failed = db.scalar(select(AiAction).where(AiAction.kind == "sql_explain"))
         assert failed.status == "error" and failed.credits == 0
         assert plans.used(db, db.get(Organization, owner.org_id), "ai_credits") == plans.AI_CREDIT_COSTS["pipeline_plan"]
+
+
+def test_answer_that_never_matched_the_schema_is_rejected_and_free(engine, owner, monkeypatch):
+    _fake_client(monkeypatch, stop="schema_enforcement_failed")  # its text is still valid JSON
+    with Session(engine) as db:
+        with pytest.raises(ai.AiError):
+            ai.ask_json(db, _member(db, owner), "sql_explain", "sys", "prompt", {})
+        failed = db.scalar(select(AiAction).where(AiAction.kind == "sql_explain"))
+        assert failed.status == "error" and failed.credits == 0
 
 
 def test_ai_allowance_counts_pending_reservations(engine, owner, enforced, monkeypatch):

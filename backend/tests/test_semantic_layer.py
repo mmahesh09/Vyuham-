@@ -35,7 +35,7 @@ def column(text):
 
 
 def value(sql):
-    return duckdb.sql(f"SELECT {sql} FROM (VALUES (10.0, 0.0, 'N', TIMESTAMP '2026-03-15', 2.0)) t(amount, cost, region, placed, \"unit price\")").fetchone()[0]
+    return duckdb.execute(f"SELECT {sql} FROM (VALUES (10.0, 0.0, 'N', TIMESTAMP '2026-03-15', 2.0)) t(amount, cost, region, placed, \"unit price\")").fetchone()[0]
 
 
 # ---------- the formula language ----------

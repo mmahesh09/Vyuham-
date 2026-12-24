@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app import plans
 from app import pipelines as engine
-from app.ai import ENGINE_NOTES, AiError, AiUnavailable, ask_json, schema_context, update_output
+from app.ai import ENGINE_NOTES, FULL_DETAIL, AiError, AiUnavailable, ask_json, schema_context, update_output
 from app.audit import record_action
 from app.db import get_db
 from app.governance import redact_error_values, redact_text
@@ -825,7 +825,7 @@ def ai_plan(body: PlanIn, member: WorkspaceMember = Depends(current_membership),
     plans.require_feature(db, member, "engineering.ai_pipeline_generation")
     datasets = _datasets(db, member)
     schema_text, tables = schema_context(db, member, datasets)
-    system = f"{PLAN_SYSTEM}\n\nDataset tables in this workspace:\n{schema_text}"
+    system = f"{PLAN_SYSTEM}\n\n{FULL_DETAIL}\n\nDataset tables in this workspace:\n{schema_text}"
     prompt = f"Request: {redact_text(body.request)}"
     try:
         trace_id = str(uuid.uuid4())  # the first design and its repair round share one AI Observability trace
@@ -910,7 +910,7 @@ def ai_debug(pid: str, rid: str, member: WorkspaceMember = Depends(current_membe
     datasets = _datasets(db, member)
     schema_text, _ = schema_context(db, member, datasets)
     system = ("You are Vyuham's AI Data Engineer debugging a failed pipeline run. Use only the listed tables and columns. "
-              f"{ENGINE_NOTES}\n\nDataset tables:\n{schema_text}")
+              f"{ENGINE_NOTES}\n\n{FULL_DETAIL}\n\nDataset tables:\n{schema_text}")
     prompt = (f"Run error: {redact_error_values(run.error or '')}\n\nSteps and logs:\n{redact_error_values(chr(10).join(lines))}\n\n"
               f"Step definitions (JSON):\n{redact_text(json.dumps(defs)[:12000])}\n\nFailed steps: {failed}\n"
               "Explain the failure and propose a fix for one step.")

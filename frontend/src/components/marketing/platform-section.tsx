@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { AREAS } from "@/content/platform";
+import { GridBackground } from "@/components/marketing/grid-background";
 import { Key, SectionHead } from "@/components/marketing/section-head";
 
 /**
@@ -9,7 +10,8 @@ import { Key, SectionHead } from "@/components/marketing/section-head";
  */
 export function PlatformSection() {
   return (
-    <section id="platform" aria-labelledby="platform-title" className="s-section s-rule s-anchor">
+    <section id="platform" aria-labelledby="platform-title" className="s-section s-rule s-anchor s-gridded">
+      <GridBackground />
       <div className="s-container">
         <SectionHead
           id="platform-title"

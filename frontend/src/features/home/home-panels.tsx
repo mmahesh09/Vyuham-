@@ -8,7 +8,6 @@ import { Suspense, useMemo, useSyncExternalStore } from "react";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { PageHeader } from "@/components/app/page-header";
 import { Panel, PanelHeader } from "@/components/app/panel";
-import { StatStrip } from "@/components/app/stat-strip";
 import { Status, toneOf, type StatusTone } from "@/components/app/status";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,6 +24,7 @@ import { formatBytes, useDynamicTables, usePipelines, type DynamicTable, type Pi
 import { useActivity, useMembers, type Activity } from "@/features/profile/api";
 import { useTasks } from "@/features/team/api";
 import { cn } from "@/lib/utils";
+import { KpiCard, LargestCard, LayersCard, newThisWeek, PipelinesCard, QueriesCard, WorkCard } from "./overview-charts";
 import { PlatformStrip } from "./platform-strip";
 
 /* ------------------------------------------------------------------ helpers */
@@ -202,8 +202,8 @@ const ISSUE_COLUMNS: Column<Issue>[] = [
 
 /* ------------------------------------------------------------------ overview */
 
-/** Four numbers: what the workspace holds, and how much of it needs a look. */
-function SummaryStrip({ issues, loading, incomplete }: { issues: Issue[]; loading: boolean; incomplete: boolean }) {
+/** Three numbers, a big chart and a ring, then three smaller cards. Charts of usage only for people who may see usage. */
+function Charts({ issues, loading, incomplete, canSeeUsage }: { issues: Issue[]; loading: boolean; incomplete: boolean; canSeeUsage: boolean }) {
   const datasets = useDatasets();
   const dashboards = useDashboards();
   const rows = (datasets.data ?? []).reduce((n, d) => n + d.row_count, 0);
@@ -211,22 +211,49 @@ function SummaryStrip({ issues, loading, incomplete }: { issues: Issue[]; loadin
   const failed = issues.filter((i) => i.tone === "failed").length;
 
   return (
-    <StatStrip
-      className="sm:grid-cols-2"
-      loading={datasets.isPending || dashboards.isPending || loading}
-      stats={[
-        { label: "Datasets", value: datasets.data ? formatNumber(datasets.data.length) : "–", hint: datasets.data && formatBytes(bytes), href: "/data" },
-        { label: "Rows managed", value: datasets.data ? formatNumber(rows) : "–", hint: "Across all datasets" },
-        { label: "Dashboards", value: dashboards.data ? formatNumber(dashboards.data.length) : "–", href: "/dashboards" },
-        {
-          label: "Signals",
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_320px]">
+        <KpiCard
+          label="Datasets"
+          href="/data"
+          loading={datasets.isPending}
+          value={datasets.data ? formatNumber(datasets.data.length) : "–"}
+          hint={datasets.data && `${formatNumber(rows)} rows, ${formatBytes(bytes)}`}
+          badge={newThisWeek(datasets.data)}
+        />
+        <KpiCard
+          label="Dashboards"
+          href="/dashboards"
+          loading={dashboards.isPending}
+          value={dashboards.data ? formatNumber(dashboards.data.length) : "–"}
+          hint={dashboards.data && `${formatNumber(dashboards.data.reduce((n, d) => n + d.chart_count, 0))} charts`}
+        />
+        <KpiCard
+          label="Signals"
+          loading={loading}
           // A count that is missing a source can't honestly say zero.
-          value: incomplete && !issues.length ? "–" : issues.length,
-          hint: failed ? `${failed} failed` : incomplete ? "Some checks didn't load" : issues.length ? "Late or waiting" : "All healthy",
-          tone: failed ? "bad" : issues.length ? "warn" : "default",
-        },
-      ]}
-    />
+          value={incomplete && !issues.length ? "–" : issues.length}
+          hint={incomplete ? "Some checks didn't load" : issues.length ? "Failed, late or waiting on you" : "Nothing failing or late"}
+          badge={failed ? { text: `${failed} failed`, tone: "bad" } : issues.length ? { text: "Needs a look", tone: "warn" } : incomplete ? null : { text: "Healthy", tone: "good" }}
+        />
+        <LayersCard className="sm:col-span-3 xl:col-span-1 xl:col-start-4 xl:row-span-2 xl:row-start-1" />
+        {canSeeUsage ? (
+          <QueriesCard className="sm:col-span-3" />
+        ) : (
+          <div className="grid gap-4 sm:col-span-3 sm:grid-cols-2">
+            <PipelinesCard />
+            <LargestCard />
+          </div>
+        )}
+      </div>
+      {canSeeUsage && (
+        <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <PipelinesCard />
+          <WorkCard />
+          <LargestCard />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -302,7 +329,7 @@ function SectionHead({ title, count, href, linkLabel }: { title: string; count?:
 }
 
 /** The operational home: key numbers, what needs attention, recent work and team activity. */
-function Overview({ canAdd }: { canAdd: boolean }) {
+function Overview({ canAdd, canSeeUsage }: { canAdd: boolean; canSeeUsage: boolean }) {
   const { issues, loading, incomplete } = useIssues();
   const datasets = useDatasets();
   const dashboards = useDashboards();
@@ -323,7 +350,8 @@ function Overview({ canAdd }: { canAdd: boolean }) {
 
   return (
     <>
-      <SummaryStrip issues={issues} loading={loading} incomplete={incomplete} />
+      <Charts issues={issues} loading={loading} incomplete={incomplete} canSeeUsage={canSeeUsage} />
+      {canSeeUsage && <PlatformStrip />}
       <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-5">
           <section className="flex flex-col gap-2" aria-label="Signals">
@@ -531,8 +559,7 @@ export function HomeScreen() {
       ) : (
         <>
           {canAdd && <GettingStarted />}
-          {me?.permissions?.includes("usage.view") && <PlatformStrip />}
-          <Overview canAdd={canAdd} />
+          <Overview canAdd={canAdd} canSeeUsage={!!me?.permissions?.includes("usage.view")} />
         </>
       )}
     </>

@@ -16,8 +16,9 @@ from app.csrf import OriginCheckMiddleware
 from app.db import PoolGate, get_db
 from app.errors import capture
 from app.ratelimit import RateLimitMiddleware
+from app.request_id import RequestIdMiddleware
 from app.errors import setup_error_tracking
-from app.routers import account, ai, enquiry, alerts, invitations, onboarding, organizations, pilots, ask, connections, dashboards, data_platform, datasets, dynamic_tables, governance, health, hooks, kb, me, metrics, pipelines, presence, profile, reports, sql_lab, status_page, support, syncs, team, templates, usage
+from app.routers import account, ai, ml, enquiry, alerts, invitations, onboarding, organizations, pilots, ask, connections, dashboards, data_platform, datasets, dynamic_tables, governance, health, hooks, kb, me, metrics, pipelines, presence, profile, reports, sql_lab, status_page, support, syncs, team, templates, usage
 from app.scheduler import Scheduler
 from app.telemetry import configure_logging, count, current_trace_id, record_error, scrub, setup_telemetry
 
@@ -69,6 +70,8 @@ app.add_middleware(OriginCheckMiddleware)
 app.state.posthog = posthog_client
 if posthog_client is not None:
     app.add_middleware(PosthogASGIMiddleware, client=posthog_client)
+# Added last, so it's the outermost of ours: the id covers time spent queued in PoolGate and the rate limiter.
+app.add_middleware(RequestIdMiddleware)
 # Tracing (OpenTelemetry), only when OTEL_EXPORTER_OTLP_ENDPOINT is set. celery=True traces the jobs the API queues.
 setup_telemetry("vyuham-api", app=app, celery=True)
 # Error tracking (Sentry SDK -> self-hosted GlitchTip), only when SENTRY_DSN is set.
@@ -112,6 +115,7 @@ app.include_router(kb.router)
 app.include_router(kb.admin)
 app.include_router(status_page.router)
 app.include_router(status_page.admin)
+app.include_router(ml.router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -160,9 +164,13 @@ async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
             gen.close()
     except Exception:  # the help lookup must never turn one error into two
         log.exception("help lookup for an unhandled error failed")
+    # Starlette sends this response from outside the middleware stack, so the request id header is added here.
+    request_id = getattr(request.state, "request_id", None)
     return JSONResponse(
-        {"detail": "Something went wrong on our side. We have been notified.", "error_ref": ref, "help": help_link, "trace_id": current_trace_id()},
+        {"detail": "Something went wrong on our side. We have been notified.", "error_ref": ref, "help": help_link,
+         "trace_id": current_trace_id(), "request_id": request_id},
         status_code=500,
+        headers={"X-Request-ID": request_id} if request_id else None,
     )
 
 

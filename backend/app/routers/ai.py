@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai import ENGINE_NOTES, AiError, AiUnavailable, ai_enabled, ask_json, schema_context, update_output
+from app.ai import ENGINE_NOTES, FULL_DETAIL, AiError, AiUnavailable, ai_enabled, ask_json, schema_context, update_output
 from app.db import get_db
 from app.governance import connect_as, redact_text
 from app.models import AiAction, WorkspaceMember
@@ -107,7 +107,7 @@ def sql_ai(body: SqlAiIn, member: WorkspaceMember = Depends(current_membership),
     schema_text, _ = schema_context(db, member, _datasets(db, member))
     system = (
         "You are a senior analytics engineer helping in Vyuham's SQL Workbench. "
-        f"{ENGINE_NOTES}\n\nTables available to this person:\n{schema_text}"
+        f"{ENGINE_NOTES}\n\n{FULL_DETAIL}\n\nTables available to this person:\n{schema_text}"
     )
     sql = body.sql or ""
     if body.action in ("explain", "fix", "optimize", "python") and not sql.strip():
@@ -120,7 +120,7 @@ def sql_ai(body: SqlAiIn, member: WorkspaceMember = Depends(current_membership),
     try:
         if body.action == "explain":
             r = ask_json(db, member, "sql_explain", system,
-                         f"Explain what this query does, for someone who knows the business but not SQL. Be concise.\n\n```sql\n{sql}\n```",
+                         f"Explain what this query does, for someone who knows the business but not SQL.\n\n```sql\n{sql}\n```",
                          EXPLAIN_SCHEMA, effort="low")
             text = r.data["explanation"] + ("\n\n" + "\n".join(f"{i + 1}. {s}" for i, s in enumerate(r.data["steps"])) if r.data["steps"] else "")
             return SqlAiOut(action_id=r.action.id, explanation=text)

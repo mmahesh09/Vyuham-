@@ -122,6 +122,18 @@ def run_job(job_id: str) -> None:
         db.close()
 
 
+@celery_app.task(name="vyuham.ml.train", ignore_result=True, soft_time_limit=600, time_limit=660)
+def ml_train(model_id: str) -> None:
+    """Predict a column: train one model (app/ml/service.py). Routed to the `ml` queue."""
+    from app.ml import service
+
+    db = worker_session()
+    try:
+        service.run_training(db, model_id)
+    finally:
+        db.close()
+
+
 @celery_app.task(name="vyuham.prune", ignore_result=True)
 def prune() -> int:
     db = worker_session()

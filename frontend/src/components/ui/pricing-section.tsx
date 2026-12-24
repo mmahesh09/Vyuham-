@@ -139,15 +139,15 @@ function PlanCard({
           {plan.name}
           {plan.recommended && <span className="font-sans text-[14px] font-medium tracking-normal text-highlight">Recommended</span>}
         </h3>
-        <p className="text-[15px] leading-relaxed text-muted">{plan.description}</p>
+        <p className="text-[15px] leading-relaxed text-muted xl:min-h-[3lh]">{plan.description}</p>
       </div>
 
       <div className="flex flex-col gap-[var(--space-2xs)]">
         <p className="flex items-baseline gap-[var(--space-xs)]">
-          <span className="font-display text-[44px] font-semibold leading-none tracking-[-0.035em] text-text tabular-nums">
+          <span className="font-display text-[44px] xl:text-[34px] font-semibold leading-none tracking-[-0.035em] text-text tabular-nums">
             {shown === null ? "Custom" : inr(shown)}
           </span>
-          {shown !== null && <span className="text-[14px] text-faint">{free ? "forever" : "a month"}</span>}
+          {shown !== null && <span className="whitespace-nowrap text-[14px] text-faint">{free ? "forever" : "a month"}</span>}
         </p>
         <p className="min-h-[1.25rem] text-[14px] text-faint">
           {custom

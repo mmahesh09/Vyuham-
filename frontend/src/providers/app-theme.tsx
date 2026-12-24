@@ -2,10 +2,10 @@
 
 import { ThemeProvider } from "next-themes";
 
-/** The signed-in app: always dark (the app's graphite palette, `:root.dark:has(.app-shell)` in globals.css). */
+/** The signed-in app: dark unless the person picks light in the account menu. Remembered on this device, apart from the site's choice. */
 export function AppTheme({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider attribute="class" forcedTheme="dark" disableTransitionOnChange storageKey="vyuham-app-theme">
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange storageKey="vyuham-app-mode">
       {children}
     </ThemeProvider>
   );

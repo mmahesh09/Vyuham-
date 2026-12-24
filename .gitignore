@@ -41,3 +41,6 @@ video/
 .env.local
 # Desktop app build output
 desktop/dist/
+desktop/resources/
+desktop/.build/
+frontend/.next-desktop/

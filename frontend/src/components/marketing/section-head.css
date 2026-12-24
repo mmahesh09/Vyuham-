@@ -1,5 +1,4 @@
-/* Homepage section openings (SectionHead). Orange appears once per section, on the key phrase and its 2px
- * underline; the label stays in secondary text. No gradient text and no glow. Motion plays once and is off with reduced motion. */
+/* Homepage section openings (SectionHead). Orange is kept for the one or two headings with a key phrase (<Key>); the label stays in secondary text. No gradient text and no glow. Motion plays once and is off with reduced motion. */
 
 .s-head--home { row-gap: var(--space-xl); margin-bottom: var(--space-3xl); }
 @media (max-width: 60rem) { .s-head--home { margin-bottom: var(--space-2xl); } }

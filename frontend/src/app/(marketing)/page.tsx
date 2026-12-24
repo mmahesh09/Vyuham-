@@ -3,24 +3,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
-import { DataFlowSection } from "@/components/marketing/data-flow";
-import { DatabaseSection } from "@/components/marketing/database-section";
-import { Hero } from "@/components/marketing/hero";
-import { IntelligenceSection } from "@/components/marketing/intelligence-section";
-import { PlatformSection } from "@/components/marketing/platform-section";
-import { HowItWorks } from "@/components/marketing/how-it-works";
-import { Reveal } from "@/components/marketing/reveal";
-import { Key, SectionHead } from "@/components/marketing/section-head";
-import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
-import { TrackedLink } from "@/components/marketing/tracked-link";
-import { PricingSection } from "@/components/ui/pricing-section";
-import { StatsBand } from "@/components/ui/stats-band";
-import { PLAN_CONFIG } from "@/features/billing/plans";
-import { PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
+import {
+  ClosingSection,
+  LightHero,
+  ProductSection,
+  ReasonsSection,
+  TabsSection,
+  WorkspaceSection,
+} from "@/components/marketing/light-home";
+import LogoCloud from "@/components/logo-cloud-1";
+import { NextSection } from "@/components/marketing/next-section";
+import { PlatformBento } from "@/components/marketing/platform-bento";
+import { SiteFooter } from "@/components/marketing/site-footer";
+import { SiteNav } from "@/components/marketing/site-nav";
 
 const SITE_NAME = "Vyuham";
-/** The plans shown on the homepage; /pricing shows all of them. */
-const FEATURED_PLANS = ["free", "starter", "pro"];
 const DESCRIPTION =
   "Vyuham is a unified enterprise data and AI platform. Data engineering and analytics in one workspace, on data from your own databases. Free in beta.";
 
@@ -59,10 +56,10 @@ const FEATURES = [
 const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
   {
     q: "How much does it cost?",
-    text: "Free during the beta, with no card needed. Paid plans will start at ₹999 a month.",
+    text: "Free during the beta, with no card needed. Paid plans start after the beta.",
     a: (
       <>
-        Free during the beta, with no card needed. Paid plans will start at ₹999 a month.{" "}
+        Free during the beta, with no card needed. Paid plans start after the beta.{" "}
         <Link href="/pricing" className="s-link s-nowrap">
           See pricing
         </Link>
@@ -179,87 +176,38 @@ export default function LandingPage() {
         // Escape "<" so the JSON can never close the script tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
       />
-      <main>
-        <Reveal />
-        {/* 1. Hero */}
-        <Hero />
+      <div className="d-home">
+        <SiteNav />
+        <main>
+          <LightHero />
+          <LogoCloud />
+          <ProductSection />
+          <PlatformBento />
+          <WorkspaceSection />
+          <TabsSection />
+          <ReasonsSection />
+          <NextSection />
+          <ClosingSection />
 
-        <PlatformSection />
-
-        <IntelligenceSection />
-
-        <DatabaseSection />
-
-        <DataFlowSection />
-
-        <HowItWorks />
-
-        <section id="numbers" aria-labelledby="numbers-title" className="s-section s-rule s-anchor">
-          <div className="s-container">
-            <SectionHead id="numbers-title" label="At a glance">
-              What you get on <Key>day one</Key>
-            </SectionHead>
-            <StatsBand layout="divided" />
-          </div>
-        </section>
-
-        <section id="pricing" aria-label="Pricing" className="s-anchor">
-          <PricingSection
-            as="h2"
-            align="start"
-            title={
-              <>
-                Free during <Key>the beta.</Key>
-              </>
-            }
-            subtitle="Start on Free with no card. Keep everything you build."
-            plans={PRICING_PLANS.filter((p) => FEATURED_PLANS.includes(p.id))}
-            maxHighlights={4}
-            annualDiscountPercent={PLAN_CONFIG.annual_discount_percent}
-            paidNote={PAID_NOTE}
-            after={
-              <div className="s-legal s-legal--boxed">
-                <p className="text-[16px] text-text">Business and Enterprise for larger teams</p>
-                <TrackedLink place="pricing:compare" href="/pricing" className="s-link text-[15px]">
-                  Compare every plan
-                </TrackedLink>
+          <section id="faq" aria-labelledby="faq-title" className="d-sec d-faq">
+              <h2 id="faq-title" className="d-h2">
+                Questions, answered
+              </h2>
+              <div className="s-faq">
+                {FAQ.map(({ q, a }) => (
+                  <details key={q}>
+                    <summary>
+                      {q}
+                      <Plus aria-hidden />
+                    </summary>
+                    <p>{a}</p>
+                  </details>
+                ))}
               </div>
-            }
-            footnote={PRICE_FOOTNOTE}
-          />
-        </section>
-
-        <section id="faq" aria-labelledby="faq-title" className="s-section s-rule s-anchor">
-          <div className="s-container s-grid">
-            <h2 id="faq-title" className="s-h2 col-span-12 lg:col-span-4">
-              Questions
-            </h2>
-            <div className="s-faq col-span-12 lg:col-span-8">
-              {FAQ.map(({ q, a }) => (
-                <details key={q}>
-                  <summary>
-                    {q}
-                    <Plus aria-hidden />
-                  </summary>
-                  <p>{a}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* 8. Footer */}
-      {/* The close: the idea behind the name (vyuha, a formation), and one action. */}
-      <SiteFooter
-        close={<FooterCta id="final-cta" place="closing" title={
-              <>
-                Your data, lined up around <Key>the answer that matters.</Key>
-              </>
-            }
-          />
-        }
-      />
+          </section>
+        </main>
+        <SiteFooter showCta={false} />
+      </div>
     </>
   );
 }

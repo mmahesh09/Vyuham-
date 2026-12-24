@@ -50,14 +50,29 @@ def setup_error_tracking(service: str) -> bool:
         return False
     if not _started:
         import sentry_sdk
+        from sentry_sdk.integrations.logging import LoggingIntegration
 
         sentry_sdk.init(
             dsn=s.sentry_dsn,
             environment=s.environment,
             release=s.release or None,
             server_name=service,
-            send_default_pii=False,
-            include_local_variables=False,  # stack frames can hold database passwords and customer data
+            # Everything here is collected unless turned off, so every category is named.
+            data_collection={
+                "user_info": False,
+                "cookies": {"mode": "off"},
+                "http_headers": {"request": {"mode": "denylist"}},
+                "http_bodies": [],
+                "url_query_params": {"mode": "denylist"},
+                "graphql": {"document": False, "variables": False},
+                "gen_ai": {"inputs": False, "outputs": False},
+                "mcp": {"inputs": False, "outputs": False},
+                "database_query_data": False,
+                "queues": False,
+                "stack_frame_variables": False,  # stack frames can hold database passwords and customer data
+            },
+            # Not on by default: report log.error/log.exception as events, but don't send ordinary logs.
+            integrations=[LoggingIntegration(level=None, event_level=logging.ERROR)],
             traces_sample_rate=s.sentry_traces_sample_rate,
             before_send=_scrub,
         )

@@ -46,7 +46,7 @@ def test_explain_returns_a_plan_without_running(client, engine):
     upload(client)
     r = client.post("/sql/explain", json={"sql": BY_REGION, "params": PARAMS})
     assert r.status_code == 200, r.text
-    assert "ORDER_BY" in r.json()["plan"]
+    assert "Order By" in r.json()["plan"]
     assert client.post("/sql/explain", json={"sql": "DELETE FROM sales"}).status_code == 422
 
 
@@ -77,3 +77,12 @@ def test_sql_chart_with_params(client, engine):
     assert r.status_code == 201, r.text
     chart = client.get(f"/dashboards/{d['id']}/view").json()["charts"][0]
     assert chart["rows"] == [{"Region": "West", "sum_total": 300.0}, {"Region": "North", "sum_total": 200.0}], chart
+
+
+def test_saved_sql_from_duckdb_1_keeps_its_meaning(client, engine):
+    sign_in(client, engine)
+    upload(client)
+    sql = "SELECT 5 % 0 AS a, 5 // 0 AS b, 'abc' ~ 'b' AS c, list_sum(list_transform([1, 2], x -> x + 1)) AS d FROM sales LIMIT 1"
+    r = client.post("/sql/run", json={"sql": sql})
+    assert r.status_code == 200, r.text
+    assert r.json()["rows"] == [{"a": None, "b": None, "c": False, "d": 5}]

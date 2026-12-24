@@ -3,8 +3,9 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
+import { GridBackground } from "@/components/marketing/grid-background";
 import { LazyMount } from "@/components/marketing/lazy-mount";
-import { Key, SectionHead } from "@/components/marketing/section-head";
+import { SectionHead } from "@/components/marketing/section-head";
 import type { ParticleAgentState } from "@/components/ui/particle-agent";
 
 // WebGL, client-only, loaded when the section comes near the viewport.
@@ -41,14 +42,15 @@ function RunFigure() {
 /** Homepage: what Data Engineering does with your sources, with the particle figure playing a pipeline run. */
 export function DataFlowSection() {
   return (
-    <section id="flow" aria-labelledby="flow-title" className="s-section s-rule s-anchor">
+    <section id="flow" aria-labelledby="flow-title" className="s-section s-rule s-anchor s-gridded">
+      <GridBackground cells="sides" />
       <div className="s-container">
         <SectionHead
           id="flow-title"
           label="Data Engineering"
           body="Vyuham copies each source as it is, cleans it in Silver and publishes Gold tables your teams can rely on. Each sync saves a version of the dataset, and the lineage graph shows which dashboards read it."
         >
-          From raw tables to <Key>trusted ones</Key>
+          From raw tables to trusted ones
         </SectionHead>
         <LazyMount minHeight={HEIGHT}>
           <div style={{ height: HEIGHT }}>

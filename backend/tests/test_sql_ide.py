@@ -149,6 +149,8 @@ def test_advisor_explains_and_rewrites(client, engine):
     assert any("Indexes" in x for x in body["not_checked"]) and body["plan"]
     f, _ = findings(client, "SELECT a.region FROM sales a JOIN sales b")
     assert "missing_join_condition" in f or "plan_nested_loop" in f
+    f, _ = findings(client, "SELECT a.region FROM sales a CROSS JOIN sales b")
+    assert "missing_join_condition" not in f  # asked for
     f, _ = findings(client, "SELECT region FROM sales UNION SELECT region FROM sales")
     assert "UNION ALL" in f["union_distinct"]["proposed_sql"]
     f, _ = findings(client, "SELECT * FROM (SELECT region FROM sales ORDER BY region) t")

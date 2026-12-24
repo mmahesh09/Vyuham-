@@ -51,20 +51,20 @@ export function DataPreviewTable({ columns, rows }: { columns: ColumnProfile[]; 
      
       tabIndex={0}
       aria-label="Data preview, scrollable"
-      className="h-[min(560px,65vh)] overflow-auto overscroll-contain rounded-[12px] border border-line bg-black/40 font-mono text-[12.5px] focus-visible:outline-highlight"
+      className="h-[min(560px,65vh)] overflow-auto overscroll-contain rounded-[12px] border border-line bg-bg font-mono text-[12.5px] focus-visible:outline-highlight"
     >
       <table className="grid border-collapse" style={{ width }}>
-        <thead className="sticky top-0 z-10 grid bg-[#1c1510]">
+        <thead className="sticky top-0 z-10 grid bg-surface-2">
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id} className="flex">
-              <th className="flex shrink-0 items-center justify-end px-3 text-white/35" style={{ width: INDEX_WIDTH, height: 40 }}>
+              <th className="flex shrink-0 items-center justify-end px-3 text-faint" style={{ width: INDEX_WIDTH, height: 40 }}>
                 #
               </th>
               {group.headers.map((header) => (
                 <th
                   key={header.id}
                   scope="col"
-                  className="flex shrink-0 items-center border-l border-white/[0.06] px-3 text-left font-sans text-[13px] font-semibold text-text"
+                  className="flex shrink-0 items-center border-l border-line px-3 text-left font-sans text-[13px] font-semibold text-text"
                   style={{ width: COL_WIDTH, height: 40 }}
                 >
                   {header.isPlaceholder ? null : <table.FlexRender header={header} />}
@@ -79,16 +79,16 @@ export function DataPreviewTable({ columns, rows }: { columns: ColumnProfile[]; 
             return (
               <tr
                 key={row.id}
-                className="absolute flex w-full border-t border-white/[0.05] hover:bg-surface-2"
+                className="absolute flex w-full border-t border-line hover:bg-surface-2"
                 style={{ transform: `translateY(${item.start}px)`, height: ROW_HEIGHT }}
               >
-                <td className="flex shrink-0 items-center justify-end px-3 text-white/30" style={{ width: INDEX_WIDTH }}>
+                <td className="flex shrink-0 items-center justify-end px-3 text-faint" style={{ width: INDEX_WIDTH }}>
                   {item.index + 1}
                 </td>
                 {row.getAllCells().map((cell) => (
                   <td
                     key={cell.id}
-                    className="flex shrink-0 items-center overflow-hidden border-l border-white/[0.05] px-3 text-text"
+                    className="flex shrink-0 items-center overflow-hidden border-l border-line px-3 text-text"
                     style={{ width: COL_WIDTH }}
                   >
                     <span className="truncate">

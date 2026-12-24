@@ -4,7 +4,7 @@ import * as echarts from "echarts/core";
 import { LegacyGridContainLabel } from "echarts/features";
 import { CanvasRenderer } from "echarts/renderers";
 
-import { displayFont, inter } from "@/lib/fonts";
+import { displayFont, textFont } from "@/lib/fonts";
 
 import { BRAND, brandTheme } from "./brand";
 
@@ -30,8 +30,8 @@ echarts.use([
 const font = `${displayFont.style.fontFamily}, system-ui, sans-serif`;
 echarts.registerTheme("brand", brandTheme(font));
 echarts.registerTheme("brand-light", brandTheme(font, "light"));
-// The signed-in app: neutral axes, the orange for single series, Inter labels.
-const appFont = `${inter.style.fontFamily}, system-ui, sans-serif`;
+// The signed-in app: neutral axes, the orange for single series, Geist labels.
+const appFont = `${textFont.style.fontFamily}, system-ui, sans-serif`;
 echarts.registerTheme("app-light", brandTheme(appFont, "app-light"));
 echarts.registerTheme("app-dark", brandTheme(appFont, "app-dark"));
 

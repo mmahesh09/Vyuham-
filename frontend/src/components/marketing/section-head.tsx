@@ -2,7 +2,7 @@ import "./section-head.css";
 
 /**
  * A homepage section's opening: a short orange label, the heading, and one intro paragraph beside it.
- * The heading reveals with HeadlineReveal; its <Key> phrase turns orange and is underlined as it lands, and the
+ * The heading reveals with HeadlineReveal; a <Key> phrase, used on one or two headings only, turns orange and is underlined as it lands, and the
  * intro rises in just after (see section-head.css). Everything is visible without JS and with reduced motion.
  */
 export function SectionHead({
@@ -14,7 +14,7 @@ export function SectionHead({
   id: string;
   /** Sentence case, a word or two: what this section is about. */
   label: string;
-  /** The heading text; wrap its key phrase in <Key>. */
+  /** The heading text; a page wraps at most one or two key phrases in <Key>. */
   children: React.ReactNode;
   body?: React.ReactNode;
 }) {

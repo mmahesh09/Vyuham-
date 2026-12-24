@@ -277,6 +277,18 @@ export function StepInspector({ node, datasets, upstream, columns, inputColumns,
               <Input value={c.watermark ?? ""} onChange={(e) => onChange({ watermark: e.target.value })} list={cols} />
             </label>
           )}
+          {c.mode === "incremental" && (
+            <label className={field}>
+              Look back for late rows (minutes; 1440 is one day)
+              <Input type="number" min={0} max={10080} value={c.lookback_minutes ?? 0} onChange={(e) => onChange({ lookback_minutes: Math.trunc(Number(e.target.value)) || 0 })} />
+            </label>
+          )}
+          {c.mode === "incremental" && !!c.lookback_minutes && (
+            <label className={field}>
+              Key columns (comma-separated; rows read again replace their old version)
+              <KeysInput keys={c.keys ?? []} onChange={(keys) => onChange({ keys })} list={cols} placeholder="order_id" />
+            </label>
+          )}
           <p className="text-[12px] text-faint sm:col-span-2">A backfill replaces only the rows inside each window, whatever the write mode.</p>
         </div>
       )}

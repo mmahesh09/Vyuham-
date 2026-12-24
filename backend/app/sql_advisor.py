@@ -24,6 +24,7 @@ import duckdb
 import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
+from sqlglot.tokens import TokenType
 
 from app.query import QueryError, duckdb_message, quote, validate_select
 
@@ -191,9 +192,15 @@ def analyze(sql: str, con: duckdb.DuckDBPyConnection, params: list | None, table
                 ))
                 break
 
-    # Joins without a condition, and comma joins.
+    # Joins without a condition, and comma joins. sqlglot reads a JOIN with a forgotten ON as a CROSS JOIN, so
+    # only as many of those as the query spells out are deliberate.
+    spelled_out = sum(t.token_type == TokenType.CROSS for t in sqlglot.tokenize(sql, read="duckdb"))
     for join in tree.find_all(exp.Join):
-        if not join.args.get("on") and not join.args.get("using") and (join.args.get("kind") or "").upper() != "CROSS":
+        if join.args.get("on") or join.args.get("using"):
+            continue
+        if (join.args.get("kind") or "").upper() == "CROSS" and spelled_out:
+            spelled_out -= 1
+        else:
             findings.append(Finding(
                 "missing_join_condition", "high", "A join without a condition",
                 "A table is joined without ON or USING.", "Every row is matched with every row of the other table: rows multiply and the query slows sharply.",

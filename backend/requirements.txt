@@ -1,48 +1,51 @@
-fastapi==0.162.0
+fastapi==0.168.4
 # Pinned on its own: versions before 1.3.1 have multipart, Range-header and Host-header advisories (pip-audit).
-starlette==1.10.0
-uvicorn[standard]==0.34.2
-sqlalchemy==2.0.41
-alembic==1.16.1
-psycopg[binary]==3.2.9
+starlette==1.11.2
+uvicorn[standard]==0.58.0
+sqlalchemy==2.1.10
+alembic==1.20.1
+psycopg[binary]==3.3.11
 # Customer database connections (app/connectors): MySQL driver, and encryption for stored passwords.
-PyMySQL==1.1.1
-pymssql==2.4.6
-cryptography==50.0.0
-pydantic-settings==2.9.1
-python-multipart==0.0.33
-pandas==3.1.1
+PyMySQL==1.2.4
+pymssql==2.4.8
+cryptography==51.0.1
+pydantic-settings==2.16.4
+python-multipart==0.0.37
+pandas==3.1.2
 # CSV uploads: guesses multi-byte encodings (Shift-JIS, GB18030, Big5) in app/connectors/files.py.
-charset-normalizer==3.5.2
-pyarrow==26.0.1
+charset-normalizer==3.5.3
+pyarrow==27.0.0
+scikit-learn==1.10.0  # Predict a column (app/ml/predict.py)
 openpyxl==3.1.5
 # openpyxl picks this up on its own: refuses XML entity bombs in uploaded .xlsx files.
 defusedxml==0.7.1
-duckdb==1.5.6
-datafusion==55.0.0  # fallback query engine (app/engines/datafusion_engine.py)
-sqlglot==30.29.0
+duckdb==2.0.1
+datafusion==56.0.0  # fallback query engine (app/engines/datafusion_engine.py)
+sqlglot==30.41.0
 celery[redis]==5.7.0
-redis==8.1.0
+redis==8.2.1
 flower==2.2.0
 # Rate limits on the API (app/ratelimit.py); counters live in Redis when REDIS_URL is set.
 limits==5.8.0
-playwright==1.64.1
+playwright==1.66.1
 # Tracing (app/telemetry.py): only used when OTEL_EXPORTER_OTLP_ENDPOINT is set.
-opentelemetry-sdk==1.45.2
-opentelemetry-exporter-otlp-proto-http==1.45.2
-opentelemetry-instrumentation-fastapi==0.66b2
-opentelemetry-instrumentation-celery==0.66b2
-opentelemetry-instrumentation-sqlalchemy==0.66b2
-opentelemetry-instrumentation-urllib==0.66b2
-opentelemetry-instrumentation-redis==0.66b2
-opentelemetry-instrumentation-logging==0.66b2
+opentelemetry-sdk==1.46.2
+opentelemetry-exporter-otlp-proto-http==1.46.2
+opentelemetry-instrumentation-fastapi==0.67b2
+opentelemetry-instrumentation-celery==0.67b2
+opentelemetry-instrumentation-sqlalchemy==0.67b2
+opentelemetry-instrumentation-urllib==0.67b2
+opentelemetry-instrumentation-redis==0.67b2
+opentelemetry-instrumentation-logging==0.67b2
+opentelemetry-instrumentation-system-metrics==0.67b2  # process CPU, memory, threads, GC
+psutil==7.2.2
 # Error tracking (app/errors.py): only used when SENTRY_DSN is set; events go to a self-hosted GlitchTip.
-sentry-sdk[fastapi,celery]==2.66.1
+sentry-sdk==3.1.0
 # Pulled in by other packages; pinned to versions with known HIGH vulnerabilities fixed (Trivy image scan).
-msgpack==1.2.3  # CVE-2026-114613
-urllib3==2.8.0  # CVE-2026-97687, CVE-2026-97689
+msgpack==1.2.4  # CVE-2026-114613
+urllib3==2.8.1  # CVE-2026-97687, CVE-2026-97689
 # AI SQL help and the AI Data Engineer (app/ai.py); off unless ANTHROPIC_API_KEY is set.
-anthropic==2.12.0
-croniter==7.0.0  # pipeline cron schedules
+anthropic==2.25.0
+croniter==8.0.1  # pipeline cron schedules
 # Product analytics and error tracking (app/product_analytics.py); off unless POSTHOG_PROJECT_TOKEN is set. PosthogASGIMiddleware needs 7.69.0+.
-posthog==8.15.2
+posthog==8.20.1

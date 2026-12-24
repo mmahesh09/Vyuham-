@@ -231,6 +231,10 @@ def connect(
         config={
             "autoinstall_known_extensions": False, "autoload_known_extensions": False, "threads": 2, "memory_limit": get_settings().duckdb_memory_limit,
             "temp_directory": "",  # no spilling to disk: a big sort can't fill the volume every customer shares
+            # Saved customer SQL was written for DuckDB 1.x. Keep its meaning: x % 0 is empty, ~ matches the whole
+            # text, and x -> x + 1 works (DuckDB 2.1 removes that last setting; saved SQL must move to `lambda x:`).
+            "error_on_division_by_zero": False, "regex_match_operator_semantics": "full",
+            "lambda_syntax": "enable_single_arrow",
         },
     )
     for macro in _NUMBER_MACROS:

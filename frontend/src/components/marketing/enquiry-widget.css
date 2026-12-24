@@ -3,8 +3,8 @@
  * Uses the product's own tokens (globals.css), so the light theme follows. */
 .ask {
   --ask-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-  --ask-body: var(--font-inter), system-ui, sans-serif;
-  --ask-display: var(--font-display-face), var(--font-inter), system-ui, sans-serif;
+  --ask-body: var(--font-text), system-ui, sans-serif;
+  --ask-display: var(--font-display-face), var(--font-text), system-ui, sans-serif;
   --ask-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ask-snap: cubic-bezier(0.77, 0, 0.175, 1);
   position: fixed;
@@ -305,3 +305,6 @@
 @media (prefers-reduced-motion: reduce) {
   .ask *, .ask *::before, .ask *::after { animation: none !important; transition: none !important; }
 }
+
+/* iOS zooms the page into any field under 16px */
+@media (pointer: coarse) { .ask :is(input, textarea) { font-size: 1rem; } }

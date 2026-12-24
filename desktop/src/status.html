@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:" />
+    <title>Vyuham</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: grid; place-items: center; background: #0c0a09; color: #f5f2ee;
+        font-family: Montserrat, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+      }
+      main { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 420px; padding: 24px; text-align: center; }
+      h1 { margin: 8px 0 0; font-size: 22px; font-weight: 600; }
+      p { margin: 0; color: #a8a29e; font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
+      code { color: #d6d3d1; font-size: 13px; }
+      .small { margin-top: 12px; font-size: 12.5px; color: #78716c; }
+      .spinner { width: 36px; height: 36px; border: 3px solid #292524; border-top-color: #ff9a3d; border-radius: 50%; animation: spin 0.9s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      button {
+        margin-top: 8px; min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; cursor: pointer;
+        background: #ff9a3d; color: #1a0f05; font: inherit; font-size: 15px; font-weight: 600; transition: background-color 0.2s;
+      }
+      button:hover { background: #ffb067; }
+      button:focus-visible { outline: 2px solid #ff9a3d; outline-offset: 3px; }
+      [hidden] { display: none !important; }
+      @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } button { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <main role="status" aria-live="polite">
+      <div class="spinner" id="spinner" aria-hidden="true"></div>
+      <h1 id="title">Starting Vyuham…</h1>
+      <p id="detail">Getting your workspace ready on this computer. The first start takes a little longer.</p>
+      <p id="log" hidden></p>
+      <p id="privacy" class="small">Vyuham sends the feedback you write and anonymous usage to the Vyuham team. Turn usage data off in the Help menu.</p>
+      <button type="button" id="retry" hidden>Try again</button>
+    </main>
+    <script>
+      // main.js opens this page as status.html (starting) or status.html?error=…&log=… (something failed).
+      const q = new URLSearchParams(location.search);
+      const error = q.get("error");
+      if (error) {
+        document.getElementById("spinner").hidden = true;
+        document.getElementById("privacy").hidden = true;
+        document.getElementById("title").textContent = "Vyuham couldn't start";
+        document.getElementById("detail").textContent = error;
+        const log = q.get("log");
+        if (log) {
+          const el = document.getElementById("log");
+          el.hidden = false;
+          el.append("Details are in ", Object.assign(document.createElement("code"), { textContent: log }));
+        }
+        const retry = document.getElementById("retry");
+        retry.hidden = false;
+        retry.addEventListener("click", () => window.vyuhamDesktop?.retry());
+      }
+    </script>
+  </body>
+</html>

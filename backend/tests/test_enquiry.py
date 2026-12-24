@@ -109,8 +109,9 @@ def test_503_without_a_key(client, monkeypatch):
 def test_model_failures_become_a_friendly_503(client, model):
     model.queue.append(anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com")))
     assert _ask(client, "hello").status_code == 503
-    model.queue.append(_reply(_stop="refusal"))
-    assert _ask(client, "hello").status_code == 503
+    for stop in ("refusal", "max_tokens", "schema_enforcement_failed"):
+        model.queue.append(_reply(_stop=stop))
+        assert _ask(client, "hello").status_code == 503
 
 
 def test_daily_cap(client, model, monkeypatch):

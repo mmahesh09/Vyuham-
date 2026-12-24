@@ -1,3 +1,4 @@
+import time
 from collections.abc import Iterator
 
 from sqlalchemy import JSON, create_engine, event, text
@@ -140,8 +141,20 @@ class PoolGate:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["path"] in self.SKIP:
             return await self.app(scope, receive, send)
-        async with self.slots:
+        from app.telemetry import adjust, record
+
+        # How long requests wait for a slot, and how many are waiting: the API's saturation signal.
+        started = time.perf_counter()
+        adjust("vyuham.pool_gate.waiting", 1)
+        try:
+            await self.slots.acquire()
+        finally:
+            adjust("vyuham.pool_gate.waiting", -1)
+        record("vyuham.pool_gate.wait", time.perf_counter() - started)
+        try:
             return await self.app(scope, receive, send)
+        finally:
+            self.slots.release()
 
 
 def check_rls_role(eng) -> None:

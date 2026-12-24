@@ -56,7 +56,8 @@
     "engineering.data_quality_rules": "Data quality rules",
     "analytics.alerts": "Alerts",
     "analytics.dashboard_sharing": "Public dashboard links",
-    "governance.audit_logs": "Audit log"
+    "governance.audit_logs": "Audit log",
+    "ml.predict": "Predict a column (machine learning)"
   },
   "plans": [
     {
@@ -129,7 +130,8 @@
         "engineering.pipeline_debugging",
         "engineering.data_quality_rules",
         "analytics.alerts",
-        "analytics.dashboard_sharing"
+        "analytics.dashboard_sharing",
+        "ml.predict"
       ],
       "support": "Priority",
       "highlight": true,
@@ -160,6 +162,7 @@
         "engineering.data_quality_rules",
         "analytics.alerts",
         "analytics.dashboard_sharing",
+        "ml.predict",
         "governance.audit_logs"
       ],
       "support": "Priority tickets",
@@ -191,6 +194,7 @@
         "engineering.data_quality_rules",
         "analytics.alerts",
         "analytics.dashboard_sharing",
+        "ml.predict",
         "governance.audit_logs"
       ],
       "support": "Custom agreement",

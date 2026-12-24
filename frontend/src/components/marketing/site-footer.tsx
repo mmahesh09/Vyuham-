@@ -3,13 +3,34 @@ import Link from "next/link";
 
 import { LogoMark } from "@/components/layout/logo";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { AREAS } from "@/content/platform";
+import { AREAS, type AreaSlug } from "@/content/platform";
 import { LINKEDIN_URL, SITE_NAME } from "@/lib/site";
+
+import "./site-footer.css";
 
 type LinkList = [label: string, href: string][];
 
-/** The two areas of the platform, from src/content/platform.ts. */
-const PRODUCTS = AREAS.map((a) => ({ name: a.name, line: a.short, href: a.href }));
+/** Each platform area (src/content/platform.ts) drawn small: rows flowing into a Gold table, and a chart. */
+const ART: Record<AreaSlug, React.ReactNode> = {
+  "data-engineering": (
+    <>
+      <path className="f-art__flow" d="M36 70H290" />
+      {[0, 88, 176].map((x) => (
+        <rect key={x} className="f-art__ink" x={x} y={42} width={56} height={56} rx={17} />
+      ))}
+      {[14, 54, 94].map((y) => (
+        <rect key={y} className="f-art__accent" x={264} y={y} width={56} height={32} rx={9} />
+      ))}
+    </>
+  ),
+  analytics: (
+    <>
+      {[46, 74, 60, 92, 128].map((h, i) => (
+        <rect key={h} className={i === 4 ? "f-art__bar f-art__accent" : "f-art__bar f-art__ink"} style={{ "--i": i } as React.CSSProperties} x={i * 66} y={140 - h} width={52} height={h} rx={12} />
+      ))}
+    </>
+  ),
+};
 
 const COLUMNS: { title: string; links: LinkList }[] = [
   {
@@ -81,79 +102,76 @@ export function FooterCta({
 }
 
 /**
- * The site footer for every marketing page: the closing ask, the two products as a numbered ledger, the brand and
- * the link columns side by side,
- * the wordmark set large and fading into the page, and the legal row. A page that ends on its own close passes
- * `showCta={false}` and renders <FooterCta> itself.
+ * The site footer for every marketing page: the closing ask, then a raised panel with the two platform areas as
+ * drawn cards, the links and the legal row. A page that ends on its
+ * own close passes `showCta={false}` and renders <FooterCta> itself.
  */
 export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close?: React.ReactNode }) {
   return (
     <footer className="mt-auto">
-      <div className="s-container">
-        {close ?? (showCta && <FooterCta />)}
+      <div className="s-container">{close ?? (showCta && <FooterCta />)}</div>
 
-        <nav aria-label="Footer" className="s-foot">
-          <div className="s-foot__products">
-            <h2>Platform</h2>
-            <ol>
-              {PRODUCTS.map((p, i) => (
-                <li key={p.name}>
-                  <Link href={p.href} className="s-foot__product">
-                    <span className="s-foot__product-num">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="s-foot__product-name">{p.name}</span>
-                    <span className="s-foot__product-line">{p.line}</span>
-                    <ArrowUpRight className="s-foot__product-arrow" strokeWidth={1.5} aria-hidden />
+      <div className="f-panel">
+        <div className="f-in">
+          <nav aria-label="Footer">
+            <ul className="f-areas">
+              {AREAS.map((a) => (
+                <li key={a.slug}>
+                  <Link href={a.href} className="f-area">
+                    <svg viewBox="0 0 320 140" aria-hidden>
+                      {ART[a.slug]}
+                    </svg>
+                    <span className="f-area__name">
+                      {a.name} <ArrowUpRight strokeWidth={1.75} aria-hidden />
+                    </span>
+                    <span>{a.summary}</span>
                   </Link>
                 </li>
               ))}
-            </ol>
-          </div>
-          <div className="s-foot__about">
-            <Link href="/" aria-label={`${SITE_NAME} home`} className="s-foot__brand">
-              <LogoMark />
-              <span>{SITE_NAME}</span>
-            </Link>
-            <p className="s-foot__line">One platform for your data, infrastructure and intelligence.</p>
-          </div>
-          {COLUMNS.map((col) => (
-            <div key={col.title} className="s-foot__col">
-              <h2>{col.title}</h2>
-              <ul>
-                {col.links.map(([label, href]) => (
-                  <li key={label}>
-                    <Link href={href} className="s-foot__link">
-                      {label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+            </ul>
+
+            <div className="f-links">
+              <div className="f-about">
+                <Link href="/" aria-label={`${SITE_NAME} home`}>
+                  <LogoMark className="size-14" />
+                </Link>
+                <p>One platform for your data, infrastructure and intelligence.</p>
+                <a
+                  href={LINKEDIN_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${SITE_NAME} on LinkedIn (opens in a new tab)`}
+                  className="f-social"
+                >
+                  <Linkedin className="size-4" strokeWidth={1.75} aria-hidden /> LinkedIn
+                </a>
+              </div>
+              {COLUMNS.map((col) => (
+                <div key={col.title}>
+                  <h2>{col.title}</h2>
+                  <ul>
+                    {col.links.map(([label, href]) => (
+                      <li key={label}>
+                        <Link href={href}>{label}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
-          ))}
-        </nav>
+          </nav>
 
-        <p className="s-foot__mark" aria-hidden>
-          {SITE_NAME}
-        </p>
-
-        <div className="s-legal">
-          <p>© 2026 {SITE_NAME}</p>
-          <ul>
-            {LEGAL.map(([label, href]) => (
-              <li key={label}>
-                <Link href={href}>{label}</Link>
-              </li>
-            ))}
-            <li>
-              <a
-                href={LINKEDIN_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`${SITE_NAME} on LinkedIn (opens in a new tab)`}
-              >
-                <Linkedin className="size-4" strokeWidth={1.5} aria-hidden />
-              </a>
-            </li>
-          </ul>
+          <div className="f-legal">
+            <p>© 2026 {SITE_NAME}</p>
+            <ul>
+              {LEGAL.map(([label, href]) => (
+                <li key={label}>
+                  <Link href={href}>{label}</Link>
+                </li>
+              ))}
+            </ul>
+            <a href="#">Back to top</a>
+          </div>
         </div>
       </div>
     </footer>
