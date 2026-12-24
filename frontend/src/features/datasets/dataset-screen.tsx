@@ -28,6 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMe } from "@/features/auth/hooks";
 import { useSyncDataset } from "@/features/connections/api";
+import { PredictPanel } from "@/features/ml/predict-panel";
 import { TaskDialog } from "@/features/team/task-dialog";
 
 import { isCopying, isRebuilt, isSynced, useDataset, useDeleteDataset, useReplaceDatasetFile, useUpdateDataset, type Dataset, type Layer } from "./api";
@@ -88,7 +89,7 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
   // Written by a pipeline: it's updated by running the pipeline, so no file upload over it.
   const madeBy = dataset.origin?.kind === "pipeline" ? dataset.origin.pipeline_id : null;
   const tabParam = useSearchParams().get("tab");
-  const [tab, setTab] = useState(["rows", "columns", "profile", "quality"].includes(tabParam ?? "") ? tabParam! : "rows");
+  const [tab, setTab] = useState(["rows", "columns", "profile", "quality", "predict"].includes(tabParam ?? "") ? tabParam! : "rows");
   const remove = useDeleteDataset();
   const fileRef = useRef<HTMLInputElement>(null);
   const [renaming, setRenaming] = useState(false);
@@ -265,7 +266,7 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
                     </Button>
                   </>
                 )
-              ) : synced || madeBy ? null : (
+              ) : synced || madeBy || dataset.origin?.kind === "model" ? null : (
                 <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={replace.isPending}>
                   <RefreshCw className={replace.isPending ? "animate-spin" : ""} /> {replace.isPending ? "Replacing…" : "Replace file"}
                 </Button>
@@ -331,6 +332,7 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
           <TabsTrigger value="columns">Columns</TabsTrigger>
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="quality">Quality</TabsTrigger>
+          <TabsTrigger value="predict">Predict</TabsTrigger>
           {synced && dataset.connection_id && <TabsTrigger value="sync">Sync</TabsTrigger>}
         </TabsList>
         <TabsContent value="rows" className="pt-4">
@@ -345,6 +347,9 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
         </TabsContent>
         <TabsContent value="quality" className="pt-4">
           {tab === "quality" && <QualityPanel dataset={dataset} canEdit={canEdit} />}
+        </TabsContent>
+        <TabsContent value="predict" className="pt-4">
+          {tab === "predict" && <PredictPanel dataset={dataset} />}
         </TabsContent>
         {synced && dataset.connection_id && (
           <TabsContent value="sync" className="pt-4">

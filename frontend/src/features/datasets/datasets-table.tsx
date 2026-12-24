@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDistanceToNowStrict } from "date-fns";
-import { Code2, Database, FileSpreadsheet, Link2, Workflow } from "lucide-react";
+import { Code2, Database, FileSpreadsheet, FlaskConical, Link2, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DataTable, type Column } from "@/components/app/data-table";
@@ -15,10 +15,11 @@ import { LayerBadge } from "./layer-badge";
 
 const nf = new Intl.NumberFormat("en-US");
 
-type Source = "file" | "database" | "query" | "link" | "pipeline";
+type Source = "file" | "database" | "query" | "link" | "pipeline" | "model";
 
 function sourceOf(d: Dataset): Source {
   if (d.origin?.kind === "pipeline") return "pipeline";
+  if (d.origin?.kind === "model") return "model";
   if (d.origin?.kind === "sql" || d.source_kind === "derived") return "query";
   if (d.origin?.kind === "url" || d.source_kind === "url") return "link";
   if (isSynced(d)) return "database";
@@ -31,6 +32,7 @@ const SOURCE: Record<Source, { label: string; icon: typeof Database }> = {
   query: { label: "SQL query", icon: Code2 },
   link: { label: "Link", icon: Link2 },
   pipeline: { label: "Pipeline", icon: Workflow },
+  model: { label: "Predictions", icon: FlaskConical },
 };
 
 const DB_LABEL: Record<string, string> = { postgres: "PostgreSQL", mysql: "MySQL" };

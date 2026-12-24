@@ -35,7 +35,7 @@ export type Dataset = {
   layer?: Layer | null;
   description?: string | null;
   /** How a query-built or linked dataset is rebuilt, or the pipeline that writes it. */
-  origin?: { kind: "sql"; sql: string; params?: unknown[] } | { kind: "url"; url: string } | { kind: "pipeline"; pipeline_id: string } | null;
+  origin?: { kind: "sql"; sql: string; params?: unknown[] } | { kind: "url"; url: string } | { kind: "pipeline"; pipeline_id: string } | { kind: "model"; model_id: string } | null;
 };
 
 export type Layer = "bronze" | "silver" | "gold";
