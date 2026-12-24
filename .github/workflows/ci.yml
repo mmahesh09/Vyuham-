@@ -76,6 +76,7 @@ jobs:
         run: npm ci && npm run build:app
       - run: npx tsc --noEmit -p .
       - run: npx eslint src
+      - run: npm run test:unit
       - name: Production build
         run: npm run build
         env:

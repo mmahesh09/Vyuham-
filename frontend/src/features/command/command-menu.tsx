@@ -5,14 +5,15 @@ import { FileSpreadsheet, LayoutDashboard, Sparkle, UserRound, type LucideIcon }
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { NAV_GROUPS } from "@/components/layout/sidebar";
+import { visibleGroups } from "@/components/layout/sidebar";
+import { useMe } from "@/features/auth/hooks";
 import { useDashboards } from "@/features/dashboards/hooks";
 import { useDatasets } from "@/features/datasets/api";
 import { useUiStore } from "@/stores/ui-store";
 
-/** Every page in the sidebar (one list, so the two never disagree), plus the profile. Decks is a separate app. */
-const PAGES: { label: string; href: string; icon: LucideIcon }[] = [
-  ...NAV_GROUPS.flatMap((g) => g.items.filter((i) => !i.external).map(({ label, href, icon }) => ({ label, href, icon }))),
+/** Every page this person's sidebar shows (one list, so the two never disagree), plus the profile. Decks is a separate app. */
+const pagesFor = (permissions: string[] | undefined): { label: string; href: string; icon: LucideIcon }[] => [
+  ...visibleGroups(permissions).flatMap((g) => g.items.filter((i) => !i.external)),
   { label: "Profile", href: "/profile", icon: UserRound },
 ];
 
@@ -25,6 +26,7 @@ export function CommandMenu() {
   const router = useRouter();
   const { commandOpen, commandQuery, setCommandOpen, openCommand } = useUiStore();
   const [search, setSearch] = useState("");
+  const pages = pagesFor(useMe().data?.permissions);
   const { data: dashboards } = useDashboards();
   const { data: datasets } = useDatasets();
 
@@ -68,7 +70,7 @@ export function CommandMenu() {
         <Command.Empty className="px-5 py-6 text-sm text-muted">Nothing found.</Command.Empty>
 
         <Command.Group heading="Go to" className={group}>
-          {PAGES.map(({ label, href, icon: Icon }) => (
+          {pages.map(({ label, href, icon: Icon }) => (
             <Command.Item key={href} value={`go ${label}`} onSelect={() => go(href)} className={item}>
               <Icon className="size-4 text-highlight" strokeWidth={1.8} aria-hidden />
               {label}
