@@ -287,8 +287,9 @@ def check_sql(chk: dict, src: str) -> tuple[str, str]:
     if t == "not_null":
         bad = f"{col} IS NULL"
     elif t == "unique":
-        return (f"SELECT COALESCE(SUM(n - 1), 0) FROM (SELECT COUNT(*) n FROM {src} GROUP BY {col} HAVING COUNT(*) > 1)",
-                f"{col} IN (SELECT {col} FROM {src} GROUP BY {col} HAVING COUNT(*) > 1)")  # nosec B608
+        # No predicate: which copy to keep depends on the other checks, so run_checks_step drops these itself.
+        return (f"SELECT COALESCE(SUM(n - 1), 0) FROM (SELECT COUNT(*) n FROM {src} WHERE {col} IS NOT NULL "
+                f"GROUP BY {col} HAVING COUNT(*) > 1)", "FALSE")  # nosec B608
     elif t == "accepted_values":
         vals = ", ".join("'" + str(v).replace("'", "''") + "'" for v in (chk.get("values") or [])) or "NULL"
         bad = f"{col} IS NOT NULL AND CAST({col} AS VARCHAR) NOT IN ({vals})"
@@ -874,6 +875,7 @@ def run_checks_step(con: duckdb.DuckDBPyConnection, node: dict, name: str, log: 
     on_fail = c.get("on_fail", "fail")
     src = quote(name)
     bad_preds: list[str] = []
+    unique_cols: list[str] = []
     failures: list[str] = []
     results = []
     for chk in c.get("checks") or []:
@@ -884,15 +886,24 @@ def run_checks_step(con: duckdb.DuckDBPyConnection, node: dict, name: str, log: 
         log.line(node["id"], f"{'✓' if ok else '✗'} {describe_check(chk)}" + ("" if ok else f" ({n} rows fail)"))
         if not ok:
             failures.append(f"{describe_check(chk)} ({n} rows)")
-            if pred != "FALSE":
+            if chk["type"] == "unique":
+                unique_cols.append(quote(chk.get("column") or ""))
+            elif pred != "FALSE":
                 bad_preds.append(f"({pred})")
     e = log.step(node["id"])
     e["checks"] = results
     log.put(node["id"], e)
     if failures and on_fail == "fail":
         raise PipelineError("Checks failed: " + "; ".join(failures))
-    if failures and on_fail == "drop" and bad_preds:
-        con.execute(f"CREATE OR REPLACE TABLE {src} AS SELECT * FROM {src} WHERE NOT ({' OR '.join(bad_preds)})")  # nosec B608
+    if failures and on_fail == "drop" and (bad_preds or unique_cols):
+        if bad_preds:
+            con.execute(f"CREATE OR REPLACE TABLE {src} AS SELECT * FROM {src} WHERE NOT ({' OR '.join(bad_preds)})")  # nosec B608
+        for col in unique_cols:  # after the other checks, so the copy kept is the first good one; blanks aren't duplicates
+            con.execute(
+                f"CREATE OR REPLACE TABLE {src} AS SELECT * EXCLUDE (__vyuham_row) "  # nosec B608
+                f"FROM (SELECT *, row_number() OVER () AS __vyuham_row FROM {src}) "
+                f"QUALIFY {col} IS NULL OR row_number() OVER (PARTITION BY {col} ORDER BY __vyuham_row) = 1 ORDER BY __vyuham_row"
+            )
         log.line(node["id"], "Dropped the rows that failed.")
     elif failures:
         log.line(node["id"], "Continuing despite failed checks (warn mode).")
