@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
+import { DocsGuides } from "@/features/help/docs-guides";
 import { HelpSearch } from "@/features/help/help-search";
 import { findTopic, HELP_TOPICS, inTopic } from "@/features/help/topics";
 import { publicGet, type HelpSummary } from "@/lib/public-api";
@@ -16,8 +17,13 @@ export const metadata: Metadata = {
 type Props = { searchParams: Promise<{ topic?: string }> };
 
 export default async function HelpIndex({ searchParams }: Props) {
-  const topic = findTopic((await searchParams).topic);
+  // Read first, on every path: it keeps the page rendered per request. Skipped at build time (no articles), the page
+  // would be frozen as static HTML and never show an article.
+  const { topic: topicId } = await searchParams;
   const all = (await publicGet<HelpSummary[]>("/kb")) ?? [];
+  // Until there are articles, the page lists the product docs; topics and search only cover articles.
+  const hasArticles = all.length > 0;
+  const topic = hasArticles ? findTopic(topicId) : undefined;
   const articles = topic ? all.filter((a) => inTopic(a, topic)) : all;
   // Group by first tag so the page reads like a table of contents.
   const groups = new Map<string, HelpSummary[]>();
@@ -35,57 +41,62 @@ export default async function HelpIndex({ searchParams }: Props) {
             <div className="col-span-12 lg:col-span-7 s-stack-lg">
               <h1 className="s-h1 s-h1--s">{topic ? topic.title : "How can we help?"}</h1>
               <p className="s-lead">
-                {topic ? topic.text : "Every answer here started as a real question from a customer."} If yours isn&apos;t
-                covered,{" "}
+                {topic
+                  ? topic.text
+                  : hasArticles
+                    ? "Every answer here started as a real question from a customer."
+                    : "Step-by-step guides to everything in Vyuham."}{" "}
+                If your question isn&apos;t covered,{" "}
                 <Link href="/support-center#contact" className="s-link">
                   send us a request
                 </Link>
                 .
               </p>
             </div>
-            <div className="col-span-12 lg:col-start-9 lg:col-span-4">
-              <HelpSearch />
-            </div>
+            {hasArticles && (
+              <div className="col-span-12 lg:col-start-9 lg:col-span-4">
+                <HelpSearch />
+              </div>
+            )}
           </div>
         </header>
 
         <div className="s-container s-section--s s-rule">
-          <nav aria-label="Help topics" className="s-gap-head flex flex-wrap gap-[var(--space-xs)]">
-            <TopicChip href="/help" active={!topic}>
-              All
-            </TopicChip>
-            {HELP_TOPICS.map((t) => (
-              <TopicChip key={t.id} href={`/help?topic=${t.id}`} active={topic?.id === t.id}>
-                {t.title}
+          {hasArticles && (
+            <nav aria-label="Help topics" className="s-gap-head flex flex-wrap gap-[var(--space-xs)]">
+              <TopicChip href="/help" active={!topic}>
+                All
               </TopicChip>
-            ))}
-          </nav>
+              {HELP_TOPICS.map((t) => (
+                <TopicChip key={t.id} href={`/help?topic=${t.id}`} active={topic?.id === t.id}>
+                  {t.title}
+                </TopicChip>
+              ))}
+            </nav>
+          )}
 
-          {articles.length === 0 ? (
+          {!hasArticles ? (
+            <>
+              <h2 className="visually-hidden">Guides</h2>
+              <DocsGuides />
+            </>
+          ) : articles.length === 0 ? (
             <div className="s-one items-start">
-              {topic ? (
-                <>
-                  <p className="s-body">No articles in this topic yet.</p>
-                  <p className="s-body">
-                    <Link href="/help" className="s-link">
-                      See all articles
-                    </Link>{" "}
-                    or{" "}
-                    <Link href="/support-center#contact" className="s-link">
-                      ask us directly
-                    </Link>
-                    .
-                  </p>
-                </>
-              ) : (
-                <p className="s-body">
-                  The first articles are being written.{" "}
-                  <Link href="/support-center#contact" className="s-link">
-                    Ask us directly
-                  </Link>{" "}
-                  in the meantime.
-                </p>
-              )}
+              <p className="s-body">No articles in this topic yet.</p>
+              <p className="s-body">
+                <Link href="/help" className="s-link">
+                  See all articles
+                </Link>
+                , read the{" "}
+                <Link href="/docs" className="s-link">
+                  documentation
+                </Link>{" "}
+                or{" "}
+                <Link href="/support-center#contact" className="s-link">
+                  ask us directly
+                </Link>
+                .
+              </p>
             </div>
           ) : (
             <div className="s-cols">

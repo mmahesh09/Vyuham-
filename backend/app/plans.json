@@ -201,7 +201,7 @@
       "highlight": false,
       "cta": {
         "label": "Contact us",
-        "href": "/support/new?topic=billing&plan=enterprise"
+        "href": "/contact"
       }
     }
   ],

@@ -7,6 +7,7 @@ import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { StatusPill } from "@/components/marketing/support/system-status";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DocsGuides } from "@/features/help/docs-guides";
 import { HelpSearch } from "@/features/help/help-search";
 import { HELP_TOPICS, inTopic, topicOf } from "@/features/help/topics";
 import { ContactSupport, RecentRequests } from "@/features/support/support-center-panels";
@@ -59,6 +60,8 @@ export default async function SupportCenterPage() {
     publicGet<StatusSummary>("/status", 60),
   ]);
   const kb = articles ?? [];
+  // No help articles yet: the docs stand in for the topics, and search (which only covers articles) is left out.
+  const useDocs = articles?.length === 0;
   // "Popular" only when people have actually used articles; otherwise say what the list really is.
   const usage = popularRaw ?? [];
   const featured = usage.length > 0 ? usage : [...kb].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 6);
@@ -76,11 +79,11 @@ export default async function SupportCenterPage() {
                 How can we help?
               </h1>
               <p className="s-lead">
-                Search the guides, browse by topic, or tell us what&apos;s going on. We&apos;re happy to help.
+                {useDocs ? "Read the guides" : "Search the guides, browse by topic"}, or tell us what&apos;s going on. We&apos;re happy to help.
               </p>
             </div>
             <div className="col-span-12 lg:col-start-8 lg:col-span-5 s-stack-md">
-              <HelpSearch size="lg" suggestions={kb.length ? ["upload", "share link", "dates", "invite"] : []} />
+              {!useDocs && <HelpSearch size="lg" suggestions={kb.length ? ["upload", "share link", "dates", "invite"] : []} />}
               <StatusPill status={status} className="self-start" />
             </div>
           </div>
@@ -89,66 +92,69 @@ export default async function SupportCenterPage() {
           </div>
         </section>
 
-        {/* Topics and articles, side by side */}
-        <section aria-label="Browse help" className="s-section s-rule">
-          <div className="s-container s-grid">
-            <div id="topics" className="s-anchor col-span-12 lg:col-span-7 s-stack-lg">
-              <h2 className="s-h2">Find answers by topic</h2>
-              <ul className="s-list">
-                {HELP_TOPICS.map((t) => {
-                  const count = articles ? kb.filter((a) => inTopic(a, t)).length : null;
-                  const Icon = t.icon;
-                  return (
-                    <li key={t.id}>
-                      <Icon strokeWidth={1.5} aria-hidden />
-                      <div className="s-stack-2xs">
-                        <Link href={`/help?topic=${t.id}`} className="s-item s-link-quiet">
-                          {t.title}
-                        </Link>
-                        <p className="s-body">
-                          {t.text}
-                          {count ? ` ${count} article${count === 1 ? "" : "s"}.` : null}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+        {/* The guides, or topics and articles side by side */}
+        {useDocs ? (
+          <section aria-labelledby="guides-title" className="s-section s-rule">
+            <div className="s-container">
+              <h2 id="guides-title" className="s-h2 s-gap-head">
+                Guides
+              </h2>
+              <DocsGuides />
             </div>
+          </section>
+        ) : (
+          <section aria-label="Browse help" className="s-section s-rule">
+            <div className="s-container s-grid">
+              <div id="topics" className="s-anchor col-span-12 lg:col-span-7 s-stack-lg">
+                <h2 className="s-h2">Find answers by topic</h2>
+                <ul className="s-list">
+                  {HELP_TOPICS.map((t) => {
+                    const count = articles ? kb.filter((a) => inTopic(a, t)).length : null;
+                    const Icon = t.icon;
+                    return (
+                      <li key={t.id}>
+                        <Icon strokeWidth={1.5} aria-hidden />
+                        <div className="s-stack-2xs">
+                          <Link href={`/help?topic=${t.id}`} className="s-item s-link-quiet">
+                            {t.title}
+                          </Link>
+                          <p className="s-body">
+                            {t.text}
+                            {count ? ` ${count} article${count === 1 ? "" : "s"}.` : null}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
 
-            <div id="articles" className="s-anchor col-span-12 lg:col-start-9 lg:col-span-4 s-stack-lg">
-              <h2 className="s-h3">{usage.length ? "Popular articles" : "Recently updated"}</h2>
-              {articles === null ? (
-                <p className="s-body" role="status">
-                  The help center isn&apos;t loading right now. Search above may still work, or{" "}
-                  <a href="#contact" className="s-link">
-                    contact us
-                  </a>
-                  .
-                </p>
-              ) : featured.length === 0 ? (
-                <p className="s-body">
-                  The first articles are being written.{" "}
-                  <a href="#contact" className="s-link">
-                    Ask the team directly
-                  </a>{" "}
-                  in the meantime.
-                </p>
-              ) : (
-                <>
-                  <ul className="s-list s-list--plain">
-                    {featured.map((a) => (
-                      <ArticleRow key={a.id} a={a} />
-                    ))}
-                  </ul>
-                  <Link href="/help" className="s-link w-fit text-[15px]">
-                    Browse all {kb.length} articles
-                  </Link>
-                </>
-              )}
+              <div id="articles" className="s-anchor col-span-12 lg:col-start-9 lg:col-span-4 s-stack-lg">
+                <h2 className="s-h3">{usage.length ? "Popular articles" : "Recently updated"}</h2>
+                {articles === null ? (
+                  <p className="s-body" role="status">
+                    The help center isn&apos;t loading right now. Search above may still work, or{" "}
+                    <a href="#contact" className="s-link">
+                      contact us
+                    </a>
+                    .
+                  </p>
+                ) : (
+                  <>
+                    <ul className="s-list s-list--plain">
+                      {featured.map((a) => (
+                        <ArticleRow key={a.id} a={a} />
+                      ))}
+                    </ul>
+                    <Link href="/help" className="s-link w-fit text-[15px]">
+                      Browse all {kb.length} articles
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         {/* Still need help: the guided request */}
         <section id="contact" aria-labelledby="contact-title" className="s-section s-rule s-anchor">

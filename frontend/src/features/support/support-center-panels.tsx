@@ -65,6 +65,13 @@ export function ContactSupport() {
             Create an account
           </Button>
         </div>
+        <p className="text-[15px] text-muted">
+          No account?{" "}
+          <Link href="/contact" className="text-highlight hover:underline">
+            Send the team a message
+          </Link>{" "}
+          without logging in.
+        </p>
         <p className="text-[13.5px] text-faint">
           Can&apos;t log in? Try{" "}
           <Link href="/forgot-password" className="text-highlight hover:underline">
