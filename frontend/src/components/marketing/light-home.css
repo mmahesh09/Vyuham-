@@ -9,8 +9,8 @@
 .d-home ::selection { background: #f76b15; color: #1a0c03; }
 .d-home :is(a, button, summary) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .d-home :is(.d-h1, .d-h2, .d-h3, .d-h4) { margin: 0; font-family: var(--font-display); font-weight: 500; color: var(--color-ink); text-wrap: balance; }
-.d-home .d-h1 { max-width: 9.4em; font-size: clamp(2.75rem, 5.3vw, 5rem); line-height: 1.02; letter-spacing: -0.045em; }
-.d-home .d-h2 { max-width: 13em; font-size: clamp(2.125rem, 3.8vw, 3.5rem); line-height: 1.06; letter-spacing: -0.04em; }
+.d-home .d-h1 { max-width: 9.4em; font-size: clamp(2.75rem, 5.3vw, 5rem); line-height: 1.02; letter-spacing: -0.05em; }
+.d-home .d-h2 { max-width: 13em; font-size: clamp(2.125rem, 3.8vw, 3.5rem); line-height: 1.06; letter-spacing: -0.05em; }
 .d-home .d-h3 { font-size: clamp(1.5rem, 2.2vw, 2rem); line-height: 1.15; letter-spacing: -0.025em; }
 .d-home .d-h4 { font-size: 1.1875rem; line-height: 1.3; letter-spacing: -0.015em; }
 .d-lead { max-width: 34em; margin: 20px 0 0; font-size: clamp(1.0625rem, 1.35vw, 1.25rem); line-height: 1.55; color: var(--color-ink-2); text-wrap: pretty; }

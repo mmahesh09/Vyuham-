@@ -35,7 +35,7 @@
   --color-error: var(--accent);
   --color-success: var(--success);
 
-  /* Instrument Sans headings, Geist text: the same two faces as the app (src/lib/fonts.ts). */
+  /* Geist for both; body:has(.site) below sets the heading face. */
   --font-display: var(--font-display-face), system-ui, sans-serif;
   --font-body: var(--font-text), system-ui, sans-serif;
   --font-outlier: var(--font-outlier);
@@ -49,7 +49,7 @@
   --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem);
   --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem);
   --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
-  --tracking-display: -0.035em;
+  --tracking-display: -0.05em;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
@@ -72,6 +72,10 @@
 @media (max-width: 40rem) {
   .site { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; }
 }
+
+/* Geist for headings as well as text on the website, its menus and the chat included. The app and the sign-in pages
+ * keep Instrument Sans headings (src/lib/fonts.ts). */
+body:has(.site) { --font-display-face: var(--font-text); }
 
 html, body { overflow-x: clip; }
 
@@ -116,7 +120,7 @@ html, body { overflow-x: clip; }
 }
 .s-h1 { font-size: var(--text-display); line-height: 1.02; max-width: 20ch; }
 .s-h1--s { font-size: var(--text-display-s); line-height: 1.04; max-width: 22ch; }
-.s-h2 { font-size: var(--text-section); line-height: 1.04; max-width: 20ch; letter-spacing: -0.03em; }
+.s-h2 { font-size: var(--text-section); line-height: 1.04; max-width: 20ch; }
 .s-h3 { font-size: var(--text-title); line-height: 1.2; max-width: 40ch; letter-spacing: -0.02em; }
 .s-statement { font-size: var(--text-display-s); line-height: 1.06; max-width: 24ch; }
 .s-quiet { color: var(--color-muted); }
