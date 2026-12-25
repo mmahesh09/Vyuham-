@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "effective_date": "2026-12-01",
+  "version": 2,
+  "effective_date": "2027-01-01",
   "currency": "INR",
   "annual_discount_percent": 20,
   "ai_credit_costs": {
@@ -56,19 +56,21 @@
     "engineering.data_quality_rules": "Data quality rules",
     "analytics.alerts": "Alerts",
     "analytics.dashboard_sharing": "Public dashboard links",
-    "governance.audit_logs": "Audit log"
+    "governance.audit_logs": "Audit log",
+    "ml.predict": "Predict a column (machine learning)"
   },
   "plans": [
     {
       "id": "free",
       "name": "Free",
-      "description": "For trying Vyuham on your own data.",
+      "description": "For trying Vyuham on your own data, and showing it to one or two people.",
       "monthly_price": 0,
       "seats": 1,
+      "viewers": 2,
       "workspaces": 1,
-      "datasets": 3,
+      "datasets": 5,
       "dashboards": 3,
-      "storage_bytes": 524288000,
+      "storage_bytes": 1073741824,
       "ai_credits_per_month": 100,
       "ai_credit_scope": "org",
       "pipeline_runs_per_day": 2,
@@ -85,21 +87,23 @@
     {
       "id": "starter",
       "name": "Starter",
-      "description": "For freelancers and small businesses.",
-      "monthly_price": 999,
-      "seats": 1,
+      "description": "For freelancers and small businesses running on their own databases.",
+      "monthly_price": 1499,
+      "seats": 2,
+      "viewers": 10,
       "workspaces": 1,
-      "datasets": 5,
-      "dashboards": 10,
-      "storage_bytes": 5368709120,
-      "ai_credits_per_month": 1000,
+      "datasets": 20,
+      "dashboards": 15,
+      "storage_bytes": 10737418240,
+      "ai_credits_per_month": 1500,
       "ai_credit_scope": "org",
-      "pipeline_runs_per_day": 10,
+      "pipeline_runs_per_day": 24,
       "features": [
         "analytics.ai_analyst",
         "engineering.database_connectors",
         "engineering.pipeline_scheduling",
-        "engineering.ai_pipeline_generation"
+        "engineering.ai_pipeline_generation",
+        "analytics.alerts"
       ],
       "support": "Email",
       "highlight": false,
@@ -111,27 +115,29 @@
     {
       "id": "pro",
       "name": "Pro",
-      "description": "For growing teams sharing data and dashboards.",
-      "monthly_price": 2999,
+      "description": "For growing teams: pipelines, quality checks and machine learning on your data.",
+      "monthly_price": 4999,
       "seats": 5,
+      "viewers": 50,
       "workspaces": 3,
-      "datasets": 25,
+      "datasets": 75,
       "dashboards": null,
-      "storage_bytes": 26843545600,
-      "ai_credits_per_month": 5000,
+      "storage_bytes": 53687091200,
+      "ai_credits_per_month": 6000,
       "ai_credit_scope": "workspace",
-      "pipeline_runs_per_day": 50,
+      "pipeline_runs_per_day": 150,
       "features": [
         "analytics.ai_analyst",
         "engineering.database_connectors",
         "engineering.pipeline_scheduling",
         "engineering.ai_pipeline_generation",
+        "analytics.alerts",
         "engineering.pipeline_debugging",
         "engineering.data_quality_rules",
-        "analytics.alerts",
-        "analytics.dashboard_sharing"
+        "analytics.dashboard_sharing",
+        "ml.predict"
       ],
-      "support": "Priority",
+      "support": "Priority email",
       "highlight": true,
       "cta": {
         "label": "Start with Pro",
@@ -141,25 +147,27 @@
     {
       "id": "business",
       "name": "Business",
-      "description": "For organizations with several data teams.",
-      "monthly_price": 7999,
+      "description": "For organizations with several data teams and an audit trail.",
+      "monthly_price": 12999,
       "seats": 15,
+      "viewers": 250,
       "workspaces": 10,
-      "datasets": 100,
+      "datasets": 300,
       "dashboards": null,
-      "storage_bytes": 107374182400,
-      "ai_credits_per_month": 20000,
+      "storage_bytes": 268435456000,
+      "ai_credits_per_month": 25000,
       "ai_credit_scope": "workspace",
-      "pipeline_runs_per_day": 200,
+      "pipeline_runs_per_day": 1000,
       "features": [
         "analytics.ai_analyst",
         "engineering.database_connectors",
         "engineering.pipeline_scheduling",
         "engineering.ai_pipeline_generation",
+        "analytics.alerts",
         "engineering.pipeline_debugging",
         "engineering.data_quality_rules",
-        "analytics.alerts",
         "analytics.dashboard_sharing",
+        "ml.predict",
         "governance.audit_logs"
       ],
       "support": "Priority tickets",
@@ -175,6 +183,7 @@
       "description": "Custom limits, governance and a support agreement.",
       "monthly_price": null,
       "seats": null,
+      "viewers": null,
       "workspaces": null,
       "datasets": null,
       "dashboards": null,
@@ -187,10 +196,11 @@
         "engineering.database_connectors",
         "engineering.pipeline_scheduling",
         "engineering.ai_pipeline_generation",
+        "analytics.alerts",
         "engineering.pipeline_debugging",
         "engineering.data_quality_rules",
-        "analytics.alerts",
         "analytics.dashboard_sharing",
+        "ml.predict",
         "governance.audit_logs"
       ],
       "support": "Custom agreement",
@@ -206,17 +216,27 @@
       "group": "Analytics",
       "rows": [
         {
-          "label": "Dashboards",
+          "label": "Ask in plain English and the SQL Workbench",
           "values": [
-            "Limited",
-            "Limited",
+            "Included",
+            "Included",
             "Included",
             "Included",
             "Included"
           ]
         },
         {
-          "label": "SQL Workbench",
+          "label": "Dashboards",
+          "values": [
+            "3",
+            "15",
+            "Unlimited",
+            "Unlimited",
+            "Unlimited"
+          ]
+        },
+        {
+          "label": "Forecasts and “Why did it change”",
           "values": [
             "Included",
             "Included",
@@ -236,7 +256,32 @@
           ]
         },
         {
+          "label": "Alerts",
+          "values": [
+            "Not included",
+            "Included",
+            "Included",
+            "Included",
+            "Included"
+          ]
+        },
+        {
           "label": "Public dashboard links",
+          "values": [
+            "Not included",
+            "Not included",
+            "Included",
+            "Included",
+            "Included"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "Machine learning",
+      "rows": [
+        {
+          "label": "Predict a column (classification and regression)",
           "values": [
             "Not included",
             "Not included",
@@ -246,7 +291,17 @@
           ]
         },
         {
-          "label": "Alerts",
+          "label": "Plain-words accuracy against guessing, what mattered most",
+          "values": [
+            "Not included",
+            "Not included",
+            "Included",
+            "Included",
+            "Included"
+          ]
+        },
+        {
+          "label": "Save predictions as a dataset, with lineage",
           "values": [
             "Not included",
             "Not included",
@@ -271,7 +326,7 @@
           ]
         },
         {
-          "label": "PostgreSQL and MySQL connections",
+          "label": "PostgreSQL, MySQL, SQL Server and Redshift connections",
           "values": [
             "Not included",
             "Included",
@@ -331,7 +386,7 @@
           ]
         },
         {
-          "label": "Lineage",
+          "label": "Lineage and dataset versions",
           "values": [
             "Included",
             "Included",
@@ -346,13 +401,33 @@
       "group": "Collaboration and governance",
       "rows": [
         {
-          "label": "Team members",
+          "label": "Editors",
           "values": [
             "1",
-            "1",
+            "2",
             "5",
             "15",
             "Custom"
+          ]
+        },
+        {
+          "label": "Viewers (free)",
+          "values": [
+            "2",
+            "10",
+            "50",
+            "250",
+            "Custom"
+          ]
+        },
+        {
+          "label": "Masked columns never reach the AI, 2FA, sign-in history",
+          "values": [
+            "Included",
+            "Included",
+            "Included",
+            "Included",
+            "Included"
           ]
         },
         {
