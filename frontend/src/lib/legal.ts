@@ -1,5 +1,5 @@
 /** Bump when the privacy policy changes; signup records which version the user agreed to (DPDP Act s.6(10)). */
-export const PRIVACY_VERSION = "2026-11-19";
+export const PRIVACY_VERSION = "2026-12-25";
 
 /*
  * ─── FILL THESE IN BEFORE LAUNCH ──────────────────────────────────────────────

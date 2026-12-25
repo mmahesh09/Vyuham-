@@ -25,6 +25,7 @@ const CONTENT: ProductPageContent = {
     src: "/product/ask.webp",
     width: 2400,
     height: 1239,
+    phoneCrop: { x: 48, y: 376, w: 1012, h: 640 },
     alt: "Ask in Vyuham: the question “revenue by channel” answered with “Direct leads with 41% of total revenue” and a bar chart by channel.",
     caption: "“Revenue by channel”, answered with a headline and the chart.",
   },
@@ -55,7 +56,7 @@ const CONTENT: ProductPageContent = {
     },
     {
       q: "What does the AI see?",
-      a: "The datasets and columns you can access, with a few example values from columns that aren't masked. Hidden columns are left out, and masked columns never send values.",
+      a: "Your question, the datasets and columns you can access, and up to three example values from some category columns. Hidden columns are left out, and masked or sensitive columns send no values.",
     },
     {
       q: "What kinds of questions work best?",

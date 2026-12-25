@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
+import { FOUNDER } from "@/content/founder";
 
 export const metadata: Metadata = {
   title: "About: who builds it and why",
@@ -115,6 +117,25 @@ export default function AboutPage() {
             </div>
           </div>
         </section>
+
+        {FOUNDER && (
+          <section aria-labelledby="founder-title" className="s-section s-rule">
+            <div className="s-container s-grid">
+              <h2 id="founder-title" className="s-h2 col-span-12 lg:col-span-4">
+                Who builds Vyuham
+              </h2>
+              <div className="col-span-12 lg:col-start-6 lg:col-span-7 s-stack-lg">
+                <Image src={FOUNDER.photo} alt={FOUNDER.name} width={160} height={160} className="size-40 rounded-[var(--radius-card)] object-cover" />
+                <h3 className="s-h3">{FOUNDER.name}</h3>
+                {FOUNDER.story.map((text) => (
+                  <p key={text} className="s-body">
+                    {text}
+                  </p>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
 
         <section aria-labelledby="name-title" className="s-section s-rule">
           <div className="s-container s-stack-xl">

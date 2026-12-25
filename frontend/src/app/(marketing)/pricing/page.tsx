@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { PricingSection } from "@/components/ui/pricing-section";
 import { PLAN_CONFIG, PLANS } from "@/features/billing/plans";
-import { PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
+import { BETA_ACCESS, PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -37,9 +37,12 @@ export default function PricingPage() {
 
         <section aria-labelledby="compare" className="s-section s-rule s-anchor">
           <div className="s-container">
-            <h2 id="compare" className="s-h2 s-gap-head">
-              Compare plans
-            </h2>
+            <div className="s-stack-lg s-gap-head">
+              <h2 id="compare" className="s-h2">
+                Compare plans
+              </h2>
+              <p className="s-body s-measure">{BETA_ACCESS}</p>
+            </div>
             {/* The table scrolls inside its own box on small screens; the page never does. The feature column stays pinned. */}
             <div className="overflow-x-auto">
               <table className="s-index s-compare">

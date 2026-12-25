@@ -7,7 +7,7 @@ import { CUTOFFS, LEFT, TEST } from "@/components/marketing/ml-preview";
 import { Seen } from "@/components/marketing/seen";
 
 /*
- * What is not shipped yet, in one place near the end of the homepage: two small previews on the sample data of
+ * The newest feature and the next one, near the end of the homepage: two small previews on the sample data of
  * ml-preview.tsx and lake-canvas.tsx. Nothing here links to a working page.
  */
 const n = (v: number) => v.toLocaleString("en-US");
@@ -100,7 +100,7 @@ function SnapshotCard() {
 }
 
 const NEXT = [
-  { status: "Coming soon", piece: <ChurnCard />, title: "Predict a column", text: "Vyuham trains a few models, tests them on rows they never saw, and tells you if they beat a guess." },
+  { status: "Available now, free in beta", piece: <ChurnCard />, title: "Predict a column", text: "Vyuham trains a few models, tests them on rows they never saw, and tells you if they beat a guess." },
   { status: "In development", piece: <SnapshotCard />, title: "Iceberg tables", text: "Monthly folders of Parquet become one table you can read as it was." },
 ];
 
@@ -109,9 +109,9 @@ export function NextSection() {
     <section aria-labelledby="next-title" className="d-sec">
       <div className="d-head">
         <h2 id="next-title" className="d-h2">
-          What’s next
+          New, and next
         </h2>
-        <p className="d-lead">These two aren’t in Vyuham yet. Try the previews, on sample data.</p>
+        <p className="d-lead">Predict a column is on every dataset today. Iceberg tables are still being built. Try both here, on sample data.</p>
       </div>
       <div className="d-work d-next">
         {NEXT.map(({ status, piece, title, text }) => (

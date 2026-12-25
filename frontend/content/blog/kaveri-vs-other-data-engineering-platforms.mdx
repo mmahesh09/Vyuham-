@@ -47,7 +47,7 @@ In Kaveri, the sync, the pipeline, the quality gate and the dashboard are one sy
 
 **Dynamic tables.** Write a query in the SQL Workbench and save it as a dynamic table. Kaveri works out which tables it depends on and refreshes those first, keeping a history of every refresh. In a dbt project you'd get the same result from model dependencies, but you'd have to set up the project and schedule it yourself.
 
-**An AI Data Engineer that can't act alone.** Describe a pipeline and it drafts one from your real tables, then checks the draft against them. Nothing runs until a person approves it, and the AI sees table and column names, never the values.
+**An AI Data Engineer that can't act alone.** Describe a pipeline and it drafts one from your real tables, then checks the draft against them. Nothing runs until a person approves it, and the AI sees column names and a few example values, never from masked or sensitive columns.
 
 **Governance shared with analytics.** Columns that look like personal data are flagged, and masking rules apply to every query, export, dashboard and share link. Because engineering and analytics share one workspace, the masking you set on a Gold table is the masking analysts see.
 

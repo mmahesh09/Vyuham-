@@ -209,6 +209,7 @@
 .d-shot { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 48px; }
 .d-shot > div, .d-shot figure { overflow: hidden; margin: 0; border: 1px solid var(--d-line); border-radius: 16px; }
 .d-head + .d-shot { margin-top: 0; }
+@media (min-width: 40.01rem) { .d-home .d-phone { display: none; } }
 .d-shot > div { grid-column: 1 / -1; }
 .d-shot img { display: block; width: 100%; max-width: none; height: auto; }
 :root.light .d-shot .d-shot__dark, :root:not(.light) .d-shot .d-shot__light { display: none; }
@@ -247,8 +248,8 @@
   .d-tab__art { padding: 16px 12px; }
   .d-shot { gap: 14px; }
   .d-shot figure { grid-column: 1 / -1; }
-  /* Closer crop, so the dashboard can be read: without its sidebar */
-  .d-shot > div img { width: 190%; margin-left: -29%; }
+  .d-home .d-wide { display: none; }
+  .d-shot .s-crop img { width: calc(var(--iw) / var(--cw) * 100%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .d-orbit .d-arc { animation: none; }

@@ -56,10 +56,10 @@ const FEATURES = [
 const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
   {
     q: "How much does it cost?",
-    text: "Free during the beta, with no card needed. Paid plans start after the beta.",
+    text: "Free during the beta, with no card needed. That includes connecting your own databases. Paid plans start after the beta.",
     a: (
       <>
-        Free during the beta, with no card needed. Paid plans start after the beta.{" "}
+        Free during the beta, with no card needed. That includes connecting your own databases. Paid plans start after the beta.{" "}
         <Link href="/pricing" className="s-link s-nowrap">
           See pricing
         </Link>
@@ -116,12 +116,12 @@ const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
   },
   {
     q: "What does the AI see?",
-    text: "When you ask a question, Claude sees the datasets and columns you can access, with a few example values from columns that aren't masked. Hidden columns are left out, and masked columns never send values. Claude returns a short plan, not SQL, and Vyuham checks every column, filter and date in it before running the query.",
+    text: "Claude sees your question, the datasets and columns you can access, and up to three example values from some category columns. Hidden columns are left out, and masked or sensitive columns send no values. Claude returns a plan, not SQL, and Vyuham checks it before running the query.",
     a: (
       <>
-        When you ask a question, Claude sees the datasets and columns you can access, with a few example values from
-        columns that aren&apos;t masked. Hidden columns are left out, and masked columns never send values. Claude
-        returns a short plan, not SQL, and Vyuham checks every column, filter and date in it before running the query.
+        Claude sees your question, the datasets and columns you can access, and up to three example values from some
+        category columns. Hidden columns are left out, and masked or sensitive columns send no values. Claude returns a
+        plan, not SQL, and Vyuham checks it before running the query.
       </>
     ),
   },

@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { LEGAL, PRIVACY_VERSION } from "@/lib/legal";
 
 // Bump PRIVACY_VERSION in src/lib/legal.ts when this page changes.
-const UPDATED = "19 November 2026";
+const UPDATED = "25 December 2026";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -194,11 +194,14 @@ export default function PrivacyPage() {
 
           <H2 id="ai">5. AI features</H2>
           <p className={p}>
-            Vyuham doesn&apos;t currently send your data to a third-party AI model. Suggested charts, plain-English answers and insight
-            summaries are produced on our own servers using rules and calculations from your data.
+            When you use Ask, AI SQL or the AI Data Engineer, we send the request to Anthropic, which provides the Claude AI model. We
+            send your question or SQL, the names and types of the columns you can access, row counts, and up to three example values from
+            some category columns. When you ask for help with a failed pipeline, we also send its steps, errors and logs.
           </p>
           <p className={p}>
-            If we add an AI provider, we will update this policy first and tell you what would be sent, why, and which choices you have.
+            Hidden columns are not sent, and masked columns or columns marked sensitive send no example values. SQL is sent as you typed
+            it, so avoid putting personal data in it. Messages you type in our website chat are also sent to Anthropic. If AI is switched
+            off, nothing is sent and Ask uses keyword matching.
           </p>
 
           <H2 id="purposes">6. Why we process data (lawful basis)</H2>
@@ -324,6 +327,11 @@ export default function PrivacyPage() {
           <p className={p}>
             We use Vercel Web Analytics to understand website traffic in aggregate, such as pages viewed, referring sites, device type and
             approximate country. It doesn&apos;t use cookies.
+          </p>
+          <p className={p}>
+            We use PostHog, hosted in the United States, to see how Vyuham is used and to find errors. It records pages viewed, clicks,
+            device type and errors. When you&apos;re signed in, this is linked to your name, email and role. In the signed-in app it may
+            also record your screen activity. It stores an identifier in your browser.
           </p>
           <p className={p}>
             The{" "}

@@ -162,6 +162,16 @@ html, body { overflow-x: clip; }
 .s-figure { margin: 0; display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
 .s-shot { position: relative; overflow: hidden; border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-shot); background: var(--color-paper-2); }
 .s-shot img { display: block; width: 100%; height: auto; }
+/* On phones a whole screenshot is too small to read: show one part of it, close up (shot-crop.ts) */
+@media (max-width: 40rem) {
+  .s-crop.s-crop { position: relative; overflow: hidden; aspect-ratio: var(--cw) / var(--ch); }
+  .s-crop.s-crop img {
+    position: absolute; max-width: none; height: auto; margin: 0;
+    width: calc(var(--iw) / var(--cw) * 100%);
+    left: calc(var(--cx) / var(--cw) * -100%);
+    top: calc(var(--cy) / var(--ch) * -100%);
+  }
+}
 .s-caption { margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--color-muted); max-width: 72ch; }
 
 /* ---------- Hero (Banner): the head, one sentence, the actions; the capture starts above the fold ---------- */
