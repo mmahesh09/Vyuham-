@@ -235,7 +235,7 @@ def test_normalize_title():
     assert normalize_title("Dataset 3f2a9c0e8b7d4e6fa1b2c3d4e5f60718 missing") == normalize_title("Dataset 0123456789abcdef0123456789abcdef missing")
 
 
-def test_unhandled_error_returns_reference_and_help(client, engine):
+def test_unhandled_error_returns_reference_and_help(client, engine, monkeypatch):
     from fastapi.testclient import TestClient
 
     from app.main import app
@@ -243,8 +243,10 @@ def test_unhandled_error_returns_reference_and_help(client, engine):
     def boom():
         raise LookupError("dataset 'sales_2026' has no column 'amount'")
 
-    if not any(getattr(r, "path", "") == "/__test_boom" for r in app.routes):
-        app.add_api_route("/__test_boom", boom)
+    # Only for this test: left behind, tests that visit every route (test_tenant_isolation.py) would trip over it.
+    monkeypatch.setattr(app.router, "routes", list(app.router.routes))
+    monkeypatch.setattr(app, "openapi_schema", None)
+    app.add_api_route("/__test_boom", boom)
 
     with TestClient(app, raise_server_exceptions=False) as c:
         r = c.get("/__test_boom")
