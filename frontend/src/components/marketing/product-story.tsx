@@ -1,5 +1,6 @@
 import Image from "next/image";
 
+import { cropSizes, cropStyle, type Crop } from "@/components/marketing/shot-crop";
 import { cn } from "@/lib/utils";
 
 /**
@@ -15,6 +16,7 @@ export function Shot({
   priority = false,
   sizes = "(min-width: 1440px) 1312px, 100vw",
   className,
+  phoneCrop,
 }: {
   src: string;
   width: number;
@@ -24,11 +26,20 @@ export function Shot({
   priority?: boolean;
   sizes?: string;
   className?: string;
+  /** The part to show on phones, where the whole screen is too small to read. */
+  phoneCrop?: Crop;
 }) {
   return (
     <figure className={cn("s-figure", className)}>
-      <div className="s-shot">
-        <Image src={src} width={width} height={height} alt={alt} priority={priority} sizes={sizes} />
+      <div className={cn("s-shot", phoneCrop && "s-crop")} style={phoneCrop && cropStyle(phoneCrop, width)}>
+        <Image
+          src={src}
+          width={width}
+          height={height}
+          alt={alt}
+          priority={priority}
+          sizes={phoneCrop ? `${cropSizes(phoneCrop, width)}, ${sizes}` : sizes}
+        />
       </div>
       {caption && <figcaption className="s-caption">{caption}</figcaption>}
     </figure>

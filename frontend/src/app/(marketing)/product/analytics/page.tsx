@@ -25,6 +25,7 @@ const CONTENT: ProductPageContent = {
     src: "/product/ask.webp",
     width: 2400,
     height: 1239,
+    phoneCrop: { x: 48, y: 376, w: 1012, h: 640 },
     alt: "Ask in Vyuham: the question “revenue by channel” answered with “Direct leads with 41% of total revenue” and a bar chart by channel.",
     caption: "“Revenue by channel”, answered with a headline and the chart.",
   },

@@ -14,6 +14,7 @@ import { CheckedArt, MaskedArt, ReadOnlyArt } from "@/components/marketing/flat-
 import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
 import { AiDraft, RevenueCard } from "@/components/marketing/live-cards";
 import { MarketPiece } from "@/components/marketing/market-piece";
+import { cropSizes, cropStyle, type Crop } from "@/components/marketing/shot-crop";
 import { ClosingLight, HeroLight } from "@/components/marketing/hero-light";
 import { Seen } from "@/components/marketing/seen";
 import { TrackedLink } from "@/components/marketing/tracked-link";
@@ -126,8 +127,12 @@ function Shot({ src, alt, ...props }: { src: string; width: number; height: numb
   );
 }
 
-const SCREENS = [
-  { src: "ai-sql", alt: "The SQL workbench in Vyuham: a query for revenue by region and month, with its results below." },
+/** One chart from the dashboard, for phones: revenue over time. */
+const DASHBOARD_CROP = { x: 410, y: 663, w: 680, h: 658 };
+
+/** `crop` is what phones show; a screen without one is left out there, because it has no part that reads at that size. */
+const SCREENS: { src: string; alt: string; crop?: Crop }[] = [
+  { src: "ai-sql", crop: { x: 470, y: 78, w: 720, h: 350 }, alt: "The SQL workbench in Vyuham: a query for revenue by region and month, with its results below." },
   { src: "ai-why", alt: "The Why panel in Vyuham: total amount rose 25% in November, and paid orders account for 95% of the change." },
 ];
 
@@ -135,21 +140,28 @@ export function ProductSection() {
   return (
     <section aria-labelledby="product-title" className="d-sec">
       <Head id="product-title" title="See what moved, and what moved it">
-        The Sales dashboard, the SQL workbench and the Why panel, on the sample workspace.
+        The Sales dashboard<span className="d-wide">, the SQL workbench and the Why panel</span>
+        <span className="d-phone"> and the SQL workbench</span>, on the sample workspace.
       </Head>
       <div className="d-shot">
-        <div>
+        <div className="s-crop" style={cropStyle(DASHBOARD_CROP, 2400)}>
           <Shot
             src="dashboard"
             width={2400}
             height={1500}
-            sizes="(min-width: 1180px) 1120px, (min-width: 761px) 95vw, 180vw"
+            sizes={`${cropSizes(DASHBOARD_CROP, 2400)}, (min-width: 1180px) 1120px, 95vw`}
             alt="The Sales dashboard in Vyuham: revenue, orders, average order and customers, revenue over time, revenue by product, and a filters panel for date range, region and product."
           />
         </div>
-        {SCREENS.map(({ src, alt }) => (
-          <figure key={src}>
-            <Shot src={src} width={1808} height={1130} sizes="(min-width: 1180px) 560px, (min-width: 641px) 48vw, 94vw" alt={alt} />
+        {SCREENS.map(({ src, alt, crop }) => (
+          <figure key={src} className={crop ? "s-crop" : "d-wide"} style={crop && cropStyle(crop, 1808)}>
+            <Shot
+              src={src}
+              width={1808}
+              height={1130}
+              sizes={`${crop ? cropSizes(crop, 1808) : "(max-width: 640px) 1px"}, (min-width: 1180px) 560px, 48vw`}
+              alt={alt}
+            />
           </figure>
         ))}
       </div>

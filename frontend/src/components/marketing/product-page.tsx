@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { JsonLd, breadcrumbs, faqPage } from "@/components/marketing/json-ld";
 import { Shot } from "@/components/marketing/product-story";
+import type { Crop } from "@/components/marketing/shot-crop";
 import { Reveal } from "@/components/marketing/reveal";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
@@ -17,7 +18,7 @@ export type ProductPageContent = {
   breadcrumb: string;
   headline: string;
   lead: string;
-  shot: { src: string; width: number; height: number; alt: string; caption: string };
+  shot: { src: string; width: number; height: number; alt: string; caption: string; phoneCrop?: Crop };
   figure: { text: string; heading: string };
   featuresTitle: string;
   features: [string, string][];

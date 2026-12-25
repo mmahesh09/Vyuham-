@@ -25,6 +25,7 @@ const CONTENT: ProductPageContent = {
     src: "/product/pipeline.webp",
     width: 2400,
     height: 1454,
+    phoneCrop: { x: 1016, y: 680, w: 822, h: 440 },
     alt: "A pipeline on the Vyuham canvas: read orders, remove duplicates, keep paid orders, a quality gate, daily revenue, then write a Gold table.",
     caption: "Read orders, remove duplicates, keep paid orders, check quality, then write a Gold table.",
   },
