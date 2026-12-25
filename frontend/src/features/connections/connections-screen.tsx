@@ -8,6 +8,7 @@ import { PageContainer } from "@/components/app/page-container";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/auth/hooks";
+import { KubeflowConnection } from "@/features/ml/kubeflow-connection";
 
 import { useConnectionSettings } from "./api";
 import { ConnectDatabaseDialog } from "./connect-database-dialog";
@@ -50,6 +51,7 @@ export function ConnectionsScreen() {
       />
       <ConnectionList canEdit={canEdit} onAddTables={(id) => connect(id)} />
       <RefreshHooks canEdit={canEdit} />
+      <KubeflowConnection />
       {canEdit && <ConnectDatabaseDialog open={open} onOpenChange={setOpen} connectionId={connectionId} />}
     </PageContainer>
   );

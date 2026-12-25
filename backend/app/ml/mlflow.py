@@ -5,33 +5,24 @@ experiment name; each finished training run is then logged there through MLflow'
 tags), so the team's existing MLflow UI, comparisons and registry keep working. Nothing is sent unless a
 server is saved. The model file itself stays in Vyuham.
 
-The address is user-supplied, so calls get the same SSRF protection as alert webhooks: https only, every
-address public, DNS pinned, no redirects. `connections_allow_private` (local development) also allows
-http and private addresses, as it does for database connections.
+Calls go through app/ml/outbound.py, which checks and pins the address.
 """
 
 from __future__ import annotations
 
-import ipaddress
 import json
 import logging
-import socket
 import time
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from urllib.parse import quote, urlparse
 
 from sqlalchemy.orm import Session
 
 from app import secrets_store
-from app.config import get_settings
-from app.connectors.base import blocked_address
+from app.ml import outbound
 from app.models import MlModel, WorkspaceMember
-from app.notify import _NoRedirect, _PinnedHTTPS
 
 log = logging.getLogger("app.ml.mlflow")
-TIMEOUT = 10
 SECRET_NAME = "tracking"
 
 
@@ -73,24 +64,10 @@ def forget(db: Session, member: WorkspaceMember) -> bool:
 
 def check_url(url: str) -> str | None:
     """The public address to pin, or None when private addresses are allowed. MlflowError if refused."""
-    parsed = urlparse(url)
-    allow_private = get_settings().connections_allow_private
-    if parsed.scheme not in (("https", "http") if allow_private else ("https",)) or not parsed.hostname:
-        raise MlflowError("The tracking server address must start with https://")
-    if parsed.username or parsed.password:
-        raise MlflowError("Put the token in the token field, not in the address.")
-    if parsed.query or parsed.fragment:
-        raise MlflowError("Enter the server's address only, for example https://mlflow.example.com")
-    if allow_private:
-        return None
     try:
-        infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
-    except (socket.gaierror, UnicodeError) as e:
-        raise MlflowError(f"We couldn't find “{parsed.hostname}”. Check the spelling.") from e
-    addresses = [info[4][0] for info in infos]
-    if not addresses or any(blocked_address(ipaddress.ip_address(a.split("%")[0])) for a in addresses):
-        raise MlflowError("The tracking server must be reachable on a public internet address.")
-    return sorted(addresses, key=lambda a: ":" in a)[0]
+        return outbound.check_url(url, "tracking server", "https://mlflow.example.com")
+    except outbound.OutboundError as e:
+        raise MlflowError(str(e)) from e
 
 
 # ---------- REST ----------
@@ -98,32 +75,16 @@ def check_url(url: str) -> str | None:
 
 def _call(server: Server, method: str, path: str, body: dict | None = None) -> dict:
     address = check_url(server.url)
-    headers = {"Content-Type": "application/json", "User-Agent": "Vyuham-ML/1.0"}
-    if server.token:
-        headers["Authorization"] = f"Bearer {server.token}"
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(f"{server.base}/api/2.0/mlflow/{path}", data=data, headers=headers, method=method)
-    handlers = [urllib.request.ProxyHandler({}), _NoRedirect]
-    if address is not None:
-        handlers.append(_PinnedHTTPS(address))
     try:
-        with urllib.request.build_opener(*handlers).open(req, timeout=TIMEOUT) as resp:
-            text = resp.read(1_000_000)
-    except urllib.error.HTTPError as e:
-        code = ""
-        try:
-            code = json.loads(e.read(10_000) or b"{}").get("error_code", "")
-        except ValueError:
-            pass
-        if e.code in (401, 403):
+        return outbound.call(address, f"{server.base}/api/2.0/mlflow/{path}", server.token, method, body,
+                             name="tracking server", product="an MLflow tracking server")
+    except outbound.Answered as e:
+        if e.status in (401, 403):
             raise MlflowError("The tracking server refused the token.") from e
-        raise MlflowError(f"The tracking server answered {e.code}{f' ({code})' if code else ''}.") from e
-    except (urllib.error.URLError, OSError) as e:
-        raise MlflowError("We couldn't reach the tracking server. Check the address and that it's online.") from e
-    try:
-        return json.loads(text or b"{}")
-    except ValueError as e:
-        raise MlflowError("That address answered, but not like an MLflow tracking server.") from e
+        code = e.body.get("error_code", "")
+        raise MlflowError(f"The tracking server answered {e.status}{f' ({code})' if code else ''}.") from e
+    except outbound.OutboundError as e:
+        raise MlflowError(str(e)) from e
 
 
 def experiment_id(server: Server) -> str:

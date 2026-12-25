@@ -977,6 +977,7 @@ RLS: protected (tenant_isolation policy)
 | `in_use` | boolean | no |  |
 | `last_scored_at` | timestamp with time zone | yes |  |
 | `health` | jsonb | yes |  |
+| `remote` | jsonb | yes |  |
 | `created_by` | varchar(64) | yes | → user.id |
 | `created_at` | timestamp with time zone | no |  |
 | `started_at` | timestamp with time zone | yes |  |

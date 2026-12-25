@@ -4,11 +4,15 @@ model and every row's prediction on disk, and turn the predictions into a datase
 Training runs on the `ml` Celery queue when Redis is configured (task vyuham.ml.train in app/worker.py), otherwise in
 the API process after the response, one at a time (a lock), the same fallback pipelines use. Only files Vyuham wrote
 are ever loaded: there is no way to upload a model.
+
+A person can also train in the workspace's own Kubeflow (app/ml/kubeflow.py): `_submit` starts the run, and
+`finish_remote` checks and stores what it sends back. Such a model has scores and predictions but no model file here.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -16,6 +20,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import pyarrow.parquet as pq
 import sklearn
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -26,6 +31,7 @@ from app.config import get_settings
 from app.ingest import IngestError, profile_frame, write_parquet
 from app.materialize import record_lineage
 from app.governance import access_of_user
+from app.ml import kubeflow
 from app.ml import predict as engine
 from app.models import Dataset, MlModel
 from app.query import connect, view_name, workspace_dir
@@ -59,13 +65,19 @@ def models_dir(workspace_id: str) -> Path:
 
 def reap(db: Session, m: MlModel) -> MlModel:
     """Mark a run that has been "running" far too long as failed, so the page doesn't wait for ever."""
-    started = m.started_at or m.created_at
-    if m.status in ("queued", "running") and started is not None:
-        if started.tzinfo is None:
-            started = started.replace(tzinfo=timezone.utc)
-        if datetime.now(timezone.utc) - started > STALE_AFTER:
-            m.status, m.error, m.finished_at = "failed", STOPPED, datetime.now(timezone.utc)
-            db.commit()
+    started = _aware(m.started_at or m.created_at)
+    if m.status not in ("queued", "running") or started is None:
+        return m
+    over = datetime.now(timezone.utc) - started > (kubeflow.TIME_LIMIT if m.remote else STALE_AFTER)
+    if m.remote:
+        why = "Kubeflow didn't send a result in time. Open the run there to see why." if over else kubeflow.what_stopped(db, m)
+        if why:
+            db.refresh(m)  # the result may have arrived while we asked
+            if m.status in ("queued", "running"):
+                stop_remote(db, m, why)
+    elif over:
+        m.status, m.error, m.finished_at = "failed", STOPPED, datetime.now(timezone.utc)
+        db.commit()
     return m
 
 
@@ -89,6 +101,8 @@ def run_training(db: Session, model_id: str) -> MlModel | None:
         return m
     m.status, m.started_at = "running", datetime.now(timezone.utc)
     db.commit()
+    if m.remote:
+        return _submit(db, m, ds)
     began = time.monotonic()
     try:
         df = read_frame(db, ds, m.created_by)
@@ -117,6 +131,11 @@ def run_training(db: Session, model_id: str) -> MlModel | None:
         m.status, m.error = "failed", "Training failed unexpectedly. Try again, or with fewer inputs."
         if isinstance(e, MemoryError):
             m.error = "Training ran out of memory. Untick some text columns or use a smaller dataset."
+    _finished(db, m, ds, time.monotonic() - began)
+    return m
+
+
+def _finished(db: Session, m: MlModel, ds: Dataset, seconds: float) -> None:
     m.finished_at = datetime.now(timezone.utc)
     db.commit()
     if m.status == "done":
@@ -126,8 +145,108 @@ def run_training(db: Session, model_id: str) -> MlModel | None:
         if logged:
             m.result = {**m.result, "mlflow": logged}
             db.commit()
-    _track(m, ds, time.monotonic() - began)
+    _track(m, ds, seconds)
+
+
+# ---------- training in the customer's Kubeflow ----------
+
+
+def _work_file(m: MlModel, what: str) -> Path:
+    """rows: everything the person may see, to put the predictions next to. job: only what the run may download."""
+    return models_dir(m.workspace_id) / f"{m.id}.{what}.parquet"
+
+
+def job_file(m: MlModel) -> Path:
+    return files.local(_work_file(m, "job"))
+
+
+def returned_file(m: MlModel) -> Path:
+    return _work_file(m, "returned")
+
+
+def _clear_work(m: MlModel) -> None:
+    for what in ("rows", "job", "returned"):
+        files.remove(_work_file(m, what))
+
+
+def stop_remote(db: Session, m: MlModel, why: str) -> None:
+    m.status, m.error, m.finished_at = "failed", why[:500], datetime.now(timezone.utc)
+    db.commit()
+    _clear_work(m)
+
+
+def _submit(db: Session, m: MlModel, ds: Dataset) -> MlModel:
+    """Save the rows and start the run. The result arrives later, at app/routers/ml_jobs.py."""
+    try:
+        server = kubeflow.load(db, m.workspace_id)
+        if server is None:
+            raise kubeflow.KubeflowError("Kubeflow isn't connected any more. Connect it again, or train in Vyuham.")
+        df = read_frame(db, ds, m.created_by)
+        pv = engine.preview(df, m.target, masked=masked_columns(db, ds, m.created_by), task=m.task)
+        allowed = set(pv.inputs) | {e.column for e in pv.excluded if e.reason in engine.OVERRIDABLE}
+        if bad := [c for c in m.inputs if c not in allowed]:  # the run can't know what is masked, so refuse here
+            raise engine.Refused(f"{bad[0]} can't be used as an input.")
+        if m.split_by and m.split_by not in pv.date_columns:
+            raise engine.Refused("Pick a date column to split older rows from newer ones.")
+        send = {m.target, *m.inputs, *([m.split_by] if m.split_by else [])}
+        if m.split_by and m.split_by in masked_columns(db, ds, m.created_by):
+            raise engine.Refused(f"{m.split_by} is masked for your role, so it can't split the rows.")
+        for what, frame in (("rows", df), ("job", df[[c for c in df.columns if c in send]])):
+            frame.to_parquet(_work_file(m, what), index=False)
+            files.save(_work_file(m, what))
+        m.remote = kubeflow.submit(server, m)
+        db.commit()
+    except (engine.Refused, kubeflow.KubeflowError) as e:
+        stop_remote(db, m, str(e))
+    except Exception:  # noqa: BLE001 - the run must end in a state the page can show
+        log.exception("starting kubeflow training %s failed", m.id)
+        db.rollback()
+        stop_remote(db, m, "The training couldn't be started in Kubeflow. Try again.")
     return m
+
+
+class BadResult(ValueError):
+    """What came back from the run isn't usable."""
+
+
+def _returned_predictions(m: MlModel, rows: int, classes: list[str]) -> pd.DataFrame:
+    """The predictions the run sent, after checking they are what predict_frame makes and nothing else."""
+    path = files.local(returned_file(m), fresh=True)
+    if not path.is_file():
+        raise BadResult("The run sent no predictions.")
+    want = {"prediction", "used_for"} | ({"confidence"} if m.task == "classification" else set())
+    try:
+        meta = pq.read_metadata(path)  # size and columns first: reading a wrong file could take any amount of memory
+        if meta.num_rows != rows or set(meta.schema.to_arrow_schema().names) != want:
+            raise BadResult("The predictions don't match the rows that were sent.")
+        preds = pd.read_parquet(path)
+    except BadResult:
+        raise
+    except Exception as e:  # noqa: BLE001 - whatever a broken file makes the reader raise
+        raise BadResult("The predictions couldn't be read.") from e
+    if not set(preds["used_for"].unique()) <= {"train", "test", "unlabelled", "unused"}:
+        raise BadResult("The predictions don't match the rows that were sent.")
+    numbers = ["confidence"] if m.task == "classification" else ["prediction"]
+    if m.task == "classification" and not set(preds["prediction"].unique()) <= set(classes):
+        raise BadResult("The predictions have values the column doesn't.")
+    if not all(pd.api.types.is_float_dtype(preds[c]) and preds[c].map(math.isfinite).all() for c in numbers):
+        raise BadResult("The predictions aren't numbers.")
+    return preds[[c for c in ("prediction", "confidence", "used_for") if c in want]]
+
+
+def finish_remote(db: Session, m: MlModel, result: dict) -> None:
+    """Store a finished run. `result` has been through RemoteResult; what we already know is ours, not the run's."""
+    ds = db.get(Dataset, m.dataset_id)
+    df = pd.read_parquet(files.local(_work_file(m, "rows")))
+    preds = _returned_predictions(m, len(df), result["classes"])
+    predictions = models_dir(m.workspace_id) / f"{m.id}.parquet"
+    _with_predictions(df, preds, m.target).to_parquet(predictions, index=False)
+    files.save(predictions)
+    m.result = {**result, "task": m.task, "target": m.target, "inputs": m.inputs}
+    m.predictions_path, m.status = str(predictions), "done"
+    began = _aware(m.started_at)
+    _finished(db, m, ds, (datetime.now(timezone.utc) - began).total_seconds() if began else 0.0)
+    _clear_work(m)
 
 
 def _track(m: MlModel, ds: Dataset, seconds: float) -> None:
@@ -178,6 +297,8 @@ def delete_files(m: MlModel) -> None:
     for p in (m.artifact_path, m.predictions_path):
         if p and Path(p).resolve().parent == folder:
             files.remove(Path(p))
+    if m.remote:
+        _clear_work(m)
 
 
 # ---------- keeping a model in use ----------
@@ -194,6 +315,8 @@ def why_not_usable(m: MlModel) -> str | None:
         return "The model hasn't finished training."
     if not r.get("beat_baseline"):
         return "This model didn't beat guessing, so its predictions aren't worth using."
+    if m.remote:
+        return "The model's file stays in your Kubeflow, so Vyuham can't use it on new rows. Train in Vyuham to keep predictions up to date."
     if r.get("sklearn") != sklearn.__version__:  # also every model trained before new rows could be predicted
         return "This model was trained by an earlier version of Vyuham. Train it again to use it on new rows."
     return None

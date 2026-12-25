@@ -142,6 +142,8 @@ function Setup({ dataset, target, task, onTask, ...rest }: {
 function Inputs({ preview: p, busy, error, onTrain }: { preview: Preview; busy: boolean; error?: string; onTrain: (body: TrainInput) => void }) {
   const [chosen, setChosen] = useState(() => new Set(p.inputs));
   const [splitBy, setSplitBy] = useState("");
+  const [where, setWhere] = useState<"vyuham" | "kubeflow">("vyuham");
+  const maxRows = where === "kubeflow" ? (p.kubeflow_max_train_rows ?? p.max_train_rows) : p.max_train_rows;
   const plan = PLANS.find((x) => (x.features as string[]).includes("ml.predict"))?.name;
   const toggle = (column: string, on: boolean) =>
     setChosen((old) => {
@@ -157,7 +159,7 @@ function Inputs({ preview: p, busy, error, onTrain }: { preview: Preview; busy: 
       className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
-        onTrain({ target: p.target, task: p.task, inputs: [...chosen], split_by: splitBy || null });
+        onTrain({ target: p.target, task: p.task, inputs: [...chosen], split_by: splitBy || null, ...(where === "kubeflow" && { where }) });
       }}
     >
       <fieldset className="min-w-0">
@@ -192,6 +194,24 @@ function Inputs({ preview: p, busy, error, onTrain }: { preview: Preview; busy: 
         </label>
       )}
 
+      {p.kubeflow_max_train_rows != null && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[12.5px] text-muted">Train in</span>
+          <SegmentedControl
+            label="Train in"
+            value={where}
+            onChange={setWhere}
+            options={[{ value: "vyuham", label: "Vyuham" }, { value: "kubeflow", label: "Your Kubeflow" }]}
+            className="self-start"
+          />
+          {where === "kubeflow" && (
+            <p className="max-w-[70ch] text-[13px] text-muted">
+              The ticked columns and {p.target} are sent to your cluster. You get the scores and predictions here, but Vyuham can&apos;t keep predictions up to date with a model trained there.
+            </p>
+          )}
+        </div>
+      )}
+
       {!p.plan_ok && <InlineAlert tone="info">Training a model is part of {plan ? `the ${plan} plan` : "a higher plan"}.</InlineAlert>}
       {error && <InlineAlert>{error}</InlineAlert>}
 
@@ -203,7 +223,7 @@ function Inputs({ preview: p, busy, error, onTrain }: { preview: Preview; busy: 
         <p className="text-[13px] text-muted">
           {chosen.size === 0
             ? "Tick at least one column to learn from."
-            : `${nf.format(p.labelled)} rows to learn from${p.unlabelled ? `, and ${nf.format(p.unlabelled)} where ${p.target} is empty` : ""}.${p.labelled > p.max_train_rows ? ` A sample of ${nf.format(p.max_train_rows)} is used.` : ""}`}
+            : `${nf.format(p.labelled)} rows to learn from${p.unlabelled ? `, and ${nf.format(p.unlabelled)} where ${p.target} is empty` : ""}.${p.labelled > maxRows ? ` A sample of ${nf.format(maxRows)} is used.` : ""}`}
         </p>
       </div>
     </form>

@@ -136,6 +136,10 @@ class Settings(BaseSettings):
     ml_max_train_rows: int = 20_000
     # Rows a model in use predicts at most. Measured 2026-12-25: 250,000 rows peak at about 390 MB, 1,000,000 at 710 MB.
     ml_max_score_rows: int = 250_000
+    # The same cap when a model trains in the customer's Kubeflow, which has its own memory (app/ml/kubeflow.py).
+    ml_kubeflow_max_train_rows: int = 500_000
+    # Where a Kubeflow step reaches this API. Empty uses the web app's proxy, APP_URL + "/api".
+    ml_jobs_url: str = ""
 
     # Support: Vyuham staff who can see every ticket, write help articles and post incidents.
     # Comma-separated emails, matched against the signed-in (Better Auth) address.

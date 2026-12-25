@@ -26,6 +26,7 @@ NOT_BY_ID = {
     "/public/": "a share link's secret token, made public on purpose",
     "/print/": "a short-lived signed token",
     "/report-files/{token}": "a short-lived signed token",
+    "/ml/jobs/{token}": "a signed token for one training run, dead when the run ends",
     "/kb/articles/": "help articles are public",
     "/connectors/{connector_id}/request": "a name from the catalog, the same for everyone; the row is this workspace's own",
     "/templates/{template_id}": "templates are the same for everyone; the dataset is in the body (below)",

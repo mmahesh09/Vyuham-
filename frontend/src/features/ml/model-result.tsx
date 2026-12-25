@@ -5,8 +5,10 @@ import { LoaderCircle } from "lucide-react";
 
 import { InlineAlert } from "@/components/app/inline-alert";
 import { Panel } from "@/components/app/panel";
+import { Button } from "@/components/ui/button";
+import { useMe } from "@/features/auth/hooks";
 
-import { isTraining, useModel, type Model, type ModelResult } from "./api";
+import { isTraining, useCancelTraining, useModel, type Model, type ModelResult } from "./api";
 import { formatScore, headline, percent } from "./headline";
 import { ModelUse } from "./model-use";
 
@@ -25,12 +27,31 @@ export function ModelView({ run }: { run: Model }) {
           <p className="text-[14px] font-medium text-text">{m.status === "queued" ? "Waiting to train" : `Learning to predict ${m.target}`}</p>
           <p className="mt-1 text-[13px] text-muted">You can leave this page. The result will be here when you come back.</p>
           {q.isError && <p className="mt-2 text-[13px] text-accent">Couldn&apos;t check progress: {q.error.message}</p>}
+          {m.remote && <InKubeflow m={m} />}
         </div>
       </Panel>
     );
   }
-  if (m.status === "failed" || !m.result) return <InlineAlert>{m.error ?? "Training failed. Train again."}</InlineAlert>;
+  if (m.status === "failed" || !m.result) return <InlineAlert action={<RunLink m={m} />}>{m.error ?? "Training failed. Train again."}</InlineAlert>;
   return <Result m={m} r={m.result} />;
+}
+
+function RunLink({ m }: { m: Model }) {
+  if (!m.remote?.url) return null;
+  return <a href={m.remote.url} target="_blank" rel="noreferrer" className="text-[13px] text-text underline underline-offset-4">Open the run in Kubeflow</a>;
+}
+
+/** A training on the customer's cluster: where to watch it, and a way to stop it. */
+function InKubeflow({ m }: { m: Model }) {
+  const canStop = useMe().data?.permissions?.includes("ml.write");
+  const cancel = useCancelTraining(m.dataset_id);
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <RunLink m={m} />
+      {canStop && <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => cancel.mutate(m.id)}>{cancel.isPending ? "Stopping…" : "Stop training"}</Button>}
+      {cancel.isError && <p className="basis-full text-[13px] text-accent">{cancel.error.message}</p>}
+    </div>
+  );
 }
 
 function Result({ m, r }: { m: Model; r: ModelResult }) {
@@ -43,7 +64,7 @@ function Result({ m, r }: { m: Model; r: ModelResult }) {
           <p className="mt-1 max-w-[70ch] text-[14px] text-muted">{detail}</p>
           <p className="mt-1 max-w-[70ch] text-[13px] text-muted">
             Tested on {nf.format(r.rows_test)} {r.split === "time" ? "of the newest rows" : "rows"} it hadn&apos;t seen, after learning from {nf.format(r.rows_train)}
-            {r.sampled ? ", a sample of your data" : ""}.
+            {r.sampled ? ", a sample of your data" : ""}. <RunLink m={m} />
           </p>
         </div>
         {m.stale && !m.in_use && <InlineAlert tone="info">This dataset has changed since the model was trained. Train again to use the new rows.</InlineAlert>}

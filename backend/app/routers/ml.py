@@ -21,7 +21,7 @@ from app.audit import record_action
 from app.config import get_settings
 from app.db import get_db
 from app.ingest import IngestError
-from app.ml import mlflow
+from app.ml import kubeflow, mlflow
 from app.ml import predict as engine
 from app.ml import service
 from app.models import Dataset, MlModel, WorkspaceMember
@@ -44,7 +44,14 @@ class MlflowIn(BaseModel):
     experiment: str = Field(default="Vyuham", min_length=1, max_length=250)
 
 
+class KubeflowIn(BaseModel):
+    url: str = Field(min_length=8, max_length=500)
+    token: str | None = Field(default=None, max_length=8000)  # None keeps the saved token
+    namespace: str = Field(default="", max_length=63, pattern=r"^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$")
+
+
 class TrainIn(PreviewIn):
+    where: Literal["vyuham", "kubeflow"] = "vyuham"
     inputs: list[str] | None = Field(default=None, max_length=1000)
     split_by: str | None = Field(default=None, max_length=200)
 
@@ -79,6 +86,7 @@ def _out(db: Session, m: MlModel) -> dict:
         "predictions_dataset_id": m.predictions_dataset_id,
         "stale": bool(trained_on and current and current.replace(tzinfo=None) > trained_on.replace(tzinfo=None)),
         "in_use": m.in_use, "last_scored_at": _utc(m.last_scored_at), "health": m.health,
+        "remote": m.remote,
         "not_usable": service.why_not_usable(m),
         "created_at": _utc(m.created_at), "started_at": _utc(m.started_at), "finished_at": _utc(m.finished_at),
     }
@@ -94,6 +102,7 @@ def preview(dataset_id: str, body: PreviewIn, member: WorkspaceMember = Depends(
     except engine.Refused as e:
         return {"ok": False, "error": str(e), "can_train": has(member, Perm.ML_WRITE), "plan_ok": _plan_ok(db, member)}
     return {"ok": True, **pv.to_dict(), "max_train_rows": get_settings().ml_max_train_rows,
+            "kubeflow_max_train_rows": get_settings().ml_kubeflow_max_train_rows if kubeflow.load(db, member.workspace_id) else None,
             "can_train": has(member, Perm.ML_WRITE), "plan_ok": _plan_ok(db, member)}
 
 
@@ -102,6 +111,8 @@ def train(dataset_id: str, body: TrainIn, background: BackgroundTasks, member: W
     require(member, Perm.ML_WRITE, "Your role can look at models but not train them.")
     plans.require_feature(db, member, FEATURE)
     ds = owned_dataset(db, member, dataset_id)
+    if body.where == "kubeflow" and kubeflow.load(db, member.workspace_id) is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Kubeflow isn't connected. An owner or admin can connect it on the Connections page.")
     busy = db.scalar(select(MlModel).where(MlModel.dataset_id == ds.id, MlModel.status.in_(("queued", "running"))).limit(1))
     if busy is not None and service.reap(db, busy).status in ("queued", "running"):
         raise HTTPException(status.HTTP_409_CONFLICT, "A model is already training on this dataset. Wait for it to finish.")
@@ -114,10 +125,11 @@ def train(dataset_id: str, body: TrainIn, background: BackgroundTasks, member: W
         workspace_id=ds.workspace_id, dataset_id=ds.id, dataset_updated_at=ds.updated_at, target=body.target,
         task=pv.task, inputs=body.inputs if body.inputs is not None else pv.inputs,
         excluded=[e.__dict__ for e in pv.excluded], split_by=body.split_by or None, status="queued", created_by=member.user_id,
+        remote={"kind": "kubeflow"} if body.where == "kubeflow" else None,
     )
     db.add(m)
     db.flush()
-    record_action(db, member, "ml.train", "ml_model", m.id, {"dataset_id": ds.id, "task": pv.task})
+    record_action(db, member, "ml.train", "ml_model", m.id, {"dataset_id": ds.id, "task": pv.task, "where": body.where})
     db.commit()
     service.dispatch(db, m, background)
     return _out(db, m)
@@ -126,6 +138,20 @@ def train(dataset_id: str, body: TrainIn, background: BackgroundTasks, member: W
 @router.get("/models/{model_id}")
 def get_model(model_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     return _out(db, _model(db, member, model_id))
+
+
+@router.post("/models/{model_id}/cancel")
+def cancel_model(model_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Stop a training that runs in Kubeflow, which can take hours. One in Vyuham ends by itself in minutes."""
+    require(member, Perm.ML_WRITE)
+    m = _model(db, member, model_id)
+    if not m.remote or m.status not in ("queued", "running"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only a training that is running in Kubeflow can be stopped.")
+    kubeflow.terminate(db, m)
+    service.stop_remote(db, m, "You stopped this training.")
+    record_action(db, member, "ml.cancel", "ml_model", m.id, None)
+    db.commit()
+    return _out(db, m)
 
 
 @router.get("/datasets/{dataset_id}/models")
@@ -266,5 +292,48 @@ def put_mlflow(body: MlflowIn, member: WorkspaceMember = Depends(current_members
 def delete_mlflow(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     require(member, Perm.ML_DEPLOY)
     mlflow.forget(db, member)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- the customer's Kubeflow ----------
+
+
+def _kubeflow_out(server: kubeflow.Server | None) -> dict:
+    if server is None:
+        return {"configured": False}
+    return {"configured": True, "url": server.url, "namespace": server.namespace, "has_token": bool(server.token)}
+
+
+@router.get("/ml/kubeflow")
+def get_kubeflow(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """The Kubeflow Pipelines server models can train on. The token is never returned."""
+    return _kubeflow_out(kubeflow.load(db, member.workspace_id))
+
+
+@router.put("/ml/kubeflow")
+def put_kubeflow(body: KubeflowIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Save the server after checking it answers and Vyuham's experiment exists there (it is created if not)."""
+    require(member, Perm.ML_DEPLOY)
+    plans.require_feature(db, member, FEATURE)
+    saved = kubeflow.load(db, member.workspace_id)
+    url = body.url.strip()
+    if body.token is None and saved and saved.token and saved.base != url.rstrip("/"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter the token again: the saved one belongs to the earlier address.")
+    token = body.token if body.token is not None else (saved.token if saved else "")
+    server = kubeflow.Server(url=url, token=token.strip(), namespace=body.namespace)
+    try:
+        kubeflow.experiment_id(server)
+    except kubeflow.KubeflowError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    kubeflow.save(db, member, server)
+    db.commit()
+    return _kubeflow_out(server)
+
+
+@router.delete("/ml/kubeflow", status_code=status.HTTP_204_NO_CONTENT)
+def delete_kubeflow(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    require(member, Perm.ML_DEPLOY)
+    kubeflow.forget(db, member)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

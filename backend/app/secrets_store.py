@@ -16,7 +16,7 @@ from app import crypto
 from app.audit import record_action
 from app.models import Secret, WorkspaceMember
 
-KINDS = ("llm_provider", "mlflow", "catalog", "storage", "connector")
+KINDS = ("llm_provider", "mlflow", "kubeflow", "catalog", "storage", "connector")
 
 
 def _find(db: Session, workspace_id: str, kind: str, name: str) -> Secret | None:

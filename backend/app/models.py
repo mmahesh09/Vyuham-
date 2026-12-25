@@ -1573,6 +1573,7 @@ class MlModel(Base):
     in_use: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     last_scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     health: Mapped[dict | None] = mapped_column(JSONType)  # the last refresh: status, warnings, live, error, checked_at
+    remote: Mapped[dict | None] = mapped_column(JSONType)  # trained in the customer's Kubeflow: {kind, run_id, url}
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

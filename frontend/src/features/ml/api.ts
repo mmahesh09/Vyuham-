@@ -21,6 +21,8 @@ export type Preview = {
   /** Columns a time-based split can use. */
   date_columns: string[];
   max_train_rows: number;
+  /** Set when the workspace has connected its own Kubeflow. */
+  kubeflow_max_train_rows?: number | null;
   can_train: boolean;
   plan_ok: boolean;
 };
@@ -68,12 +70,14 @@ export type Model = {
   in_use: boolean;
   last_scored_at: string | null;
   health: Health | null;
+  /** The run in the customer's Kubeflow, when it trained there. No run_id until it has been submitted. */
+  remote?: { kind: "kubeflow"; run_id?: string; url?: string } | null;
   /** Why it can't predict new rows, or null when it can. */
   not_usable: string | null;
   created_at: string;
   finished_at: string | null;
 };
-export type TrainInput = { target: string; task: Task; inputs: string[]; split_by: string | null };
+export type TrainInput = { target: string; task: Task; inputs: string[]; split_by: string | null; where?: "vyuham" | "kubeflow" };
 
 export const isTraining = (m: Pick<Model, "status">) => m.status === "queued" || m.status === "running";
 /** Something is happening to it now, so the page asks again. */
@@ -101,7 +105,7 @@ export function useModels(datasetId: string) {
   return useQuery({ queryKey: keys.list(datasetId), queryFn: () => api<Model[]>(`/datasets/${datasetId}/models`) });
 }
 
-/** One run. Asks again every two seconds until training or the first predictions end, then updates its row in the list. */
+/** One run. Asks again every two seconds (ten for one in Kubeflow, which takes minutes) until training or the first predictions end, then updates its row in the list. */
 export function useModel(run: Model) {
   const qc = useQueryClient();
   return useQuery({
@@ -113,7 +117,7 @@ export function useModel(run: Model) {
     },
     initialData: run,
     enabled: isBusy(run),
-    refetchInterval: isBusy(run) ? 2000 : false, // each answer updates the list, which is where `run` comes from
+    refetchInterval: isBusy(run) ? (run.remote ? 10_000 : 2000) : false, // each answer updates the list, which is where `run` comes from
   });
 }
 
@@ -168,5 +172,50 @@ export function useDeleteModel(datasetId: string) {
   return useMutation({
     mutationFn: (id: string) => api<void>(`/models/${id}`, { method: "DELETE" }),
     onSuccess: (_, id) => qc.setQueryData<Model[]>(keys.list(datasetId), (old) => old?.filter((m) => m.id !== id)),
+  });
+}
+
+/** Stop a training that runs in Kubeflow. */
+export function useCancelTraining(datasetId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<Model>(`/models/${id}/cancel`, { method: "POST" }),
+    onSuccess: (m) => {
+      qc.setQueryData(keys.model(m.id), m);
+      patchList(qc, m);
+    },
+    // Refused because it just ended (409): load how.
+    onError: () => qc.invalidateQueries({ queryKey: keys.list(datasetId) }),
+  });
+}
+
+export type Kubeflow = { configured: false } | { configured: true; url: string; namespace: string; has_token: boolean };
+const kubeflowKey = ["ml", "kubeflow"] as const;
+
+export function useKubeflow(enabled: boolean) {
+  // The website can be newer than the API, which then answers 404: don't keep asking.
+  return useQuery({ queryKey: kubeflowKey, queryFn: () => api<Kubeflow>("/ml/kubeflow"), enabled, retry: false });
+}
+
+export function useSaveKubeflow() {
+  const qc = useQueryClient();
+  return useMutation({
+    /** A null token keeps the saved one. */
+    mutationFn: (body: { url: string; token: string | null; namespace: string }) => api<Kubeflow>("/ml/kubeflow", { method: "PUT", body: JSON.stringify(body) }),
+    onSuccess: (k) => {
+      qc.setQueryData(kubeflowKey, k);
+      void qc.invalidateQueries({ queryKey: datasetKeys.all }); // previews say where a model can train
+    },
+  });
+}
+
+export function useForgetKubeflow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>("/ml/kubeflow", { method: "DELETE" }),
+    onSuccess: () => {
+      qc.setQueryData<Kubeflow>(kubeflowKey, { configured: false });
+      void qc.invalidateQueries({ queryKey: datasetKeys.all });
+    },
   });
 }

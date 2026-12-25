@@ -111,6 +111,15 @@ they pick into its own storage and refreshes them hourly or daily (the worker's 
 - One refresh runs at a time per connection (`SYNC_ONE_PER_CONNECTION=false` turns that off), and a session waits at
   most `SOURCE_LOCK_TIMEOUT_MS` (default `5000`) for a lock on PostgreSQL and MySQL.
 
+### Training in a customer's Kubeflow
+
+A workspace admin connects their own Kubeflow Pipelines (v2) on the Connections page; Vyuham hosts none. Each training is
+one pipeline run there. Its step needs outbound access to PyPI (it installs scikit-learn, pandas, numpy and pyarrow) and to
+this API. Set `ML_JOBS_URL` to the API's own https address so rows and predictions don't pass through the web app's proxy.
+
+The step gets a signed link that opens only that run's rows, for at most six hours and only while the run is going. Anyone
+who can read the run in Kubeflow can see the link and the code. The model file stays in the customer's artifact store.
+
 ## 9. Sizing the API
 - **`WEB_CONCURRENCY`** (default `2`): API processes. One per CPU core is a good start. Each process can
   run `MAX_CONCURRENT_QUERIES` (default `4`) DuckDB queries at once, each capped at 512 MB, so keep
