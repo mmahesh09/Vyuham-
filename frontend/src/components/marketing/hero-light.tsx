@@ -53,11 +53,20 @@ void main() {
   fragColor = vec4(vec3(0.039, 0.039, 0.043) + light + (grain - 0.5) / 160.0, 1.0);
 }`;
 
-/** Dark theme only; it holds still for people who prefer reduced motion. */
+/** The library throws from an async effect, out of reach of error boundaries, so ask before mounting it. */
+function hasWebGL2() {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return gl !== null;
+}
+
+/** Dark theme only; it holds still for people who prefer reduced motion. Without WebGL2 the plain background stays. */
 function Ribbon({ path }: { path: 0 | 1 }) {
   const { resolvedTheme } = useTheme();
   const [speed, setSpeed] = useState<number | null>(null);
-  useEffect(() => setSpeed(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1), []);
+  useEffect(() => {
+    if (hasWebGL2()) setSpeed(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1);
+  }, []);
   if (speed === null || resolvedTheme !== "dark") return null;
   return (
     <div className="d-light" aria-hidden>
