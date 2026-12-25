@@ -30,7 +30,7 @@ export function ErrorScreen({ error, reset, fullPage }: { error: Error & { diges
   return (
     <div className={fullPage ? "flex min-h-screen items-center justify-center bg-bg px-5" : "mx-auto flex max-w-[640px] flex-col py-16"}>
       <div className="flex w-full max-w-[640px] flex-col gap-5 rounded-[18px] border border-line bg-surface p-7">
-        <h1 className="font-display text-[26px] font-semibold text-text">Something went wrong</h1>
+        <h1 className="font-display text-[26px] font-medium text-text">Something went wrong</h1>
         <p className="text-[15px] leading-relaxed text-muted">
           This page hit an error. {eventId ? "We've been notified." : "Trying again usually helps."}
         </p>
@@ -46,7 +46,7 @@ export function ErrorScreen({ error, reset, fullPage }: { error: Error & { diges
         )}
 
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={reset} className="btn-primary inline-flex min-h-10 items-center gap-2 rounded-full px-5 text-[14px] font-semibold">
+          <button type="button" onClick={reset} className="btn-primary inline-flex min-h-10 items-center gap-2 rounded-lg px-5 text-[14px] font-medium">
             <RotateCcw className="size-4" aria-hidden /> Try again
           </button>
           <a href={ticketHref} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line-strong px-5 text-[14px] text-text hover:bg-surface-2">

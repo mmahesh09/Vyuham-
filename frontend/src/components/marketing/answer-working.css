@@ -1,0 +1,21 @@
+/* An answer and its working (answer-working.tsx): one frame, still. Orange marks the leading channel only. */
+.d-answer { min-width: 0; margin: 0; border: 1px solid var(--d-line); border-radius: 16px; background: var(--d-panel); font-size: 0.9375rem; line-height: 1.5; }
+.d-answer figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 24px; }
+.d-answer > div { padding: 22px 24px; border-top: 1px solid var(--d-line); }
+.d-answer p { margin: 0; color: var(--color-ink-2); }
+.d-answer .d-answer__line { font-family: var(--font-display); font-size: 1.375rem; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; color: var(--color-ink); }
+.d-answer .d-answer__label { color: var(--color-muted); }
+.d-answer table { width: 100%; margin-top: 14px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.d-answer :is(tbody th, td) { padding: 9px 0; font-weight: 400; text-align: right; vertical-align: top; }
+.d-answer tbody th { width: 66%; text-align: left; }
+.d-answer td:last-child { width: 4em; color: var(--color-muted); }
+.d-answer tbody i { display: block; height: 4px; margin-top: 7px; border-radius: 2px; background: var(--color-muted); opacity: 0.45; }
+.d-answer tbody tr:first-child i { background: #f76b15; opacity: 1; }
+.d-answer ol { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 8px 0 10px; padding: 0; list-style: none; counter-reset: step; }
+.d-answer li { counter-increment: step; }
+.d-answer li::before { content: counter(step); margin-right: 8px; color: var(--color-muted); }
+@media (max-width: 40rem) {
+  .d-answer figcaption, .d-answer > div { padding-inline: 18px; }
+  .d-answer .d-answer__line { font-size: 1.1875rem; }
+  .d-answer ol { flex-direction: column; }
+}

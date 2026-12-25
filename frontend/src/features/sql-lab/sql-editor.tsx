@@ -76,13 +76,13 @@ const theme = EditorView.theme(
     ".cm-tooltip-autocomplete > ul > li": { padding: "3px 10px" },
     ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--line)", color: "var(--text)" },
     ".cm-completionDetail": { color: "var(--faint)", fontStyle: "normal", marginLeft: "0.8em" },
-    ".cm-completionMatchedText": { color: "var(--highlight)", textDecoration: "none", fontWeight: "600" },
+    ".cm-completionMatchedText": { color: "var(--highlight)", textDecoration: "none", fontWeight: "500" },
   },
   { dark: true },
 );
 
 const highlight = HighlightStyle.define([
-  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: "var(--highlight)", fontWeight: "600" },
+  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: "var(--highlight)", fontWeight: "500" },
   { tag: [t.string, t.special(t.string)], color: "#9fe3c0" },
   { tag: [t.number, t.bool, t.null], color: "#f5b97a" },
   { tag: [t.comment, t.lineComment, t.blockComment], color: "var(--faint)", fontStyle: "italic" },

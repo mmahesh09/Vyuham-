@@ -14,9 +14,7 @@ export const viewport: Viewport = { themeColor: "#000000" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <SiteProviders switchable>
-      {/* The lit sky behind the top of every marketing page; the homepage hero paints its own over it. */}
       <div className="site relative isolate">
-        <div className="page-glow" aria-hidden />
         {children}
       </div>
       <EnquiryWidget />

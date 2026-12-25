@@ -26,7 +26,7 @@ export function AuthVisual({ className = "" }: { className?: string }) {
     >
       <div className="hero-aurora" />
       <div className="flex w-full max-w-[520px] flex-col gap-7">
-        <p className="font-display text-[clamp(26px,2.4vw,32px)] font-bold leading-[1.15] tracking-[-0.035em] text-text">
+        <p className="font-display text-[clamp(26px,2.4vw,32px)] font-medium leading-[1.15] tracking-[-0.02em] text-text">
           <AuthQuote />
         </p>
 

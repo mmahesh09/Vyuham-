@@ -103,7 +103,7 @@ export function PricingSection({
         </div>
 
         {after && <div className="s-mt-xl">{after}</div>}
-        {footnote && <div className={cn("s-mt-xl s-small", !start && "text-center")}>{footnote}</div>}
+        {footnote && <div className={cn("s-small pt-[var(--space-xl)]", !start && "text-center")}>{footnote}</div>}
       </div>
     </div>
   );
@@ -139,7 +139,7 @@ function PlanCard({
           {plan.name}
           {plan.recommended && <span className="font-sans text-[14px] font-medium tracking-normal text-highlight">Recommended</span>}
         </h3>
-        <p className="text-[15px] leading-relaxed text-muted xl:min-h-[3lh]">{plan.description}</p>
+        <p className="text-[15px] leading-relaxed text-muted xl:min-h-[4lh]">{plan.description}</p>
       </div>
 
       <div className="flex flex-col gap-[var(--space-2xs)]">
@@ -149,7 +149,7 @@ function PlanCard({
           </span>
           {shown !== null && <span className="whitespace-nowrap text-[14px] text-faint">{free ? "forever" : "a month"}</span>}
         </p>
-        <p className="min-h-[1.25rem] text-[14px] text-faint">
+        <p className="min-h-[1.25rem] text-[14px] text-faint xl:min-h-[2lh]">
           {custom
             ? "Priced for your organization"
             : free
@@ -168,7 +168,7 @@ function PlanCard({
         >
           {plan.cta.label}
         </TrackedLink>
-        <p className="min-h-[1.25rem] text-center text-[13px] text-faint">{!free && !custom ? paidNote : null}</p>
+        <p className={cn("text-center text-[13px] text-faint xl:min-h-[2lh]", (free || custom) && "max-xl:hidden")}>{!free && !custom ? paidNote : null}</p>
       </div>
 
       <ul className="flex flex-col gap-[var(--space-sm)] border-t border-line pt-[var(--space-lg)] text-[15px] text-muted">

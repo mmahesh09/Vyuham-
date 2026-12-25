@@ -11,12 +11,16 @@
  * .theme-dark re-applies it to an island inside a light page. */
 :root,
 .theme-dark {
+  /* Nothing on the site or in the app is heavier than 500: this is what font-semibold and font-bold resolve to. */
+  --font-weight-semibold: 500;
+  --font-weight-bold: 500;
   --bg: #0a0a0b;
   --bg-alt: #0f0f11;
   --surface: #111113;
   --surface-2: #18181b;
   --line: #232327;
   --line-strong: #2f2f35;
+  --dot: #404040; /* the background dots, on the homepage and in the app */
   --primary: #f76b15; /* the logo's orange; primary buttons carry dark ink (--primary-foreground), 7:1 */
   --accent: #f87171; /* attention, failures, values going down */
   --highlight: #fb8a3c; /* links, focus ring, the accent as text: 7.6:1 on bg */
@@ -49,6 +53,7 @@
   --surface-2: #ebebe8;
   --line: #dededa;
   --line-strong: #cbcbc6;
+  --dot: #d4d4d4;
   --primary: #c2410c; /* white text at 5.2:1 */
   --primary-foreground: #ffffff;
   --accent: #c8323c;
@@ -533,14 +538,13 @@ html {
   pointer-events: none;
   background: radial-gradient(60% 70% at 50% 0%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 72%);
 }
-/* The app's accent: the same light, far fainter, so it never competes with charts and tables. */
-.app-glow {
+/* The app's background: the homepage's dots. Cards and tables are solid, so it only shows between them. */
+.app-dots {
   position: absolute;
-  inset: 0 0 auto;
-  height: 320px;
+  inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(55% 80% at 50% 0%, color-mix(in srgb, var(--primary) 13%, transparent), transparent 75%);
+  background: radial-gradient(var(--dot) 1px, transparent 1px) 0 0 / 20px 20px;
 }
 
 /* Product screenshots (homepage): a hairline frame with a lit top edge, like a window seen in the dark. */
@@ -796,13 +800,13 @@ details[open] mark.mark {
 @utility type-section {
   font-size: var(--type-section, 17px);
   line-height: 1.35;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   letter-spacing: -0.01em;
 }
 @utility type-insight {
   font-size: var(--type-insight, 21px);
   line-height: 1.35;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   letter-spacing: -0.015em;
 }
 @utility type-kpi {
@@ -851,15 +855,17 @@ details[open] mark.mark {
   --sidebar: var(--bg);
   --sidebar-accent: var(--surface-2);
 
+  --font-weight-medium: 450; /* what font-medium resolves to */
+
   /* Type: Instrument Sans titles set tight, numbers in mono so columns of figures line up. */
-  --type-title: 26px;
-  --type-title-weight: 700;
-  --type-title-tracking: -0.03em;
+  --type-title: 22px;
+  --type-title-weight: 500;
+  --type-title-tracking: -0.02em;
   --type-section: 14px;
-  --type-insight: 16px;
-  --type-kpi: 26px;
-  --type-kpi-weight: 500;
-  --type-kpi-tracking: -0.03em;
+  --type-insight: 15px;
+  --type-kpi: 24px;
+  --type-kpi-weight: 400;
+  --type-kpi-tracking: -0.02em;
   --type-kpi-font: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
@@ -878,6 +884,12 @@ details[open] mark.mark {
 :root:has(.app-shell) body {
   background: var(--bg);
   font-size: 14px;
+}
+@layer base {
+  /* The browser's own bold, for tags without a weight class. */
+  :where(b, strong, th) {
+    font-weight: var(--font-weight-semibold);
+  }
 }
 :root:has(.app-shell) :focus-visible {
   outline-offset: 2px;

@@ -2,19 +2,12 @@ import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ANNOUNCEMENT } from "@/content/announcement";
+import { getAllPosts } from "@/lib/blog";
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
-import {
-  ClosingSection,
-  LightHero,
-  ProductSection,
-  ReasonsSection,
-  TabsSection,
-  WorkspaceSection,
-} from "@/components/marketing/light-home";
-import LogoCloud from "@/components/logo-cloud-1";
-import { NextSection } from "@/components/marketing/next-section";
-import { PlatformBento } from "@/components/marketing/platform-bento";
+import { Actions, BenefitsSection, LightHero, ProductSection, SecuritySection } from "@/components/marketing/light-home";
 import { SiteFooter } from "@/components/marketing/site-footer";
+import { StepsSection } from "@/components/marketing/steps-section";
 import { SiteNav } from "@/components/marketing/site-nav";
 
 const SITE_NAME = "Vyuham";
@@ -168,7 +161,9 @@ const JSON_LD = {
   ],
 };
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const [post] = await getAllPosts();
+  const news = ANNOUNCEMENT ?? (post ? { text: `New on the blog: ${post.seoTitle ?? post.title}`, href: `/blog/${post.slug}` } : null);
   return (
     <>
       <script
@@ -179,31 +174,33 @@ export default function LandingPage() {
       <div className="d-home">
         <SiteNav />
         <main>
-          <LightHero />
-          <LogoCloud />
+          <LightHero news={news} />
           <ProductSection />
-          <PlatformBento />
-          <WorkspaceSection />
-          <TabsSection />
-          <ReasonsSection />
-          <NextSection />
-          <ClosingSection />
-
+          <BenefitsSection />
+          <StepsSection />
+          <SecuritySection />
           <section id="faq" aria-labelledby="faq-title" className="d-sec d-faq">
-              <h2 id="faq-title" className="d-h2">
-                Questions, answered
-              </h2>
-              <div className="s-faq">
-                {FAQ.map(({ q, a }) => (
-                  <details key={q}>
-                    <summary>
-                      {q}
-                      <Plus aria-hidden />
-                    </summary>
-                    <p>{a}</p>
-                  </details>
-                ))}
+            <h2 id="faq-title" className="d-h2">
+              Questions, answered
+            </h2>
+            <div className="s-faq">
+              {FAQ.map(({ q, a }) => (
+                <details key={q}>
+                  <summary>
+                    {q}
+                    <Plus aria-hidden />
+                  </summary>
+                  <p>{a}</p>
+                </details>
+              ))}
+            </div>
+            <div id="pricing" className="d-close">
+              <div>
+                <h2 className="d-h2">Connect one table. Ask it something.</h2>
+                <p>Free during the beta. No card needed.</p>
               </div>
+              <Actions place="closing" more={{ href: "/pricing", label: "Compare plans" }} />
+            </div>
           </section>
         </main>
         <SiteFooter showCta={false} />

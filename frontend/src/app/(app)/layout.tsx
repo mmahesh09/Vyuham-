@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Topbar workspaceName={user.workspace.name} userName={user.name} />
             {/* Workbench pages (SQL, pipeline canvas) opt out of this padding with PageContainer width="bleed". */}
             <main className="relative isolate flex flex-1 flex-col px-4 py-5 sm:px-6">
-              <div className="app-glow" aria-hidden />
+              <div className="app-dots" aria-hidden />
               <MfaRequiredBanner />
               <VerifyEmailBanner />
               {children}

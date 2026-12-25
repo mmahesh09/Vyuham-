@@ -1,22 +1,28 @@
 import type { PricingPlan } from "@/components/ui/pricing-section";
-import { annualPrice, formatBytes, PLAN_CONFIG, PLANS, type PlanConfig } from "@/features/billing/plans";
+import { annualPrice, formatBytes, PLANS, type PlanConfig } from "@/features/billing/plans";
 
 const n = (v: number) => v.toLocaleString("en-IN");
 
-/** A plan's "what you get" lines: limits first, then features, then support. */
+/** What each plan is chosen for. The full list is the comparison table on /pricing. */
+const STANDOUT: Record<string, string> = {
+  free: "File uploads and plain-English questions",
+  starter: "Database connections and scheduled pipelines",
+  pro: "Data quality rules and Predict a column",
+  business: "Audit log",
+};
+
+/** A plan's six "what you get" lines, in the same order on every card so they compare across. */
 function highlights(p: PlanConfig): string[] {
   if (p.monthly_price === null) {
     return ["Custom users, storage and usage", "Every feature on Business", "Custom support agreement", "Invoice billing"];
   }
-  const perWs = p.ai_credit_scope === "workspace" ? " per workspace" : "";
   return [
     `${p.seats} ${p.seats === 1 ? "user" : "users"}, ${p.workspaces} ${p.workspaces === 1 ? "workspace" : "workspaces"}`,
     `${formatBytes(p.storage_bytes!)} storage`,
-    `${n(p.ai_credits_per_month!)} AI credits a month${perWs}`,
+    `${n(p.ai_credits_per_month!)} AI credits a month${p.ai_credit_scope === "workspace" ? " per workspace" : ""}`,
     `${n(p.pipeline_runs_per_day!)} pipeline runs a day`,
-    `${p.datasets} datasets, ${p.dashboards === null ? "dashboards without a set cap" : `${p.dashboards} dashboards`}`,
-    ...p.features.filter((f) => f !== "analytics.ai_analyst").map((f) => PLAN_CONFIG.features[f as keyof typeof PLAN_CONFIG.features]),
-    `${p.support} support`,
+    STANDOUT[p.id],
+    /email$/i.test(p.support) ? `${p.support} support` : p.support,
   ];
 }
 

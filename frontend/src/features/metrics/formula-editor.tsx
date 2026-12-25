@@ -30,7 +30,7 @@ const formulaLanguage = StreamLanguage.define({
 });
 
 const highlight = HighlightStyle.define([
-  { tag: t.keyword, color: "var(--highlight)", fontWeight: "600" },
+  { tag: t.keyword, color: "var(--highlight)", fontWeight: "500" },
   { tag: t.string, color: "#9fe3c0" },
   { tag: t.number, color: "#f5b97a" },
   { tag: t.propertyName, color: "var(--text)" },

@@ -7,8 +7,8 @@ const NAMES = ["PostgreSQL", "MySQL", "MariaDB", "SQL Server", "Amazon Redshift"
 
 export default function LogoCloud() {
   return (
-    <section aria-labelledby="logos-title" className="d-logos">
-      <h2 id="logos-title">Reads directly from the databases you run</h2>
+    <div className="d-logos">
+      <p>Reads directly from the databases you run</p>
       <ul>
         {NAMES.map((name) => {
           const logo = DATABASE_LOGOS.find((l) => l.name === name);
@@ -26,6 +26,6 @@ export default function LogoCloud() {
           );
         })}
       </ul>
-    </section>
+    </div>
   );
 }

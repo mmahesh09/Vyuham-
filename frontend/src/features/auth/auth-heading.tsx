@@ -1,7 +1,7 @@
 export function AuthHeading({ title, subtitle }: { title: string; subtitle: React.ReactNode }) {
   return (
     <div className="mb-8">
-      <h1 className="font-display text-[clamp(30px,2.6vw,36px)] font-bold leading-[1.1] tracking-[-0.04em]">{title}</h1>
+      <h1 className="font-display text-[clamp(30px,2.6vw,36px)] font-medium leading-[1.1] tracking-[-0.02em]">{title}</h1>
       <p className="mt-3 text-[15px] leading-relaxed text-muted">{subtitle}</p>
     </div>
   );

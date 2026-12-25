@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { ArchLight } from "@/components/marketing/hero-light";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { PricingSection } from "@/components/ui/pricing-section";
@@ -28,7 +27,6 @@ export default function PricingPage() {
       <SiteHeader />
       <main className="flex-1">
         <div className="relative isolate overflow-x-clip">
-          <ArchLight />
           <PricingSection
             title="Power your data. Not your overhead."
             subtitle="Analytics, data engineering and AI in one platform. Start free and scale when your team is ready."

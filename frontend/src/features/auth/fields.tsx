@@ -84,7 +84,7 @@ export function SubmitButton({ ready, pending, children }: { ready: boolean; pen
       type="submit"
       disabled={pending}
       className={cn(
-        "mt-2 h-11 w-full rounded-lg text-[15px] font-semibold transition-[background-color,color,box-shadow] duration-200 disabled:cursor-not-allowed",
+        "mt-2 h-11 w-full rounded-lg text-[15px] font-medium transition-[background-color,color,box-shadow] duration-200 disabled:cursor-not-allowed",
         ready
           ? "bg-primary text-primary-foreground hover:bg-[color-mix(in_oklch,var(--primary),white_10%)] disabled:opacity-70"
           : "bg-surface text-faint hover:bg-surface-2 hover:text-muted",

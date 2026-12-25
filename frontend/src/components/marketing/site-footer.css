@@ -17,7 +17,7 @@
   font-size: 1.125rem; line-height: 1.4; color: var(--soft); transition: background-color 0.35s ease, color 0.35s ease;
 }
 .f-area > svg { width: min(240px, 60%); height: auto; margin-bottom: 32px; overflow: visible; }
-.f-area__name { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; font-family: var(--font-display); font-weight: 500; font-size: clamp(1.5rem, 2.4vw, 2.125rem); line-height: 1.05; letter-spacing: -0.035em; color: var(--ink); transition: color 0.35s ease; }
+.f-area__name { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; font-family: var(--font-display); font-weight: 500; font-size: clamp(1.5rem, 2.4vw, 2.125rem); line-height: 1.05; letter-spacing: -0.02em; color: var(--ink); transition: color 0.35s ease; }
 .f-area__name svg { flex: none; width: 0.8em; height: 0.8em; color: var(--accent); transition: translate 0.35s var(--ease-out), color 0.35s ease; }
 .f-area rect, .f-area path { transition: fill 0.35s ease, stroke 0.35s ease, scale 0.5s var(--ease-out); }
 .f-art__ink { fill: var(--ink); }
