@@ -238,13 +238,25 @@
 }
 @media (max-width: 40rem) {
   .d-home { --d-side: 20px; --d-gap: 88px; }
-  .d-home .d-h1 { font-size: clamp(2.375rem, 11.4vw, 3rem); }
+  /* Quieter type and buttons: at desktop scale they crowd a phone */
+  .d-home .d-h1 { font-size: clamp(1.875rem, 8.6vw, 2.25rem); line-height: 1.08; letter-spacing: -0.035em; }
+  .d-home .d-h2 { font-size: clamp(1.625rem, 7.2vw, 1.875rem); line-height: 1.12; letter-spacing: -0.03em; }
+  .d-lead { font-size: 1rem; line-height: 1.5; }
+  .d-hero__in .d-lead { margin-top: 16px; }
+  .d-proof { gap: 6px 16px; margin-bottom: 18px; font-size: 0.8125rem; }
+  .d-proof svg { width: 15px; height: 15px; }
+  .d-act { gap: 10px; margin-top: 24px; }
+  .d-btn { min-height: 44px; padding-inline: 16px; border-radius: 10px; font-size: 0.9375rem; }
   /* The light gets its own space under the words */
   .d-hero { min-height: 0; padding-block: 124px 56px; }
   :root:not(.light) :is(.d-hero, .d-close__in) { min-height: 0; padding-bottom: 330px; }
   :root:not(.light) .d-close__in { padding-top: 0; }
-  .d-sky, .d-close__in > .d-light { top: auto; height: 400px; }
-  .d-sky::after, .d-close__in > .d-light::after { background: linear-gradient(var(--color-paper), #0000 34%, #0000 78%, var(--color-paper)); }
+  .d-close__in > .d-light { top: auto; height: 400px; }
+  /* The picture runs up behind the words: its dark sky is their ground, its clouds fill the space below */
+  :root:not(.light) .d-hero { padding-bottom: 300px; }
+  .d-sky { top: auto; height: 480px; }
+  .d-sky::after { background: linear-gradient(var(--color-paper), #0a0a0bcc 18%, #0a0a0b59 34%, #0000 46%, #0000 82%, var(--color-paper)); }
+  .d-close__in > .d-light::after { background: linear-gradient(var(--color-paper), #0000 34%, #0000 78%, var(--color-paper)); }
   .d-logos ul { grid-template-columns: repeat(2, auto); gap: 28px 20px; }
   .d-logos li { gap: 9px; font-size: 1.0625rem; }
   .d-logos svg { width: 22px; height: 22px; }
