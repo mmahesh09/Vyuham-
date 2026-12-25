@@ -33,5 +33,8 @@ export const PRICING_PLANS: PricingPlan[] = PLANS.map((p) => ({
 }));
 
 export const PAID_NOTE = "Paid plans open soon. You start on Free.";
+/** True while PLAN_LIMITS_ENFORCED is off (backend/app/plans.py). Change it when enforcement is switched on. */
+export const BETA_ACCESS =
+  "These limits start when paid plans open. During the beta, every account can use every feature below, including database connections, at no charge.";
 export const PRICE_FOOTNOTE =
   "Prices in Indian rupees, before applicable taxes. Vyuham is free during the beta: no card is taken and nothing is charged until paid plans open.";

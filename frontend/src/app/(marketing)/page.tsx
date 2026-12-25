@@ -56,10 +56,10 @@ const FEATURES = [
 const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
   {
     q: "How much does it cost?",
-    text: "Free during the beta, with no card needed. Paid plans start after the beta.",
+    text: "Free during the beta, with no card needed. That includes connecting your own databases. Paid plans start after the beta.",
     a: (
       <>
-        Free during the beta, with no card needed. Paid plans start after the beta.{" "}
+        Free during the beta, with no card needed. That includes connecting your own databases. Paid plans start after the beta.{" "}
         <Link href="/pricing" className="s-link s-nowrap">
           See pricing
         </Link>

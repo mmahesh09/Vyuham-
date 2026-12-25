@@ -97,7 +97,7 @@ export function LightHero() {
             <Eye aria-hidden /> Read-only on your databases
           </span>
           <span>
-            <Check aria-hidden /> Free in beta, no card
+            <Check aria-hidden /> Free in beta, databases included, no card
           </span>
         </p>
         <h1 id="hero-title" className="d-h1">
