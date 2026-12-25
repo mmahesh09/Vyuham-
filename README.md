@@ -1,103 +1,124 @@
-# Vyuham
+<p align="center">
+  <a href="https://vyuham-six.vercel.app">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/readme/hero-still.webp">
+      <img src="docs/readme/hero.webp" width="100%" alt="Vyuham. Ask your database. See how it got the answer.">
+    </picture>
+  </a>
+</p>
 
-**One copy of your data. Two teams working on it.**
+<p align="center">
+  <a href="https://vyuham-six.vercel.app"><img src="https://img.shields.io/website?url=https%3A%2F%2Fvyuham-six.vercel.app&up_message=online&down_message=offline&label=vyuham&style=flat-square" alt="Is Vyuham online?"></a>
+  <a href="https://vyuham-six.vercel.app/pricing"><img src="https://img.shields.io/badge/beta-free%2C_no_card-F76B15?style=flat-square" alt="Free during the beta, no card"></a>
+  <a href="https://vyuham-six.vercel.app/integrations"><img src="https://img.shields.io/badge/your_databases-read--only-2EA043?style=flat-square" alt="Read-only on your databases"></a>
+</p>
 
-Ask your data in plain English, build pipelines in SQL, and mask sensitive columns, all in one workspace.
+Someone asks why sales dropped last week. The answer is in your database, and getting it out means finding the one person who knows how, then hoping their number matches the one in the spreadsheet.
 
-🌐 **Live site:** [vyuham-six.vercel.app](https://vyuham-six.vercel.app)
-&nbsp;·&nbsp; [Start for free](https://vyuham-six.vercel.app/signup)
-&nbsp;·&nbsp; [Try the sample data](https://vyuham-six.vercel.app/try)
+With Vyuham you type the question yourself. You get a chart, a one-line answer, and the rows it came from.
 
-> **Free during the beta.** No card needed, and nothing is charged until paid plans open.
+<p align="center">
+  <a href="https://vyuham-six.vercel.app/signup"><img src="https://img.shields.io/badge/Start_for_free-F76B15?style=for-the-badge" alt="Start for free"></a>
+  &nbsp;
+  <a href="https://vyuham-six.vercel.app/try"><img src="https://img.shields.io/badge/Try_the_sample_data-24292F?style=for-the-badge" alt="Try the sample data"></a>
+</p>
 
----
+## From your tables to an answer
 
-## The problem
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/tour-light.webp">
+  <img src="docs/readme/tour-dark.webp" width="100%" alt="Four screens from Vyuham: connecting a database, cleaning orders in a pipeline, asking for revenue by channel, and a six-month revenue forecast.">
+</picture>
 
-Most small teams juggle four tools: a spreadsheet, a script, a pipeline tool and a BI tool. Each one keeps its own copy of the data and its own rules, so numbers drift apart and access is hard to control.
+1. **Connect the data you have.** Pick your database or upload a file. After the first sync, Vyuham can fetch only the rows that changed.
+2. **Clean it once.** Drop duplicates and stop bad rows. What passes becomes the table your whole team reads.
+3. **Ask in plain English.** Type "revenue by channel" and see which channel leads, and by how much.
+4. **See where it's heading.** Turn on a forecast. It shows its range, and how far off it was on months that already happened.
 
-Vyuham replaces that with **one workspace where the same tables serve every step**: from raw data, to clean tables, to the answer on a dashboard, under one set of access rules.
+## Check the answer before you repeat it
 
-## Who it's for
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/checks-light.webp">
+  <img src="docs/readme/checks-dark.webp" width="100%" alt="Three screens from Vyuham: the steps behind an answer, customer emails and phone numbers masked for viewers, and the read-only setup for a database.">
+</picture>
 
-- Teams where **engineers prepare data** and **analysts or business users ask questions**
-- Small companies where **one person does both**
+- **Open any answer** to see the steps it took and how many rows it used. Vyuham also adds up the chart and compares it with the total.
+- **Mask a column once,** such as customer emails. People who shouldn't see it get the masked version in every dashboard, export and shared link.
+- **Your database stays as it is.** Vyuham reads from it and never writes to it.
 
-## What's inside
+## Works with
 
-| Area | For | What it does |
-| --- | --- | --- |
-| **Kaveri** | Engineering teams | Connections, Bronze-to-Gold pipelines, quality gates, and SQL with dynamic tables |
-| **Vyuham** | Analytics teams | Plain-English questions, dashboards, metrics, alerts and reports |
-| **Governance** | Both teams | Finds sensitive columns and masks them by role across queries, exports, dashboards and share links |
+<p>
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL">
+  <img src="https://img.shields.io/badge/MariaDB-003545?style=for-the-badge&logo=mariadb&logoColor=white" alt="MariaDB">
+  <img src="https://img.shields.io/badge/SQL_Server-CC2927?style=for-the-badge" alt="SQL Server">
+  <img src="https://img.shields.io/badge/Amazon_Redshift-beta-8C4FFF?style=for-the-badge" alt="Amazon Redshift, in beta">
+  <img src="https://img.shields.io/badge/Google_Sheets-34A853?style=for-the-badge&logo=googlesheets&logoColor=white" alt="Google Sheets">
+  <img src="https://img.shields.io/badge/Excel_and_CSV-217346?style=for-the-badge" alt="Excel and CSV files">
+</p>
 
-## How it works
+## What your team gets
 
-1. **Connect:** upload Excel or CSV files, or connect read-only to PostgreSQL or MySQL (MariaDB works through the MySQL option).
-2. **Build:** design pipelines on a visual canvas and schedule Gold tables.
-3. **Check:** add quality rules for not-null, unique, range and pattern checks.
-4. **Ask:** type a question in plain English, or write SQL in the Workbench.
-5. **Share:** publish dashboards, reports and links, with sensitive data masked by role.
-
-## Features
-
-### Data engineering (Kaveri)
-- Read-only database connections and file uploads
-- Visual pipeline canvas with scheduled Gold tables
-- Quality checks that stop bad data moving forward
-- SQL Workbench with dynamic tables that refresh their upstream tables first
-
-### Analytics (Vyuham)
-- Plain-English questions answered with one line, a chart and the query behind it
-- Dashboards with explanatory sentences, a shared date filter and templates
-- Metrics catalog to keep definitions consistent
-- Alerts, scheduled PDF or Excel/CSV reports, and share links
-
-### Governance and security
-- Automatic detection and role-based masking of sensitive columns
-- Roles: owner, admin, analyst and viewer
-- Audit log of activity
-
-### Optional AI
-- SQL help while you write queries
-- An AI Data Engineer that drafts pipelines for a person to approve
-- The AI sees only table and column names, never sensitive values
+| If you... | Vyuham gives you |
+| --- | --- |
+| **Run the business** | Plain-English questions, and dashboards that say what changed and why |
+| **Report the numbers** | One agreed definition for each metric, and PDF, Excel or CSV reports sent on a schedule |
+| **Look after the data** | Pipelines you draw on a canvas, with checks that stop bad rows before they reach a report |
+| **Answer for privacy** | A scan that finds sensitive columns, control over who sees what, and a log of who did what |
 
 ## Pricing
 
-Prices are in Indian rupees, before taxes. **Nothing is charged during the beta.**
+Everything is free during the beta. These are the prices planned for after it, in Indian rupees and before tax.
 
-| Plan | Price |
-| --- | --- |
-| Free | ₹0 (1 editor, 2 viewers, 1 workspace) |
-| Starter | ₹1,499 / month |
-| Pro *(recommended)* | ₹4,999 / month, with machine learning |
-| Business and Enterprise | Contact sales |
+| Plan | Per month | Users | Viewers | Workspaces |
+| --- | --- | --- | --- | --- |
+| **Free** | ₹0 | 1 | 2 | 1 |
+| **Starter** | ₹1,499 | 2 | 10 | 1 |
+| **Pro** | ₹4,999 | 5 | 50 | 3 |
 
-Full comparison: [vyuham-six.vercel.app/pricing](https://vyuham-six.vercel.app/pricing)
+Larger teams can [see every plan](https://vyuham-six.vercel.app/pricing).
 
-## Links
+## Questions people ask
 
-| Page | Link |
-| --- | --- |
-| Sample data | [/try](https://vyuham-six.vercel.app/try) |
-| Pricing | [/pricing](https://vyuham-six.vercel.app/pricing) |
-| Help centre | [/help](https://vyuham-six.vercel.app/help) |
-| Support | [/support-center](https://vyuham-six.vercel.app/support-center) |
-| System status | [/status](https://vyuham-six.vercel.app/status) |
-| Blog | [/blog](https://vyuham-six.vercel.app/blog) |
-| About | [/about](https://vyuham-six.vercel.app/about) |
+<details>
+<summary><b>What does the AI see?</b></summary>
+<br>
 
-## Current limitations
+The datasets and columns you're allowed to see, with a few example values. Values from masked columns are never sent, and hidden columns are left out completely. Vyuham checks the AI's plan against your tables before it runs anything.
 
-- Google Sheets synchronization is not yet available
-- Pipelines run SQL only, with no Python, Spark, notebooks or machine learning
-- Databases must be reachable by the service; private network connectivity and change-data capture are not provided
+</details>
 
-## Ownership
+<details>
+<summary><b>Can Vyuham change anything in my database?</b></summary>
+<br>
 
-Vyuham is a private, proprietary project and is not open source. No part of it may be copied, modified or distributed without the owner's written consent.
+No. Vyuham only reads from the databases you connect.
 
-See the [Terms](https://vyuham-six.vercel.app/terms) and [Privacy Policy](https://vyuham-six.vercel.app/privacy).
+</details>
 
-© 2026 Vyuham. All rights reserved.
+<details>
+<summary><b>Can I look around before connecting my own data?</b></summary>
+<br>
+
+Yes. [The sample data](https://vyuham-six.vercel.app/try) opens without an account. Pick a question about a small shop's sales and see the answer and its chart.
+
+</details>
+
+<details>
+<summary><b>What's coming next?</b></summary>
+<br>
+
+Predicting a column from your past data, and a Windows app that works offline. Neither is out yet.
+
+</details>
+
+## Come and talk to us
+
+[Why we're building it](https://vyuham-six.vercel.app/story) · [Help center](https://vyuham-six.vercel.app/help) · [Support](https://vyuham-six.vercel.app/support-center) · [Blog](https://vyuham-six.vercel.app/blog) · [Status](https://vyuham-six.vercel.app/status) · [Privacy](https://vyuham-six.vercel.app/privacy) · [Terms](https://vyuham-six.vercel.app/terms)
+
+<p>
+  <a href="https://www.linkedin.com/company/vyuhamai/"><img src="https://img.shields.io/badge/Follow_on_LinkedIn-0A66C2?style=for-the-badge" alt="Follow Vyuham on LinkedIn"></a>
+</p>
+
+<sub>© 2026 Vyuham. The screens above show sample data.</sub>
