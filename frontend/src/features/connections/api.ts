@@ -77,6 +77,8 @@ export type DatabaseInfo = {
   label: string;
   default_port: number;
   capabilities: { ssl_modes: SslMode[]; client_certificates?: boolean };
+  /** From the connector catalog (backend/app/connectors/catalog.json). */
+  status?: "available" | "beta" | null;
 };
 
 export const KIND_LABEL: Record<ConnectionKind, string> = { postgres: "PostgreSQL", mysql: "MySQL", sqlserver: "SQL Server", redshift: "Amazon Redshift" };

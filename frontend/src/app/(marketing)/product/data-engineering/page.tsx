@@ -34,7 +34,7 @@ const CONTENT: ProductPageContent = {
   },
   featuresTitle: "What engineers get",
   features: [
-    ["Incremental sync", "Connect PostgreSQL, MySQL, MariaDB, SQL Server or Amazon Redshift read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table. PostgreSQL can use CA and client certificates, and each connection has a schema catalog to browse before you copy anything."],
+    ["Incremental sync", "Connect PostgreSQL, MySQL, MariaDB, SQL Server or Amazon Redshift (beta) read-only and bring across only the rows that changed. Append or upsert, with a checkpoint kept for every table. PostgreSQL can use CA and client certificates, and each connection has a schema catalog to browse before you copy anything."],
     ["Files and sheets", "Upload CSV, Excel, JSON or Parquet, including a zipped folder of partitioned Parquet, or import a Google Sheet shared by link and refresh it hourly or daily."],
     ["Pipelines on a canvas", "Read, join, union, filter, aggregate, sort, rename, cast, add calculated columns, remove duplicates, branch and validate, as steps you can see, each with its own log. Compare versions and restore an old one, run backfills, cancel a run and watch its metrics. A destination can append, replace or merge new rows into a Gold table by key."],
     ["Schedules that fit", "Run a pipeline when you start it, every hour, day or week, every few minutes or hours, on a cron expression in the timezone you choose, or when another pipeline finishes. Get told when a run fails, or when it succeeds."],

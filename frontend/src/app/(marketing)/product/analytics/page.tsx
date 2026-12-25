@@ -71,7 +71,7 @@ const CONTENT: ProductPageContent = {
     },
     {
       q: "Where does the data come from?",
-      a: "Uploaded files, connected PostgreSQL, MySQL, SQL Server or Amazon Redshift databases, and the Gold tables your engineers build with Vyuham pipelines, all in one workspace.",
+      a: "Uploaded files, connected PostgreSQL, MySQL, SQL Server or Amazon Redshift (beta) databases, and the Gold tables your engineers build with Vyuham pipelines, all in one workspace.",
     },
   ],
   close: "Upload a file and ask your first question.",

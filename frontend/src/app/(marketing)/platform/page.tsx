@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 
 /** The philosophy, with what each line means in the product today. */
 const PRINCIPLES: [string, string][] = [
-  ["Bring your own data", "Connect PostgreSQL, MySQL, MariaDB, SQL Server or Amazon Redshift read-only, or upload files and Google Sheets. Vyuham never writes to your sources."],
+  ["Bring your own data", "Connect PostgreSQL, MySQL, MariaDB, SQL Server or Amazon Redshift (beta) read-only, or upload files and Google Sheets. Vyuham never writes to your sources."],
   ["Bring your own infrastructure", "Use Vyuham in our cloud, or run the whole platform on your own server with Docker Compose and reach databases on your private network. Running its pipelines and models on your own Spark, Trino or MLflow is on the roadmap."],
   ["Use the tools you prefer", "Airflow, Airbyte or cron can trigger refreshes through a hook, alerts can post to any webhook, and results export to Excel, CSV and PDF."],
   ["Keep control of your data", "Roles, column access and masking apply everywhere, including AI requests. Every action and query is logged, and each workspace is isolated from the others."],
@@ -32,7 +32,7 @@ const PRINCIPLES: [string, string][] = [
 
 /** What plugs in today, and what is planned. Only real integrations. */
 const TOOLS_NOW = [
-  "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift, read-only",
+  "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (beta), read-only",
   "CSV, Excel, JSON and Parquet files, and Google Sheets shared by link",
   "Airflow, Airbyte and cron, through refresh hooks",
   "Email and webhooks for alerts and digests",

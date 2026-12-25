@@ -9,6 +9,7 @@
     "lint": "eslint",
     "ui:tokens": "node scripts/brand-tokens.mjs",
     "plans:sync": "node scripts/plans.mjs",
+    "connectors:sync": "node scripts/connectors.mjs",
     "test:unit": "node --test \"src/**/*.test.ts\"",
     "content:sync": "node scripts/site-content.mjs"
   },

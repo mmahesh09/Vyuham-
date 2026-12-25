@@ -29,7 +29,7 @@ import {
   useTableColumns,
   useTablePreview,
   useTestConnection,
-  type ConnectionKind,
+  type ConnectionKind, type DatabaseInfo,
   type Refresh,
   type SslMode,
 } from "./api";
@@ -93,10 +93,13 @@ export function ConnectDatabaseDialog({
   open,
   onOpenChange,
   connectionId: savedId = null,
+  kind = "postgres",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   connectionId?: string | null;
+  /** The database already chosen, when opened from the store. */
+  kind?: ConnectionKind;
 }) {
   const [step, setStep] = useState(savedId ? 1 : 0);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -125,7 +128,7 @@ export function ConnectDatabaseDialog({
     if (!open) return;
     setStep(savedId ? 1 : 0);
     setConnectionId(savedId);
-    setForm(EMPTY);
+    setForm({ ...EMPTY, kind, port: String(DEFAULT_PORT[kind]) });
     setUrlText("");
     setPicked([]);
     setSearch("");
@@ -139,7 +142,7 @@ export function ConnectDatabaseDialog({
     create.reset();
     sync.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, savedId]);
+  }, [open, savedId, kind]);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -158,7 +161,7 @@ export function ConnectDatabaseDialog({
   const detailsComplete = Boolean(fields.host && fields.database && fields.username && form.password) && !certProblem;
 
   // The server's list, so a database added there shows up here; the built-in list until it answers.
-  const databases = settings.data?.databases ?? (Object.keys(KIND_LABEL) as ConnectionKind[]).map((kind) => ({ kind, label: KIND_LABEL[kind], default_port: DEFAULT_PORT[kind], capabilities: { ssl_modes: ["require", "verify-full", "disable"] as SslMode[], client_certificates: false } }));
+  const databases: DatabaseInfo[] = settings.data?.databases ?? (Object.keys(KIND_LABEL) as ConnectionKind[]).map((kind) => ({ kind, label: KIND_LABEL[kind], default_port: DEFAULT_PORT[kind], capabilities: { ssl_modes: ["require", "verify-full", "disable"] as SslMode[], client_certificates: false } }));
   const capabilities = databases.find((d) => d.kind === form.kind)?.capabilities;
   const sslModes = capabilities?.ssl_modes ?? ["require", "disable"];
   const takesCertificates = Boolean(capabilities?.client_certificates) && form.ssl_mode !== "disable";
@@ -241,7 +244,7 @@ export function ConnectDatabaseDialog({
         {step === 0 && (
           <div className="flex flex-col gap-5">
             <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Database type">
-              {databases.map(({ kind: k, label, default_port, capabilities }) => (
+              {databases.map(({ kind: k, label, default_port, capabilities, status }) => (
                 <button
                   key={k}
                   type="button"
@@ -265,7 +268,10 @@ export function ConnectDatabaseDialog({
                     <Database className="size-[18px]" aria-hidden />
                   </span>
                   <span className="flex min-w-0 flex-col">
-                    <span className="text-[14.5px] font-medium text-text">{label}</span>
+                    <span className="text-[14.5px] font-medium text-text">
+                      {label}
+                      {status === "beta" && <span className="ml-2 text-[12px] font-normal text-muted">Beta</span>}
+                    </span>
                     <span className="text-[12px] text-faint">{KIND_HINT[k]}</span>
                   </span>
                 </button>

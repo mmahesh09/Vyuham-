@@ -27,6 +27,7 @@ NOT_BY_ID = {
     "/print/": "a short-lived signed token",
     "/report-files/{token}": "a short-lived signed token",
     "/kb/articles/": "help articles are public",
+    "/connectors/{connector_id}/request": "a name from the catalog, the same for everyone; the row is this workspace's own",
     "/templates/{template_id}": "templates are the same for everyone; the dataset is in the body (below)",
 }
 OK = {200, 201, 202, 204}

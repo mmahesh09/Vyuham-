@@ -1,0 +1,198 @@
+{
+  "categories": [
+    {
+      "id": "database",
+      "label": "Databases"
+    },
+    {
+      "id": "warehouse",
+      "label": "Warehouses"
+    },
+    {
+      "id": "engine",
+      "label": "Your own engines"
+    }
+  ],
+  "connectors": [
+    {
+      "id": "postgresql",
+      "name": "PostgreSQL",
+      "category": "database",
+      "status": "available",
+      "description": "Read tables and views from any hosted or self-managed Postgres.",
+      "kind": "postgres",
+      "setup": [
+        "Create a read-only user. Vyuham gives you the SQL if the one you use can change data",
+        "Make sure the database accepts connections from the internet, or from Vyuham's address only",
+        "Have the host, port (5432 unless you changed it), database name, username and password ready",
+        "Connect to a read replica if you have one"
+      ],
+      "permissions": [
+        "CONNECT on the database",
+        "USAGE on each schema",
+        "SELECT on the tables you want to bring in"
+      ],
+      "capabilities": [
+        "schemas",
+        "scheduled_refresh",
+        "incremental",
+        "delete_detection",
+        "client_certificates"
+      ],
+      "docs": "/integrations/postgresql",
+      "live_test": "tests/test_connectors_live.py"
+    },
+    {
+      "id": "mysql",
+      "name": "MySQL and MariaDB",
+      "category": "database",
+      "status": "beta",
+      "description": "Read tables and views from a MySQL or MariaDB database.",
+      "kind": "mysql",
+      "setup": [
+        "Create a read-only user. Vyuham gives you the SQL if the one you use can change data",
+        "Make sure the database accepts connections from the internet, or from Vyuham's address only",
+        "Have the host, port (3306 unless you changed it), database name, username and password ready",
+        "Connect to a read replica if you have one"
+      ],
+      "permissions": [
+        "SELECT on the tables you want to bring in"
+      ],
+      "capabilities": [
+        "scheduled_refresh",
+        "incremental",
+        "delete_detection"
+      ],
+      "docs": "/integrations/mysql",
+      "live_test": "tests/test_connectors_live.py"
+    },
+    {
+      "id": "sql-server",
+      "name": "SQL Server and Azure SQL",
+      "category": "database",
+      "status": "beta",
+      "description": "Read tables and views from SQL Server or Azure SQL Database.",
+      "kind": "sqlserver",
+      "setup": [
+        "Create a login that can only read",
+        "Make sure the database accepts connections from the internet, or from Vyuham's address only",
+        "Have the host, port (1433 unless you changed it), database name, username and password ready"
+      ],
+      "permissions": [
+        "CONNECT on the database",
+        "SELECT on the tables you want to bring in"
+      ],
+      "capabilities": [
+        "schemas",
+        "scheduled_refresh",
+        "incremental",
+        "delete_detection"
+      ],
+      "docs": "/integrations/sql-server",
+      "live_test": "tests/test_sqlserver_live.py"
+    },
+    {
+      "id": "redshift",
+      "name": "Amazon Redshift",
+      "category": "warehouse",
+      "status": "beta",
+      "description": "Read tables and views from a Redshift cluster or workgroup.",
+      "kind": "redshift",
+      "setup": [
+        "Create a user that can only read",
+        "Make the cluster or workgroup publicly accessible, and allow Vyuham's address in its security group",
+        "Have the host, port (5439 unless you changed it), database name, username and password ready"
+      ],
+      "permissions": [
+        "USAGE on each schema",
+        "SELECT on the tables you want to bring in"
+      ],
+      "capabilities": [
+        "schemas",
+        "scheduled_refresh",
+        "incremental",
+        "delete_detection"
+      ],
+      "docs": "/integrations/redshift",
+      "live_test": null
+    },
+    {
+      "id": "mongodb",
+      "name": "MongoDB",
+      "category": "database",
+      "status": "coming_soon",
+      "description": "Collections from a MongoDB database.",
+      "kind": null,
+      "setup": [],
+      "permissions": [],
+      "capabilities": [],
+      "docs": null,
+      "live_test": null
+    },
+    {
+      "id": "bigquery",
+      "name": "Google BigQuery",
+      "category": "warehouse",
+      "status": "coming_soon",
+      "description": "Tables and views from a BigQuery project.",
+      "kind": null,
+      "setup": [],
+      "permissions": [],
+      "capabilities": [],
+      "docs": null,
+      "live_test": null
+    },
+    {
+      "id": "snowflake",
+      "name": "Snowflake",
+      "category": "warehouse",
+      "status": "coming_soon",
+      "description": "Tables and views from a Snowflake account.",
+      "kind": null,
+      "setup": [],
+      "permissions": [],
+      "capabilities": [],
+      "docs": null,
+      "live_test": null
+    },
+    {
+      "id": "databricks",
+      "name": "Databricks",
+      "category": "warehouse",
+      "status": "coming_soon",
+      "description": "Tables from a Databricks workspace.",
+      "kind": null,
+      "setup": [],
+      "permissions": [],
+      "capabilities": [],
+      "docs": null,
+      "live_test": null
+    },
+    {
+      "id": "trino",
+      "name": "Trino",
+      "category": "engine",
+      "status": "coming_soon",
+      "description": "Tables your own Trino cluster can already query.",
+      "kind": null,
+      "setup": [],
+      "permissions": [],
+      "capabilities": [],
+      "docs": null,
+      "live_test": null
+    },
+    {
+      "id": "spark",
+      "name": "Apache Spark",
+      "category": "engine",
+      "status": "coming_soon",
+      "description": "Run heavy pipeline steps on your own Spark cluster.",
+      "kind": null,
+      "setup": [],
+      "permissions": [],
+      "capabilities": [],
+      "docs": null,
+      "live_test": null
+    }
+  ]
+}

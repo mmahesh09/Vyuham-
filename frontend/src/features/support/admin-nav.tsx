@@ -10,6 +10,7 @@ const TABS = [
   ["/support/admin/errors", "Errors"],
   ["/support/admin/kb", "Help articles"],
   ["/support/admin/status", "Status & incidents"],
+  ["/support/admin/connectors", "Connector requests"],
 ] as const;
 
 /** Tabs across the staff support pages. */

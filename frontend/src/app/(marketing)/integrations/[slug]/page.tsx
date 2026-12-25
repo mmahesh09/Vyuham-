@@ -30,7 +30,6 @@ export default async function IntegrationPage({ params }: { params: Promise<{ sl
   const db = integrationBySlug((await params).slug);
   if (!db) notFound();
   const others = INTEGRATIONS.filter((i) => i.slug !== db.slug);
-  const fullName = db.alsoCovers ? `${db.name} and ${db.alsoCovers}` : db.name;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -60,6 +59,7 @@ export default async function IntegrationPage({ params }: { params: Promise<{ sl
             <h1 id="db-title" className="s-h1 s-h1--s">
               {db.headline}
             </h1>
+            {db.status === "beta" && <p className="s-body">This connector is in beta: you can connect it now, but it hasn&apos;t passed our automated tests on a real server yet.</p>}
             <div className="s-grid">
               <p className="s-lead col-span-12 lg:col-span-6">{db.lead}</p>
               <div className="col-span-12 lg:col-start-8 lg:col-span-5 s-stack-md">
@@ -80,7 +80,7 @@ export default async function IntegrationPage({ params }: { params: Promise<{ sl
         <section aria-labelledby="how-title" className="s-section s-rule">
           <div className="s-container">
             <h2 id="how-title" className="s-h2 s-gap-head">
-              How the {fullName} connection works
+              How the {db.name} connection works
             </h2>
             <dl className="s-rows">
               {[...db.facts, ...SHARED_FACTS].map(([title, text]) => (

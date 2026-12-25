@@ -1533,6 +1533,19 @@ class AccessGrant(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class ConnectorRequest(Base):
+    """A workspace asking for a connector we don't have yet (app/connectors/catalog.json), once per connector."""
+
+    __tablename__ = "connector_requests"
+    __table_args__ = (UniqueConstraint("workspace_id", "connector_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    connector_id: Mapped[str] = mapped_column(String(40))
+    requested_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class MlModel(Base):
     """One "Predict a column" training run on a dataset (app/ml/predict.py), its results and where its files are."""
 

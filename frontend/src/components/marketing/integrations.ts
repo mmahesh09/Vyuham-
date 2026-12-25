@@ -1,12 +1,18 @@
+import catalog from "@/config/connectors.generated.json";
+
 /**
- * The databases Vyuham connects to, for the /integrations pages. Every statement here comes from the
- * connectors in backend/app/connectors: keep them in step when a connector changes.
+ * The databases Vyuham connects to, for the /integrations pages. Which ones exist, their names, status and setup
+ * come from the connector catalog (backend/app/connectors/catalog.json, copied by `npm run connectors:sync`), the
+ * same list as the store in the app. The longer copy is here: keep it in step when a connector changes.
  */
+export type ConnectorEntry = Omit<(typeof catalog.connectors)[number], "status"> & { status: "available" | "beta" | "coming_soon" };
+const CONNECTORS = catalog.connectors as ConnectorEntry[];
+export const COMING_SOON = CONNECTORS.filter((c) => c.status === "coming_soon");
+
 export type Integration = {
   slug: string;
   name: string;
-  /** Other products reached through the same connector. */
-  alsoCovers?: string;
+  status: ConnectorEntry["status"];
   port: number;
   /** The <title>: what someone searching would type. */
   metaTitle: string;
@@ -41,10 +47,9 @@ export const SHARED_FACTS: [string, string][] = [
   ],
 ];
 
-export const INTEGRATIONS: Integration[] = [
+const COPY: Omit<Integration, "name" | "status" | "setup">[] = [
   {
     slug: "postgresql",
-    name: "PostgreSQL",
     port: 5432,
     metaTitle: "PostgreSQL analytics: dashboards and pipelines from your Postgres database",
     description:
@@ -56,12 +61,6 @@ export const INTEGRATIONS: Integration[] = [
       ["Every schema you can see", "Browse tables and views across the schemas your user can read. System schemas such as pg_catalog stay hidden."],
       ["Encrypted connections", "Choose require, verify-full (which also checks the server's certificate) or, for a private network, disable."],
       ["Connection poolers", "It works through PgBouncer in transaction mode, which is how many hosted Postgres services hand out connections."],
-    ],
-    setup: [
-      "The host name and port (5432 unless you changed it)",
-      "The database name",
-      "A user with SELECT on the tables you want, ideally one made for Vyuham",
-      "The database reachable from the internet, or through your provider's public endpoint",
     ],
     notes: [
       "Change data capture from the write-ahead log isn't supported yet; syncs use a date or ID column instead.",
@@ -84,8 +83,6 @@ export const INTEGRATIONS: Integration[] = [
   },
   {
     slug: "mysql",
-    name: "MySQL",
-    alsoCovers: "MariaDB",
     port: 3306,
     metaTitle: "MySQL and MariaDB analytics: dashboards and pipelines, read-only",
     description:
@@ -97,12 +94,6 @@ export const INTEGRATIONS: Integration[] = [
       ["MariaDB included", "MariaDB connects through the MySQL option. There is nothing extra to install."],
       ["TLS that can't be skipped", "With SSL on, Vyuham refuses to log in if the server doesn't offer an encrypted connection, instead of quietly carrying on without it."],
       ["One database per connection", "A connection reads the database you name. Add another connection for each further database."],
-    ],
-    setup: [
-      "The host name and port (3306 unless you changed it)",
-      "The database name",
-      "A user with SELECT on the tables you want",
-      "The server reachable from the internet",
     ],
     notes: [
       "Change data capture from the binary log isn't supported yet; syncs use a date or ID column instead.",
@@ -125,8 +116,6 @@ export const INTEGRATIONS: Integration[] = [
   },
   {
     slug: "sql-server",
-    name: "SQL Server",
-    alsoCovers: "Azure SQL Database",
     port: 1433,
     metaTitle: "SQL Server and Azure SQL analytics: dashboards and pipelines",
     description:
@@ -138,12 +127,6 @@ export const INTEGRATIONS: Integration[] = [
       ["Schemas, like dbo", "Browse tables and views across the schemas your login can read. System schemas stay hidden."],
       ["Azure SQL Database", "Azure SQL connects with the same option: its server name, database and a SQL login."],
       ["Encryption on request", "Choose require to encrypt the connection, or disable on a private network."],
-    ],
-    setup: [
-      "The server name and port (1433 unless you changed it)",
-      "The database name",
-      "A SQL login with read rights only (db_datareader is enough)",
-      "The server reachable from the internet, with its firewall allowing the connection",
     ],
     notes: [
       "SQL Server has no read-only transaction, so give Vyuham a login that can only read. The checks above are a second line, not the first.",
@@ -166,7 +149,6 @@ export const INTEGRATIONS: Integration[] = [
   },
   {
     slug: "redshift",
-    name: "Amazon Redshift",
     port: 5439,
     metaTitle: "Amazon Redshift analytics: plain-English answers and dashboards",
     description:
@@ -178,12 +160,6 @@ export const INTEGRATIONS: Integration[] = [
       ["Schemas and views", "Browse tables and views across the schemas your user can read, read from information_schema."],
       ["Works on single-node clusters", "Results aren't streamed through a server-side cursor, which single-node clusters limit, so small clusters work as well as large ones."],
       ["Encrypted connections", "Choose require, verify-full or, on a private network, disable."],
-    ],
-    setup: [
-      "The cluster endpoint and port (5439 unless you changed it)",
-      "The database name",
-      "A user with SELECT on the schemas and tables you want",
-      "The cluster publicly accessible, with its security group allowing the connection",
     ],
     notes: [
       "Results come across in one read rather than streamed, so very wide tables are best synced incrementally.",
@@ -204,5 +180,13 @@ export const INTEGRATIONS: Integration[] = [
     ],
   },
 ];
+
+/** A connector people can use must have its page, and the other way round, or the build stops here. */
+export const INTEGRATIONS: Integration[] = CONNECTORS.filter((c) => c.status !== "coming_soon").map((c) => {
+  const copy = COPY.find((x) => x.slug === c.id);
+  if (!copy) throw new Error(`No integration page copy for the connector ${c.id}`);
+  return { ...copy, name: c.name, status: c.status, setup: [...c.setup, `Permissions needed: ${c.permissions.join(", ")}`] };
+});
+if (INTEGRATIONS.length !== COPY.length) throw new Error("An integration page describes a connector people can't use");
 
 export const integrationBySlug = (slug: string) => INTEGRATIONS.find((i) => i.slug === slug);

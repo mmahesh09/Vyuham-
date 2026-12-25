@@ -18,7 +18,7 @@ export async function GET() {
 
 Key facts:
 - File uploads: CSV, Excel (.xlsx), JSON and Parquet, up to 10 MB per file during the beta.
-- Database connections: PostgreSQL, MySQL (and MariaDB), SQL Server (and Azure SQL Database) and Amazon Redshift, read-only. Vyuham never writes to a connected database.
+- Database connections: PostgreSQL, MySQL (and MariaDB), SQL Server (and Azure SQL Database) and Amazon Redshift (beta), read-only. Vyuham never writes to a connected database.
 - Analytics: plain-English questions, dashboards, a SQL Workbench, metrics, alerts and scheduled reports.
 - Data engineering: pipelines of SQL steps, dynamic tables that refresh on a schedule, data quality rules and lineage.
 - Governance: roles per workspace, column masking and hidden columns, enforced inside the query engine.
@@ -33,7 +33,7 @@ Key facts:
 - [About](${u("/about")}): why it exists and what it doesn't do yet
 - [Platform](${u("/platform")}): data engineering and analytics, with what is available now and what is planned
 ${AREAS.map((a) => `- [${a.name}](${u(a.href)}): ${a.summary}`).join("\n")}
-- [Integrations](${u("/integrations")}): PostgreSQL, MySQL, SQL Server, Amazon Redshift and file uploads, with a page for each database
+- [Integrations](${u("/integrations")}): PostgreSQL, MySQL, SQL Server, Amazon Redshift (beta) and file uploads, with a page for each database
 
 ## Help
 - [Support center](${u("/support-center")}): help topics and how to reach support

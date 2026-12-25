@@ -19,7 +19,7 @@ from app.ratelimit import RateLimitMiddleware
 from app.request_id import RequestIdMiddleware
 from app.errors import setup_error_tracking
 from app.files import StorageError
-from app.routers import account, ai, ml, enquiry, alerts, invitations, onboarding, organizations, pilots, ask, connections, dashboards, data_platform, datasets, dynamic_tables, governance, health, hooks, kb, me, metrics, pipelines, presence, profile, reports, sql_lab, status_page, support, syncs, team, templates, usage
+from app.routers import account, ai, ml, enquiry, alerts, invitations, onboarding, organizations, pilots, ask, connections, connector_store, dashboards, data_platform, datasets, dynamic_tables, governance, health, hooks, kb, me, metrics, pipelines, presence, profile, reports, sql_lab, status_page, support, syncs, team, templates, usage
 from app.scheduler import Scheduler
 from app.telemetry import configure_logging, count, current_trace_id, record_error, scrub, setup_telemetry
 
@@ -117,6 +117,8 @@ app.include_router(kb.admin)
 app.include_router(status_page.router)
 app.include_router(status_page.admin)
 app.include_router(ml.router)
+app.include_router(connector_store.router)
+app.include_router(connector_store.admin)
 
 
 @app.exception_handler(RequestValidationError)

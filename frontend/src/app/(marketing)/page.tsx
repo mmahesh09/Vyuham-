@@ -41,7 +41,7 @@ export const metadata: Metadata = {
 
 /** What the product does, for the structured data. The page tells the same story in chapters. */
 const FEATURES = [
-  "Read-only connections to PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift",
+  "Read-only connections to PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (beta)",
   "Incremental sync and Bronze to Gold pipelines with quality gates",
   "SQL Workbench, dynamic tables, dataset versions and lineage",
   "Plain-English questions, checked against your tables",
@@ -68,10 +68,10 @@ const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
   },
   {
     q: "Which databases can I connect?",
-    text: "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift, read-only. PostgreSQL connections can use CA and client certificates. You can also upload CSV, Excel, JSON and Parquet files, including a zipped folder of partitioned Parquet.",
+    text: "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (beta), read-only. PostgreSQL connections can use CA and client certificates. You can also upload CSV, Excel, JSON and Parquet files, including a zipped folder of partitioned Parquet.",
     a: (
       <>
-        PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift, read-only. PostgreSQL connections can use CA and
+        PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (beta), read-only. PostgreSQL connections can use CA and
         client certificates. You can also upload CSV, Excel, JSON and Parquet files, including a zipped folder of
         partitioned Parquet.
       </>

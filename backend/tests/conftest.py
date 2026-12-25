@@ -180,3 +180,12 @@ def invite(client, email, role="data_engineer", workspace_id=None):
 
 def accept(client, token):
     return client.post("/invitations/accept", json={"token": token})
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    """In CI's connector job a live test that didn't run is a failure, not a skip."""
+    report = yield
+    if report.skipped and os.environ.get("REQUIRE_LIVE_CONNECTORS") and item.path.name.endswith("_live.py"):
+        report.outcome, report.longrepr = "failed", f"must run in this job, but was skipped: {report.longrepr}"
+    return report

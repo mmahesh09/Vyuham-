@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from app import plans
 from app.audit import record_action
 from app.config import get_settings
-from app.connectors import registry
+from app.connectors import catalog, registry
 from app.connectors.base import ConnectorError, ConnSpec, forget, spec_for
 from app.connectors.extract import source_columns, validate_query
 from app.connectors.introspect import check_access, list_columns, list_tables, preview
@@ -171,7 +171,7 @@ def connection_settings(member: WorkspaceMember = Depends(current_membership)):
 
     return {
         "egress_ip": get_settings().public_egress_ip or None,
-        "databases": [c.describe() for c in registry.all_connectors() if c.listed],
+        "databases": [c.describe() | {"status": catalog.status_of(c.kind)} for c in registry.all_connectors() if c.listed],
         "sync_strategies": LIMITATIONS,
     }
 

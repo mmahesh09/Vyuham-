@@ -205,6 +205,13 @@ erDiagram
         timestamp_with_time_zone disabled_at
         timestamp_with_time_zone created_at
     }
+    connector_requests {
+        varchar id PK
+        varchar workspace_id FK
+        varchar connector_id
+        varchar requested_by FK
+        timestamp_with_time_zone created_at
+    }
     cost_settings {
         varchar workspace_id PK,FK
         varchar currency
@@ -1094,6 +1101,7 @@ erDiagram
     user ||--o{ chart_annotations : "created_by"
     user ||--o{ column_classifications : "updated_by"
     user ||--o{ connections : "created_by"
+    user ||--o{ connector_requests : "requested_by"
     user ||--o{ dashboards : "created_by"
     user ||--o{ dashboards : "updated_by"
     user ||--o{ datasets : "created_by"
@@ -1161,6 +1169,7 @@ erDiagram
     workspaces ||--o{ connection_secrets : "workspace_id"
     workspaces ||--o{ connection_tables : "workspace_id"
     workspaces ||--o{ connections : "workspace_id"
+    workspaces ||--o{ connector_requests : "workspace_id"
     workspaces ||--o{ cost_settings : "workspace_id"
     workspaces ||--o{ dashboards : "workspace_id"
     workspaces ||--o{ datasets : "workspace_id"

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { INTEGRATIONS } from "@/components/marketing/integrations";
+import { COMING_SOON, INTEGRATIONS } from "@/components/marketing/integrations";
 import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
@@ -71,12 +71,26 @@ export default function IntegrationsPage() {
                     <Link href={`/integrations/${db.slug}`} className="s-link">
                       {db.name}
                     </Link>
-                    {db.alsoCovers && ` and ${db.alsoCovers}`}
+                    {db.status === "beta" && <span className="s-tag ml-3">Beta</span>}
                   </p>
                   <p className="s-rows__d">{db.lead}</p>
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        <section aria-labelledby="soon-title" className="s-section s-rule">
+          <div className="s-container s-grid">
+            <h2 id="soon-title" className="s-h2 col-span-12 lg:col-span-5">
+              Coming soon
+            </h2>
+            <div className="col-span-12 lg:col-start-7 lg:col-span-6 s-stack-md">
+              <p className="s-body">
+                Not ready yet: {COMING_SOON.map((c) => c.name).join(", ")}. The most requested get
+                built first.
+              </p>
+            </div>
           </div>
         </section>
 
