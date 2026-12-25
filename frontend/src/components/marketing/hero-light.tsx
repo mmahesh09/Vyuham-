@@ -54,7 +54,7 @@ void main() {
 }`;
 
 /** The library throws from an async effect, out of reach of error boundaries, so ask before mounting it. */
-function hasWebGL2() {
+export function hasWebGL2() {
   const gl = document.createElement("canvas").getContext("webgl2");
   gl?.getExtension("WEBGL_lose_context")?.loseContext();
   return gl !== null;
@@ -83,5 +83,4 @@ function Ribbon({ path }: { path: 0 | 1 }) {
   );
 }
 
-export const HeroLight = () => <Ribbon path={0} />;
 export const ClosingLight = () => <Ribbon path={1} />;

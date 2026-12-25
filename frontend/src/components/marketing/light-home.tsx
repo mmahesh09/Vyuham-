@@ -14,7 +14,8 @@ import { CheckedArt, MaskedArt, ReadOnlyArt } from "@/components/marketing/flat-
 import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
 import { AiDraft, RevenueCard } from "@/components/marketing/live-cards";
 import { MarketPiece } from "@/components/marketing/market-piece";
-import { ClosingLight, HeroLight } from "@/components/marketing/hero-light";
+import { ClosingLight } from "@/components/marketing/hero-light";
+import { HeroSky } from "@/components/marketing/hero-sky";
 import { Seen } from "@/components/marketing/seen";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 import { OrbitingCircles } from "@/components/ui/orbiting-circles";
@@ -73,7 +74,7 @@ const RINGS = [
 export function LightHero() {
   return (
     <section id="top" aria-labelledby="hero-title" className="d-hero">
-      <HeroLight />
+      <HeroSky />
       <div className="d-orbit" aria-hidden>
         <svg viewBox="-800 -800 1600 1600">
           {[270, 430, 590, 750].map((r) => (

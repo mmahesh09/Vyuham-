@@ -35,8 +35,17 @@
 .d-hero { position: relative; isolation: isolate; display: grid; align-items: center; min-height: min(100svh, 860px); margin-top: -88px; padding-block: 132px 96px; }
 .d-hero__in { position: relative; z-index: 2; width: min(1160px, 100% - 2 * var(--d-side)); margin-inline: auto; }
 .d-hero__in .d-lead { max-width: 28em; margin-top: 26px; }
-/* Dark theme: the moving light (hero-light.tsx) takes the place of the rings. The shade over it
- * keeps the words readable and melts every edge into the page. */
+/* Dark theme: the ASCII clouds take the place of the rings. The shade keeps the words readable
+ * and melts the foot of the picture into the page. */
+.d-sky { position: absolute; inset: 0; overflow: hidden; }
+.d-sky img { object-fit: cover; object-position: 100% 100%; }
+.d-sky::after { content: ""; position: absolute; inset: -1px; background: linear-gradient(#0000 72%, var(--color-paper)), linear-gradient(90deg, #0a0a0bd9 8%, #0a0a0b99 38%, #0000 62%); }
+:root.light .d-sky { display: none; }
+/* The moving copy (hero-sky.tsx) fades in over the still one */
+.d-sky__move { position: absolute; inset: 0; }
+.d-sky__move canvas { animation: d-sky-in 1s ease-out backwards; }
+@keyframes d-sky-in { from { opacity: 0; } }
+/* The moving light (hero-light.tsx) behind the closing words */
 .d-light { position: absolute; inset: 0; isolation: isolate; overflow: hidden; }
 .d-light::after { content: ""; position: absolute; inset: -1px; z-index: 1; pointer-events: none; background: linear-gradient(#0000 68%, var(--color-paper)), linear-gradient(90deg, #0a0a0bd9 8%, #0a0a0b99 38%, #0000 62%); }
 :root:not(.light) .d-orbit { display: none; }
@@ -214,6 +223,8 @@
 :root.light .d-shot .d-shot__dark, :root:not(.light) .d-shot .d-shot__light { display: none; }
 .d-faq { display: grid; grid-template-columns: 4fr 7fr; gap: 24px clamp(40px, 6vw, 88px); padding-bottom: var(--d-gap); }
 
+/* The words reach further across the clouds here, so the shade does too */
+@media (max-width: 75rem) { .d-sky::after { background: linear-gradient(#0000 72%, var(--color-paper)), linear-gradient(90deg, #0a0a0bd9 30%, #0a0a0bb3 60%, #0000 92%); } }
 @media (max-width: 60rem) {
   .d-orbit .d-orb { display: none; }
   .d-head { grid-template-columns: minmax(0, 1fr); }
@@ -232,8 +243,8 @@
   .d-hero { min-height: 0; padding-block: 124px 56px; }
   :root:not(.light) :is(.d-hero, .d-close__in) { min-height: 0; padding-bottom: 330px; }
   :root:not(.light) .d-close__in { padding-top: 0; }
-  .d-hero > .d-light, .d-close__in > .d-light { top: auto; height: 400px; }
-  .d-hero > .d-light::after, .d-close__in > .d-light::after { background: linear-gradient(var(--color-paper), #0000 34%, #0000 78%, var(--color-paper)); }
+  .d-sky, .d-close__in > .d-light { top: auto; height: 400px; }
+  .d-sky::after, .d-close__in > .d-light::after { background: linear-gradient(var(--color-paper), #0000 34%, #0000 78%, var(--color-paper)); }
   .d-logos ul { grid-template-columns: repeat(2, auto); gap: 28px 20px; }
   .d-logos li { gap: 9px; font-size: 1.0625rem; }
   .d-logos svg { width: 22px; height: 22px; }
