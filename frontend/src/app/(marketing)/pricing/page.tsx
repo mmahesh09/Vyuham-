@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ArchLight } from "@/components/marketing/hero-light";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { PricingSection } from "@/components/ui/pricing-section";
@@ -26,14 +27,17 @@ export default function PricingPage() {
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <main className="flex-1">
-        <PricingSection
-          title="Power your data. Not your overhead."
-          subtitle="Analytics, data engineering and AI in one platform. Start free and scale when your team is ready."
-          plans={PRICING_PLANS}
-          annualDiscountPercent={PLAN_CONFIG.annual_discount_percent}
-          paidNote={PAID_NOTE}
-          footnote={PRICE_FOOTNOTE}
-        />
+        <div className="relative isolate overflow-x-clip">
+          <ArchLight />
+          <PricingSection
+            title="Power your data. Not your overhead."
+            subtitle="Analytics, data engineering and AI in one platform. Start free and scale when your team is ready."
+            plans={PRICING_PLANS}
+            annualDiscountPercent={PLAN_CONFIG.annual_discount_percent}
+            paidNote={PAID_NOTE}
+            footnote={PRICE_FOOTNOTE}
+          />
+        </div>
 
         <section aria-labelledby="compare" className="s-section s-rule s-anchor">
           <div className="s-container">

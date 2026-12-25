@@ -713,3 +713,13 @@ html, body { overflow-x: clip; }
 @container (max-width: 1000px) { .s-pipe__body { grid-template-columns: minmax(0, 1fr) 232px; } .s-pipe__palette { display: none; } }
 @container (max-width: 640px) { .s-pipe__body { grid-template-columns: minmax(0, 1fr); } .s-pipe__inspector, .s-pipe__prompt, .s-pipe__status { display: none; } .s-pipe__title { flex: 1; } }
 @media (prefers-reduced-motion: reduce) { .s-pipe, .s-pipe__edge, .s-pipe__node, .s-pipe__box, .s-pipe__btn { transition: none; } .s-pipe__flow, .s-pipe__spin, .s-pipe__caret { animation: none; } }
+
+/* Dark theme: an arch of moving light over the pricing title (hero-light.tsx). The shade keeps the words readable
+ * and melts the light into the page before the plan cards. */
+.s-arch { position: absolute; inset: -88px 0 auto; z-index: -1; height: 640px; overflow: hidden; pointer-events: none; }
+.s-arch::after { content: ""; position: absolute; inset: -1px; background: linear-gradient(#0000 45%, var(--color-paper)), radial-gradient(46% 44% at 50% 56%, #0a0a0be6 40%, #0000); }
+/* Wider than the phone, so the curve passes above the words instead of behind them */
+@media (max-width: 767px) {
+  .s-arch { inset-inline: -70%; height: 460px; }
+  .s-arch::after { background: linear-gradient(#0000 30%, var(--color-paper) 85%), radial-gradient(34% 46% at 50% 66%, #0a0a0be6 55%, #0000); }
+}

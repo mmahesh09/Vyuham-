@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 // Paper Shaders (Apache 2.0) runs the canvas; the drawing below is ours, so there is no badge to keep.
 const ShaderMount = dynamic(() => import("@paper-design/shaders-react").then((m) => m.ShaderMount), { ssr: false });
 
-/** A ribbon of grainy orange light. u_path 0 rises from the bottom left to the top right; 1 dips first, then rises. */
+/** A ribbon of grainy orange light. u_path 0 rises from the bottom left to the top right; 1 dips first, then rises;
+ *  2 is an arch over centred words. */
 const RIBBON = `#version 300 es
 precision highp float;
 uniform float u_time;
@@ -24,7 +25,9 @@ float hash(vec2 p) {
 float path(float x) {
   float rise = mix(0.08, 0.94, smoothstep(0.18, 0.98, x));
   float dip = 0.2 + 0.4 * pow(max(0.0, 1.0 - x / 0.3), 2.0) + 0.72 * pow(max(0.0, (x - 0.3) / 0.7), 1.35);
-  return mix(rise, dip, u_path) + 0.022 * sin(x * 5.0 - u_time * 0.35) + 0.014 * sin(x * 9.0 + u_time * 0.22);
+  float arch = 0.84 - 2.9 * pow(abs(x - 0.5), 2.2);
+  float shape = u_path > 1.5 ? arch : mix(rise, dip, u_path);
+  return shape + 0.022 * sin(x * 5.0 - u_time * 0.35) + 0.014 * sin(x * 9.0 + u_time * 0.22);
 }
 
 // One fold of the ribbon: a firm edge on one side, a long falloff on the other
@@ -48,7 +51,7 @@ void main() {
   vec3 light = vec3(0.42, 0.09, 0.02) * wide * speck;
   light += vec3(0.72, 0.24, 0.04) * mid * mix(0.75, 1.15, grain);
   light += vec3(0.42, 0.3, 0.14) * core * mix(0.7, 1.1, grain);
-  light *= 0.35 + 0.65 * smoothstep(0.0, 0.75, uv.x);
+  light *= u_path > 1.5 ? 0.85 : 0.35 + 0.65 * smoothstep(0.0, 0.75, uv.x);
 
   fragColor = vec4(vec3(0.039, 0.039, 0.043) + light + (grain - 0.5) / 160.0, 1.0);
 }`;
@@ -61,7 +64,7 @@ export function hasWebGL2() {
 }
 
 /** Dark theme only; it holds still for people who prefer reduced motion. Without WebGL2 the plain background stays. */
-function Ribbon({ path }: { path: 0 | 1 }) {
+function Ribbon({ path, className = "d-light" }: { path: 0 | 1 | 2; className?: string }) {
   const { resolvedTheme } = useTheme();
   const [speed, setSpeed] = useState<number | null>(null);
   useEffect(() => {
@@ -69,7 +72,7 @@ function Ribbon({ path }: { path: 0 | 1 }) {
   }, []);
   if (speed === null || resolvedTheme !== "dark") return null;
   return (
-    <div className="d-light" aria-hidden>
+    <div className={className} aria-hidden>
       <ShaderMount
         style={{ width: "100%", height: "100%" }}
         fragmentShader={RIBBON}
@@ -84,3 +87,4 @@ function Ribbon({ path }: { path: 0 | 1 }) {
 }
 
 export const ClosingLight = () => <Ribbon path={1} />;
+export const ArchLight = () => <Ribbon path={2} className="s-arch" />;
