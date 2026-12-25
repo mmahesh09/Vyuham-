@@ -88,40 +88,7 @@ def world(client, engine):
     return a, b, ids, spec
 
 
-# ---------- tenant isolation ----------
-
-
-def test_every_route_with_an_id_refuses_the_other_company(world, client):
-    """Walk the whole API: company B calls each route that takes an id, using company A's ids."""
-    a, b, ids, _ = world
-    by_param = {
-        "dataset_id": ids["dataset"], "dashboard_id": ids["dashboard"], "chart_id": ids["chart"], "qid": ids["query"],
-        "task_id": ids["task"], "rid": ids["report"], "run_id": ids["run"], "connection_id": "x", "ticket_id": "x",
-        "column": "salary", "template_id": "sales",
-        "metric_id": ids["metric"], "column_id": ids["column"], "dimension_id": ids["dimension"], "test_id": ids["metric_test"],
-        "workspace_id": ids["workspace"], "user_id": ids["user"], "invitation_id": ids["invitation"],
-    }
-    seen, leaks = 0, []
-    for path, methods in client.get("/openapi.json").json()["paths"].items():
-        if "{" not in path or path.startswith(("/support/admin", "/kb/admin", "/status/admin", "/public", "/print", "/report-files", "/invitations/lookup")):
-            continue
-        for method in methods:
-            url = path
-            for name, value in by_param.items():
-                url = url.replace("{" + name + "}", value)
-            if "/alerts/{aid}" in url:
-                url = url.replace("{aid}", ids["alert"])
-            if "{" in url or url.startswith("/templates"):
-                continue
-            seen += 1
-            r = b.request(method.upper(), url, json={})
-            if r.status_code < 400 or "Top Secret" in r.text:
-                leaks.append((method, url, r.status_code))
-    assert seen > 40
-    assert leaks == []
-    assert a.get(f"/datasets/{ids['dataset']}").status_code == 200  # company A still sees its own
-    assert any(i["id"] == ids["invitation"] for i in a.get("/invitations").json())  # B's revoke attempts didn't land
-    assert a.get("/me").json()["role"] == "owner"  # nor did B's role changes
+# ---------- tenant isolation (every route with an id: tests/test_tenant_isolation.py) ----------
 
 
 def test_foreign_ids_in_request_bodies_are_refused(world):
