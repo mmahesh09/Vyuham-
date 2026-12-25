@@ -9,7 +9,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.sql import table as sa_table
 
-from app.connectors.base import ConnSpec, QueryProblem, interactive_session
+from app.connectors.base import ConnectorError, ConnSpec, QueryProblem, interactive_session
 
 MAX_TABLES = 500
 SYSTEM_SCHEMAS = {"information_schema", "pg_catalog", "mysql", "performance_schema", "sys"}
@@ -78,6 +78,21 @@ def list_tables(spec: ConnSpec, limit: int | None = MAX_TABLES) -> list[TableInf
     """Tables and views this user can see, sorted; `limit=None` returns all of them."""
     with interactive_session(spec) as conn:
         return tables_on(conn, spec, limit)
+
+
+@dataclass(frozen=True)
+class Access:
+    can_write: bool | None = None  # None: the database couldn't tell us
+    on_replica: bool | None = None
+
+
+def check_access(spec: ConnSpec) -> Access:
+    """What this user may do and which kind of server it reached. Advice only, so it never raises."""
+    try:
+        with interactive_session(spec) as conn:
+            return Access(*spec.connector.access(conn))
+    except ConnectorError:
+        return Access()
 
 
 def find_table(spec: ConnSpec, key: str) -> TableInfo:

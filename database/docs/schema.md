@@ -434,6 +434,10 @@ RLS: protected (tenant_isolation policy)
 | `status` | varchar(8) | no |  |
 | `last_error` | varchar(500) | yes |  |
 | `last_checked_at` | timestamp with time zone | yes |  |
+| `can_write` | boolean | yes |  |
+| `on_replica` | boolean | yes |  |
+| `sync_token` | varchar(32) | yes |  |
+| `sync_until` | timestamp with time zone | yes |  |
 | `disabled_at` | timestamp with time zone | yes |  |
 | `created_at` | timestamp with time zone | no |  |
 

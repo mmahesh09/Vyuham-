@@ -33,11 +33,13 @@ import {
   type Refresh,
   type SslMode,
 } from "./api";
+import { AccessAdvice } from "./access-advice";
 import { CertificateFields, NO_CERTIFICATES, certificatePayload, certificateProblem, type Certificates } from "./certificate-fields";
 import { CopyStatus } from "./copy-status";
 
 const nf = new Intl.NumberFormat("en-US");
 const MAX_TABLES = 10;
+const LARGE_TABLE_ROWS = 100_000; // worth an incremental refresh instead of reading it all every time
 const STEPS = ["Connect", "Choose data", "Done"] as const;
 
 type Form = {
@@ -166,6 +168,8 @@ export function ConnectDatabaseDialog({
     const q = search.trim().toLowerCase();
     return (tables.data ?? []).filter((t) => (!schema || t.schema === schema) && (!q || t.key.toLowerCase().includes(q)));
   }, [tables.data, search, schema]);
+
+  const large = (tables.data ?? []).filter((t) => picked.includes(t.key) && (t.rows ?? 0) >= LARGE_TABLE_ROWS);
 
   function pasteUrl(text: string) {
     setUrlText(text);
@@ -350,12 +354,15 @@ export function ConnectDatabaseDialog({
 
             <div aria-live="polite" className="empty:hidden">
               {test.data && <InlineAlert tone={test.data.ok ? "info" : undefined}>{test.data.message}</InlineAlert>}
+              {test.data?.ok && <AccessAdvice access={test.data} />}
               {test.isError && <InlineAlert>{test.error.message}</InlineAlert>}
               {create.isError && <InlineAlert>{create.error.message}</InlineAlert>}
             </div>
           </div>
         )}
 
+        {/* Connecting without testing first: this is where they'd hear about it. */}
+        {step === 1 && create.data && !test.data && <AccessAdvice access={create.data} />}
         {step === 1 && (
           <Tabs value={mode} onValueChange={(v) => setMode(v as "tables" | "query")} className="gap-4">
             <TabsList>
@@ -429,6 +436,12 @@ export function ConnectDatabaseDialog({
                     );
                   })}
                 </ul>
+              )}
+              {refresh !== "manual" && large.length > 0 && (
+                <p className="text-[13px] text-muted">
+                  {large.length === 1 ? `${large[0].name} is large` : `${large.length} of these tables are large`}, and every refresh
+                  reads all the rows. After the first copy, open the dataset&apos;s sync settings and choose to read only new and changed rows.
+                </p>
               )}
               <p className="text-[12.5px] text-faint">
                 {picked.length} of up to {MAX_TABLES} picked. You can add more later.

@@ -63,6 +63,14 @@ def fresh_rate_limits():
     ratelimit.reset()
 
 
+@pytest.fixture(autouse=True)
+def no_access_check(monkeypatch):
+    """Tests swap `list_tables` for a fake; this would still look up the made-up host. See test_source_protection.py."""
+    from app.connectors.introspect import Access
+
+    monkeypatch.setattr("app.routers.connections.check_access", lambda spec: Access())
+
+
 @pytest.fixture
 def client(engine):
     TestSession = sessionmaker(bind=engine, expire_on_commit=False)

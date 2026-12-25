@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { KIND_LABEL, KIND_TINT, useCheckConnection, useConnections, useDeleteConnection, useSetConnectionEnabled, type Connection } from "./api";
+import { WriteAccessWarning } from "./access-advice";
 import { EditConnectionDialog } from "./edit-connection-dialog";
 
 /** The workspace's database connections, with "add tables", edit and delete. Hidden until there is one, and from viewers. */
@@ -69,6 +70,7 @@ export function ConnectionList({ canEdit, onAddTables }: { canEdit: boolean; onA
             </div>
             {c.disabled_at && <p className="text-[13px] text-muted">Turned off: its datasets keep their data but don&apos;t refresh.</p>}
             {!c.disabled_at && c.status === "error" && c.last_error && <p className="break-words text-[13px] text-accent">{c.last_error}</p>}
+            {!c.disabled_at && <WriteAccessWarning access={c} />}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
               <span className="text-[12.5px] text-faint">
                 {c.dataset_count} {c.dataset_count === 1 ? "dataset" : "datasets"}

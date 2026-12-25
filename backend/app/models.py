@@ -161,6 +161,12 @@ class Connection(Base):
     status: Mapped[str] = mapped_column(String(8), default="ok")  # ok | error
     last_error: Mapped[str | None] = mapped_column(String(500))
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What the last check found about its user and server (app/connectors/introspect.py `check_access`); null = unknown.
+    can_write: Mapped[bool | None] = mapped_column(Boolean)
+    on_replica: Mapped[bool | None] = mapped_column(Boolean)
+    # Whoever holds this is refreshing from it; the turn runs out by itself if they die (app/sync.py `connection_turn`).
+    sync_token: Mapped[str | None] = mapped_column(String(32))
+    sync_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Turned off by someone: kept with its credentials, but nothing connects to it until turned on again.
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

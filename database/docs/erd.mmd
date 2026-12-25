@@ -198,6 +198,10 @@ erDiagram
         varchar status
         varchar last_error
         timestamp_with_time_zone last_checked_at
+        boolean can_write
+        boolean on_replica
+        varchar sync_token
+        timestamp_with_time_zone sync_until
         timestamp_with_time_zone disabled_at
         timestamp_with_time_zone created_at
     }

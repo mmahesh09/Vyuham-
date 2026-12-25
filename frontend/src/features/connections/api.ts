@@ -32,6 +32,10 @@ export type Connection = ConnectionFields & {
   created_at: string;
   dataset_count: number;
   has_ssl_ca: boolean;
+  /** From the last check; null when the database couldn't tell us. */
+  can_write: boolean | null;
+  on_replica: boolean | null;
+  read_only_sql: string | null;
   has_client_cert: boolean;
 };
 
@@ -43,6 +47,9 @@ export type TestResult = {
   view_count?: number | null;
   schema_count?: number | null;
   latency_ms?: number | null;
+  can_write?: boolean | null;
+  on_replica?: boolean | null;
+  read_only_sql?: string | null;
 };
 
 /** What discovery recorded (connection_schemas / connection_tables). Mirrors CatalogOut. */

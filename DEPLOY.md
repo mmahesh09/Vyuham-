@@ -108,6 +108,8 @@ they pick into its own storage and refreshes them hourly or daily (the worker's 
   dialog so customers can allowlist it in their database firewall.
 - Connections to private, loopback and cloud-metadata addresses are refused, so nobody can point a
   connection at this server's own Postgres or Redis. Every session is read-only with a 60-second statement limit.
+- One refresh runs at a time per connection (`SYNC_ONE_PER_CONNECTION=false` turns that off), and a session waits at
+  most `SOURCE_LOCK_TIMEOUT_MS` (default `5000`) for a lock on PostgreSQL and MySQL.
 
 ## 9. Sizing the API
 - **`WEB_CONCURRENCY`** (default `2`): API processes. One per CPU core is a good start. Each process can
@@ -165,6 +167,19 @@ same time with your provider, then:
 ```
 It stops the API, worker and beat, saves the current data as `pre-restore-<time>.tar.gz`, unpacks the
 backup and starts them again. Test a restore on a spare server before you need one.
+
+`deploy/backup-db.sh` does the same for Postgres every night, so one provider's outage or mistake can't take the
+accounts with it. Set `MIGRATIONS_DATABASE_URL` in `.env.prod` and schedule it a few minutes before `backup-data.sh`.
+Set `BACKUP_S3_URI` for both: a backup on the same server isn't one.
+
+**Restore drill (monthly, and before any risky migration).** Never restore over the live database.
+1. Take a dump with `deploy/backup-db.sh`, or by hand with `pg_dump -Fc --no-owner --no-privileges`.
+2. Create an empty database `restore_test` on a branch or a spare server, then
+   `pg_restore --no-owner --no-privileges --exit-on-error -d "$RESTORED_URL" db-<time>.dump`.
+3. `SOURCE_URL=... RESTORED_URL=... python database/tools/verify_restore.py` must end with `RESTORE VERIFIED`.
+4. Check that you can still find `CONNECTIONS_KEY` outside this server. Without it, every customer has to enter their
+   database password again.
+5. Write down the date and how long it took, then delete `restore_test`.
 
 **Known limit: rate limits by address.** Caddy replaces `X-Forwarded-For` with the connecting address, which
 for proxied calls is Vercel's. Signed-in calls are limited per account, so they're unaffected, but calls

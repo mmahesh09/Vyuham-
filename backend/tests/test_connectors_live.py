@@ -11,16 +11,17 @@ UPDATE is refused, so no data changes. Never point these at a database you care 
 """
 
 import os
+import time
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
 from app.config import get_settings
 from app.connectors import base
 from app.connectors.base import ConnectorError, ConnSpec, QueryProblem, session
 from app.connectors.extract import extract
-from app.connectors.introspect import list_tables, preview
+from app.connectors.introspect import Access, check_access, list_tables, preview
 from app.ingest import profile_frame
 
 KINDS = {"postgres": ("TEST_POSTGRES_URL", "TEST_POSTGRES_ADMIN_URL", "public.orders"), "mysql": ("TEST_MYSQL_URL", "TEST_MYSQL_ADMIN_URL", "orders")}
@@ -79,7 +80,7 @@ def test_session_is_read_only_even_for_a_user_who_can_write(live):
 
 def test_slow_queries_are_stopped(live, monkeypatch):
     kind, url, _ = live
-    monkeypatch.setattr(base, "STATEMENT_TIMEOUT_MS", 1000)
+    monkeypatch.setattr(f"app.connectors.{kind}.STATEMENT_TIMEOUT_MS", 1000)  # where each connector reads it
     with pytest.raises(QueryProblem, match="took longer"):
         extract(_spec(url, kind), query=SLOW_QUERY[kind])
 
@@ -145,7 +146,7 @@ def test_hourly_and_daily_syncs_write_parquet_end_to_end(live, client, engine):
         assert hourly.last_synced_at.replace(tzinfo=timezone.utc) == start + timedelta(minutes=61)
         assert jobs.tick(s, start + timedelta(hours=24, minutes=1))["datasets_synced"] == 2
 
-        s.get(Connection, connection_id).secret_enc = crypto.encrypt("definitely-wrong")
+        s.get(Connection, connection_id).secret.password_enc = crypto.encrypt("definitely-wrong")
         s.commit()
         good = hourly.last_synced_at
         assert jobs.tick(s, start + timedelta(hours=26))["datasets_synced"] == 1  # the hourly one; daily ran at 24h
@@ -153,3 +154,31 @@ def test_hourly_and_daily_syncs_write_parquet_end_to_end(live, client, engine):
         assert hourly.sync_error == "The username or password was rejected." and hourly.last_synced_at == good
         assert s.get(Connection, connection_id).status == "error"
     assert len(pd.read_parquet(parquet_path(workspace, made["hourly"]))) == rows
+
+
+def test_a_user_that_can_write_is_noticed(live):
+    kind, url, _ = live
+    assert check_access(_spec(url, kind)) == Access(can_write=False, on_replica=False)
+    if admin := os.environ.get(KINDS[kind][1]):
+        assert check_access(_spec(admin, kind)) == Access(can_write=True, on_replica=False)
+    assert check_access(_spec(url, kind, password="definitely-wrong")) == Access()  # advice only: never an error
+
+
+def test_we_give_up_quickly_on_a_locked_table(live, monkeypatch):
+    kind, url, table = live
+    admin = os.environ.get(KINDS[kind][1])
+    if not admin:
+        pytest.skip(f"{KINDS[kind][1]} is not set")
+    monkeypatch.setattr(get_settings(), "source_lock_timeout_ms", 1_000)
+    driver = {"postgres": "postgresql+psycopg", "mysql": "mysql+pymysql"}[kind]
+    holder = create_engine(make_url(admin).set(drivername=driver))
+    with holder.connect() as c:
+        c.exec_driver_sql("LOCK TABLE orders IN ACCESS EXCLUSIVE MODE" if kind == "postgres" else "LOCK TABLES orders WRITE")
+        started = time.monotonic()
+        with pytest.raises(QueryProblem, match="locked by a change") as e:
+            extract(_spec(url, kind), query="SELECT id FROM orders")
+        assert time.monotonic() - started < 8 and e.value.transient
+        if kind == "mysql":
+            c.exec_driver_sql("UNLOCK TABLES")
+    holder.dispose()
+    assert len(extract(_spec(url, kind), table=table)) > 100  # and works again once it's free

@@ -129,6 +129,14 @@ class Connector:
         out += f" ORDER BY {order}" if order else ""
         return out + (f" LIMIT {int(limit)}" if limit is not None else "")
 
+    def access(self, conn: SAConnection) -> tuple[bool | None, bool | None]:
+        """(can this user change data, is this server a read replica); None where the database can't say."""
+        return None, None
+
+    def read_only_user_sql(self, spec: ConnSpec) -> str | None:
+        """What an admin runs to create a user that can only read, or None when we have no recipe."""
+        return None
+
     def row_estimates(self, conn: SAConnection) -> dict[str, int]:
         """Row estimates by table key; empty when the database doesn't say. Must not raise for missing rights."""
         return {}

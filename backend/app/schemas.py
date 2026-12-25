@@ -171,6 +171,10 @@ class ConnectionOut(BaseModel):
     disabled_at: UtcDatetime | None = None
     created_at: UtcDatetime
     dataset_count: int = 0
+    # From the last check; null when the database couldn't tell us. The SQL is there when the user can change data.
+    can_write: bool | None = None
+    on_replica: bool | None = None
+    read_only_sql: str | None = None
     # Whether certificates are stored; the certificates themselves are never returned.
     has_ssl_ca: bool = False
     has_client_cert: bool = False
@@ -191,6 +195,9 @@ class ConnectionTestOut(BaseModel):
     schema_count: int | None = None
     latency_ms: int | None = None
     server_version: str | None = None
+    can_write: bool | None = None
+    on_replica: bool | None = None
+    read_only_sql: str | None = None  # what to run for a read-only user, when this one can change data
 
 
 class CatalogSchemaOut(BaseModel):

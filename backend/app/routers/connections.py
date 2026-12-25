@@ -27,9 +27,10 @@ from sqlalchemy.orm import Session
 from app import plans
 from app.audit import record_action
 from app.config import get_settings
+from app.connectors import registry
 from app.connectors.base import ConnectorError, ConnSpec, forget, spec_for
 from app.connectors.extract import source_columns, validate_query
-from app.connectors.introspect import list_columns, list_tables, preview
+from app.connectors.introspect import check_access, list_columns, list_tables, preview
 from app.connectors.source import DatabaseSource
 from app.crypto import SecretError, encrypt
 from app.product_analytics import track
@@ -108,6 +109,10 @@ def _owned(db: Session, member: WorkspaceMember, connection_id: str) -> Connecti
     return conn
 
 
+def _read_only_sql(target: Connection | ConnSpec) -> str | None:
+    return registry.get(target.kind).read_only_user_sql(target)
+
+
 def _out(db: Session, conn: Connection) -> ConnectionOut:
     count = db.scalar(select(func.count()).select_from(Dataset).where(Dataset.connection_id == conn.id)) or 0
     secret = conn.secret
@@ -115,6 +120,7 @@ def _out(db: Session, conn: Connection) -> ConnectionOut:
         "dataset_count": count,
         "has_ssl_ca": bool(secret and secret.ssl_ca_enc),
         "has_client_cert": bool(secret and secret.ssl_cert_enc),
+        "read_only_sql": _read_only_sql(conn) if conn.can_write else None,
     })
 
 
@@ -161,7 +167,6 @@ def _spec(db: Session, member: WorkspaceMember, conn_id: str) -> tuple[Connectio
 @router.get("/settings")
 def connection_settings(member: WorkspaceMember = Depends(current_membership)):
     """What the connect dialog shows: the address customers should allowlist."""
-    from app.connectors import registry
     from app.incremental import LIMITATIONS
 
     return {
@@ -197,11 +202,13 @@ def test_connection(body: ConnectionTestIn, member: WorkspaceMember = Depends(cu
         tables = list_tables(spec)
     except ConnectorError as e:
         return ConnectionTestOut(ok=False, message=str(e))
+    access = check_access(spec)
     views = sum(t.kind == "view" for t in tables)
     return ConnectionTestOut(
         ok=True, message=f"Connected. {len(tables)} tables and views found.", table_count=len(tables),
         view_count=views, schema_count=len({t.schema or "" for t in tables}),
-        latency_ms=int((time.monotonic() - started) * 1000),
+        latency_ms=int((time.monotonic() - started) * 1000), can_write=access.can_write, on_replica=access.on_replica,
+        read_only_sql=_read_only_sql(spec) if access.can_write else None,
     )
 
 
@@ -222,12 +229,14 @@ def create_connection(body: ConnectionIn, member: WorkspaceMember = Depends(curr
         certs = {k: getattr(body, k) or None for k in CERT_FIELDS}
         spec = ConnSpec(body.kind, body.host, body.port, body.database, body.username, body.password, body.ssl_mode, **certs)
         list_tables(spec)  # only save connections that work
+        access = check_access(spec)
     except ConnectorError as e:
         raise _fail(e) from e
     conn = Connection(
         workspace_id=member.workspace_id, created_by=member.user_id, name=body.name.strip(), kind=body.kind,
         host=body.host, port=body.port, database=body.database, username=body.username,
         secret_enc="", ssl_mode=body.ssl_mode, status="ok", last_checked_at=datetime.now(timezone.utc),
+        can_write=access.can_write, on_replica=access.on_replica,
     )
     _store_secrets(conn, spec)
     db.add(conn)
@@ -261,6 +270,7 @@ def update_connection(
         if changes or body.password:
             db.commit()
             list_tables(spec)  # check new details before saving them
+            access = check_access(spec)
     except (ConnectorError, SecretError) as e:
         raise _fail(e) from e
     if changes or body.password:
@@ -273,6 +283,7 @@ def update_connection(
         conn.name = body.name.strip()
     if changes or body.password:
         conn.status, conn.last_error, conn.last_checked_at = "ok", None, datetime.now(timezone.utc)
+        conn.can_write, conn.on_replica = access.can_write, access.on_replica
     changed = sorted([*changes, *(["password"] if body.password else []), *(["name"] if body.name is not None else [])])
     record_action(db, member, "connection.update", "connection", conn.id, {"fields": changed})  # names, never values
     try:
@@ -311,13 +322,16 @@ def check_connection(connection_id: str, member: WorkspaceMember = Depends(curre
     """Try the saved details now and record the result on the connection."""
     require_sources(member)
     conn, spec = _spec(db, member, connection_id)
-    error = None
+    error = access = None
     try:
         list_tables(spec)
+        access = check_access(spec)
     except ConnectorError as e:
         error = str(e)[:500]
     conn = _owned(db, member, connection_id)
     conn.status, conn.last_error, conn.last_checked_at = "error" if error else "ok", error, datetime.now(timezone.utc)
+    if access is not None:
+        conn.can_write, conn.on_replica = access.can_write, access.on_replica
     db.commit()
     return _out(db, conn)
 

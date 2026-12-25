@@ -23,6 +23,7 @@ from app.reports import runner
 from app.reports.pdf import RenderError
 
 log = logging.getLogger("app.worker")
+TURN_RETRY_SECONDS = 15  # a refresh waiting for another one on the same connection asks again this often
 settings = get_settings()
 
 # Without Redis (tests, a quick local run) the broker is in-memory; nothing is sent anywhere.
@@ -117,9 +118,12 @@ def tick() -> dict:
 def run_job(job_id: str) -> None:
     db = worker_session()
     try:
-        jobs.run_job(db, job_id)
+        run = jobs.run_job(db, job_id)
+        waiting = run is not None and run.status == "queued"  # its connection is busy with another refresh
     finally:
         db.close()
+    if waiting:
+        run_job.apply_async((job_id,), countdown=TURN_RETRY_SECONDS)
 
 
 @celery_app.task(name="vyuham.ml.train", ignore_result=True, soft_time_limit=600, time_limit=660)

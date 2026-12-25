@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import socket
 import ssl
 
@@ -9,6 +10,7 @@ import pymysql
 from pymysql.constants import CLIENT
 from sqlalchemy import create_engine, event, text
 
+from app.config import get_settings
 from app.connectors.base import CONNECT_TIMEOUT, STATEMENT_TIMEOUT_MS, ConnectorError, ca_file, pool_args
 from app.connectors.registry import Capabilities, Connector, register
 
@@ -53,6 +55,10 @@ def _connect(spec, address: str) -> pymysql.connections.Connection:
     return conn
 
 
+# Rights in SHOW GRANTS that change data or tables (SELECT, USAGE, SHOW VIEW, PROCESS and the like don't).
+WRITE_GRANT = re.compile(r"\b(ALL PRIVILEGES|INSERT|UPDATE|DELETE|DROP|ALTER|INDEX|CREATE(?! TEMPORARY)|TRUNCATE|SUPER)\b")
+
+
 class MySQL(Connector):
     kind = "mysql"
     label = "MySQL"
@@ -63,7 +69,7 @@ class MySQL(Connector):
     error_numbers = {
         1045: "auth", 1044: "database_denied", 1049: "no_database", 1142: "denied", 1143: "denied", 1227: "denied",
         1370: "denied", 1146: "no_table", 1054: "no_column", 1064: "syntax", 1060: "duplicate", 3024: "slow",
-        1969: "slow", 1317: "slow", 1792: "read_only", 1040: "busy", 1203: "busy", 1129: "not_allowed", 1130: "not_allowed",
+        1969: "slow", 1317: "slow", 1792: "read_only", 1205: "locked", 1040: "busy", 1203: "busy", 1129: "not_allowed", 1130: "not_allowed",
         2006: "lost", 2013: "lost", 3159: "tls",
     }
 
@@ -84,9 +90,28 @@ class MySQL(Connector):
                 cur.execute(f"SET SESSION max_execution_time = {STATEMENT_TIMEOUT_MS}")  # MySQL 5.7.8+
             except pymysql.err.MySQLError:
                 cur.execute(f"SET SESSION max_statement_time = {STATEMENT_TIMEOUT_MS // 1000}")  # MariaDB, in seconds
+            # Seconds to wait for a table that is being altered; the default is a year.
+            cur.execute(f"SET SESSION lock_wait_timeout = {max(1, get_settings().source_lock_timeout_ms // 1000)}")
             cur.close()
 
         return engine
+
+    def access(self, conn):
+        can_write: bool | None = False
+        for (grant,) in conn.exec_driver_sql("SHOW GRANTS").all():
+            rights, on, _ = str(grant).partition(" ON ")
+            if not on:  # a role: what it allows isn't listed here
+                can_write = can_write or None
+            elif WRITE_GRANT.search(rights):
+                can_write = True
+        read_only = conn.exec_driver_sql("SELECT @@global.read_only OR @@global.innodb_read_only").scalar_one()
+        return can_write, bool(read_only)
+
+    def read_only_user_sql(self, spec):
+        return "\n".join((
+            "CREATE USER 'vyuham_reader'@'%' IDENTIFIED BY 'choose-a-long-password' WITH MAX_USER_CONNECTIONS 5;",
+            f"GRANT SELECT, SHOW VIEW ON {self.quote(spec.database)}.* TO 'vyuham_reader'@'%';",
+        ))
 
     def begin(self, conn):
         # Per transaction as well as per session: a proxy may not keep session settings.

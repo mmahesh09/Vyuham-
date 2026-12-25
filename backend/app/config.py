@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     # Plan limits (app/plans.py) block creating new things only when this is on. Usage is metered and
     # shown either way. Off until paid plans launch, so a deploy never cuts beta users off.
     plan_limits_enforced: bool = False
+    # Protecting customers' databases (app/sync.py, app/connectors): one refresh at a time per connection, and never
+    # queue for long behind a lock on their side.
+    sync_one_per_connection: bool = True
+    source_lock_timeout_ms: int = 5_000
     # Shown in the connect dialog so customers can allowlist our outbound address in their firewall.
     public_egress_ip: str = ""
     # Background jobs (alerts, automations, reports) run on a Celery worker fed by Redis.

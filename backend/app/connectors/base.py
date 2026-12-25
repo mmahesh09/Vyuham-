@@ -73,7 +73,7 @@ class ConnectorError(ValueError):
     transient: bool = False
 
 
-TRANSIENT_ERRORS = {"lost", "busy", "unreachable"}
+TRANSIENT_ERRORS = {"lost", "busy", "locked", "unreachable"}
 
 
 def _failure(cls: type[ConnectorError], message: str, transient: bool) -> ConnectorError:
@@ -449,6 +449,7 @@ _TEXT_RULES = [
     (r"does not support ssl|ssl is not enabled", "no_tls"),
     (r"\bssl\b|\btls\b|certificate", "tls"),
     (r"database\s+does not exist|unknown database", "no_database"),
+    (r"lock timeout|lock wait timeout", "locked"),
     (r"statement timeout|canceling statement|maximum statement execution", "slow"),
     (r"timeout|timed out", "unreachable"),
     (r"refused|could not connect|cannot connect|no route to host|unreachable|could not translate", "refused"),
@@ -473,6 +474,7 @@ def _messages(spec: ConnSpec) -> dict[str, str]:
         "refused": f"{where} refused the connection. Check the host and port, and that the database accepts outside connections.",
         "lost": "The database closed the connection. Try again in a moment.",
         "busy": "The database has too many connections right now. Try again in a moment.",
+        "locked": "That table is locked by a change running in your database, so we stopped waiting. Try again in a moment.",
         "read_only": "Vyuham only reads data, so this statement isn't allowed.",
         "denied": "This user isn't allowed to read that table. Grant it SELECT, or use a different user.",
         "no_table": "That table doesn't exist, or this user can't see it.",

@@ -15,11 +15,15 @@ from __future__ import annotations
 
 import logging
 import time
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import files
@@ -55,6 +59,55 @@ PROGRESS_EVERY_SECONDS = 1.0
 
 class SyncError(ValueError):
     """A sync failed for a reason the customer can fix (shown as-is, not retried)."""
+
+
+class SyncBusy(Exception):
+    """Another refresh is reading from this connection; try this one again shortly."""
+
+
+# Longer than any refresh can take, so a turn is only ever taken over from a process that died.
+TURN_LIMIT = timedelta(minutes=15)
+TURN_POLL_SECONDS = 2.0
+
+
+@contextmanager
+def connection_turn(db: Session, connection_id: str | None, wait: float = 0) -> Iterator[None]:
+    """One refresh at a time per connection, across every process, so we never load a customer's database twice over.
+
+    Kept as a row on the connection, not a lock: a refresh commits many times, and a pooler may hand each
+    transaction to a different session. Raises SyncBusy when it isn't free within `wait` seconds.
+    """
+    if connection_id is None or not get_settings().sync_one_per_connection:
+        yield
+        return
+    token, give_up = uuid.uuid4().hex, time.monotonic() + wait
+    while True:
+        now = datetime.now(timezone.utc)
+        taken = db.execute(
+            update(Connection)
+            .where(Connection.id == connection_id, or_(Connection.sync_until.is_(None), Connection.sync_until < now))
+            .values(sync_token=token, sync_until=now + TURN_LIMIT).execution_options(synchronize_session=False)
+        ).rowcount
+        db.commit()
+        if taken or db.scalar(select(Connection.id).where(Connection.id == connection_id)) is None:
+            break  # ours, or the connection is gone and sync_dataset says so
+        if time.monotonic() >= give_up:
+            raise SyncBusy()
+        db.commit()
+        time.sleep(TURN_POLL_SECONDS)
+    try:
+        yield
+    finally:
+        try:
+            db.rollback()
+            db.execute(
+                update(Connection).where(Connection.id == connection_id, Connection.sync_token == token)
+                .values(sync_token=None, sync_until=None).execution_options(synchronize_session=False)
+            )
+            db.commit()
+        except SQLAlchemyError:  # it runs out by itself; don't hide how the refresh ended
+            log.warning("couldn't give back the turn on connection=%s", connection_id, exc_info=True)
+            db.rollback()
 
 
 def is_synced(ds: Dataset) -> bool:

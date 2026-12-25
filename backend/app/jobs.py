@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from app.alerts import SCHEDULE_EVERY, _aware, alert_due, automation_due, check_alert, last_occurrence, run_automation
 from app.models import Alert, AuditLog, Automation, Connection, Dataset, JobRun, QueryExecution
 from app.query import QueryError
-from app.sync import SyncError, next_sync_at, sync_dataset, sync_slot
+from app.sync import SyncBusy, SyncError, connection_turn, next_sync_at, sync_dataset, sync_slot
 from app.telemetry import count, record, span
 
 log = logging.getLogger("app.jobs")
@@ -42,6 +42,7 @@ QUEUED_STALE_AFTER = timedelta(hours=6)  # a long backlog is legitimate; a lost 
 # A job still marked running after this long has no live worker: Celery kills `run_job` at 360 s (app/worker.py).
 # A redelivered message may take it over then; before, a second copy of the message is ignored.
 RUNNING_ABANDONED_AFTER = timedelta(minutes=7)
+TURN_WAIT_SECONDS = 120  # without a queue: how long a refresh waits for another one on the same connection
 STOPPED = "The run stopped before finishing (the worker was restarted or ran out of time). Run it again."
 
 
@@ -292,6 +293,7 @@ def _run_job(db: Session, job_id: str, now: datetime | None = None) -> JobRun | 
         if run.kind == SYNC:
             from app.materialize import MaterializeError, rebuild
             from app.quality import run_checks
+            from app.config import get_settings
             from app.sync import rebuilt
 
             ds = db.get(Dataset, run.target_id)
@@ -304,10 +306,18 @@ def _run_job(db: Session, job_id: str, now: datetime | None = None) -> JobRun | 
                 except (MaterializeError, QueryError) as e:  # recorded on the dataset, not retried
                     run.status, run.error = "failed", str(e)[:500]
             else:
+                queued = bool(get_settings().redis_url)  # a worker puts it back in the queue; without one, wait here
                 try:
-                    sync_dataset(db, ds, now, trigger="create" if ds.last_synced_at is None else "schedule")
+                    with connection_turn(db, ds.connection_id, wait=0 if queued else TURN_WAIT_SECONDS):
+                        sync_dataset(db, ds, now, trigger="create" if ds.last_synced_at is None else "schedule")
                     run_checks(db, ds, "refresh", now)
                     run.status, run.error = "done", None
+                except SyncBusy:
+                    if queued:
+                        run.status, run.attempts, run.started_at = "queued", run.attempts - 1, None
+                        db.commit()
+                        return run
+                    run.status, run.error = "failed", "Another refresh from the same database was still running."
                 except SyncError as e:  # the customer's to fix: recorded on the dataset, not retried
                     run.status, run.error = "failed", str(e)[:500]
             run.finished_at = datetime.now(timezone.utc)

@@ -37,9 +37,16 @@ Each has its own page under [Integrations](/integrations) with setup notes.
 
 ### Before you connect
 
-1. **Create a read-only user.** Vyuham only reads, and every session runs in a read-only transaction, but a read-only user is the safest setup. Grant it `SELECT` on the schemas you want to bring in.
+1. **Create a read-only user.** Vyuham only reads, and every session runs in a read-only transaction, but a read-only user is the safest setup. Grant it `SELECT` on the schemas you want to bring in. If the user you connect with can change data, Vyuham says so and gives you the SQL for one that can't.
 2. **Make the database reachable from the internet.** Vyuham connects to public addresses only. Databases on a private network or behind a VPN can't be reached yet.
 3. **Choose an SSL mode.** `require` encrypts the connection. For PostgreSQL you can go further with `verify-ca` or `verify-full` and upload your CA certificate and a client certificate. Certificates are stored encrypted and never sent back by the API.
+
+### What Vyuham does to keep your database fast
+
+- **One refresh at a time.** Datasets from the same connection take turns instead of reading together.
+- **Time limits.** A query stops after 60 seconds, and Vyuham waits no more than 5 seconds for a locked table. SQL Server and Redshift use their own lock settings.
+- **Row limit.** A dataset holds up to 1 million rows.
+- **Use a read replica if you have one.** Refreshes then never compete with your app. On PostgreSQL and MySQL, Vyuham tells you when you're connected to your main database.
 
 ### Browse and pick tables
 

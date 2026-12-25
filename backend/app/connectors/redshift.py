@@ -70,6 +70,12 @@ class Redshift(Postgres):
     def begin(self, conn):
         conn.exec_driver_sql(f"SET statement_timeout TO {STATEMENT_TIMEOUT_MS}")
 
+    def access(self, conn):
+        return None, None  # not Postgres's catalogs: no recovery mode, and its own privilege functions
+
+    def read_only_user_sql(self, spec):
+        return None
+
     def list_tables(self, conn):
         rows = conn.execute(text(
             "SELECT table_schema, table_name, table_type FROM information_schema.tables "
