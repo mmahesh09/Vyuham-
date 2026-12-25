@@ -7,7 +7,7 @@ order: 3
 updated: 2026-12-10
 ---
 
-There are two ways to get data into Vyuham: upload a file, or connect a database and let Vyuham keep a copy in sync. Uploads are quickest for a one-off analysis. A connection is better when the data changes and you want dashboards to keep up without anyone re-uploading.
+There are three ways to get data into Vyuham: upload a file, import from a link such as a shared Google Sheet, or connect a database and let Vyuham keep a copy in sync. Uploads are quickest for a one-off analysis. A connection is better when the data changes and you want dashboards to keep up without anyone re-uploading.
 
 ## Upload a file
 
@@ -23,6 +23,12 @@ Open **Datasets** and pick an upload. These formats work:
 A file can be up to 10 MB and 1,000,000 rows. Vyuham keeps your three most recent uploads of a dataset, so you can reprocess one with different settings without finding the file again.
 
 Rows that don't fit (a broken quote in a CSV, a value that isn't a date in a date column) are set aside and listed in a report. The rest of the file still loads.
+
+## Import from a link
+
+Paste a public link to a CSV, JSON, Excel or Parquet file, or to a Google Sheet, up to 10 MB. The dataset can refresh hourly or daily.
+
+A Google Sheet must be shared as **Anyone with the link**. Vyuham reads one tab: the one in the link you paste, or the first.
 
 ## Connect a database
 
@@ -76,6 +82,6 @@ Already run Airflow, Airbyte or cron? Create a refresh hook in **Connections**. 
 
 ## Not supported yet
 
-- Google Sheets.
+- Private Google Sheets, and live sync. A sheet shared by link refreshes hourly or daily.
 - Change data capture from a database's log. It needs replication rights a read-only user doesn't have.
 - Databases that aren't reachable from the internet.

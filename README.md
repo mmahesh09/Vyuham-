@@ -90,7 +90,7 @@ Full comparison: [vyuham-six.vercel.app/pricing](https://vyuham-six.vercel.app/p
 
 ## Current limitations
 
-- Google Sheets synchronization is not yet available
+- Google Sheets import needs a sheet shared by link, refreshed hourly or daily; private sheets and live sync are not yet available
 - Pipelines run SQL only, with no Python, Spark or notebooks
 - Databases must be reachable by the service; private network connectivity and change-data capture are not provided
 
