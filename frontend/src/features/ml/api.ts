@@ -43,6 +43,14 @@ export type ModelResult = {
   confusion: number[][];
   sample: { actual: number; predicted: number }[];
 };
+/** The last refresh of a model in use. */
+export type Health = {
+  status: "pending" | "ok" | "drifting" | "failed";
+  warnings?: { column: string | null; kind: string; message: string }[];
+  /** How right it was on rows newer than its training data; only for models split by a date. */
+  live?: { rows: number; accuracy?: number; mae?: number } | null;
+  error?: string;
+};
 export type Model = {
   id: string;
   dataset_id: string;
@@ -56,12 +64,20 @@ export type Model = {
   predictions_dataset_id: string | null;
   /** The dataset changed after this model was trained. */
   stale: boolean;
+  /** Its predictions dataset is refreshed whenever the source changes. One model per dataset and column. */
+  in_use: boolean;
+  last_scored_at: string | null;
+  health: Health | null;
+  /** Why it can't predict new rows, or null when it can. */
+  not_usable: string | null;
   created_at: string;
   finished_at: string | null;
 };
 export type TrainInput = { target: string; task: Task; inputs: string[]; split_by: string | null };
 
 export const isTraining = (m: Pick<Model, "status">) => m.status === "queued" || m.status === "running";
+/** Something is happening to it now, so the page asks again. */
+const isBusy = (m: Pick<Model, "status" | "in_use" | "health">) => isTraining(m) || (m.in_use && m.health?.status === "pending");
 
 const keys = {
   list: (datasetId: string) => ["datasets", datasetId, "models"] as const,
@@ -85,7 +101,7 @@ export function useModels(datasetId: string) {
   return useQuery({ queryKey: keys.list(datasetId), queryFn: () => api<Model[]>(`/datasets/${datasetId}/models`) });
 }
 
-/** One run. Asks again every two seconds until training ends, then updates its row in the list. */
+/** One run. Asks again every two seconds until training or the first predictions end, then updates its row in the list. */
 export function useModel(run: Model) {
   const qc = useQueryClient();
   return useQuery({
@@ -96,8 +112,8 @@ export function useModel(run: Model) {
       return m;
     },
     initialData: run,
-    enabled: isTraining(run),
-    refetchInterval: (q) => (q.state.data && isTraining(q.state.data) ? 2000 : false),
+    enabled: isBusy(run),
+    refetchInterval: isBusy(run) ? 2000 : false, // each answer updates the list, which is where `run` comes from
   });
 }
 
@@ -121,6 +137,29 @@ export function useSavePredictions(model: Model) {
       patchList(qc, saved);
       void qc.invalidateQueries({ queryKey: datasetKeys.all }); // the new dataset, and this one's lineage
     },
+  });
+}
+
+/** Put a model in use (also: go back to an earlier one), or stop using it. */
+export function useModelInUse(datasetId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, on }: { id: string; on: boolean }) => api<Model>(`/models/${id}/use`, { method: on ? "POST" : "DELETE" }),
+    onSuccess: (m) => {
+      qc.setQueryData(keys.model(m.id), m);
+      patchList(qc, m);
+    },
+    // The model it replaced changed too, and the first use makes a new dataset.
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.list(datasetId) }),
+  });
+}
+
+export function useScoreDataset(modelId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (dataset_id: string) =>
+      api<{ dataset_id: string; warnings: NonNullable<Health["warnings"]> }>(`/models/${modelId}/score`, { method: "POST", body: JSON.stringify({ dataset_id }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: datasetKeys.all }),
   });
 }
 

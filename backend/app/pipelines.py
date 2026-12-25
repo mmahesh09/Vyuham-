@@ -46,6 +46,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app import files
 from app import pipeline_steps as ps
 from app.models import Dataset, Pipeline, PipelineRun, PipelineVersion
 from app.pipeline_history import diff, fingerprint, is_empty, summarize
@@ -997,7 +998,7 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
         created = True
     elif (target.origin or {}).get("pipeline_id") != p.id and mode == "replace" and not (run.options or {}).get("confirm_overwrite"):
         raise PipelineError(f'This would replace the dataset “{target.name}”, which this pipeline didn\'t create. Start the run with “Confirm overwrite” to allow it.')
-    path = parquet_path(run.workspace_id, target.id)
+    path = files.local(parquet_path(run.workspace_id, target.id), fresh=True)  # the write builds on exactly this file
     if mode == "merge":
         keys, updated = check_merge_keys(frame, merge_keys(c)), 0
     added = len(frame)

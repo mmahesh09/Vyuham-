@@ -33,6 +33,7 @@ ALERT, AUTOMATION, SYNC, QUALITY = "alert", "automation", "sync", "quality"
 # Pipelines: a scheduled slot of a pipeline, or one queued run. Dynamic tables: a due table, or one queued refresh.
 PIPELINE, PIPELINE_RUN, DYNAMIC, DYNAMIC_REFRESH = "pipeline", "pipeline_run", "dynamic", "dynamic_refresh"
 PIPELINE_AFTER = "pipeline_after"  # a pipeline set to run after another one succeeded
+ML_SCORE = "ml_score"  # a model in use whose dataset changed: predict the new rows
 FINISHED = ("done", "failed")
 # Longer than a job can legitimately take with all its retries (4 x 6 minutes plus backoff).
 STALE_AFTER = timedelta(minutes=45)
@@ -83,7 +84,15 @@ def find_due(db: Session, now: datetime) -> list[Due]:
     due.extend(_pipelines_due(db, now))
     due.extend(_triggered_due(db))
     due.extend(_dynamic_due(db, now))
+    due.extend(_models_due(db))
     return due
+
+
+def _models_due(db: Session) -> list[Due]:
+    """The slot is when the dataset changed, exactly, so each change is predicted once."""
+    from app.ml.service import find_due as models_due
+
+    return [Due(ML_SCORE, m.id, changed) for m, changed in models_due(db)]
 
 
 def _pipelines_due(db: Session, now: datetime) -> list[Due]:
@@ -260,6 +269,14 @@ def _run_job(db: Session, job_id: str, now: datetime | None = None) -> JobRun | 
     try:
         if run.kind in (PIPELINE, PIPELINE_AFTER, PIPELINE_RUN, DYNAMIC, DYNAMIC_REFRESH):
             run.status, run.error = _run_platform_job(db, run)
+            run.finished_at = datetime.now(timezone.utc)
+            db.commit()
+            return run
+        if run.kind == ML_SCORE:
+            from app.ml.service import refresh_predictions
+
+            run.error = refresh_predictions(db, run.target_id)
+            run.status = "failed" if run.error else "done"
             run.finished_at = datetime.now(timezone.utc)
             db.commit()
             return run

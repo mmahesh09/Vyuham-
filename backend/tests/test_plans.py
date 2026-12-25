@@ -45,9 +45,10 @@ def upload(client, name="a.csv"):
 
 def test_config_loads_and_annual_price_is_computed():
     assert list(plans.PLANS) == ["free", "starter", "pro", "business", "enterprise"]
-    assert plans.PLANS["pro"].monthly_price == 2999
-    assert plans.PLANS["pro"].annual_price(20) == round(2999 * 12 * 0.8)
-    assert plans.required_plan("ml.predict") == "pro"
+    assert plans.PLANS["pro"].monthly_price == 4999
+    assert plans.PLANS["pro"].annual_price(20) == round(4999 * 12 * 0.8)
+    assert plans.PLANS["pro"].viewers == 50 and plans.PLANS["enterprise"].viewers is None
+    assert plans.required_plan("ml.predict") == "pro" and plans.required_plan("analytics.alerts") == "starter"
     assert plans.PLANS["enterprise"].annual_price(20) is None
     assert plans.required_plan("governance.audit_logs") == "business"
 
@@ -67,7 +68,7 @@ def test_limits_are_not_enforced_until_switched_on(client, owner):
         assert upload(client, f"d{i}.csv").status_code == 201
     billing = client.get("/organizations/current/billing").json()
     usage = {u["metric"]: u for u in billing["usage"]}
-    assert billing["enforced"] is False and usage["datasets"]["used"] == 4 and usage["datasets"]["limit"] == 3
+    assert billing["enforced"] is False and usage["datasets"]["used"] == 6 and usage["datasets"]["limit"] == 5
 
 
 def test_dataset_limit_blocks_creation_and_names_the_next_plan(client, owner, enforced):
@@ -76,8 +77,8 @@ def test_dataset_limit_blocks_creation_and_names_the_next_plan(client, owner, en
     r = upload(client, "one-too-many.csv")
     assert r.status_code == 402
     d = r.json()["detail"]
-    assert d["code"] == "plan_limit" and d["metric"] == "datasets" and d["limit"] == 3 and d["required_plan"] == "starter"
-    assert len(client.get("/datasets").json()) == 3  # nothing removed
+    assert d["code"] == "plan_limit" and d["metric"] == "datasets" and d["limit"] == 5 and d["required_plan"] == "starter"
+    assert len(client.get("/datasets").json()) == 5  # nothing removed
 
 
 def test_a_bigger_plan_lifts_the_limit(client, engine, owner, enforced):

@@ -953,6 +953,9 @@ RLS: protected (tenant_isolation policy)
 | `artifact_path` | varchar(500) | yes |  |
 | `predictions_path` | varchar(500) | yes |  |
 | `predictions_dataset_id` | varchar(32) | yes | → datasets.id |
+| `in_use` | boolean | no |  |
+| `last_scored_at` | timestamp with time zone | yes |  |
+| `health` | jsonb | yes |  |
 | `created_by` | varchar(64) | yes | → user.id |
 | `created_at` | timestamp with time zone | no |  |
 | `started_at` | timestamp with time zone | yes |  |
@@ -962,6 +965,7 @@ Indexes and unique constraints:
 
 - `ix_ml_models_dataset_id` (dataset_id)
 - `ix_ml_models_workspace_id` (workspace_id)
+- `uq_ml_models_in_use` (dataset_id, target) unique where in_use
 
 ## notifications
 

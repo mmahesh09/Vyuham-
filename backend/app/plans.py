@@ -28,7 +28,7 @@ from app.models import AiAction, Dashboard, Dataset, Invitation, Organization, O
 
 BILLING_AVAILABLE = False  # flips when a payment provider is integrated
 CONFIG_PATH = Path(__file__).with_name("plans.json")
-METRICS = ("seats", "workspaces", "datasets", "dashboards", "storage_bytes", "ai_credits", "pipeline_runs")
+METRICS = ("seats", "viewers", "workspaces", "datasets", "dashboards", "storage_bytes", "ai_credits", "pipeline_runs")
 
 
 @dataclass(frozen=True)
@@ -37,7 +37,7 @@ class Plan:
     name: str
     description: str
     monthly_price: int | None  # None = custom pricing
-    seats: int | None  # None = unlimited (or fair use)
+    seats: int | None  # editors (everyone but viewers); None = unlimited (or fair use)
     workspaces: int | None
     datasets: int | None
     dashboards: int | None
@@ -47,6 +47,7 @@ class Plan:
     pipeline_runs_per_day: int | None
     features: frozenset[str]
     support: str
+    viewers: int | None = None  # viewer members, free up to this many; None = unlimited
 
     def annual_price(self, discount_percent: int) -> int | None:
         """The yearly amount: twelve months less the annual discount, rounded to whole rupees."""
@@ -56,7 +57,7 @@ class Plan:
 
     def limit(self, metric: str) -> int | None:
         return {
-            "seats": self.seats, "workspaces": self.workspaces, "datasets": self.datasets, "dashboards": self.dashboards,
+            "seats": self.seats, "viewers": self.viewers, "workspaces": self.workspaces, "datasets": self.datasets, "dashboards": self.dashboards,
             "storage_bytes": self.storage_bytes, "ai_credits": self.ai_credits_per_month, "pipeline_runs": self.pipeline_runs_per_day,
         }[metric]
 
@@ -76,6 +77,7 @@ def _load() -> tuple[dict, dict[str, Plan]]:
             seats=p["seats"], workspaces=p["workspaces"], datasets=p["datasets"], dashboards=p["dashboards"],
             storage_bytes=p["storage_bytes"], ai_credits_per_month=p["ai_credits_per_month"], ai_credit_scope=p["ai_credit_scope"],
             pipeline_runs_per_day=p["pipeline_runs_per_day"], features=frozenset(p["features"]), support=p["support"],
+            viewers=p.get("viewers"),
         )
     if "free" not in plans:
         raise ValueError("plans.json needs a free plan")
@@ -152,17 +154,27 @@ def seat_limit(org: Organization) -> int | None:
     return org.seat_limit if org.seat_limit is not None else plan_of(org).seats
 
 
-def seats_used(db: Session, organization_id: str) -> int:
-    """Active members plus open invitations: an invitation holds a seat until it's accepted or revoked."""
-    members = db.scalar(
-        select(func.count()).where(OrganizationMember.organization_id == organization_id, OrganizationMember.status == "active")
-    )
-    pending = db.scalar(
-        select(func.count()).where(
-            Invitation.organization_id == organization_id, Invitation.status == "pending", Invitation.expires_at > _now(),
-        )
-    )
+def _members(db: Session, organization_id: str, viewers: bool) -> int:
+    """Active members plus open invitations of one kind: an invitation holds its place until accepted or revoked.
+    Viewers are counted apart from everyone else (editors), because plans include viewers for free up to a cap."""
+    is_viewer = lambda col: col == "viewer" if viewers else col != "viewer"  # noqa: E731
+    members = db.scalar(select(func.count()).where(
+        OrganizationMember.organization_id == organization_id, OrganizationMember.status == "active", is_viewer(OrganizationMember.role),
+    ))
+    pending = db.scalar(select(func.count()).where(
+        Invitation.organization_id == organization_id, Invitation.status == "pending", Invitation.expires_at > _now(),
+        is_viewer(Invitation.role),
+    ))
     return int(members or 0) + int(pending or 0)
+
+
+def seats_used(db: Session, organization_id: str) -> int:
+    """Editor seats: every active member and open invitation except viewers."""
+    return _members(db, organization_id, viewers=False)
+
+
+def viewers_used(db: Session, organization_id: str) -> int:
+    return _members(db, organization_id, viewers=True)
 
 
 @contextmanager
@@ -188,6 +200,8 @@ def used(db: Session, org: Organization, metric: str, workspace_id: str | None =
     """Current usage of one metric for an organization (AI credits: for one workspace when the plan says so)."""
     if metric == "seats":
         return seats_used(db, org.id)
+    if metric == "viewers":
+        return viewers_used(db, org.id)
     with _org_wide(db) as s:
         ws = _ws_ids(s, org.id)
         if metric == "workspaces":
@@ -215,7 +229,7 @@ def used(db: Session, org: Organization, metric: str, workspace_id: str | None =
 # ---------- checks ----------
 
 _LABELS = {
-    "seats": "seats", "workspaces": "workspaces", "datasets": "datasets", "dashboards": "dashboards",
+    "seats": "editor seats", "viewers": "viewers", "workspaces": "workspaces", "datasets": "datasets", "dashboards": "dashboards",
     "storage_bytes": "bytes of storage", "ai_credits": "AI credits a month", "pipeline_runs": "pipeline runs a day",
 }
 
@@ -274,8 +288,9 @@ def require_feature(db: Session, member: WorkspaceMember, feature: str) -> None:
         })
 
 
-def check_seats(db: Session, org: Organization, adding: int) -> None:
-    check_quota(db, org, "seats", adding)
+def check_seats(db: Session, org: Organization, adding: int, role: str = "data_engineer") -> None:
+    """Room for `adding` more people with `role`: viewers use the viewer allowance, everyone else an editor seat."""
+    check_quota(db, org, "viewers" if role == "viewer" else "seats", adding)
 
 
 def check_workspaces(db: Session, org: Organization) -> None:

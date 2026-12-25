@@ -254,6 +254,10 @@ def change_member_role(db: Session, member: WorkspaceMember, user_id: str, role:
         raise HTTPException(status.HTTP_409_CONFLICT, "You can't change your own role. Ask another admin, or transfer ownership.")
     check_role_change(me.role, target.role, role)
     before = target.role
+    if (before == "viewer") != (role == "viewer"):  # moving between a viewer and an editor seat
+        from app import plans
+
+        plans.check_seats(db, org, 1, role)
     tenancy.set_org_role(db, target, role)
     record_org_action(db, org.id, me.user_id, "member.role", "user", user_id, {"from": before, "to": role})
     db.commit()

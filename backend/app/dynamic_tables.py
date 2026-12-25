@@ -32,6 +32,7 @@ import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import files
 from app.governance import Access, access_of_user
 from app.config import get_settings
 from app.models import Dataset, DynamicRefresh, DynamicTable, LineageEdge
@@ -267,7 +268,7 @@ def refresh(db: Session, t: DynamicTable, r: DynamicRefresh) -> DynamicRefresh:
 def _max_watermark(t: DynamicTable, ds: Dataset) -> str | None:
     from app.routers.datasets import parquet_path
 
-    path = parquet_path(ds.workspace_id, ds.id)
+    path = files.local(parquet_path(ds.workspace_id, ds.id))
     if not path.exists():
         return None
     col = pd.read_parquet(path, columns=[t.watermark_column])[t.watermark_column]
@@ -280,7 +281,7 @@ def _incremental(db: Session, t: DynamicTable, ds: Dataset) -> tuple[int, str | 
     from app.ingest import profile_frame, write_parquet
     from app.routers.datasets import parquet_path
 
-    path = parquet_path(ds.workspace_id, ds.id)
+    path = files.local(parquet_path(ds.workspace_id, ds.id), fresh=True)  # rows are added to exactly this file
     if not path.exists() or t.watermark_value is None:
         return 0, "full"
     bound, values = bind(t.sql, [Param(**p) for p in t.params or []])

@@ -1,4 +1,4 @@
-"""Pipelines must not lose or corrupt rows: dropped duplicates, runs writing at once."""
+"""Pipelines must not lose or corrupt rows: dropped duplicates, runs writing at once, late rows, checks after a write."""
 
 from __future__ import annotations
 
@@ -7,12 +7,12 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app import pipelines as pl
 from app.db import Base
-from app.models import Pipeline
+from app.models import Pipeline, QualityRun
 from tests.test_pipelines_pro import dataset_named, edge, make, node, run, table
 from tests.test_query import sign_in, upload
 
@@ -146,3 +146,71 @@ def test_different_tables_dont_wait_for_each_other(client, engine):
     with Session(engine) as db, pl._write_lock(db, dataset_named(client, "One")["id"]):  # a long write to One is under way
         assert load(client, b"id,amount\n2,2\n", "More", target="Two", mode="append")["status"] == "success"
     assert ids(ws, client, "Two") == [1, 2]
+
+
+# ---------- late rows ----------
+
+FIRST = b"id,amount,day\n1,10,2026-11-01\n2,20,2026-11-05\n"
+# 3 is late but inside two days, 4 is older than that, 2 changed on the newest day, 5 is new, 6 has no date.
+SECOND = b"id,amount,day\n3,30,2026-11-04\n4,40,2026-10-01\n2,25,2026-11-05\n5,50,2026-11-06\n6,60,\n"
+
+
+def test_lookback_brings_in_late_rows_and_reports_the_rest(client, engine):
+    ws = sign_in(client, engine)
+    dest = {"mode": "incremental", "watermark": "day", "lookback_minutes": 2 * 1440, "keys": ["id"]}
+    assert load(client, FIRST, "First", **dest)["status"] == "success"
+    r = load(client, SECOND, "Second", **dest)
+    assert r["status"] == "success", r["error"]
+    out = table(ws, dataset_named(client, "Target")["id"])
+    assert dict(zip(out["id"].astype(int), out["amount"].astype(int))) == {1: 10, 2: 25, 3: 30, 5: 50}
+    log = " ".join(r["steps"]["w"]["logs"])
+    assert "1 of them replaced a row" in log and "Skipped 1 rows before 2026-11-03" in log and "Skipped 1 rows with an empty day" in log
+
+
+def test_incremental_without_lookback_says_what_it_skipped(client, engine):
+    ws = sign_in(client, engine)
+    dest = {"mode": "incremental", "watermark": "day"}
+    load(client, FIRST, "First", **dest)
+    r = load(client, SECOND, "Second", **dest)
+    assert ids(ws, client) == [1, 2, 5]
+    log = " ".join(r["steps"]["w"]["logs"])
+    assert "Skipped 3 rows at or before 2026-11-05" in log and "Skipped 1 rows with an empty day" in log
+
+
+@pytest.mark.parametrize("dest,problem", [
+    ({"lookback_minutes": 60}, "needs key columns"),
+    ({"lookback_minutes": 99999, "keys": ["id"]}, "between 0 minutes and 7 days"),
+    ({"lookback_minutes": "60", "keys": ["id"]}, "between 0 minutes and 7 days"),
+])
+def test_lookback_settings_are_checked(client, engine, dest, problem):
+    sign_in(client, engine)
+    ds = upload(client, FIRST, "first.csv")["id"]
+    p = make(client, writer(ds, mode="incremental", watermark="day", **dest))
+    assert any(problem in m for m in p["problems"])
+
+
+def test_lookback_needs_a_date_watermark(client, engine):
+    sign_in(client, engine)
+    dest = {"mode": "incremental", "watermark": "id", "lookback_minutes": 60, "keys": ["id"]}
+    load(client, FIRST, "First", **dest)
+    r = load(client, SECOND, "Second", **dest)
+    assert r["status"] == "failed" and "needs a date or time watermark" in r["error"]
+
+
+# ---------- quality checks after a write ----------
+
+
+def test_a_write_is_checked_and_a_failed_blocking_rule_stops_readers(client, engine):
+    sign_in(client, engine)
+    assert load(client, b"id,amount\n1,10\n", "Seed")["status"] == "success"
+    target = dataset_named(client, "Target")["id"]
+    rule = client.post(f"/datasets/{target}/quality/rules", json={"kind": "unique", "column": "id", "blocking": True})
+    assert rule.status_code == 201, rule.text
+    r = load(client, b"id,amount\n1,11\n", "More", mode="append")
+    assert r["status"] == "success" and "Its quality checks failed" in " ".join(r["steps"]["w"]["logs"])
+    with Session(engine) as db:
+        db.info["rls_bypass"] = True
+        last = db.scalars(select(QualityRun).where(QualityRun.dataset_id == target).order_by(QualityRun.created_at.desc())).first()
+        assert (last.trigger, last.status, last.blocked, last.row_count) == ("refresh", "fail", True, 2)
+    reader = run(client, make(client, writer(target, target="Copy"), name="Reader")["id"])
+    assert reader["status"] == "failed" and "Quality gate" in reader["error"]

@@ -1531,6 +1531,9 @@ class MlModel(Base):
     """One "Predict a column" training run on a dataset (app/ml/predict.py), its results and where its files are."""
 
     __tablename__ = "ml_models"
+    __table_args__ = (
+        Index("uq_ml_models_in_use", "dataset_id", "target", unique=True, postgresql_where=text("in_use"), sqlite_where=text("in_use")),
+    )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
@@ -1547,6 +1550,10 @@ class MlModel(Base):
     artifact_path: Mapped[str | None] = mapped_column(String(500))  # the joblib model, written by Vyuham only
     predictions_path: Mapped[str | None] = mapped_column(String(500))  # every row with its prediction, Parquet
     predictions_dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="SET NULL"))
+    # In use: its predictions dataset is refreshed when the source changes. One model per dataset and target.
+    in_use: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    last_scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    health: Mapped[dict | None] = mapped_column(JSONType)  # the last refresh: status, warnings, live, error, checked_at
     created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -9,7 +9,6 @@ are ever loaded: there is no way to upload a model.
 from __future__ import annotations
 
 import logging
-import os
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -17,9 +16,15 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import sklearn
+from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import files
 from app.config import get_settings
+from app.ingest import IngestError, profile_frame, write_parquet
+from app.materialize import record_lineage
 from app.governance import access_of_user
 from app.ml import predict as engine
 from app.models import Dataset, MlModel
@@ -64,6 +69,15 @@ def reap(db: Session, m: MlModel) -> MlModel:
     return m
 
 
+def _with_predictions(df: pd.DataFrame, preds: pd.DataFrame, target: str) -> pd.DataFrame:
+    """The rows with predicted_<target>, its confidence (categories) and what each row was used for."""
+    name = f"predicted_{target}"
+    while name in df.columns:
+        name = f"_{name}"
+    cols = {"prediction": name, "confidence": f"{name}_confidence", "used_for": f"{name}_used_for"}
+    return df.assign(**{cols[c]: preds[c].to_numpy() for c in preds.columns})
+
+
 def run_training(db: Session, model_id: str) -> MlModel | None:
     m = db.get(MlModel, model_id)
     if m is None or m.status != "queued":
@@ -84,18 +98,13 @@ def run_training(db: Session, model_id: str) -> MlModel | None:
         )
         folder = models_dir(ds.workspace_id)
         artifact = folder / f"{m.id}.joblib"
-        joblib.dump(result.model, artifact)
+        joblib.dump({"model": result.model, "profile": result.profile}, artifact)
         preds = engine.predict_frame(result, df)
-        frame = df.copy()
-        name = f"predicted_{m.target}"
-        while name in frame.columns:
-            name = f"_{name}"
-        frame[name] = preds["prediction"].to_numpy()
-        if "confidence" in preds:
-            frame[f"{name}_confidence"] = preds["confidence"].to_numpy()
-        frame[f"{name}_used_for"] = preds["used_for"].to_numpy()
+        frame = _with_predictions(df, preds, m.target)
         predictions = folder / f"{m.id}.parquet"
         frame.to_parquet(predictions, index=False)
+        files.save(artifact)
+        files.save(predictions)
         m.result = result.to_dict()
         m.inputs = result.inputs
         m.task = result.task
@@ -159,7 +168,7 @@ def dispatch(db: Session, m: MlModel, background) -> None:
 def load_predictions(m: MlModel) -> pd.DataFrame:
     path = Path(m.predictions_path or "")
     folder = models_dir(m.workspace_id).resolve()
-    if not path.is_file() or path.resolve().parent != folder:  # only files this module wrote, in their own folder
+    if path.resolve().parent != folder or not files.local(path).is_file():  # only files this module wrote, in their own folder
         raise FileNotFoundError("The predictions file is missing. Train again.")
     return pd.read_parquet(path)
 
@@ -167,5 +176,176 @@ def load_predictions(m: MlModel) -> pd.DataFrame:
 def delete_files(m: MlModel) -> None:
     folder = models_dir(m.workspace_id).resolve()
     for p in (m.artifact_path, m.predictions_path):
-        if p and Path(p).resolve().parent == folder and os.path.exists(p):
-            os.remove(p)
+        if p and Path(p).resolve().parent == folder:
+            files.remove(Path(p))
+
+
+# ---------- keeping a model in use ----------
+
+
+class ScoreError(ValueError):
+    """The predictions can't be refreshed. The message is for the person, in plain words."""
+
+
+def why_not_usable(m: MlModel) -> str | None:
+    """Why this model can't predict new rows, or None when it can."""
+    r = m.result or {}
+    if m.status != "done":
+        return "The model hasn't finished training."
+    if not r.get("beat_baseline"):
+        return "This model didn't beat guessing, so its predictions aren't worth using."
+    if r.get("sklearn") != sklearn.__version__:  # also every model trained before new rows could be predicted
+        return "This model was trained by an earlier version of Vyuham. Train it again to use it on new rows."
+    return None
+
+
+def _load(m: MlModel) -> dict:
+    path = Path(m.artifact_path or "")
+    if path.resolve().parent != models_dir(m.workspace_id).resolve() or not files.local(path).is_file():  # only our own files
+        raise ScoreError("The model's file is missing. Train again.")
+    return joblib.load(path)
+
+
+def predict_rows(db: Session, m: MlModel, ds: Dataset, user_id: str | None) -> tuple[pd.DataFrame, dict]:
+    """Every row of `ds`, read as `user_id`, with this model's predictions; and how the rows compare with training."""
+    if why := why_not_usable(m):
+        raise ScoreError(why)
+    limit = min(get_settings().ml_max_score_rows, get_settings().report_max_rows)
+    if ds.row_count > limit:  # never quietly predict only some of the rows
+        raise ScoreError(f"The dataset has {ds.row_count:,} rows, and a model can predict {limit:,} at once. Split or filter it into a smaller dataset.")
+    acc = access_of_user(db, ds.workspace_id, user_id).get(ds.id)
+    if acc is not None and acc.hidden:
+        raise ScoreError("The person who trained this model can't see the dataset any more. Train again.")
+    masked = sorted(set(m.inputs) & masked_columns(db, ds, user_id))
+    if masked:
+        raise ScoreError(f"The column {masked[0]} is hidden or masked now, so the model can't use it. Train again without it.")
+    saved = _load(m)
+    df = read_frame(db, ds, user_id)
+    if not len(df):
+        raise ScoreError("The dataset has no rows to predict.")
+    r = m.result or {}
+    try:
+        warnings = engine.check_inputs(saved["profile"], df, r.get("importances") or [])
+    except engine.Refused as e:
+        raise ScoreError(str(e)) from e
+    preds = engine.score(saved["model"], m.inputs, m.task, df)
+    live = engine.live_score(preds["prediction"], df, m.target, m.task, m.split_by, saved["profile"]["trained_through"])
+    if live and _worse(live, r.get("metrics") or {}):
+        warnings.insert(0, {"column": None, "kind": "accuracy", "message": "It is less accurate on newer rows than it was in testing."})
+    preds["used_for"] = "refreshed"  # which rows it once learned from can't be told after the data changes
+    return _with_predictions(df, preds, m.target), {"warnings": warnings, "live": live}
+
+
+def _worse(live: dict, tested: dict) -> bool:
+    if "accuracy" in live:
+        return live["accuracy"] < tested.get("accuracy", 0) - 0.1
+    return live["mae"] > 1.5 * tested.get("mae", float("inf"))
+
+
+def write_predictions(db: Session, m: MlModel, source: Dataset, frame: pd.DataFrame, user_id: str | None, out: Dataset | None = None) -> Dataset:
+    """Save predicted rows as a new dataset, or as the new data of `out`. The caller commits."""
+    from app.routers.datasets import _unique_name, check_quota, parquet_path
+
+    result = profile_frame(frame, get_settings().report_max_rows, retype_text=False)
+    size = int(result.frame.memory_usage(deep=True).sum() // 4)  # rough Parquet size, checked before writing
+    check_quota(db, source.workspace_id, new_datasets=0 if out else 1, new_bytes=max(0, size - (out.file_size if out else 0)))
+    if out is None:
+        out = Dataset(
+            workspace_id=source.workspace_id, created_by=user_id,
+            name=_unique_name(db, source.workspace_id, f"{source.name} predictions ({m.target})"[:190]),
+            source_filename="Predictions", source_kind="derived", row_count=0, columns=[], file_size=0,
+            description=f"Predicted {m.target} for every row of {source.name}."[:500],
+        )
+        db.add(out)
+        db.flush()
+    out.file_size = write_parquet(result.frame, parquet_path(out.workspace_id, out.id))
+    out.columns = [c.as_dict() for c in result.columns]
+    out.row_count = len(result.frame)
+    out.origin = {"kind": "model", "model_id": m.id}
+    record_lineage(db, out, [source], "model")
+    return out
+
+
+def start_using(db: Session, m: MlModel) -> None:
+    """Make this the model in use for its dataset and target. It takes over the predictions dataset of the one it
+    replaces, so dashboards built on that keep working. The caller commits, then refreshes it."""
+    before = db.scalar(select(MlModel).where(
+        MlModel.dataset_id == m.dataset_id, MlModel.target == m.target, MlModel.in_use.is_(True), MlModel.id != m.id))
+    if before is not None:
+        before.in_use, before.health = False, None
+        if before.predictions_dataset_id and db.get(Dataset, before.predictions_dataset_id) is not None:
+            m.predictions_dataset_id, before.predictions_dataset_id = before.predictions_dataset_id, None
+        db.flush()  # before the next line: only one may be in use at a time
+    if m.predictions_dataset_id and db.get(Dataset, m.predictions_dataset_id) is None:
+        m.predictions_dataset_id = None
+    m.in_use, m.last_scored_at, m.health = True, None, {"status": "pending"}
+
+
+def find_due(db: Session) -> list[tuple[MlModel, datetime]]:
+    """Models in use whose dataset changed since they last looked at it, with when it changed. A dataset that is being
+    refreshed, or held back by a failed quality check, waits."""
+    from app.quality import blocked_datasets
+    from app.sync import sync_in_progress
+
+    out = []
+    for m, ds in db.execute(select(MlModel, Dataset).join(Dataset, Dataset.id == MlModel.dataset_id).where(MlModel.in_use.is_(True))).all():
+        changed = _aware(ds.updated_at) or _aware(ds.created_at)
+        checked = (m.health or {}).get("checked_at")
+        if checked and changed <= datetime.fromisoformat(checked):
+            continue
+        if not sync_in_progress(ds) and not blocked_datasets(db, [ds.id]):
+            out.append((m, changed))
+    return out
+
+
+def _aware(t: datetime | None) -> datetime | None:
+    return t.replace(tzinfo=timezone.utc) if t is not None and t.tzinfo is None else t
+
+
+_RANK = {"failed": 2, "drifting": 1}
+
+
+def refresh_predictions(db: Session, model_id: str) -> str | None:
+    """Predict the dataset's current rows into the model's predictions dataset. Returns what stopped it, if anything;
+    the earlier predictions then stay as they were."""
+    m = db.get(MlModel, model_id)
+    if m is None or not m.in_use:
+        return None
+    from app.quality import blocked_datasets
+
+    began = datetime.now(timezone.utc)  # before reading: a change that lands meanwhile makes it due again
+    source, was = db.get(Dataset, m.dataset_id), m.health or {}
+    health: dict = {"checked_at": began.isoformat()}
+    try:
+        if source is None:
+            raise ScoreError("The dataset was deleted.")
+        if held := blocked_datasets(db, [source.id]).get(source.id):
+            health.pop("checked_at")  # still due once the checks pass
+            raise ScoreError(held)
+        out = db.get(Dataset, m.predictions_dataset_id) if m.predictions_dataset_id else None
+        if out is None and m.last_scored_at is not None:
+            raise ScoreError("The predictions dataset was deleted. Use the model again to make a new one.")
+        frame, seen = predict_rows(db, m, source, m.created_by)
+        out = write_predictions(db, m, source, frame, m.created_by, out)
+        m.predictions_dataset_id, m.last_scored_at = out.id, datetime.now(timezone.utc)
+        health |= {"status": "drifting" if seen["warnings"] else "ok", **seen}
+    except (ScoreError, IngestError, HTTPException) as e:
+        db.rollback()
+        m = db.get(MlModel, model_id)
+        if m is None or not m.in_use:
+            return None
+        health |= {"status": "failed", "error": str(getattr(e, "detail", None) or e)[:500]}
+    m.health = health
+    if _RANK.get(health["status"], 0) > _RANK.get(was.get("status"), 0):  # when it gets worse, not on every refresh
+        from app.notify import deliver
+
+        failed = health["status"] == "failed"
+        name = source.name if source is not None else "a deleted dataset"
+        deliver(
+            db, m.workspace_id, {"inapp": True},
+            f"Predictions stopped updating: {m.target}" if failed else f"Check your predictions of {m.target}",
+            f"{name}: " + (health["error"] if failed else health["warnings"][0]["message"] + " Consider training again."),
+            f"/data/{m.dataset_id}?tab=predict", "alert",
+        )
+    db.commit()
+    return health.get("error")

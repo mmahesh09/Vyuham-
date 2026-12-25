@@ -10,15 +10,18 @@
 
 Prices in Indian rupees, before taxes. Vyuham is free during the beta; paid plans aren't open yet.
 
-| Plan | Price a month | Users | Workspaces | Datasets | Pipeline runs a day |
-| --- | --- | --- | --- | --- | --- |
-| Free | ₹0 | 1 | 1 | 3 | 2 |
-| Starter | ₹999 | 1 | 1 | 5 | 10 |
-| Pro | ₹2,999 | 5 | 3 | 25 | 50 |
-| Business | ₹7,999 | 15 | 10 | 100 | 200 |
-| Enterprise | Custom | Custom | Custom | Custom | Custom |
+One flat price per organization, not per person. Editors (owners, admins, data engineers) take a seat;
+viewers are free up to the plan's allowance.
 
-Annual billing is 20% off. Source: `backend/app/plans.json`.
+| Plan | Price a month | Editors | Viewers (free) | Workspaces | Datasets | Pipeline runs a day |
+| --- | --- | --- | --- | --- | --- | --- |
+| Free | ₹0 | 1 | 2 | 1 | 5 | 2 |
+| Starter | ₹1,499 | 2 | 10 | 1 | 20 | 24 |
+| Pro | ₹4,999 | 5 | 50 | 3 | 75 | 150 |
+| Business | ₹12,999 | 15 | 250 | 10 | 300 | 1,000 |
+| Enterprise | Custom | Custom | Custom | Custom | Custom | Custom |
+
+Alerts start on Starter. Predict a column (machine learning) starts on Pro. Annual billing is 20% off. Source: `backend/app/plans.json`.
 
 ## Help and the public site
 

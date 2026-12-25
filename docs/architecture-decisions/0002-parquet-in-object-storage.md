@@ -2,6 +2,10 @@
 
 *Status: proposed, 2026-12-12 (implemented in Phase 2).*
 
+*2026-12-25: built locally behind `DATASET_STORAGE=s3` (off by default, not deployed), with one change from the decision
+below. The bucket holds the master copy and the local disk is a cache; DuckDB still reads local files, so its sandbox
+keeps all network access off and `httpfs` isn't used. See `backend/app/files.py`.*
+
 ## Context
 Datasets are Parquet files on the API's local disk (`DATA_DIR`), the only copy. That pins production to one instance
 and makes the disk a single point of failure. Report files already support S3 (`REPORT_STORAGE=s3`).

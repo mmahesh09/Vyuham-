@@ -1,31 +1,32 @@
 """Predict a column (docs/plans/predict-a-column.md): preview, train, results, history, save predictions, delete.
 
 Who: anyone who can see the dataset sees earlier results; training needs Perm.ML_WRITE and the `ml.predict` plan
-feature (402 names the plan); saving predictions also needs Perm.DATA_WRITE and dataset quota.
+feature (402 names the plan); saving predictions also needs Perm.DATA_WRITE and dataset quota. Putting a model
+in use, or going back to an earlier one, needs Perm.ML_DEPLOY as well.
 """
 
 from __future__ import annotations
 
-from datetime import timezone
+from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import plans
 from app.audit import record_action
 from app.config import get_settings
 from app.db import get_db
-from app.ingest import IngestError, profile_frame, write_parquet
-from app.materialize import record_lineage
+from app.ingest import IngestError
 from app.ml import mlflow
 from app.ml import predict as engine
 from app.ml import service
 from app.models import Dataset, MlModel, WorkspaceMember
 from app.permissions import Perm, has, require
-from app.routers.datasets import _unique_name, check_quota, owned_dataset, parquet_path
+from app.routers.datasets import owned_dataset
 from app.security import current_membership
 
 router = APIRouter(tags=["ml"])
@@ -77,6 +78,8 @@ def _out(db: Session, m: MlModel) -> dict:
         "excluded": m.excluded, "split_by": m.split_by, "status": m.status, "error": m.error, "result": m.result,
         "predictions_dataset_id": m.predictions_dataset_id,
         "stale": bool(trained_on and current and current.replace(tzinfo=None) > trained_on.replace(tzinfo=None)),
+        "in_use": m.in_use, "last_scored_at": _utc(m.last_scored_at), "health": m.health,
+        "not_usable": service.why_not_usable(m),
         "created_at": _utc(m.created_at), "started_at": _utc(m.started_at), "finished_at": _utc(m.finished_at),
     }
 
@@ -147,27 +150,69 @@ def save_predictions(model_id: str, member: WorkspaceMember = Depends(current_me
         return {"dataset_id": m.predictions_dataset_id}
     source = db.get(Dataset, m.dataset_id)
     try:
-        frame = service.load_predictions(m)
-        result = profile_frame(frame, get_settings().report_max_rows, retype_text=False)
+        ds = service.write_predictions(db, m, source, service.load_predictions(m), member.user_id)
     except (FileNotFoundError, IngestError) as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
-    check_quota(db, member.workspace_id, new_datasets=1, new_bytes=int(result.frame.memory_usage(deep=True).sum() // 4))
-    ds = Dataset(
-        workspace_id=member.workspace_id, created_by=member.user_id,
-        name=_unique_name(db, member.workspace_id, f"{source.name} predictions ({m.target})"[:190]),
-        source_filename="Predictions", source_kind="derived", row_count=0, columns=[], file_size=0,
-        description=f"Predicted {m.target} for every row of {source.name}."[:500], origin={"kind": "model", "model_id": m.id},
-    )
-    db.add(ds)
-    db.flush()
-    ds.file_size = write_parquet(result.frame, parquet_path(ds.workspace_id, ds.id))
-    ds.columns = [c.as_dict() for c in result.columns]
-    ds.row_count = len(result.frame)
-    record_lineage(db, ds, [source], "model")
     m.predictions_dataset_id = ds.id
     record_action(db, member, "ml.save_predictions", "ml_model", m.id, {"dataset_id": ds.id})
     db.commit()
     return {"dataset_id": ds.id}
+
+
+@router.post("/models/{model_id}/use", status_code=status.HTTP_202_ACCEPTED)
+def use_model(model_id: str, background: BackgroundTasks, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Keep this model's predictions up to date as its dataset changes, instead of any other model for the same column.
+    Going back to an earlier model is the same call."""
+    from app.jobs import ML_SCORE, Due, dispatch
+
+    require(member, Perm.ML_DEPLOY, "Your role can train models but not put one in use. Ask an owner or admin.")
+    require(member, Perm.DATA_WRITE)
+    plans.require_feature(db, member, FEATURE)
+    m = _model(db, member, model_id)
+    if why := service.why_not_usable(m):
+        raise HTTPException(status.HTTP_409_CONFLICT, why)
+    service.start_using(db, m)
+    record_action(db, member, "ml.use", "ml_model", m.id, {"dataset_id": m.dataset_id})
+    try:
+        db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Someone else just put another model in use. Reload to see it.") from e
+    dispatch(db, Due(ML_SCORE, m.id, datetime.now(timezone.utc)), background)
+    return _out(db, m)
+
+
+@router.delete("/models/{model_id}/use")
+def stop_using(model_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Stop refreshing. The predictions dataset stays as it is."""
+    require(member, Perm.ML_DEPLOY, "Your role can train models but not take one out of use. Ask an owner or admin.")
+    m = _model(db, member, model_id)
+    m.in_use, m.health = False, None
+    record_action(db, member, "ml.stop_using", "ml_model", m.id, None)
+    db.commit()
+    return _out(db, m)
+
+
+class ScoreIn(BaseModel):
+    dataset_id: str = Field(min_length=1, max_length=32)
+
+
+@router.post("/models/{model_id}/score", status_code=status.HTTP_201_CREATED)
+def score_dataset(model_id: str, body: ScoreIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Predict another dataset that has the same columns, once, as a new dataset."""
+    require(member, Perm.ML_WRITE)
+    require(member, Perm.DATA_WRITE)
+    plans.require_feature(db, member, FEATURE)
+    m = _model(db, member, model_id)
+    source = owned_dataset(db, member, body.dataset_id)
+    try:
+        frame, seen = service.predict_rows(db, m, source, member.user_id)
+        ds = service.write_predictions(db, m, source, frame, member.user_id)
+    except (service.ScoreError, IngestError) as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    record_action(db, member, "ml.score", "ml_model", m.id, {"dataset_id": ds.id})
+    db.commit()
+    return {"dataset_id": ds.id, "warnings": seen["warnings"]}
 
 
 @router.delete("/models/{model_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -176,6 +221,8 @@ def delete_model(model_id: str, member: WorkspaceMember = Depends(current_member
     m = _model(db, member, model_id)
     if m.status in ("queued", "running"):
         raise HTTPException(status.HTTP_409_CONFLICT, "Wait for training to finish before deleting it.")
+    if m.in_use:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This model is in use. Stop using it, or use another one, before deleting it.")
     service.delete_files(m)
     record_action(db, member, "ml.delete", "ml_model", m.id, None)
     db.delete(m)

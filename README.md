@@ -69,9 +69,9 @@ Prices are in Indian rupees, before taxes. **Nothing is charged during the beta.
 
 | Plan | Price |
 | --- | --- |
-| Free | ₹0 (1 user, 1 workspace) |
-| Starter | ₹999 / month |
-| Pro *(recommended)* | ₹2,999 / month |
+| Free | ₹0 (1 editor, 2 viewers, 1 workspace) |
+| Starter | ₹1,499 / month |
+| Pro *(recommended)* | ₹4,999 / month, with machine learning |
 | Business and Enterprise | Contact sales |
 
 Full comparison: [vyuham-six.vercel.app/pricing](https://vyuham-six.vercel.app/pricing)

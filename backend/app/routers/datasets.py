@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from app import plans
+from app import files, plans
 from app.governance import connect_as
 from app.analytics.semantic import refresh_calculated
 from app.config import get_settings
@@ -148,6 +148,7 @@ def keep_upload(
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(raw)
     tmp.replace(path)
+    files.save(path)
     from app.config import get_settings as _settings
 
     # workspace_dir() is absolute; DATA_DIR may be relative (the local default "./data"), so compare both resolved.
@@ -165,7 +166,7 @@ def _prune_uploads(db: Session, dataset_id: str, keep_newest: int = UPLOADS_KEPT
         select(UploadedFile).where(UploadedFile.dataset_id == dataset_id).order_by(UploadedFile.created_at.desc(), UploadedFile.id)
     ).all()[keep_newest:]
     for f in old:
-        (Path(_settings().data_dir) / f.storage_key).unlink(missing_ok=True)
+        files.remove(Path(_settings().data_dir) / f.storage_key)
         db.delete(f)
 
 
@@ -281,9 +282,9 @@ def upload_dataset(
         db.commit()
     except Exception:
         db.rollback()
-        path.unlink(missing_ok=True)
+        files.remove(path)
         if kept is not None:
-            upload_file_path(member.workspace_id, kept.id, Path(filename).suffix.lower()).unlink(missing_ok=True)
+            files.remove(upload_file_path(member.workspace_id, kept.id, Path(filename).suffix.lower()))
         raise
     get_posthog_logger().info("dataset upload ingested", extra={"source_kind": dataset.source_kind, "row_count": len(result.frame)})
     track("dataset_uploaded", {"source_kind": dataset.source_kind, "row_count": len(result.frame), "file_size_bytes": len(raw)})
@@ -454,7 +455,7 @@ def delete_dataset(dataset_id: str, member: WorkspaceMember = Depends(current_me
     record_action(db, member, "dataset.delete", "dataset", dataset.id, {"name": dataset.name})
     db.delete(dataset)
     db.commit()
-    path.unlink(missing_ok=True)
+    files.remove(path)
     from app.versions import remove_all
 
     remove_all(path)
@@ -677,7 +678,7 @@ def clone_dataset(
     require_editor(member)
     src = owned_dataset(db, member, dataset_id)
     path = parquet_path(member.workspace_id, src.id)
-    f = version_file(path, version) if version else (path if path.exists() else None)
+    f = version_file(path, version) if version else (path if files.local(path).exists() else None)
     if f is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That version isn't kept any more." if version else "This dataset has no data yet.")
     check_quota(db, member.workspace_id, new_datasets=1, new_bytes=f.stat().st_size)
@@ -702,11 +703,12 @@ def clone_dataset(
     target = parquet_path(member.workspace_id, clone.id)
     try:
         _link(f, target)
+        files.save(target)
         record_action(db, member, "dataset.clone", "dataset", clone.id, {"from": src.id, "version": version})
         db.commit()
     except Exception:
         db.rollback()
-        target.unlink(missing_ok=True)
+        files.remove(target)
         raise
     db.refresh(clone)
     return _governed(db, member, clone)
@@ -728,7 +730,7 @@ def reprocess_upload(
     if upload is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "This dataset has no stored upload to read again. Upload the file again instead.")
     s = get_settings()
-    path = Path(s.data_dir) / upload.storage_key
+    path = files.local(Path(s.data_dir) / upload.storage_key)
     try:
         raw = path.read_bytes()
     except OSError as e:

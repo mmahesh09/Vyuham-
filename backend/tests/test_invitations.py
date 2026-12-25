@@ -211,5 +211,38 @@ def test_seat_limit_counts_pending_invitations(client, engine):
     with engine.begin() as c:
         c.execute(update(Organization).values(seat_limit=2))
     invite(client, "u2@acme.co")
-    r = client.post("/invitations", json={"emails": ["u3@acme.co"], "role": "viewer"})
+    r = client.post("/invitations", json={"emails": ["u3@acme.co"], "role": "data_engineer"})
+    assert r.status_code == 402 and r.json()["detail"]["metric"] == "seats"
+    # Viewers don't take an editor seat: they have their own free allowance.
+    assert client.post("/invitations", json={"emails": ["u4@acme.co"], "role": "viewer"}).status_code == 201
+
+
+def test_viewers_are_free_up_to_the_plan_cap(client, engine, monkeypatch):
+    from app.config import get_settings
+
+    sign_in(client, engine)
+    monkeypatch.setattr(get_settings(), "plan_limits_enforced", True)
+    viewers = client.post("/invitations", json={"emails": ["v1@acme.co", "v2@acme.co"], "role": "viewer"})
+    assert viewers.status_code == 201, viewers.text  # Free: 1 editor (the owner) and 2 viewers
+    r = client.post("/invitations", json={"emails": ["v3@acme.co"], "role": "viewer"})
+    assert r.status_code == 402 and r.json()["detail"]["metric"] == "viewers" and r.json()["detail"]["required_plan"] == "starter"
+    r = client.post("/invitations", json={"emails": ["e1@acme.co"], "role": "data_engineer"})
+    assert r.status_code == 402 and r.json()["detail"]["metric"] == "seats"
+    usage = {u["metric"]: u for u in client.get("/organizations/current/billing").json()["usage"]}
+    assert usage["seats"]["used"] == 1 and usage["viewers"]["used"] == 2
+
+
+def test_promoting_a_viewer_needs_an_editor_seat(client, engine):
+    from app.models import Organization, OrganizationMember
+    from tests.conftest import add_user
+
+    sign_in(client, engine)
+    add_user(engine, uid="u2", token="tok-2", onboarded=False)
+    with engine.begin() as c:
+        org_id = c.execute(select(Organization.id)).scalar()
+        c.execute(update(Organization).values(seat_limit=1))  # the owner holds the one editor seat
+    with Session(engine) as s:
+        s.add(OrganizationMember(organization_id=org_id, user_id="u2", role="viewer", status="active"))
+        s.commit()
+    r = client.patch("/organizations/current/members/u2", json={"role": "data_engineer"})
     assert r.status_code == 402 and r.json()["detail"]["metric"] == "seats"

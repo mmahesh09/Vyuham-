@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app import plans
+from app import files, plans
 from app.governance import member_access, visible_datasets
 from app.quality import redact
 from app.governance import connect_as
@@ -362,7 +362,7 @@ def create_derived(body: DerivedIn, member: WorkspaceMember = Depends(current_me
         build(db, ds, body.sql, [p.model_dump() for p in body.params])
     except (MaterializeError, QueryError) as e:
         db.rollback()
-        parquet_path(member.workspace_id, ds.id).unlink(missing_ok=True)
+        files.remove(parquet_path(member.workspace_id, ds.id))
         raise _unprocessable(str(e)) from e
     record_action(db, member, "dataset.derive", "dataset", ds.id, {"layer": body.layer})
     db.commit()
@@ -422,7 +422,7 @@ def import_url(body: UrlIn, member: WorkspaceMember = Depends(current_membership
         download_into(db, ds, body.url)
     except MaterializeError as e:
         db.rollback()
-        parquet_path(member.workspace_id, ds.id).unlink(missing_ok=True)
+        files.remove(parquet_path(member.workspace_id, ds.id))
         raise _unprocessable(str(e)) from e
     ds.name = _unique_name(db, member.workspace_id, (body.name or Path(ds.source_filename).stem or "Imported data").strip()[:190])
     ds.last_synced_at = ds.sync_started_at = ds.sync_finished_at = datetime.now(timezone.utc)

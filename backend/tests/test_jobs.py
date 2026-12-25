@@ -7,10 +7,14 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import jobs
+from app import files, jobs
 from app.models import Alert, AlertEvent, Automation, JobRun
 from tests.test_labs_alerts import alert_body
 from tests.test_query import sign_in, upload
+
+
+def _bucket_check() -> dict:
+    return {"file_storage": "ok"} if files.enabled() else {}
 
 
 def _digest(client, engine, **kw):
@@ -170,7 +174,7 @@ def test_health_live_and_ready(client, monkeypatch):
     assert client.get("/health").json() == {"status": "ok"}
     assert client.get("/health/live").status_code == 200
     r = client.get("/health/ready")
-    assert r.status_code == 200 and r.json()["checks"] == {"database": "ok", "data_dir": "ok"}
+    assert r.status_code == 200 and r.json()["checks"] == {"database": "ok", "data_dir": "ok"} | _bucket_check()
 
     from app.config import get_settings
 
@@ -196,5 +200,5 @@ def test_health_ready_reports_database_outage_without_details(client):
     finally:
         app.dependency_overrides[get_db] = previous
     assert r.status_code == 503
-    assert r.json() == {"status": "unavailable", "checks": {"database": "fail", "data_dir": "ok"}}
+    assert r.json() == {"status": "unavailable", "checks": {"database": "fail", "data_dir": "ok"} | _bucket_check()}
     assert "10.0.0.5" not in r.text and "vyuham_api" not in r.text

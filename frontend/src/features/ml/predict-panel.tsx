@@ -25,7 +25,9 @@ const CAN_ADD_BACK = "leak";
 
 /** Predict a column: pick it, check what the model learns from, train, read the result. */
 export function PredictPanel({ dataset }: { dataset: Dataset }) {
-  const canTrain = useMe().data?.permissions?.includes("ml.write") ?? false;
+  const permissions = useMe().data?.permissions ?? [];
+  const canTrain = permissions.includes("ml.write");
+  const canUse = permissions.includes("ml.deploy") && permissions.includes("data.write");
   const models = useModels(dataset.id);
   const train = useTrain(dataset.id);
   const [target, setTarget] = useState("");
@@ -37,7 +39,7 @@ export function PredictPanel({ dataset }: { dataset: Dataset }) {
   if (models.isError) return <InlineAlert action={<Button size="sm" variant="outline" onClick={() => void models.refetch()}>Try again</Button>}>{models.error.message}</InlineAlert>;
 
   const runs = models.data;
-  const shown = runs.find((m) => m.id === picked) ?? runs[0];
+  const shown = runs.find((m) => m.id === picked) ?? runs.find((m) => m.in_use) ?? runs[0];
 
   return (
     <div className="flex flex-col gap-6">
@@ -98,7 +100,7 @@ export function PredictPanel({ dataset }: { dataset: Dataset }) {
           />
         )
       )}
-      {runs.length > 0 && <ModelHistory datasetId={dataset.id} runs={runs} shownId={shown?.id} onShow={setPicked} canDelete={canTrain} />}
+      {runs.length > 0 && <ModelHistory datasetId={dataset.id} runs={runs} shownId={shown?.id} onShow={setPicked} canDelete={canTrain} canUse={canUse} />}
     </div>
   );
 }

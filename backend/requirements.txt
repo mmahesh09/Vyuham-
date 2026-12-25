@@ -46,6 +46,7 @@ msgpack==1.2.4  # CVE-2026-114613
 urllib3==2.8.1  # CVE-2026-97687, CVE-2026-97689
 # AI SQL help and the AI Data Engineer (app/ai.py); off unless ANTHROPIC_API_KEY is set.
 anthropic==2.25.0
+boto3==1.45.8  # DATASET_STORAGE=s3 (app/files.py) and REPORT_STORAGE=s3
 croniter==8.0.1  # pipeline cron schedules
 # Product analytics and error tracking (app/product_analytics.py); off unless POSTHOG_PROJECT_TOKEN is set. PosthogASGIMiddleware needs 7.69.0+.
 posthog==8.20.1

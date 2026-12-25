@@ -18,6 +18,7 @@ import threading
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Literal
 
 import re
@@ -27,7 +28,7 @@ import pyarrow.parquet as pq
 import sqlglot
 from sqlglot import exp
 
-from app import cache
+from app import cache, files
 from app.config import get_settings
 from app.engines import router
 from app.engines.base import BuildContext, QueryError  # QueryError lives with the engines; imported from here as before
@@ -156,7 +157,7 @@ def column_readability(dataset: Dataset, names: list[str]) -> dict[str, dict]:
 
     Returns {name: {"format": str | None, "unreadable": int, "unreadable_examples": [str]}} for those columns only.
     """
-    path = _parquet(dataset)
+    path = str(files.local(Path(_parquet(dataset))))
     text_cols = stored_as_text(path)
     by_name = {c["name"]: c for c in dataset.columns}
     todo = [n for n in names if n in text_cols and by_name.get(n, {}).get("type") in ("number", "date")]
@@ -219,7 +220,7 @@ def connect(
     if access:
         datasets = [d for d in datasets if not (access.get(d.id) and access[d.id].hidden)]
     folder = workspace_dir(workspace_id)
-    present_all = [d for d in datasets if os.path.exists(os.path.join(folder, f"{d.id}.parquet"))]
+    present_all = [d for d in datasets if files.exists(Path(folder, f"{d.id}.parquet"))]
     aliases = table_names(present_all)
     if sql is not None:
         wanted = tables_in(sql)
@@ -245,7 +246,7 @@ def connect(
     con.execute("SET enable_external_access=false")
     con.execute("SET lock_configuration=true")
     for d in datasets:
-        path = os.path.join(folder, f"{d.id}.parquet")
+        path = str(files.local(Path(folder, f"{d.id}.parquet")))  # fetched here if this server hasn't got it
         if not os.path.exists(path):
             continue
         text_cols = stored_as_text(path)

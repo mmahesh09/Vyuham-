@@ -10,6 +10,9 @@ model and gradient boosting by 5-fold cross-validation on the training rows, sco
 a baseline that always guesses, and measures which inputs mattered by permutation. `predict_frame` then predicts
 every row, including the ones whose target is empty, which are usually the reason to do this.
 
+A model kept in use predicts new rows later (app/ml/service.py). `train` therefore also records what its inputs looked
+like (`profile`), and `check_inputs` compares new rows with that before `score` predicts them.
+
 Everything is seeded, so the same data gives the same model. No user code runs anywhere in here.
 """
 
@@ -22,6 +25,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
@@ -42,6 +46,8 @@ from sklearn.model_selection import KFold, StratifiedKFold, cross_val_score, tra
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
+from app.quality import BINS, DEFAULT_MAX_PSI, _psi
+
 SEED = 0
 MIN_LABELLED = 50  # fewer labelled rows than this can't be split into an honest test
 MIN_PER_CLASS = 10
@@ -53,6 +59,10 @@ TEST_SHARE = 0.2
 LEAK_SCORE = 0.98  # one column alone this good is almost certainly the answer written down another way
 MISSING = "(missing)"
 DATE_PARTS = ("year", "month", "weekday")
+SCORE_CHUNK = 50_000  # rows predicted at a time, so one-hot encoding a big table doesn't need it all in memory
+MIN_COMPARE = 30  # fewer new rows than this say nothing about drift or accuracy
+MAX_UNSEEN = 0.05  # share of rows with a text value the model never saw
+MAX_MORE_BLANKS = 0.10
 
 _ID_NAME = re.compile(r"(^|[_\s])(id|uuid|guid|key)$|^id[_\s]|_?(number|no)$", re.I)
 
@@ -119,10 +129,12 @@ class TrainResult:
     model: Any = field(default=None, repr=False)
     train_rows: np.ndarray | None = field(default=None, repr=False)
     test_rows: np.ndarray | None = field(default=None, repr=False)
+    # Not serialised either: it holds real values, so it is kept only in the model file, never in the API or MLflow.
+    profile: dict | None = field(default=None, repr=False)
 
     def to_dict(self) -> dict:
-        d = asdict(self)
-        for k in ("model", "train_rows", "test_rows"):
+        d = {**asdict(self), "sklearn": sklearn.__version__}  # a saved model is only loaded by the version that made it
+        for k in ("model", "train_rows", "test_rows", "profile"):
             d.pop(k)
         return d
 
@@ -477,7 +489,111 @@ def train(
         rows_unlabelled=int((~lab_mask).sum()), sampled=sampled, split="time" if split_by else "random", cv=cv,
         classes=classes, confusion=confusion, sample=sample,
         model=model, train_rows=positions[tr], test_rows=positions[te],
+        profile=_profile(lab.iloc[tr], chosen, lab[split_by].max() if split_by else None),
     )
+
+
+# ---------- new rows ----------
+
+
+def _kind(s: pd.Series) -> str:
+    return "number" if _is_number(s) or _is_bool(s) else "date" if _is_date(s) else "text"
+
+
+def _shares(s: pd.Series, p: dict) -> list[float]:
+    """The share of filled rows in each bin of the profile (numbers) or with each known value, then any other (text)."""
+    v = s.dropna()
+    if p["kind"] == "number":
+        counts = np.bincount(np.searchsorted(p["edges"], v.to_numpy(dtype=float), side="right"), minlength=len(p["edges"]) + 1)
+        return (counts / len(v)).tolist()
+    by = v.astype(str).value_counts()
+    known = [int(by.get(x, 0)) / len(v) for x in p["values"]]
+    return [*known, max(0.0, 1 - sum(known))]
+
+
+def _profile(rows: pd.DataFrame, inputs: list[str], trained_through) -> dict:
+    """What each input looked like in the rows the model learned from."""
+    out = {}
+    for c in inputs:
+        s = rows[c]
+        p: dict[str, Any] = {"kind": _kind(s), "blank": float(s.isna().mean())}
+        filled = s.dropna()
+        if len(filled) and p["kind"] == "number":
+            p["edges"] = np.unique(np.quantile(filled.to_numpy(dtype=float), np.arange(1, BINS) / BINS)).tolist()
+        elif len(filled) and p["kind"] == "text":
+            p["values"] = sorted(filled.astype(str).unique())
+        if "edges" in p or "values" in p:
+            p["shares"] = _shares(s, p)
+        out[c] = p
+    return {"inputs": out, "trained_through": trained_through}
+
+
+def check_inputs(profile: dict, df: pd.DataFrame, importances: list[dict]) -> list[dict]:
+    """How `df` differs from the training rows, for the inputs that affect predictions, most important first:
+    [{column, kind, message}]. Refuses when the model can't read `df` at all. Dates only count blanks: new rows having
+    newer dates is what new rows do."""
+    for c, p in profile["inputs"].items():
+        if c not in df.columns:
+            raise Refused(f"The column {c} is missing, and the model needs it. Add it back or train again.")
+        if df[c].notna().any() and _kind(df[c]) != p["kind"]:
+            raise Refused(f"The column {c} was a {p['kind']} when the model was trained and is now a {_kind(df[c])}. Change its type back or train again.")
+    if len(df) < MIN_COMPARE:
+        return []
+    out = []
+    for c in (i["column"] for i in importances if i["importance"] > 0):
+        p, s = profile["inputs"][c], df[c]
+        blank = float(s.isna().mean())
+        if blank > p["blank"] + MAX_MORE_BLANKS:
+            out.append({"column": c, "kind": "blanks", "message": f"{c} is empty in {blank:.0%} of rows; it was {p['blank']:.0%} in training."})
+            continue
+        n = int(s.notna().sum())
+        if "shares" not in p or n < MIN_COMPARE:
+            continue
+        now = _shares(s, p)
+        if p["kind"] == "text" and now[-1] > MAX_UNSEEN:
+            out.append({"column": c, "kind": "unseen", "message": f"{now[-1]:.0%} of rows have a {c} the model never saw in training."})
+        # A small sample differs a little by chance; the second part is about twice what chance alone gives.
+        elif _psi(p["shares"], now) > DEFAULT_MAX_PSI + 2 * len(now) / n:
+            out.append({"column": c, "kind": "drift", "message": f"{c} looks different from the training data."})
+    return out
+
+
+def score(model: Any, inputs: list[str], task: str, df: pd.DataFrame) -> pd.DataFrame:
+    """The prediction for every row of `df`, and for categories a confidence (the predicted value's probability)."""
+    preds, sure = [], []
+    for i in range(0, max(len(df), 1), SCORE_CHUNK):
+        X = df[inputs].iloc[i:i + SCORE_CHUNK]
+        if not len(X):
+            break
+        preds.append(model.predict(X))
+        if task == "classification":
+            sure.append(model.predict_proba(X).max(axis=1))
+    out = pd.DataFrame(index=df.index)
+    out["prediction"] = np.concatenate(preds) if preds else []
+    if task == "classification":
+        out["confidence"] = np.round(np.concatenate(sure), 4) if sure else []
+    return out
+
+
+def live_score(preds: pd.Series, df: pd.DataFrame, target: str, task: str, split_by: str | None, trained_through) -> dict | None:
+    """How right the predictions were on rows newer than any the model was trained or tested on. None when that can't be
+    known: a random split leaves no way to tell new rows from old, and too few new rows prove nothing."""
+    if split_by is None or trained_through is None or target not in df.columns or split_by not in df.columns or not _is_date(df[split_by]):
+        return None
+    new = ((df[split_by] > trained_through) & df[target].notna()).to_numpy()
+    actual, guess = df[target][new], preds[new]
+    if task == "regression":
+        actual = pd.to_numeric(actual, errors="coerce")
+        actual, guess = actual[actual.notna()].astype(float), guess[actual.notna()].astype(float)
+    if len(actual) < MIN_COMPARE:
+        return None
+    if task == "classification":
+        if _is_number(actual):  # 1 and 1.0 are the same value: a blank anywhere turns whole numbers into decimals
+            actual, guess = actual.astype(float), pd.to_numeric(guess, errors="coerce").astype(float)
+        value = {"accuracy": round(float(accuracy_score(actual.astype(str), guess.astype(str))), 4)}
+    else:
+        value = {"mae": round(float(mean_absolute_error(actual, guess)), 4)}
+    return {"rows": int(len(actual)), **value}
 
 
 # ---------- predictions ----------
@@ -487,11 +603,7 @@ def predict_frame(result: TrainResult, df: pd.DataFrame) -> pd.DataFrame:
     """One row per row of `df` (the same frame given to train): the prediction, a confidence for categories
     (the probability of the predicted value), and which part the row played: train, test, unlabelled, or unused
     (labelled but left out by the row cap)."""
-    X = df[result.inputs]
-    out = pd.DataFrame(index=df.index)
-    out["prediction"] = result.model.predict(X)
-    if result.task == "classification":
-        out["confidence"] = np.round(result.model.predict_proba(X).max(axis=1), 4)
+    out = score(result.model, result.inputs, result.task, df)
     role = np.where(df[result.target].notna().to_numpy(), "unused", "unlabelled").astype(object)
     if result.train_rows is not None:
         role[result.train_rows] = "train"

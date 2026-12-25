@@ -13,6 +13,7 @@ import os
 import shutil
 import zipfile
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -21,6 +22,7 @@ from pydantic import BaseModel
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
+from app import files
 from app.governance import member_access
 from app.query import connect, view_name
 from app.auth_tables import account_table, passkey_table, session_table, two_factor_table, user_table, verification_table
@@ -124,7 +126,7 @@ def export_my_data(user: AuthUser = Depends(current_user), member: WorkspaceMemb
         for ds in db.scalars(select(Dataset).where(Dataset.created_by == user.id, Dataset.workspace_id == ws_id)):
             if ds.id in access and access[ds.id].hidden:
                 continue
-            path = parquet_path(ds.workspace_id, ds.id)
+            path = files.local(parquet_path(ds.workspace_id, ds.id))
             if path.exists():
                 safe = "".join(ch if ch.isalnum() or ch in " -_." else "_" for ch in ds.name)[:80] or ds.id
                 if ds.id in access:  # your own upload, but a column of it is restricted for your role now
@@ -156,10 +158,10 @@ def _erase_workspace(db: Session, workspace_id: str) -> None:
         except Exception:  # keep erasing; this is logged for staff to finish by hand
             log.exception("[erasure] couldn't delete a report file")
     shutil.rmtree(os.path.join(get_settings().data_dir, "reports", workspace_id), ignore_errors=True)
-    files = get_attachment_storage()
+    attachments = get_attachment_storage()
     for key in db.scalars(select(TicketAttachment.storage_key).where(TicketAttachment.workspace_id == workspace_id)):
         try:
-            files.delete(key)
+            attachments.delete(key)
         except Exception:
             log.exception("[erasure] couldn't delete a support attachment")
     db.execute(delete(Chart).where(Chart.dashboard_id.in_(select(Dashboard.id).where(Dashboard.workspace_id == workspace_id))))
@@ -169,7 +171,7 @@ def _erase_workspace(db: Session, workspace_id: str) -> None:
             db.execute(table.delete().where(table.c.workspace_id == workspace_id))
     db.execute(update(UserWorkspaceState).where(UserWorkspaceState.current_workspace_id == workspace_id).values(current_workspace_id=None))
     db.execute(delete(Workspace).where(Workspace.id == workspace_id))
-    shutil.rmtree(workspace_dir(workspace_id), ignore_errors=True)
+    files.remove_tree(Path(workspace_dir(workspace_id)))
 
 
 def _erase_organization(db: Session, organization_id: str) -> None:

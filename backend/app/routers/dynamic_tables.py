@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import dynamic_tables as dt
+from app import dynamic_tables as dt, files
 from app.governance import member_access
 from app.audit import record_action
 from app.db import get_db
@@ -300,7 +300,7 @@ def preview(tid: str, member: WorkspaceMember = Depends(current_membership), db:
 
     t = _table(db, member, tid)
     ds = owned_dataset(db, member, t.dataset_id)
-    if not parquet_path(member.workspace_id, ds.id).exists():
+    if not files.exists(parquet_path(member.workspace_id, ds.id)):
         return {"columns": [], "rows": [], "row_count": 0}
     con = connect_as(db, member, [ds])
     try:
@@ -325,7 +325,7 @@ def delete(tid: str, keep_data: bool = False, member: WorkspaceMember = Depends(
     db.delete(t)
     if ds is not None and not keep_data:
         db.delete(ds)
-        parquet_path(member.workspace_id, ds.id).unlink(missing_ok=True)
+        files.remove(parquet_path(member.workspace_id, ds.id))
     elif ds is not None:
         ds.source_kind, ds.origin = "derived", {"kind": "sql", "sql": t.sql, "params": t.params or []}
     db.commit()

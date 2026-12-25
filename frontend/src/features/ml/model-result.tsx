@@ -2,22 +2,20 @@
 
 import { scaleLinear } from "d3-scale";
 import { LoaderCircle } from "lucide-react";
-import Link from "next/link";
 
 import { InlineAlert } from "@/components/app/inline-alert";
 import { Panel } from "@/components/app/panel";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { useMe } from "@/features/auth/hooks";
 
-import { isTraining, useModel, useSavePredictions, type Model, type ModelResult } from "./api";
+import { isTraining, useModel, type Model, type ModelResult } from "./api";
 import { formatScore, headline, percent } from "./headline";
+import { ModelUse } from "./model-use";
 
 const nf = new Intl.NumberFormat("en-US");
 
 /** One run: training, failed, or its result. */
 export function ModelView({ run }: { run: Model }) {
   const q = useModel(run);
-  const m = q.data;
+  const m = run;
 
   if (isTraining(m)) {
     return (
@@ -48,8 +46,8 @@ function Result({ m, r }: { m: Model; r: ModelResult }) {
             {r.sampled ? ", a sample of your data" : ""}.
           </p>
         </div>
-        {m.stale && <InlineAlert tone="info">This dataset has changed since the model was trained. Train again to use the new rows.</InlineAlert>}
-        <Save m={m} r={r} />
+        {m.stale && !m.in_use && <InlineAlert tone="info">This dataset has changed since the model was trained. Train again to use the new rows.</InlineAlert>}
+        <ModelUse m={m} r={r} />
       </div>
 
       <Scores m={m} r={r} />
@@ -58,29 +56,6 @@ function Result({ m, r }: { m: Model; r: ModelResult }) {
         {m.task === "classification" ? <Confusion r={r} /> : <Scatter sample={r.sample} />}
       </div>
     </Panel>
-  );
-}
-
-function Save({ m, r }: { m: Model; r: ModelResult }) {
-  const permissions = useMe().data?.permissions ?? [];
-  const save = useSavePredictions(m);
-  if (m.predictions_dataset_id) {
-    return (
-      <Link href={`/data/${m.predictions_dataset_id}`} className={buttonVariants({ variant: "outline", className: "self-start" })}>
-        Open the predictions
-      </Link>
-    );
-  }
-  if (!r.beat_baseline) return <p className="max-w-[70ch] text-[13px] text-muted">Its predictions aren&apos;t worth saving. Try other columns, or add rows.</p>;
-  if (!permissions.includes("ml.write") || !permissions.includes("data.write")) return null;
-  return (
-    <div className="flex flex-col gap-2">
-      <Button className="self-start" onClick={() => save.mutate()} disabled={save.isPending}>
-        {save.isPending ? "Saving…" : "Save predictions as a dataset"}
-      </Button>
-      {r.rows_unlabelled > 0 && <p className="text-[13px] text-muted">Includes the {nf.format(r.rows_unlabelled)} rows where {m.target} is empty.</p>}
-      {save.isError && <InlineAlert>{save.error.message}</InlineAlert>}
-    </div>
   );
 }
 

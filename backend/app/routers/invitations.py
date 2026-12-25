@@ -29,7 +29,7 @@ from app.audit import record_org_action
 from app.auth_tables import user_table
 from app.config import get_settings
 from app.db import get_db
-from app.models import Invitation, Organization, OrganizationMember, Workspace, WorkspaceMember
+from app.models import Invitation, Organization, OrganizationMember, Workspace, WorkspaceMember, canonical_role
 from app.permissions import FULL_ACCESS, Perm, rank, require
 from app.product_analytics import track
 from app.schemas import UtcDatetime
@@ -214,7 +214,7 @@ def create_invitations(
         for e in to_create:
             if e in pending:
                 results.append(InviteResult(email=e, result="already_invited", message="Already invited. Use Resend from the invitations list."))
-        plans.check_seats(db, org, len(fresh))
+        plans.check_seats(db, org, len(fresh), canonical_role(body.role))
         for email in fresh:
             token, digest = _new_token()
             inv = Invitation(

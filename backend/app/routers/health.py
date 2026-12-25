@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app import files
 from app.config import get_settings
 from app.db import get_db
 
@@ -62,6 +63,8 @@ def _check_data_dir(path: str) -> bool:
 def ready(db: Session = Depends(get_db)):
     settings = get_settings()
     checks = {"database": _check_db(db), "data_dir": _check_data_dir(settings.data_dir)}
+    if files.enabled():
+        checks["file_storage"] = files.reachable()
     if settings.redis_url:
         checks["redis"] = _check_redis(settings.redis_url)
     ok = all(checks.values())

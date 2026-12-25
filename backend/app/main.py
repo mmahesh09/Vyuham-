@@ -18,6 +18,7 @@ from app.errors import capture
 from app.ratelimit import RateLimitMiddleware
 from app.request_id import RequestIdMiddleware
 from app.errors import setup_error_tracking
+from app.files import StorageError
 from app.routers import account, ai, ml, enquiry, alerts, invitations, onboarding, organizations, pilots, ask, connections, dashboards, data_platform, datasets, dynamic_tables, governance, health, hooks, kb, me, metrics, pipelines, presence, profile, reports, sql_lab, status_page, support, syncs, team, templates, usage
 from app.scheduler import Scheduler
 from app.telemetry import configure_logging, count, current_trace_id, record_error, scrub, setup_telemetry
@@ -133,6 +134,13 @@ async def missing_data(request: Request, exc: duckdb.CatalogException):
             posthog_client.capture_exception(exc)
         return await unhandled_error(request, exc)
     return JSONResponse({"detail": "This dataset has no data yet. Check its status, then refresh it."}, status_code=409)
+
+
+@app.exception_handler(StorageError)
+async def storage_unavailable(request: Request, exc: StorageError):
+    """The bucket holding the data files can't be reached. Usually brief, and nothing was changed."""
+    logging.getLogger("app.files").error("file storage failed on %s: %s", request.url.path, exc, exc_info=exc)
+    return JSONResponse({"detail": "Your data files can't be reached right now. Nothing was changed. Try again in a minute."}, status_code=503)
 
 
 @app.exception_handler(Exception)

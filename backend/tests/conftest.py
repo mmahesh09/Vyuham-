@@ -44,6 +44,12 @@ def data_dir(tmp_path, monkeypatch):
     from app.config import get_settings
 
     monkeypatch.setattr(get_settings(), "data_dir", str(tmp_path / "data"))
+    if os.environ.get("TEST_DATASET_STORAGE") == "s3":
+        # The whole suite as production runs it with DATASET_STORAGE=s3, on a server that loses its disk before every
+        # request: anything that reads a data file without app/files.py, or writes one without storing it, fails.
+        from tests.fake_s3 import forgetful_disk, use_fake_s3
+
+        forgetful_disk(monkeypatch, tmp_path / "data", use_fake_s3(monkeypatch))
     return tmp_path / "data"
 
 

@@ -118,6 +118,9 @@ class Settings(BaseSettings):
     # Generated report files: "local" (under DATA_DIR/reports) or "s3" (any S3-compatible store,
     # e.g. MinIO; needs `pip install boto3`).
     report_storage: Literal["local", "s3"] = "local"
+    # Datasets, their versions, original uploads and trained models (app/files.py): "local" (only under DATA_DIR) or
+    # "s3" (the S3_* bucket holds the master copy and DATA_DIR is a cache, so losing the disk loses nothing).
+    dataset_storage: Literal["local", "s3"] = "local"
     s3_bucket: str = ""
     s3_endpoint_url: str = ""
     s3_region: str = "us-east-1"
@@ -127,6 +130,8 @@ class Settings(BaseSettings):
     report_max_rows: int = 1_000_000
     # Predict a column (app/ml): labelled rows a model trains on at most; more are sampled. Sized for a 512 MB API.
     ml_max_train_rows: int = 20_000
+    # Rows a model in use predicts at most. Measured 2026-12-25: 250,000 rows peak at about 390 MB, 1,000,000 at 710 MB.
+    ml_max_score_rows: int = 250_000
 
     # Support: Vyuham staff who can see every ticket, write help articles and post incidents.
     # Comma-separated emails, matched against the signed-in (Better Auth) address.
@@ -174,6 +179,8 @@ class Settings(BaseSettings):
     def _production_is_safe(self):
         """Fail at startup rather than run production on development defaults."""
         self._check_connections_key()
+        if self.dataset_storage == "s3" and not (self.s3_bucket and self.s3_access_key and self.s3_secret_key):
+            raise ValueError("DATASET_STORAGE=s3 needs S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY")
         if self.environment == "production":
             if self.database_url.startswith("sqlite"):
                 raise ValueError("ENVIRONMENT=production needs DATABASE_URL pointing at Postgres, not SQLite")

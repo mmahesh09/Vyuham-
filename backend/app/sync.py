@@ -22,6 +22,7 @@ from pathlib import Path
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app import files
 from app.analytics.semantic import refresh_calculated
 from app.config import get_settings
 from app.connectors.base import ConnectorError, QueryProblem, spec_for
@@ -294,7 +295,7 @@ def sync_dataset(db: Session, ds: Dataset, now: datetime | None = None, trigger:
     kind, table, query = ds.source_kind, ds.source_table, ds.source_query
     max_rows = get_settings().max_upload_rows
     plan = Plan.for_dataset(ds)
-    path = parquet_path(workspace_id, dataset_id)
+    path = files.local(parquet_path(workspace_id, dataset_id), fresh=True)  # the checkpoint and the merge read this file
     state = dict(ds.sync_state or {})
     backfill = bool(state.pop("backfill", False))
     state, recovered = recover_checkpoint(state, path)
