@@ -109,7 +109,7 @@ class ConnSpec:
         connector = registry.get(self.kind)  # ConnectorError naming the supported databases
         modes = connector.capabilities.ssl_modes
         if self.ssl_mode not in modes:
-            raise ConnectorError(f"SSL must be {', '.join(modes[:-1])} or {modes[-1]}.")
+            raise ConnectorError(f"SSL must be {' or '.join(filter(None, (', '.join(modes[:-1]), modes[-1])))}.")
         certs = {"CA certificate": self.ssl_ca, "client certificate": self.ssl_cert, "client key": self.ssl_key}
         if any(certs.values()):
             if not connector.capabilities.client_certificates:
@@ -513,7 +513,8 @@ def error_key(e: Exception, spec: ConnSpec) -> str | None:
 def friendly_error(e: Exception, spec: ConnSpec) -> str:
     orig, _sqlstate, _errno = _codes(e)
     raw = _raw_message(e, spec)
-    messages = _messages(spec)
+    connector = registry.find(spec.kind)
+    messages = {**_messages(spec), **(connector.messages if connector else {})}
     key = error_key(e, spec)
     if key is not None:
         return messages[key]

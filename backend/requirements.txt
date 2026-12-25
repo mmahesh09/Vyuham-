@@ -8,6 +8,7 @@ psycopg[binary]==3.3.11
 # Customer database connections (app/connectors): MySQL driver, and encryption for stored passwords.
 PyMySQL==1.2.4
 pymssql==2.4.8
+trino==0.341.0  # client for customers' own Trino clusters (app/connectors/trino.py)
 cryptography==51.0.1
 pydantic-settings==2.16.4
 python-multipart==0.0.37

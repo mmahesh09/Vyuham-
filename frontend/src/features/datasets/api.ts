@@ -11,7 +11,7 @@ export type Dataset = {
   id: string;
   name: string;
   source_filename: string;
-  source_kind: "csv" | "xlsx" | "json" | "jsonl" | "ndjson" | "parquet" | "url" | "postgres" | "mysql" | "sqlserver" | "redshift" | "derived";
+  source_kind: "csv" | "xlsx" | "json" | "jsonl" | "ndjson" | "parquet" | "url" | "postgres" | "mysql" | "sqlserver" | "redshift" | "trino" | "derived";
   sheet: string | null;
   row_count: number;
   columns: DatasetColumn[];
@@ -44,7 +44,7 @@ export const isRebuilt = (d: Pick<Dataset, "origin">) => d.origin?.kind === "sql
 
 /** From a database connection (any connector; the connection may since have been deleted). */
 export const isSynced = (d: Pick<Dataset, "source_kind"> & Partial<Pick<Dataset, "connection_id">>) =>
-  ["postgres", "mysql", "sqlserver", "redshift"].includes(d.source_kind) || !!d.connection_id;
+  ["postgres", "mysql", "sqlserver", "redshift", "trino"].includes(d.source_kind) || !!d.connection_id;
 
 const COPY_PATIENCE_MS = 15 * 60_000;
 /** A new database dataset whose first copy hasn't reported back yet. After a while we stop waiting for it. */

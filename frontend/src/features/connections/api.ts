@@ -6,7 +6,7 @@ import { api } from "@/lib/api/client";
 import { datasetKeys, type Dataset } from "@/features/datasets/api";
 
 /** Mirrors backend/app/schemas.py. The password is write-only: it is never returned. */
-export type ConnectionKind = "postgres" | "mysql" | "sqlserver" | "redshift";
+export type ConnectionKind = "postgres" | "mysql" | "sqlserver" | "redshift" | "trino";
 export type SslMode = "require" | "verify-ca" | "verify-full" | "disable";
 export type Refresh = "manual" | "hourly" | "daily";
 
@@ -81,14 +81,15 @@ export type DatabaseInfo = {
   status?: "available" | "beta" | null;
 };
 
-export const KIND_LABEL: Record<ConnectionKind, string> = { postgres: "PostgreSQL", mysql: "MySQL", sqlserver: "SQL Server", redshift: "Amazon Redshift" };
-export const DEFAULT_PORT: Record<ConnectionKind, number> = { postgres: 5432, mysql: 3306, sqlserver: 1433, redshift: 5439 };
-export const KIND_HINT: Record<ConnectionKind, string> = { postgres: "Supabase, Neon, RDS…", mysql: "MariaDB, PlanetScale…", sqlserver: "Azure SQL, RDS…", redshift: "Provisioned or serverless" };
+export const KIND_LABEL: Record<ConnectionKind, string> = { postgres: "PostgreSQL", mysql: "MySQL", sqlserver: "SQL Server", redshift: "Amazon Redshift", trino: "Trino" };
+export const DEFAULT_PORT: Record<ConnectionKind, number> = { postgres: 5432, mysql: 3306, sqlserver: 1433, redshift: 5439, trino: 443 };
+export const KIND_HINT: Record<ConnectionKind, string> = { postgres: "Supabase, Neon, RDS…", mysql: "MariaDB, PlanetScale…", sqlserver: "Azure SQL, RDS…", redshift: "Provisioned or serverless", trino: "Your own cluster" };
 export const KIND_TINT: Record<ConnectionKind, string> = {
   postgres: "bg-sky-500/15 text-sky-400",
   mysql: "bg-amber-500/15 text-amber-400",
   sqlserver: "bg-rose-500/15 text-rose-400",
   redshift: "bg-violet-500/15 text-violet-400",
+  trino: "bg-pink-500/15 text-pink-400",
 };
 export const SSL_LABEL: Record<SslMode, string> = {
   require: "Require (recommended)",
@@ -96,7 +97,7 @@ export const SSL_LABEL: Record<SslMode, string> = {
   "verify-full": "Verify certificate and host",
   disable: "Off",
 };
-const URL_SCHEMES: Record<string, ConnectionKind> = { postgres: "postgres", postgresql: "postgres", mysql: "mysql", mariadb: "mysql", sqlserver: "sqlserver", mssql: "sqlserver", redshift: "redshift" };
+const URL_SCHEMES: Record<string, ConnectionKind> = { postgres: "postgres", postgresql: "postgres", mysql: "mysql", mariadb: "mysql", sqlserver: "sqlserver", mssql: "sqlserver", redshift: "redshift", trino: "trino" };
 
 export const connectionKeys = {
   all: ["connections"] as const,

@@ -46,7 +46,7 @@
       "id": "mysql",
       "name": "MySQL and MariaDB",
       "category": "database",
-      "status": "beta",
+      "status": "available",
       "description": "Read tables and views from a MySQL or MariaDB database.",
       "kind": "mysql",
       "setup": [
@@ -70,7 +70,7 @@
       "id": "sql-server",
       "name": "SQL Server and Azure SQL",
       "category": "database",
-      "status": "beta",
+      "status": "available",
       "description": "Read tables and views from SQL Server or Azure SQL Database.",
       "kind": "sqlserver",
       "setup": [

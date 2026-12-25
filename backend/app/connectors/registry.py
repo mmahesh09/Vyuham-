@@ -59,6 +59,7 @@ class Connector:
     listed: bool = True  # offered in the connect dialog (test-only connectors set False)
     sql_states: dict[str, str] = {}
     error_numbers: dict[int, str] = {}
+    messages: dict[str, str] = {}  # wording for this database, over the shared messages in base.py
     stream_results: bool = True  # read through a server-side cursor
     savepoints: bool = True  # a failed optional query can be rolled back without losing the transaction
     # Added to the shared checks on synced queries (app/connectors/extract.py).
@@ -118,6 +119,13 @@ class Connector:
     def message_key(self, message: str) -> str | None:
         """For drivers whose codes mislead: the kind of failure read off the message, checked before the codes."""
         return None
+
+    def is_system_table(self, table: exp.Table) -> bool:
+        """Tables a synced query may not read: the database's own."""
+        from app.connectors.introspect import SYSTEM_SCHEMAS
+
+        parts = {table.db.lower(), table.catalog.lower()}
+        return bool(parts & (SYSTEM_SCHEMAS | self.blocked_schemas)) or any(p.startswith("pg_") for p in (*parts, table.name.lower()))
 
     def check_query(self, root: exp.Expression) -> None:
         """Refuse query shapes this database can't run inside our wrapper."""

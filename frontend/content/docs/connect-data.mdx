@@ -81,6 +81,33 @@ If a cursor column doesn't change on every update, or rows arrive later than the
 
 Already run Airflow, Airbyte or cron? Create a refresh hook in **Connections**. It's a secret URL your job calls when it finishes, and Vyuham refreshes the datasets you picked.
 
+### Example: Airflow
+
+1. In **Connections**, create a refresh hook, pick the datasets, and copy the URL. It's shown once.
+2. In Airflow, open **Admin → Variables** and save the URL as `vyuham_refresh_secret`. Airflow hides variables with "secret" in their name from its screens and logs.
+3. Add a last task that calls it:
+
+```python
+from datetime import datetime
+
+from airflow.sdk import DAG  # Airflow 2: from airflow import DAG
+from airflow.providers.standard.operators.bash import BashOperator  # Airflow 2: airflow.operators.bash
+
+with DAG("nightly_sales", start_date=datetime(2026, 1, 1), schedule="@daily", catchup=False):
+    load = BashOperator(task_id="load", bash_command="echo 'your own loading step'")
+
+    refresh_vyuham = BashOperator(
+        task_id="refresh_vyuham",
+        bash_command='curl -fsS --retry 3 -X POST "$VYUHAM_HOOK"',
+        env={"VYUHAM_HOOK": "{{ var.value.vyuham_refresh_secret }}"},
+        append_env=True,
+    )
+
+    load >> refresh_vyuham
+```
+
+The task turns green once Vyuham has received the call, not when the refresh is done. The answer is the same even if the URL is wrong or revoked, so check the hook's last call in **Connections** after your first run.
+
 ## Not supported yet
 
 - Google Sheets.

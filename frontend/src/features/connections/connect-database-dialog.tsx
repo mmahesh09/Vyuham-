@@ -54,6 +54,13 @@ type Form = {
   certs: Certificates;
 };
 
+const BUILT_IN: DatabaseInfo[] = (["postgres", "mysql", "sqlserver", "redshift"] as const).map((kind) => ({
+  kind,
+  label: KIND_LABEL[kind],
+  default_port: DEFAULT_PORT[kind],
+  capabilities: { ssl_modes: ["require", "verify-full", "disable"], client_certificates: false },
+}));
+
 const EMPTY: Form = { kind: "postgres", name: "", host: "", port: "5432", database: "", username: "", password: "", ssl_mode: "require", certs: NO_CERTIFICATES };
 
 function Label({ children, htmlFor }: { children: React.ReactNode; htmlFor: string }) {
@@ -149,22 +156,23 @@ export function ConnectDatabaseDialog({
     test.reset();
   };
 
+  // The server's list, so a database added there shows up here; the built-in list until it answers.
+  const databases: DatabaseInfo[] = settings.data?.databases ?? BUILT_IN;
+  const capabilities = databases.find((d) => d.kind === form.kind)?.capabilities;
+  const sslModes = capabilities?.ssl_modes ?? ["require", "disable"];
+  const sslMode = sslModes.includes(form.ssl_mode) ? form.ssl_mode : sslModes[0]; // Trino, for one, has no "Require"
   const fields = {
     kind: form.kind,
     host: form.host.trim(),
     port: Number(form.port) || DEFAULT_PORT[form.kind],
     database: form.database.trim(),
     username: form.username.trim(),
-    ssl_mode: form.ssl_mode,
+    ssl_mode: sslMode,
   };
-  const certProblem = form.ssl_mode === "disable" ? null : certificateProblem(form.certs, form.ssl_mode);
+  const certProblem = sslMode === "disable" ? null : certificateProblem(form.certs, sslMode);
   const detailsComplete = Boolean(fields.host && fields.database && fields.username && form.password) && !certProblem;
 
-  // The server's list, so a database added there shows up here; the built-in list until it answers.
-  const databases: DatabaseInfo[] = settings.data?.databases ?? (Object.keys(KIND_LABEL) as ConnectionKind[]).map((kind) => ({ kind, label: KIND_LABEL[kind], default_port: DEFAULT_PORT[kind], capabilities: { ssl_modes: ["require", "verify-full", "disable"] as SslMode[], client_certificates: false } }));
-  const capabilities = databases.find((d) => d.kind === form.kind)?.capabilities;
-  const sslModes = capabilities?.ssl_modes ?? ["require", "disable"];
-  const takesCertificates = Boolean(capabilities?.client_certificates) && form.ssl_mode !== "disable";
+  const takesCertificates = Boolean(capabilities?.client_certificates) && sslMode !== "disable";
   const certs = takesCertificates ? certificatePayload(form.certs) : {};
   const schemas = useMemo(() => [...new Set((tables.data ?? []).flatMap((t) => (t.schema ? [t.schema] : [])))], [tables.data]);
   const filtered = useMemo(() => {
@@ -255,7 +263,7 @@ export function ConnectDatabaseDialog({
                       ...f,
                       kind: k,
                       port: f.port === String(DEFAULT_PORT[f.kind]) ? String(default_port) : f.port,
-                      ssl_mode: capabilities.ssl_modes.includes(f.ssl_mode) ? f.ssl_mode : "require",
+                      ssl_mode: capabilities.ssl_modes.includes(f.ssl_mode) ? f.ssl_mode : capabilities.ssl_modes[0],
                     }));
                     test.reset();
                   }}
@@ -304,12 +312,12 @@ export function ConnectDatabaseDialog({
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="db-name">Database</Label>
+                <Label htmlFor="db-name">{form.kind === "trino" ? "Catalog" : "Database"}</Label>
                 <Input id="db-name" value={form.database} onChange={(e) => set("database", e.target.value)} autoComplete="off" spellCheck={false} />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="db-ssl">SSL</Label>
-                <NativeSelect id="db-ssl" value={form.ssl_mode} onChange={(e) => set("ssl_mode", e.target.value as SslMode)}>
+                <NativeSelect id="db-ssl" value={sslMode} onChange={(e) => set("ssl_mode", e.target.value as SslMode)}>
                   {sslModes.map((m) => (
                     <option key={m} value={m}>{SSL_LABEL[m]}</option>
                   ))}
@@ -324,7 +332,7 @@ export function ConnectDatabaseDialog({
                 <Input id="db-pass" type="password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" />
               </div>
             </div>
-            {form.ssl_mode === "disable" && (
+            {sslMode === "disable" && (
               <p className="text-[13px] text-accent">With SSL off, your password and data travel unencrypted.</p>
             )}
             {takesCertificates && (
@@ -336,7 +344,7 @@ export function ConnectDatabaseDialog({
                 }}
               />
             )}
-            {certProblem && (form.certs.ssl_ca || form.certs.ssl_cert || form.certs.ssl_key || form.ssl_mode === "verify-ca") && (
+            {certProblem && (form.certs.ssl_ca || form.certs.ssl_cert || form.certs.ssl_key || sslMode === "verify-ca") && (
               <p className="text-[13px] text-accent">{certProblem}</p>
             )}
             <div className="flex flex-col gap-1.5">
@@ -349,7 +357,8 @@ export function ConnectDatabaseDialog({
               <p>
                 Use a <strong className="font-medium text-text">read-only user</strong> that can only SELECT the tables you want to share. Your password
                 is stored encrypted and is never shown again.
-                {form.kind === "sqlserver" && " SQL Server has no read-only session, so the user's own rights are what stop writes."}
+                {(form.kind === "sqlserver" || form.kind === "trino") &&
+                  ` ${KIND_LABEL[form.kind]} has no read-only session here, so the user's own rights are what stop writes.`}
                 {settings.data?.egress_ip && (
                   <>
                     {" "}If your database has a firewall, allow connections from <code className="rounded bg-line px-1 py-0.5 text-text">{settings.data.egress_ip}</code>.

@@ -34,7 +34,7 @@ def test_available_is_earned():
     assert {e.id: why for e in catalog.ENTRIES.values() if e.status == "available" and (why := unearned(e, ci))} == {}
     postgres = catalog.ENTRIES["postgresql"]
     # And the check itself notices each way of not earning it.
-    assert unearned(catalog.ENTRIES["trino"], ci) == "no registered connector"
+    assert unearned(catalog.ENTRIES["spark"], ci) == "no registered connector"
     assert unearned(catalog.ENTRIES["redshift"], ci) == "no test against a real server"
     assert unearned(postgres, ci.replace("REQUIRE_LIVE_CONNECTORS", "X")) == "CI doesn't run that test"
 

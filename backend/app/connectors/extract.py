@@ -23,7 +23,7 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from app.connectors.base import ConnectorError, ConnSpec, QueryProblem, session
-from app.connectors.introspect import SYSTEM_SCHEMAS, find_on, table_ref
+from app.connectors.introspect import find_on, table_ref
 
 CHUNK = 50_000
 MAX_QUERY_CHARS = 20_000
@@ -68,10 +68,8 @@ def _check(root: exp.Expression, connector) -> None:
             blocked = name in BLOCKED_FUNCTIONS or name in connector.blocked_functions or name.startswith(BLOCKED_PREFIXES + connector.blocked_prefixes)
             if name not in ALLOWED_PG_FUNCTIONS and blocked:
                 raise QueryProblem(f"The function {name} isn't allowed in a synced query.")
-        elif isinstance(node, exp.Table):
-            parts = {node.db.lower(), node.catalog.lower()}
-            if parts & (SYSTEM_SCHEMAS | connector.blocked_schemas) or any(p.startswith("pg_") for p in parts) or node.name.lower().startswith("pg_"):
-                raise QueryProblem("Synced queries can't read the database's system tables.")
+        elif isinstance(node, exp.Table) and connector.is_system_table(node):
+            raise QueryProblem("Synced queries can't read the database's system tables.")
 
 
 def _parse(sql: str, dialect: str) -> exp.Expression:
