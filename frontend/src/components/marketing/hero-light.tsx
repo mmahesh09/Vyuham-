@@ -7,8 +7,7 @@ import { useEffect, useState } from "react";
 // Paper Shaders (Apache 2.0) runs the canvas; the drawing below is ours, so there is no badge to keep.
 const ShaderMount = dynamic(() => import("@paper-design/shaders-react").then((m) => m.ShaderMount), { ssr: false });
 
-/** A ribbon of grainy orange light. u_path 0 rises from the bottom left to the top right; 1 dips first, then rises;
- *  2 is an arch over centred words. */
+/** A ribbon of grainy orange light. u_path 1 dips first, then rises; 2 is an arch over centred words. */
 const RIBBON = `#version 300 es
 precision highp float;
 uniform float u_time;
@@ -23,10 +22,9 @@ float hash(vec2 p) {
 }
 
 float path(float x) {
-  float rise = mix(0.08, 0.94, smoothstep(0.18, 0.98, x));
   float dip = 0.2 + 0.4 * pow(max(0.0, 1.0 - x / 0.3), 2.0) + 0.72 * pow(max(0.0, (x - 0.3) / 0.7), 1.35);
   float arch = 0.84 - 2.9 * pow(abs(x - 0.5), 2.2);
-  float shape = u_path > 1.5 ? arch : mix(rise, dip, u_path);
+  float shape = u_path > 1.5 ? arch : dip;
   return shape + 0.022 * sin(x * 5.0 - u_time * 0.35) + 0.014 * sin(x * 9.0 + u_time * 0.22);
 }
 
@@ -64,7 +62,7 @@ export function hasWebGL2() {
 }
 
 /** Dark theme only; it holds still for people who prefer reduced motion. Without WebGL2 the plain background stays. */
-function Ribbon({ path, className = "d-light" }: { path: 0 | 1 | 2; className?: string }) {
+function Ribbon({ path, className = "d-light" }: { path: 1 | 2; className?: string }) {
   const { resolvedTheme } = useTheme();
   const [speed, setSpeed] = useState<number | null>(null);
   useEffect(() => {
