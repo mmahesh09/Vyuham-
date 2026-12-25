@@ -70,51 +70,24 @@ def ask_json(
     `trace_id` groups the calls of one request in PostHog AI Observability (pass the same id to a repair retry).
     """
     trace_id = trace_id or str(uuid.uuid4())
-    import anthropic
-
     s = get_settings()
-    client = _get_client()
+    _get_client()  # AiUnavailable before any credits are held
     started = time.perf_counter()
     action = AiAction(workspace_id=member.workspace_id, user_id=member.user_id, kind=kind, model=s.ai_model,
                       ref_kind=ref_kind, ref_id=ref_id, outcome="proposed")
     # Holds this request's AI credits (402 when the plan's allowance is spent) before anything is sent.
     plans.reserve_ai_credits(db, member, action)
-    try:
-        response = client.beta.messages.create(
-            model=s.ai_model,
-            max_tokens=max_tokens,
-            system=system,
-            messages=[{"role": "user", "content": prompt}],
-            output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
-    except anthropic.RateLimitError as e:
-        _observe(member, trace_id, kind, s.ai_model, system, prompt, started, max_tokens, error=e, http_status=429)
-        _fail(db, action, started, "error")
-        raise AiError("The AI service is busy right now. Try again in a minute.") from e
-    except anthropic.APIStatusError as e:
-        _observe(member, trace_id, kind, s.ai_model, system, prompt, started, max_tokens, error=e,
-                 http_status=getattr(e, "status_code", None))
-        _fail(db, action, started, "error")
-        log.warning("AI request failed: %s %s", e.status_code, type(e).__name__)
-        get_posthog_logger().warning("ai request failed", extra={"kind": kind, "status_code": e.status_code, "error_type": type(e).__name__})
-        raise AiError("The AI service couldn't answer just now. Try again.") from e
-    except anthropic.APIConnectionError as e:
-        _observe(member, trace_id, kind, s.ai_model, system, prompt, started, max_tokens, error=e)
-        _fail(db, action, started, "error")
-        raise AiError("Couldn't reach the AI service. Try again.") from e
-    except Exception as e:
-        _observe(member, trace_id, kind, s.ai_model, system, prompt, started, max_tokens, error=e)
-        _fail(db, action, started, "error")  # never leave credits held on a request that didn't finish
-        raise
+    response = send(
+        db, member, action, trace_id, started, system, prompt, max_tokens, messages=[{"role": "user", "content": prompt}],
+        output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
+    )
 
     usage = getattr(response, "usage", None)
     action.input_tokens = getattr(usage, "input_tokens", None)
     action.output_tokens = getattr(usage, "output_tokens", None)
     action.model = getattr(response, "model", None) or s.ai_model
     action.duration_ms = int((time.perf_counter() - started) * 1000)
-    _observe(member, trace_id, kind, action.model, system, prompt, started, max_tokens, response=response)
+    observe(member, trace_id, kind, action.model, system, prompt, started, max_tokens, response=response)
     if response.stop_reason == "refusal":
         action.status, action.outcome, action.credits = "refused", None, 0
         db.add(action)
@@ -146,9 +119,46 @@ def ask_json(
     return AiResult(data, action)
 
 
-def _observe(member: WorkspaceMember, trace_id: str, kind: str, model: str | None, system: str, prompt: str,
-             started: float, max_tokens: int, *, response=None, error: BaseException | None = None,
-             http_status: int | None = None) -> None:
+def send(db: Session, member: WorkspaceMember, action: AiAction, trace_id: str, started: float, system: str, prompt: str,
+         max_tokens: int, **request):
+    """One model call for an action whose credits are held. A failure is recorded, uncharged and raised as AiError."""
+    import anthropic
+
+    s = get_settings()
+    client = _get_client()
+    try:
+        return client.beta.messages.create(
+            model=s.ai_model,
+            max_tokens=max_tokens,
+            system=system,
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            **request,
+        )
+    except anthropic.RateLimitError as e:
+        observe(member, trace_id, action.kind, s.ai_model, system, prompt, started, max_tokens, error=e, http_status=429)
+        fail_action(db, action, started, "error")
+        raise AiError("The AI service is busy right now. Try again in a minute.") from e
+    except anthropic.APIStatusError as e:
+        observe(member, trace_id, action.kind, s.ai_model, system, prompt, started, max_tokens, error=e,
+                http_status=getattr(e, "status_code", None))
+        fail_action(db, action, started, "error")
+        log.warning("AI request failed: %s %s", e.status_code, type(e).__name__)
+        get_posthog_logger().warning("ai request failed", extra={"kind": action.kind, "status_code": e.status_code, "error_type": type(e).__name__})
+        raise AiError("The AI service couldn't answer just now. Try again.") from e
+    except anthropic.APIConnectionError as e:
+        observe(member, trace_id, action.kind, s.ai_model, system, prompt, started, max_tokens, error=e)
+        fail_action(db, action, started, "error")
+        raise AiError("Couldn't reach the AI service. Try again.") from e
+    except Exception as e:
+        observe(member, trace_id, action.kind, s.ai_model, system, prompt, started, max_tokens, error=e)
+        fail_action(db, action, started, "error")  # never leave credits held on a request that didn't finish
+        raise
+
+
+def observe(member: WorkspaceMember, trace_id: str, kind: str, model: str | None, system: str, prompt: str,
+            started: float, max_tokens: int, *, response=None, error: BaseException | None = None,
+            http_status: int | None = None) -> None:
     """Report this model call to PostHog AI Observability. Never raises, never waits on PostHog."""
     try:
         usage = getattr(response, "usage", None)
@@ -169,7 +179,7 @@ def _observe(member: WorkspaceMember, trace_id: str, kind: str, model: str | Non
         log.debug("AI observability capture skipped", exc_info=True)
 
 
-def _fail(db: Session, action: AiAction, started: float, status: str) -> None:
+def fail_action(db: Session, action: AiAction, started: float, status: str) -> None:
     """The provider never produced an answer: no credits are charged."""
     action.status, action.outcome, action.credits = status, None, 0
     action.duration_ms = int((time.perf_counter() - started) * 1000)
@@ -186,15 +196,17 @@ def update_output(db: Session, action: AiAction, data: dict) -> None:
 # ---------- workspace context ----------
 
 
-def schema_context(db: Session, member: WorkspaceMember, datasets: list[Dataset]) -> tuple[str, list[dict]]:
-    """The tables this member can see, as text for the prompt and as data (for checking AI output)."""
+def schema_context(
+    db: Session, member: WorkspaceMember, datasets: list[Dataset], access: dict | None = None,
+) -> tuple[str, list[dict]]:
+    """The tables this member can see (or `access` allows), as text for the prompt and as data (for checking AI output)."""
     from sqlalchemy import select
 
     from app.governance import column_method, member_access, redact_text, visible_datasets
     from app.models import ColumnClassification
     from app.query import table_names
 
-    access = member_access(db, member)
+    access = member_access(db, member) if access is None else access
     visible = visible_datasets(db, member, datasets, access)
     names = table_names(visible)
     classified = {

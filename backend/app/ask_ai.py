@@ -110,7 +110,7 @@ class AiAnswer:
     action: AiAction
 
 
-def _vocabulary_text(vocabulary: Sequence[AskTerm], visible: set[str]) -> str:
+def vocabulary_text(vocabulary: Sequence[AskTerm], visible: set[str]) -> str:
     metrics, dims = [], []
     for t in vocabulary:
         if t.dataset_id not in visible:
@@ -266,7 +266,7 @@ def ai_parse(
     context = [{"dataset_id": t["dataset_id"], "name": t["name"], "rows": t["rows"], "columns": t["columns"]} for t in tables]
     system = (
         f"{SYSTEM}\n\nToday is {today.isoformat()} ({today:%A}).\n\nDatasets this person can see:\n{json.dumps(context)}"
-        f"\n\nApproved business words:\n{_vocabulary_text(vocabulary, visible)}"
+        f"\n\nApproved business words:\n{vocabulary_text(vocabulary, visible)}"
     )
     prompt = f"Question: {redact_text(question)}"
     allowed = [d for d in datasets if d.id in visible]

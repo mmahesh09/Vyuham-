@@ -17,11 +17,14 @@ from app.governance import connect_as, governed_copies, member_access
 from app.analytics.semantic import ask_vocabulary
 from app.ai import AiError, AiUnavailable, ai_enabled
 from app.ask import Parsed, phrase_words, parse_question, suggestions
+from app.ask_agent import answer as agent_answer
 from app.ask_ai import AskPlanError, ai_parse
+from app.config import get_settings
 from app.db import get_db
 from app.insights import chart_insight
 from app.models import Dataset, WorkspaceMember
 from app.product_analytics import track
+from app.routers.datasets import CAN_UPLOAD
 from app.query import QueryError, connect
 from app.schemas import InsightOut
 from app.security import current_membership
@@ -160,6 +163,52 @@ def ask(body: AskIn, member: WorkspaceMember = Depends(current_membership), db: 
         ai_action_id=action_id if answered_by == "ai" else None,
         ai_note=note,
     )
+
+
+class AgentIn(BaseModel):
+    question: str = Field(min_length=2, max_length=1000)
+
+
+class AgentStep(BaseModel):
+    tool: str
+    label: str
+    sql: str | None
+    row_count: int | None
+    error: str | None
+
+
+class AgentChart(BaseModel):
+    title: str
+    spec: dict
+    rows: list[dict]
+    dataset_id: str
+    date_from: str | None
+    date_to: str | None
+
+
+class AgentOut(BaseModel):
+    answer: str
+    complete: bool  # False when a limit stopped it early
+    steps: list[AgentStep]  # everything it ran, in order, so the answer can be checked
+    charts: list[AgentChart]
+    ai_action_id: str
+
+
+@router.post("/agent", response_model=AgentOut)
+def ask_agent(body: AgentIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """The data analyst agent (app/ask_agent.py): several steps of looking before it answers."""
+    if not get_settings().ask_agent_enabled:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The data analyst agent isn't turned on for this server.")
+    if member.role not in CAN_UPLOAD:  # it writes and runs SQL, so the same people as SQL Lab
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "The data analyst agent is for data engineers, admins and owners.")
+    rows = _rows(db, member)
+    if not rows:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Add a dataset first, then ask about it.")
+    try:
+        a = agent_answer(db, member, body.question.strip(), rows)
+    except (AiError, AiUnavailable) as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
+    return AgentOut(answer=a.answer, complete=a.complete, steps=a.steps, charts=a.charts, ai_action_id=a.action.id)
 
 
 def _run(con, parsed: Parsed):

@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # AI (SQL help, the AI Data Engineer). Off when the key is empty: the AI endpoints then say so.
     anthropic_api_key: str = ""
     ai_model: str = "claude-opus-5-6"
+    # The data analyst agent (app/ask_agent.py). Off by default: it sends small query results to the model, which the
+    # site says AI features don't do, and it charges no AI credits until its cost is measured and priced.
+    ask_agent_enabled: bool = False
     # Uploads (beta limits; the browser checks the same size before sending).
     max_upload_bytes: int = 10 * 1024 * 1024
     max_upload_rows: int = 1_000_000
