@@ -329,6 +329,11 @@ export default function PrivacyPage() {
             approximate country. It doesn&apos;t use cookies.
           </p>
           <p className={p}>
+            We use PostHog, hosted in the United States, to see how Vyuham is used and to find errors. It records pages viewed, clicks,
+            device type and errors. When you&apos;re signed in, this is linked to your name, email and role. In the signed-in app it may
+            also record your screen activity. It stores an identifier in your browser.
+          </p>
+          <p className={p}>
             The{" "}
             <Link href="/cookies" className="s-link">
               Cookie Policy

@@ -5,12 +5,12 @@ import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { COOKIE_NOTICE_KEY } from "@/lib/site";
 
-const UPDATED = "3 December 2026";
+const UPDATED = "25 December 2026";
 
 export const metadata: Metadata = {
   title: "Cookie Policy",
   description:
-    "Vyuham sets one essential cookie to keep you signed in, plus short-lived ones while you sign in. No tracking or advertising cookies, and our analytics use none.",
+    "Vyuham sets one essential cookie to keep you signed in, plus short-lived ones while you sign in. No advertising cookies. We also use analytics.",
   alternates: { canonical: "/cookies" },
 };
 
@@ -87,7 +87,7 @@ export default function CookiesPage() {
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[16px] text-muted">
               <li>One essential cookie keeps you signed in. A few more exist for minutes while you sign in.</li>
               <li>No advertising cookies, no tracking pixels, no third-party cookies.</li>
-              <li>Our website analytics don&apos;t use cookies at all.</li>
+              <li>Vercel Web Analytics sets no cookies. PostHog, our product analytics, stores an identifier in your browser.</li>
             </ul>
           </section>
 
@@ -140,6 +140,14 @@ export default function CookiesPage() {
           <p className={p}>
             We use Vercel Web Analytics to count page views, referring sites, device types and approximate countries in aggregate. It
             doesn&apos;t set cookies and doesn&apos;t follow you to other sites.
+          </p>
+          <p className={p}>
+            We use PostHog, hosted in the United States, to see how Vyuham is used and to find errors. It stores an identifier in your
+            browser. The{" "}
+            <Link href="/privacy#cookies" className="s-link">
+              Privacy Policy
+            </Link>{" "}
+            says what it records.
           </p>
 
           <H2 id="consent">5. Why there is no consent banner</H2>
