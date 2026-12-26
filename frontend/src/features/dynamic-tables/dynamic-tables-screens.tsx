@@ -178,7 +178,7 @@ function TableForm({ table, onDone }: { table?: DynamicTable; onDone: () => void
         )}
       </div>
       {form.refresh_mode === "incremental" && (
-        <p className="text-[12px] text-faint">Incremental refresh appends rows whose watermark is newer than the last refresh. Rows changed or deleted upstream only show after a full refresh. The first refresh is always full.</p>
+        <p className="text-[12px] text-faint">Incremental refresh adds rows with a newer watermark and refreshes the rows at the newest one. Rows changed or deleted upstream only show after a full refresh. The first refresh is always full.</p>
       )}
       <label className="flex items-center gap-2 text-[13px] text-muted">
         <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={!!form.on_upstream_change} onChange={(e) => set({ on_upstream_change: e.target.checked })} />

@@ -356,8 +356,19 @@ def _run_platform_job(db: Session, job: JobRun) -> tuple[str, str | None]:
         p = db.get(Pipeline, job.target_id)
         if p is None or not p.enabled:
             return "done", "Skipped: deleted or paused."
-        run = pipelines.execute(db, pipelines.start_run(db, p, "schedule", p.created_by))
-        return ("done", None) if run.status == "success" else ("failed", run.error)
+        before = None
+        if job.attempts > 1:  # this slot was tried already: carry on from that run
+            before = db.scalar(select(PipelineRun).where(
+                PipelineRun.pipeline_id == p.id, PipelineRun.trigger == "schedule", PipelineRun.created_at >= job.created_at,
+            ).order_by(PipelineRun.created_at.desc()).limit(1))
+            if before is not None and before.status in ("success", "cancelled", "skipped"):
+                return "done", None
+            if before is not None and before.status in ("queued", "running"):  # its worker is gone
+                before.status, before.error, before.finished_at = "failed", STOPPED, datetime.now(timezone.utc)
+                db.commit()
+        run = pipelines.execute(db, pipelines.start_run(
+            db, p, "schedule", p.created_by, retry_of=before.id if before is not None else None, mode="all"))
+        return ("done", None) if run.status in ("success", "cancelled", "skipped") else ("failed", run.error)
     if job.kind == PIPELINE_AFTER:
         p = db.get(Pipeline, job.target_id)
         if p is None or not p.enabled:

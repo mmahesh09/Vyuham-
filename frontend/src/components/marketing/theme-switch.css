@@ -1,4 +1,4 @@
-.s-theme { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; color: var(--color-ink-2); cursor: pointer; transition: color 0.2s ease, background-color 0.2s ease; }
+.s-theme { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; color: var(--color-ink-2); cursor: pointer; transition: color 0.2s ease, background-color 0.2s ease; }
 .s-theme:hover { color: var(--color-ink); background: color-mix(in oklch, var(--color-ink), transparent 92%); }
 .s-theme svg { grid-area: 1 / 1; width: 20px; height: 20px; stroke-width: 1.75; transition: rotate 0.5s cubic-bezier(0.16, 1, 0.3, 1), scale 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
 :root:not(.light) .s-theme svg:last-child, :root.light .s-theme svg:first-child { rotate: 90deg; scale: 0; }
@@ -6,3 +6,4 @@
 ::view-transition-new(root) { animation: s-wipe 0.6s cubic-bezier(0.65, 0, 0.35, 1); }
 @keyframes s-wipe { from { clip-path: circle(0 at var(--wipe-at, 50% 0)); } to { clip-path: circle(150vmax at var(--wipe-at, 50% 0)); } }
 @media (prefers-reduced-motion: reduce) { .s-theme, .s-theme svg { transition: none; } }
+@media (max-width: 64rem) { .s-theme { width: 44px; height: 44px; } }

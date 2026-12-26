@@ -171,7 +171,8 @@ class _Outcome:
     rows: int
     watermark: dict | None
     source_rows: int | None
-    write: object  # callable(path) -> size: puts the new file in place
+    write: object  # callable(path) -> size: puts the new file in place; None when nothing changed
+    file_run: str | None = None  # without a write: the run whose checkpoint the file still carries
     stats: dict = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
     error_samples: list[dict] = field(default_factory=list)
@@ -243,7 +244,8 @@ def _incremental(db, ds_columns: list[dict], spec, plan: Plan, state: dict, tabl
     picked = plan.picked(source)
     lookback = plan.lookback_minutes if plan.primary_key else 0
     after = watermark_value(state.get("watermark"), lookback)
-    staging = Staging(Path(get_settings().data_dir), workspace_id, dataset_id, run.id)
+    text = frozenset(c["name"] for c in ds_columns if c["type"] in ("text", "category"))
+    staging = Staging(Path(get_settings().data_dir), workspace_id, dataset_id, run.id, text)
     try:
         watermark, read = state.get("watermark"), 0
         token = BATCH_HOOK.set(_hook(db, run.id))
@@ -271,7 +273,7 @@ def _incremental(db, ds_columns: list[dict], spec, plan: Plan, state: dict, tabl
             source_rows = count_rows(spec, table=table, query=query)
         if not staging.parts and keys is None:  # nothing changed: the file stays as it is
             return _Outcome(
-                columns=ds_columns, rows=0, watermark=watermark, source_rows=source_rows, write=None,
+                columns=ds_columns, rows=0, watermark=watermark, source_rows=source_rows, write=None, file_run=state.get("run_id"),
                 stats={"rows_read": 0}, notes=["No rows changed since the last sync."],
             )
         clean = Plan(
@@ -448,15 +450,18 @@ def _commit(db, ds, conn, run_id, plan, incremental, outcome, size, old_columns,
     if True:
         finished = now or datetime.now(timezone.utc)
         run = db.get(SyncRun, run_id, populate_existing=True)
+        # Someone may have changed the settings or asked for a backfill while this sync was reading.
+        db.refresh(ds, ["sync_state", "sync_strategy", "sync_config"], with_for_update=True)
+        read_again = bool((ds.sync_state or {}).get("backfill")) and (run.trigger != "backfill" or Plan.for_dataset(ds) != plan)
         if outcome.write:
             ds.file_size, ds.row_count = size, outcome.rows
             run.schema_change = schema_change(old_columns, outcome.columns) if old_columns else None
             ds.columns = outcome.columns
             refresh_calculated(db, ds)
-        new_state = {"run_id": run_id}
+        new_state = {"run_id": run_id if outcome.write else outcome.file_run}
         if plan.cursor:
             new_state["watermark"] = outcome.watermark
-        ds.sync_state = new_state
+        ds.sync_state = {"backfill": True} if read_again else new_state
         ds.last_synced_at, ds.sync_finished_at, ds.sync_error = started, finished, None
         conn.status, conn.last_error, conn.last_checked_at = "ok", None, finished
         for k, v in outcome.stats.items():

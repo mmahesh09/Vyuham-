@@ -97,7 +97,7 @@ class TableOut(BaseModel):
 
 def _mode_note(t: DynamicTable) -> str:
     if t.refresh_mode == "incremental":
-        return (f"Incremental: appends rows whose “{t.watermark_column}” is newer than the last refresh. Rows changed or deleted "
+        return (f"Incremental: adds rows with a newer “{t.watermark_column}” and refreshes the rows at the newest one. Rows changed or deleted "
                 "upstream are only reflected by a full refresh. The first refresh, and any refresh after the columns change, is full.")
     return "Full refresh: the query is re-run and the table replaced every time."
 

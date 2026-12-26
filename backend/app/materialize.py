@@ -30,6 +30,11 @@ from app.sql_params import Param, bind
 LAYERS = ("bronze", "silver", "gold")
 
 
+def quota_message(e: HTTPException) -> str:
+    """What a workspace or plan limit says, for a background job to record."""
+    return e.detail["message"] if isinstance(e.detail, dict) else str(e.detail)
+
+
 class MaterializeError(ValueError):
     """The query or its result can't become a dataset; shown to the person as-is."""
 
@@ -97,7 +102,7 @@ def build(db: Session, ds: Dataset, sql: str, params_spec: list[dict] | None = N
     try:
         check_quota(db, ds.workspace_id, new_datasets=0, new_bytes=max(0, tmp_size - old_size))
     except HTTPException as e:
-        raise MaterializeError(str(e.detail)) from e
+        raise MaterializeError(quota_message(e)) from e
     size = write_parquet(result.frame, Path(path))
     now = datetime.now(timezone.utc)
     ds.columns = [c.as_dict() for c in result.columns]
@@ -112,9 +117,11 @@ def build(db: Session, ds: Dataset, sql: str, params_spec: list[dict] | None = N
     return ds
 
 
-def record_lineage(db: Session, ds: Dataset, sources: list[Dataset], via: str) -> None:
-    """Replace the dataset's incoming edges with the sources it was just built from."""
-    db.execute(delete(LineageEdge).where(LineageEdge.to_kind == "dataset", LineageEdge.to_id == ds.id))
+def record_lineage(db: Session, ds: Dataset, sources: list[Dataset], via: str, added: bool = False) -> None:
+    """Replace the dataset's incoming edges with the sources it was just built from. With `added`, rows were
+    added to what it already had, so the edges of its earlier sources stay."""
+    old = delete(LineageEdge).where(LineageEdge.to_kind == "dataset", LineageEdge.to_id == ds.id)
+    db.execute(old.where(LineageEdge.from_id.in_([s.id for s in sources])) if added else old)
     for s in sources:
         db.add(LineageEdge(workspace_id=ds.workspace_id, from_kind="dataset", from_id=s.id, to_kind="dataset", to_id=ds.id, via=via))
 

@@ -347,7 +347,8 @@ def merge(
             + [f"CAST(NULL AS {delta_types[c]}) AS {_q(c)}" for c in new_cols]
         )
         delta_select = ", ".join(f"d.{_q(c)}" for c in cols)
-        match = " AND ".join(f"d.{_q(k)} = b.{_q(k)}" for k in pk)
+        # Null-safe: a key with an empty part is still the same row, and `=` would add it again on every read.
+        match = " AND ".join(f"d.{_q(k)} IS NOT DISTINCT FROM b.{_q(k)}" for k in pk)
         if plan_names.strategy == "upsert":
             res.updated = con.execute(f"SELECT COUNT(*) FROM delta d WHERE EXISTS (SELECT 1 FROM base b WHERE {match})").fetchone()[0]  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
             res.inserted = delta_count - res.updated
@@ -388,7 +389,7 @@ def _apply_deletes(con, key_parts: list[Path], pk: list[str], res: MergeResult) 
         con.execute(f"CREATE TEMP TABLE keys AS SELECT DISTINCT {casts} FROM read_parquet([{files}], union_by_name = true)")  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
     else:
         con.execute(f"CREATE TEMP TABLE keys AS SELECT {', '.join(f'CAST(NULL AS {types[k]}) AS {_q(k)}' for k in pk)} WHERE false")
-    match = " AND ".join(f"k.{_q(c)} = r.{_q(c)}" for c in pk)
+    match = " AND ".join(f"k.{_q(c)} IS NOT DISTINCT FROM r.{_q(c)}" for c in pk)
     key_count = con.execute("SELECT COUNT(*) FROM keys").fetchone()[0]
     stored = con.execute("SELECT COUNT(*) FROM result").fetchone()[0]
     unmatched = con.execute(f"SELECT COUNT(*) FROM keys k WHERE NOT EXISTS (SELECT 1 FROM result r WHERE {match})").fetchone()[0]  # nosec B608 - identifiers quoted by _q, literals escaped by _lit
@@ -431,7 +432,10 @@ def _stats(con, table: str, cols: list[str], types: dict[str, str]) -> dict[str,
 class Staging:
     """A folder per sync attempt for batches read from the source; always removed afterwards."""
 
-    def __init__(self, data_dir: Path, workspace_id: str, dataset_id: str, run_id: str) -> None:
+    def __init__(self, data_dir: Path, workspace_id: str, dataset_id: str, run_id: str, text: frozenset[str] = frozenset()) -> None:
+        """`text`: the dataset's text columns. A batch of them that happens to be all digits stays text, so
+        "00123" and "1.10" keep their exact value and still match their key."""
+        self.text = text
         root = data_dir / workspace_id / ".staging"
         for stale in root.glob(f"{dataset_id}-*"):  # a crashed attempt's leftovers
             shutil.rmtree(stale, ignore_errors=True)
@@ -445,7 +449,7 @@ class Staging:
     def add(self, raw: pd.DataFrame, names: dict[str, str], max_rows: int) -> None:
         """Type one batch exactly like a full load would, and stage it."""
         batch = raw.rename(columns=names)
-        typed = profile_frame(batch, max_rows=max_rows)
+        typed = profile_frame(batch, max_rows=max_rows, keep_text=self.text)
         frame = typed.frame
         frame[SEQ] = np.arange(self._seq, self._seq + len(frame), dtype="int64")
         self._seq += len(frame)
@@ -456,7 +460,7 @@ class Staging:
         self.parts.append(path)
 
     def add_keys(self, raw: pd.DataFrame, names: dict[str, str]) -> None:
-        typed = profile_frame(raw.rename(columns=names), max_rows=len(raw) + 1).frame
+        typed = profile_frame(raw.rename(columns=names), max_rows=len(raw) + 1, keep_text=self.text).frame
         path = self.dir / f"keys-{len(self.key_parts):05d}.parquet"
         typed.to_parquet(path, index=False)
         self.key_parts.append(path)

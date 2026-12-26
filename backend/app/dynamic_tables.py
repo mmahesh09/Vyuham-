@@ -9,9 +9,9 @@ depends on is due or refreshing, so upstream tables always refresh first within 
 
 Refresh modes, stated honestly:
 - full: re-run the query and replace the table. Always available.
-- incremental: only for tables with a watermark column. Re-runs the query filtered to rows whose
-  watermark is newer than the last refresh's maximum and appends them. This is correct for append-only
-  sources; rows updated or deleted upstream are not reflected until a full refresh. When the result's
+- incremental: only for tables with a watermark column. Re-runs the query filtered to rows at or past the
+  table's largest watermark. Rows at that value replace the stored ones (more may have arrived for the same
+  day, or changed its total); later ones are added. This is correct for append-only sources; rows updated or deleted upstream are not reflected until a full refresh. When the result's
   columns change, the refresh is done as a full refresh instead, and labelled so.
 
 Failures are retried with backoff (2, 4, 8, 16, 32 minutes), then the table waits for its next
@@ -24,7 +24,7 @@ import hashlib
 import json
 import logging
 import time
-from collections import deque
+from collections import Counter, deque
 from datetime import datetime, timedelta, timezone
 
 import duckdb
@@ -147,6 +147,14 @@ def next_due(t: DynamicTable, after: datetime) -> datetime | None:
 # ---------- scheduler ----------
 
 
+def _changed_at(ds: Dataset) -> datetime | None:
+    """When a dataset's rows last changed. A sync's `last_synced_at` is when it began reading; the rows
+    arrive when it finishes."""
+    at = _aware(ds.last_synced_at) or _aware(ds.updated_at)
+    finished = _aware(ds.sync_finished_at)
+    return max(at, finished) if at and finished and not ds.sync_error else at
+
+
 def find_due(db: Session, now: datetime) -> list[tuple[DynamicTable, str]]:
     """(table, trigger) for every table that should refresh now, upstream tables first."""
     tables = db.scalars(select(DynamicTable).where(DynamicTable.paused.is_(False))).all()
@@ -154,7 +162,7 @@ def find_due(db: Session, now: datetime) -> list[tuple[DynamicTable, str]]:
         return []
     by_ds = {t.dataset_id: t for t in tables}
     ds_ids = {i for t in tables for i in (t.upstream_ids or [])}
-    changed = {d.id: _aware(d.last_synced_at) or _aware(d.updated_at) for d in db.scalars(select(Dataset).where(Dataset.id.in_(ds_ids)))} if ds_ids else {}
+    changed = {d.id: _changed_at(d) for d in db.scalars(select(Dataset).where(Dataset.id.in_(ds_ids)))} if ds_ids else {}
     due: dict[str, str] = {}
     for t in tables:
         if t.status == "refreshing":
@@ -239,8 +247,8 @@ def refresh(db: Session, t: DynamicTable, r: DynamicRefresh) -> DynamicRefresh:
         t.upstream_ids = [d.id for d in dependencies(db, t.workspace_id, t.sql, t.params or [], exclude=t.dataset_id)]
         r.status = "success"
         t.status, t.last_error, t.failures = "ok", None, 0
-        t.last_refresh_at = _now()
-        t.next_refresh_at = next_due(t, t.last_refresh_at)
+        t.last_refresh_at = r.started_at  # not the end: a source that changes meanwhile has to count as newer
+        t.next_refresh_at = next_due(t, _now())
     except Exception as e:  # recorded, then retried with backoff
         db.rollback()
         t = db.get(DynamicTable, t.id, populate_existing=True)
@@ -277,13 +285,17 @@ def _max_watermark(t: DynamicTable, ds: Dataset) -> str | None:
 
 
 def _incremental(db: Session, t: DynamicTable, ds: Dataset) -> tuple[int, str | None]:
-    """Append rows newer than the watermark. Returns (rows added, None) or (0, "full") to fall back."""
+    """Add rows at or past the watermark, replacing those at it. Returns (rows added, None) or (0, "full") to fall back."""
     from app.ingest import profile_frame, write_parquet
     from app.routers.datasets import parquet_path
 
     path = files.local(parquet_path(ds.workspace_id, ds.id), fresh=True)  # rows are added to exactly this file
     if not path.exists() or t.watermark_value is None:
         return 0, "full"
+    existing = pd.read_parquet(path)
+    if t.watermark_column not in existing.columns or existing[t.watermark_column].isna().all():
+        return 0, "full"
+    top = existing[t.watermark_column].max()
     bound, values = bind(t.sql, [Param(**p) for p in t.params or []])
     validate_select(bound)
     others = [d for d in db.scalars(select(Dataset).where(Dataset.workspace_id == t.workspace_id)) if d.id != ds.id]
@@ -293,7 +305,7 @@ def _incremental(db: Session, t: DynamicTable, ds: Dataset) -> tuple[int, str | 
         col_type = next((c.get("type") for c in ds.columns if c["name"] == t.watermark_column), "text")
         cast = {"number": "DOUBLE", "date": "TIMESTAMP"}.get(col_type, "VARCHAR")
         cur = con.execute(
-            f"SELECT * FROM ({bound}) AS q WHERE CAST(q.{wm} AS {cast}) > CAST(? AS {cast})", [*values, t.watermark_value]  # nosec B608
+            f"SELECT * FROM ({bound}) AS q WHERE CAST(q.{wm} AS {cast}) >= CAST(? AS {cast})", [*values, str(top)]  # nosec B608
         )
         cols = [d[0] for d in cur.description]
         new = pd.DataFrame.from_records(cur.fetchmany(get_settings().report_max_rows + 1), columns=cols)
@@ -301,14 +313,16 @@ def _incremental(db: Session, t: DynamicTable, ds: Dataset) -> tuple[int, str | 
         raise DynamicTableError(f"The query failed: {duckdb_message(e)}") from e
     finally:
         con.close()
-    existing = pd.read_parquet(path)
     if list(existing.columns) != cols:
         return 0, "full"  # the result's shape changed: rebuild instead
-    if not len(new):
+    new = new.astype(existing.dtypes.to_dict(), errors="ignore")
+    newest = (existing[t.watermark_column] == top).fillna(False).astype(bool)
+    replaced = existing[newest]
+    if not len(new) or _same_rows(new, replaced):
         ds.sync_finished_at = ds.last_synced_at = _now()
         db.commit()
         return 0, None
-    frame = pd.concat([existing, new.astype(existing.dtypes.to_dict(), errors="ignore")], ignore_index=True)
+    frame = pd.concat([existing[~newest], new], ignore_index=True)
     if len(frame) > get_settings().report_max_rows:
         raise DynamicTableError(f"The table would have more than {get_settings().report_max_rows} rows.")
     result = profile_frame(frame, get_settings().report_max_rows)
@@ -318,7 +332,14 @@ def _incremental(db: Session, t: DynamicTable, ds: Dataset) -> tuple[int, str | 
     ds.last_synced_at = ds.sync_finished_at = _now()
     t.watermark_value = _max_watermark(t, ds)
     db.commit()
-    return len(new), None
+    return max(0, len(new) - len(replaced)), None
+
+
+def _same_rows(a: pd.DataFrame, b: pd.DataFrame) -> bool:
+    """The same rows in any order (a query needn't return them in the stored one)."""
+    if len(a) != len(b):
+        return False
+    return Counter(a.astype(str).itertuples(index=False, name=None)) == Counter(b.astype(str).itertuples(index=False, name=None))
 
 
 def graph_for(db: Session, workspace_id: str, access: Access) -> dict:

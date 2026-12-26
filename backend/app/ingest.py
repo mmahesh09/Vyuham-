@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from decimal import Decimal
 from pathlib import Path
+from collections.abc import Container
 
 import pandas as pd
 
@@ -33,6 +34,8 @@ PLACEHOLDERS = frozenset(
 # A whole cell that labels a summary row: "Total", "TOTAL:", "Grand total", "Subtotal", "Totals".
 TOTAL_LABEL_RE = re.compile(r"^(grand\s+|sub-?\s*)?totals?\s*:?$", re.I)
 MAX_TOTAL_ROWS = 3  # only a few summary rows at the very end are dropped, never rows in the middle
+# Digits after a leading zero ("02134", "00123") are a code, not an amount: as a number the zeros would be lost.
+CODE_RE = r"\s*0\d+\s*"
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}([T ].*)?$")
 # Tried in order; the first one that parses every value in the column wins.
 DATE_FORMATS = ["ISO8601", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%d %b %Y", "%b %d, %Y", "%d.%m.%Y", "%Y/%m/%d"]
@@ -199,12 +202,13 @@ def _date_format(values: list[str]) -> str | None:
     return None
 
 
-def _infer(sample: list[str], total_non_empty: int, retype: bool = True) -> tuple[str, str | None]:
+def _infer(sample: list[str], total_non_empty: int, retype: bool = True, codes: bool = False) -> tuple[str, str | None]:
     """The column's type from a sample of its text. `retype=False` (text a typed source already called
-    text, e.g. a Parquet string column) only chooses between category and text."""
+    text, e.g. a Parquet string column) only chooses between category and text. `codes`: some values start
+    with a zero that matters, so the column isn't a number."""
     if not sample:
         return "text", None
-    if retype and all(_normalise_number(v) is not None for v in sample):
+    if retype and not codes and all(_normalise_number(v) is not None for v in sample):
         return "number", None
     fmt = _date_format(sample) if retype else None
     if fmt:
@@ -419,7 +423,8 @@ def _profile_text_column(name: str, col: pd.Series, rows: int, retype: bool = Tr
     stripped = col.str.strip()
     non_empty = col[stripped != ""]
     sample = non_empty.iloc[:SAMPLE].tolist()
-    kind, fmt = _infer(sample, len(non_empty), retype)
+    codes = bool(non_empty.str.fullmatch(CODE_RE).any())  # the whole column, not only the sample
+    kind, fmt = _infer(sample, len(non_empty), retype, codes)
     notes: list[str] = []
 
     # One "n/a" or "-" shouldn't stop a column of numbers or dates being one. Only when the real values
@@ -427,7 +432,7 @@ def _profile_text_column(name: str, col: pd.Series, rows: int, retype: bool = Tr
     placeholder = stripped.str.lower().isin(PLACEHOLDERS)
     if kind not in ("number", "date") and placeholder.any():
         real = col[(stripped != "") & ~placeholder]
-        relaxed, relaxed_fmt = _infer(real.iloc[:SAMPLE].tolist(), len(real), retype)
+        relaxed, relaxed_fmt = _infer(real.iloc[:SAMPLE].tolist(), len(real), retype, codes)
         if relaxed in ("number", "date") and len(real) >= int(placeholder.sum()):
             kind, fmt, non_empty = relaxed, relaxed_fmt, real
             sample = real.iloc[:SAMPLE].tolist()
@@ -541,13 +546,13 @@ def _native_kind(values: pd.Series) -> str | None:
     return None
 
 
-def profile_frame(df: pd.DataFrame, max_rows: int = 1_000_000, retype_text: bool = True) -> IngestResult:
+def profile_frame(df: pd.DataFrame, max_rows: int = 1_000_000, retype_text: bool = True, keep_text: Container[str] = ()) -> IngestResult:
     """Type a table read from a database, with the same column rules as uploads.
 
     Columns the database already types (numbers, dates and timestamps) keep that type; everything else
     is turned into text and profiled exactly like a CSV column, so "paid"/"Paid" and date strings behave
     the same as in an uploaded file. `retype_text=False` keeps text columns as text (category or text),
-    for sources whose column types are already right (Parquet).
+    for sources whose column types are already right (Parquet); `keep_text` does that for the named columns.
     """
     if len(df) > max_rows:
         raise IngestError(f"This table has more than {max_rows:,} rows. The beta limit is {max_rows:,}; add a filter with a query.")
@@ -563,7 +568,7 @@ def profile_frame(df: pd.DataFrame, max_rows: int = 1_000_000, retype_text: bool
         col = df[name]
         kind = _native_kind(col)
         if kind is None:
-            typed[name], p = _profile_text_column(name, col.map(_cell_text), rows, retype_text)
+            typed[name], p = _profile_text_column(name, col.map(_cell_text), rows, retype_text and name not in keep_text)
             profiles.append(p)
             continue
         if kind == "number":

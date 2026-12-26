@@ -20,7 +20,7 @@
   --surface-2: #18181b;
   --line: #232327;
   --line-strong: #2f2f35;
-  --dot: #404040; /* the background dots, on the homepage and in the app */
+  --dot: #26262a; /* the background dots, on the homepage and in the app */
   --primary: #f76b15; /* the logo's orange; primary buttons carry dark ink (--primary-foreground), 7:1 */
   --accent: #f87171; /* attention, failures, values going down */
   --highlight: #fb8a3c; /* links, focus ring, the accent as text: 7.6:1 on bg */
@@ -53,7 +53,7 @@
   --surface-2: #ebebe8;
   --line: #dededa;
   --line-strong: #cbcbc6;
-  --dot: #d4d4d4;
+  --dot: #e4e4e0;
   --primary: #c2410c; /* white text at 5.2:1 */
   --primary-foreground: #ffffff;
   --accent: #c8323c;

@@ -1,54 +1,38 @@
-import { ArrowUpRight, Linkedin } from "lucide-react";
+import { Linkedin } from "lucide-react";
 import Link from "next/link";
 
 import { LogoMark } from "@/components/layout/logo";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { AREAS, type AreaSlug } from "@/content/platform";
 import { LINKEDIN_URL, SITE_NAME } from "@/lib/site";
 
 import "./site-footer.css";
 
 type LinkList = [label: string, href: string][];
 
-/** Each platform area (src/content/platform.ts) drawn small: rows flowing into a Gold table, and a chart. */
-const ART: Record<AreaSlug, React.ReactNode> = {
-  "data-engineering": (
-    <>
-      <path className="f-art__flow" d="M36 70H290" />
-      {[0, 88, 176].map((x) => (
-        <rect key={x} className="f-art__ink" x={x} y={42} width={56} height={56} rx={17} />
-      ))}
-      {[14, 54, 94].map((y) => (
-        <rect key={y} className="f-art__accent" x={264} y={y} width={56} height={32} rx={9} />
-      ))}
-    </>
-  ),
-  analytics: (
-    <>
-      {[46, 74, 60, 92, 128].map((h, i) => (
-        <rect key={h} className={i === 4 ? "f-art__bar f-art__accent" : "f-art__bar f-art__ink"} style={{ "--i": i } as React.CSSProperties} x={i * 66} y={140 - h} width={52} height={h} rx={12} />
-      ))}
-    </>
-  ),
-};
-
 const COLUMNS: { title: string; links: LinkList }[] = [
+  {
+    title: "Platform",
+    links: [
+      ["Data Analytics", "/product/analytics"],
+      ["Data Engineering", "/product/data-engineering"],
+      ["Machine Learning", "/#machine-learning"],
+      ["Platform overview", "/platform"],
+    ],
+  },
   {
     title: "Get started",
     links: [
-      ["Platform overview", "/platform"],
-      ["Try Vyuham", "/try"],
+      ["Try sample data", "/try"],
       ["Pricing", "/pricing"],
       ["Downloads", "/downloads"],
       ["Log in", "/login"],
     ],
   },
   {
-    title: "Company",
+    title: "Resources",
     links: [
-      ["About", "/about"],
-      ["Blog", "/blog"],
       ["Documentation", "/docs"],
+      ["Blog", "/blog"],
       ["Integrations", "/integrations"],
     ],
   },
@@ -58,6 +42,13 @@ const COLUMNS: { title: string; links: LinkList }[] = [
       ["Support center", "/support-center"],
       ["Help center", "/help"],
       ["System status", "/status"],
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      ["About", "/about"],
+      ["Our story", "/story"],
     ],
   },
 ];
@@ -102,9 +93,8 @@ export function FooterCta({
 }
 
 /**
- * The site footer for every marketing page: the closing ask, then a raised panel with the two platform areas as
- * drawn cards, the links and the legal row. A page that ends on its
- * own close passes `showCta={false}` and renders <FooterCta> itself.
+ * The site footer for every marketing page, laid out like modal.com's: the closing ask, then the name and five columns
+ * of links over a ruled last row. A page that ends on its own close passes `showCta={false}` and renders <FooterCta> itself.
  */
 export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close?: React.ReactNode }) {
   return (
@@ -113,56 +103,28 @@ export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close
 
       <div className="f-panel">
         <div className="f-in">
-          <nav aria-label="Footer">
-            <ul className="f-areas">
-              {AREAS.map((a) => (
-                <li key={a.slug}>
-                  <Link href={a.href} className="f-area">
-                    <svg viewBox="0 0 320 140" aria-hidden>
-                      {ART[a.slug]}
-                    </svg>
-                    <span className="f-area__name">
-                      {a.name} <ArrowUpRight strokeWidth={1.75} aria-hidden />
-                    </span>
-                    <span>{a.summary}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-
-            <div className="f-links">
-              <div className="f-about">
-                <Link href="/" aria-label={`${SITE_NAME} home`}>
-                  <LogoMark className="size-14" />
-                </Link>
-                <p>One platform for your data, infrastructure and intelligence.</p>
-                <a
-                  href={LINKEDIN_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`${SITE_NAME} on LinkedIn (opens in a new tab)`}
-                  className="f-social"
-                >
-                  <Linkedin className="size-4" strokeWidth={1.75} aria-hidden /> LinkedIn
-                </a>
+          <nav aria-label="Footer" className="f-links">
+            <Link href="/" aria-label={`${SITE_NAME} home`} className="f-name">
+              <LogoMark className="size-9" /> {SITE_NAME}
+            </Link>
+            {COLUMNS.map((col) => (
+              <div key={col.title}>
+                <h2>{col.title}</h2>
+                <ul>
+                  {col.links.map(([label, href]) => (
+                    <li key={label}>
+                      <Link href={href}>{label}</Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              {COLUMNS.map((col) => (
-                <div key={col.title}>
-                  <h2>{col.title}</h2>
-                  <ul>
-                    {col.links.map(([label, href]) => (
-                      <li key={label}>
-                        <Link href={href}>{label}</Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
+            ))}
           </nav>
 
           <div className="f-legal">
-            <p>© 2026 {SITE_NAME}</p>
+            <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" aria-label={`${SITE_NAME} on LinkedIn (opens in a new tab)`} className="f-social">
+              <Linkedin strokeWidth={1.75} aria-hidden />
+            </a>
             <ul>
               {LEGAL.map(([label, href]) => (
                 <li key={label}>
@@ -170,7 +132,7 @@ export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close
                 </li>
               ))}
             </ul>
-            <a href="#">Back to top</a>
+            <p>© {SITE_NAME} 2026</p>
           </div>
         </div>
       </div>

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import LogoCloud from "@/components/logo-cloud-1";
 import { Shot } from "@/components/marketing/shot";
 
 /* Each screen is the app itself on the sample workspace's 5,475 orders, not a drawing of it. */
@@ -51,7 +50,6 @@ export function StepsSection() {
           </li>
         ))}
       </ol>
-      <LogoCloud />
     </section>
   );
 }

@@ -732,6 +732,14 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
                 log.put(node_id, {"status": "running", "logs": [], "started_at": _now().isoformat()})
                 t0 = time.perf_counter()
                 try:
+                    # A retry writes only what the run it retries didn't: appending a finished table again repeats its rows.
+                    if t == "destination" and run.retry_of and (node_id in inputs_needed or run.trigger == "schedule"):
+                        before = db.get(PipelineRun, run.retry_of)
+                        entry = ((before.steps if before else None) or {}).get(node_id) or {}
+                        if entry.get("status") == "success":
+                            log.line(node_id, "Already written by the run this one retries, so it wasn't written again.")
+                            return settle(node_id, {**log.step(node_id), "status": "success", "rows": entry.get("rows"), "reused": True,
+                                                    "reused_from": before.id, "duration_ms": 0})
                     prev = _reusable(db, run, graph, node_id) if node_id in inputs_needed else None
                     if prev is not None:
                         name = step_name(node)
@@ -1000,8 +1008,10 @@ def _locked_write(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
 def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: str, con: duckdb.DuckDBPyConnection,
                   datasets: list[Dataset], target: Dataset | None) -> tuple[Dataset, int, str]:
     """The write itself, under the target's lock. No target means create it."""
+    from fastapi import HTTPException
+
     from app.ingest import profile_frame, write_parquet
-    from app.materialize import record_lineage
+    from app.materialize import quota_message, record_lineage
     from app.routers.datasets import _unique_name, check_quota, parquet_path
 
     c = config(node)
@@ -1011,7 +1021,10 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
         raise PipelineError("Two columns have the same name. Rename one with AS.")
     created = False
     if target is None:
-        check_quota(db, run.workspace_id, new_datasets=1)
+        try:
+            check_quota(db, run.workspace_id, new_datasets=1)
+        except HTTPException as e:
+            raise PipelineError(quota_message(e)) from e
         target = Dataset(workspace_id=run.workspace_id, created_by=run.created_by, name=_unique_name(db, run.workspace_id, c["target_name"].strip()[:190]),
                          source_filename="Pipeline", source_kind="pipeline", row_count=0, columns=[], file_size=0,
                          layer=c.get("layer"), description=f"Written by the pipeline “{p.name}”.", refresh="manual",
@@ -1040,8 +1053,15 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
             raise PipelineError(f'The backfill column "{col}" must be in both the rows written and the target table.')
         if set(existing.columns) != set(frame.columns):
             raise PipelineError("The new rows have different columns from the target. Run the whole pipeline once to change its shape.")
-        when = pd.to_datetime(existing[col], errors="coerce")
-        inside = (when >= pd.Timestamp(partition["from"])) & (when < pd.Timestamp(partition["to"]))
+        def in_window(values: pd.Series) -> pd.Series:
+            when = pd.to_datetime(values, errors="coerce")
+            return (when >= pd.Timestamp(partition["from"])) & (when < pd.Timestamp(partition["to"]))
+
+        # A source without the column isn't filtered: its rows from outside the window are in the target already.
+        frame = frame[in_window(frame[col])]
+        added = len(frame)
+        existing, frame = same_types(existing, frame)
+        inside = in_window(existing[col])
         replaced = int(inside.sum())
         frame = pd.concat([existing.loc[~inside, list(existing.columns)], frame[list(existing.columns)]], ignore_index=True)
         mode = "partition"
@@ -1052,6 +1072,7 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
         missing = [k for k in keys if k not in existing.columns]
         if missing:
             raise PipelineError(f'The target “{target.name}” has no {", ".join(missing)} column to match on.')
+        existing, frame = same_types(existing, frame)
         matched = pd.MultiIndex.from_frame(existing[keys]).isin(pd.MultiIndex.from_frame(frame[keys]))
         updated = int(matched.sum())
         frame = pd.concat([existing.loc[~matched, list(existing.columns)], frame[list(existing.columns)]], ignore_index=True)
@@ -1068,6 +1089,7 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
         common = [col for col in existing.columns if col in frame.columns]
         if set(existing.columns) != set(frame.columns):
             raise PipelineError("The new rows have different columns from the target. Use replace mode once to change its shape.")
+        existing, frame = same_types(existing, frame)
         if lookback:
             check_merge_keys(frame, keys)
             matched = pd.MultiIndex.from_frame(existing[keys]).isin(pd.MultiIndex.from_frame(frame[keys]))
@@ -1082,7 +1104,7 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
     target.last_synced_at = target.sync_started_at = target.sync_finished_at = _now()
     target.sync_error = None
     sources = _source_datasets(run.graph or p.graph, node["id"], datasets)
-    record_lineage(db, target, sources, "pipeline")
+    record_lineage(db, target, sources, "pipeline", added=c.get("mode", "replace") != "replace")
     # Remember the target so later runs write the same dataset.
     graph = dict(p.graph or {})
     for n in graph.get("nodes") or []:
@@ -1136,6 +1158,34 @@ def past_watermark(values: pd.Series, known: pd.Series, wm: str, lookback: int) 
 
 def _skipped(empty: pd.Series, wm: str) -> str:
     return f" Skipped {int(empty.sum())} rows with an empty {wm}." if empty.any() else ""
+
+
+def same_types(existing: pd.DataFrame, frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The target's rows and the new ones with matching column types, so keys compare and columns don't mix.
+
+    Saving types text that reads as numbers or dates, so a step's "1" can be 1 in the target. The new rows
+    take the target's type when every value converts; otherwise both sides become text.
+    """
+    from app.ingest import _cell_text, profile_frame
+
+    def is_text(s: pd.Series) -> bool:
+        return not (pd.api.types.is_numeric_dtype(s) or pd.api.types.is_datetime64_any_dtype(s))
+
+    existing, frame = existing.copy(deep=False), frame.copy(deep=False)
+    for col in existing.columns.intersection(frame.columns):
+        old, new = existing[col], frame[col]
+        if is_text(old) == is_text(new) or not new.notna().any() or not old.notna().any():
+            continue
+        if is_text(new):
+            typed = profile_frame(new.reset_index(drop=True).to_frame("v"), len(new)).frame["v"].set_axis(new.index)
+            both = pd.api.types.is_numeric_dtype if pd.api.types.is_numeric_dtype(old) else pd.api.types.is_datetime64_any_dtype
+            if both(typed) and typed.notna().equals(new.notna()):
+                frame[col] = typed
+                continue
+        for side in (existing, frame):
+            if not is_text(side[col]):
+                side[col] = side[col].map(_cell_text, na_action="ignore").astype("object")
+    return existing, frame
 
 
 def merge_keys(c: dict) -> list[str]:

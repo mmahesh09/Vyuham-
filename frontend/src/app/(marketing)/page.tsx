@@ -5,9 +5,17 @@ import Link from "next/link";
 import { ANNOUNCEMENT } from "@/content/announcement";
 import { getAllPosts } from "@/lib/blog";
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
-import { Actions, BenefitsSection, LightHero, ProductSection, SecuritySection } from "@/components/marketing/light-home";
+import { Announcement } from "@/components/marketing/announcement";
+import {
+  ClosingSection,
+  ControlSection,
+  FeaturesSection,
+  LightHero,
+  PrinciplesSection,
+  RowsSection,
+  UpdatesSection,
+} from "@/components/marketing/light-home";
 import { SiteFooter } from "@/components/marketing/site-footer";
-import { StepsSection } from "@/components/marketing/steps-section";
 import { SiteNav } from "@/components/marketing/site-nav";
 
 const SITE_NAME = "Vyuham";
@@ -45,78 +53,33 @@ const FEATURES = [
   "Roles, column masking, a sensitive-data scan and an audit log",
 ];
 
-/** `text` is the plain-text answer used for the FAQPage structured data. */
-const FAQ: { q: string; a: React.ReactNode; text: string }[] = [
+/** `text` is also the plain-text answer in the FAQPage structured data. */
+const FAQ: { q: string; text: string; more?: { href: string; label: string } }[] = [
   {
-    q: "How much does it cost?",
-    text: "Free during the beta, with no card needed. Paid plans start after the beta.",
-    a: (
-      <>
-        Free during the beta, with no card needed. Paid plans start after the beta.{" "}
-        <Link href="/pricing" className="s-link s-nowrap">
-          See pricing
-        </Link>
-      </>
-    ),
+    q: "What does it cost?",
+    text: "Nothing during the beta, and no card is required. Paid plans commence once the beta concludes.",
+    more: { href: "/pricing", label: "See pricing" },
   },
   {
-    q: "Which databases can I connect?",
-    text: "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (beta), read-only. PostgreSQL connections can use CA and client certificates. You can also upload CSV, Excel, JSON and Parquet files, including a zipped folder of partitioned Parquet.",
-    a: (
-      <>
-        PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (beta), read-only. PostgreSQL connections can use CA and
-        client certificates. You can also upload CSV, Excel, JSON and Parquet files, including a zipped folder of
-        partitioned Parquet.
-      </>
-    ),
+    q: "Which databases may I connect?",
+    text: "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (beta), all read-only. PostgreSQL connections can employ CA and client certificates. You may also upload CSV, Excel, JSON and Parquet files, including a zipped folder of partitioned Parquet.",
   },
   {
-    q: "What does “your infrastructure” mean today?",
-    text: "You connect the databases you already run, read-only, and Vyuham never writes to them. You can use Vyuham in our cloud or run the whole platform on your own server with Docker Compose, where AI and outgoing email stay off until an administrator turns them on. Running Vyuham's work on your own Spark, Trino or MLflow is on the roadmap.",
-    a: (
-      <>
-        You connect the databases you already run, read-only, and Vyuham never writes to them. You can use Vyuham
-        in our cloud or run the whole platform on your own server with Docker Compose, where AI and outgoing email
-        stay off until an administrator turns them on. Running Vyuham&apos;s work on your own Spark, Trino or MLflow
-        is on the roadmap.
-      </>
-    ),
+    q: "What does “your infrastructure” signify today?",
+    text: "You connect the databases you already operate, read-only, and Vyuham never writes to them. You may use Vyuham in our cloud or run the entire platform on your own server with Docker Compose, where AI and outgoing email remain off until an administrator enables them. Running Vyuham’s workloads on your own Spark or Trino is on the roadmap.",
   },
   {
-    q: "Which parts are built, and which are planned?",
-    text: "Data engineering, analytics and BI, governance and security, and scheduling, alerts and run history are built. AI works today for questions, SQL and pipeline drafts. Machine learning, retrieval over documents, agents and monitoring of your other compute are planned. Each area page lists what is available now and what is on the roadmap.",
-    a: (
-      <>
-        Data engineering, analytics and BI, governance and security, and scheduling, alerts and run history are
-        built. AI works today for questions, SQL and pipeline drafts. Machine learning, retrieval over documents, agents and monitoring of your other
-        compute are planned. Each area page lists what is available now and what is on the roadmap.{" "}
-        <Link href="/platform" className="s-link s-nowrap">
-          See the platform
-        </Link>
-      </>
-    ),
+    q: "Which capabilities exist, and which are forthcoming?",
+    text: "Data engineering, analytics, governance, scheduling, alerts and run history are available. AI assists today with questions, SQL and pipeline drafts. Machine learning, beginning with predicting a column, is rolling out. Retrieval over documents, agents and monitoring of your other compute are planned.",
+    more: { href: "/platform", label: "See the platform" },
   },
   {
-    q: "Is my data safe?",
-    text: "Connections are read-only. Sensitive columns are found for you and masked by role in every query, dashboard, export and share link. An organization can require two-factor sign-in for owners and admins, and everyone can see their recent sign-ins on their profile.",
-    a: (
-      <>
-        Connections are read-only. Sensitive columns are found for you and masked by role in every query, dashboard,
-        export and share link. An organization can require two-factor sign-in for owners and admins, and everyone can see their recent
-        sign-ins on their profile.
-      </>
-    ),
+    q: "Is my data secure?",
+    text: "Connections are read-only. Sensitive columns are identified for you and masked by role in every query, dashboard, export and share link. An organisation can mandate two-factor sign-in for owners and admins, and everyone can review their recent sign-ins on their profile.",
   },
   {
-    q: "What does the AI see?",
-    text: "When you ask a question, Claude sees the datasets and columns you can access, with a few example values from columns that aren't masked. Hidden columns are left out, and masked columns never send values. Claude returns a short plan, not SQL, and Vyuham checks every column, filter and date in it before running the query.",
-    a: (
-      <>
-        When you ask a question, Claude sees the datasets and columns you can access, with a few example values from
-        columns that aren&apos;t masked. Hidden columns are left out, and masked columns never send values. Claude
-        returns a short plan, not SQL, and Vyuham checks every column, filter and date in it before running the query.
-      </>
-    ),
+    q: "What is the AI permitted to see?",
+    text: "When you pose a question, Claude sees the datasets and columns you can access, with a few example values from columns that aren’t masked. Hidden columns are omitted, and masked columns never divulge values. Claude returns a concise plan, not SQL, and Vyuham verifies every column, filter and date in it before running the query.",
   },
 ];
 
@@ -162,7 +125,8 @@ const JSON_LD = {
 };
 
 export default async function LandingPage() {
-  const [post] = await getAllPosts();
+  const posts = await getAllPosts();
+  const [post] = posts;
   const news = ANNOUNCEMENT ?? (post ? { text: `New on the blog: ${post.seoTitle ?? post.title}`, href: `/blog/${post.slug}` } : null);
   return (
     <>
@@ -172,36 +136,41 @@ export default async function LandingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
       />
       <div className="d-home">
+        {news && <Announcement {...news} />}
         <SiteNav />
         <main>
-          <LightHero news={news} />
-          <ProductSection />
-          <BenefitsSection />
-          <StepsSection />
-          <SecuritySection />
-          <section id="faq" aria-labelledby="faq-title" className="d-sec d-faq">
-            <h2 id="faq-title" className="d-h2">
-              Questions, answered
-            </h2>
-            <div className="s-faq">
-              {FAQ.map(({ q, a }) => (
-                <details key={q}>
-                  <summary>
-                    {q}
-                    <Plus aria-hidden />
-                  </summary>
-                  <p>{a}</p>
-                </details>
-              ))}
-            </div>
-            <div id="pricing" className="d-close">
-              <div>
-                <h2 className="d-h2">Connect one table. Ask it something.</h2>
-                <p>Free during the beta. No card needed.</p>
+          <LightHero />
+          <FeaturesSection />
+          <PrinciplesSection />
+          <RowsSection />
+          <ControlSection />
+          <section id="faq" aria-labelledby="faq-title" className="d-day">
+            <div className="d-in d-faq">
+              <h2 id="faq-title" className="d-h2">
+                Enquiries, resolved
+              </h2>
+              <div className="s-faq">
+                {FAQ.map(({ q, text, more }) => (
+                  <details key={q}>
+                    <summary>
+                      {q}
+                      <Plus aria-hidden />
+                    </summary>
+                    <p>
+                      {text}{" "}
+                      {more && (
+                        <Link href={more.href} className="s-link s-nowrap">
+                          {more.label}
+                        </Link>
+                      )}
+                    </p>
+                  </details>
+                ))}
               </div>
-              <Actions place="closing" more={{ href: "/pricing", label: "Compare plans" }} />
             </div>
           </section>
+          <UpdatesSection posts={posts.slice(0, 3)} />
+          <ClosingSection />
         </main>
         <SiteFooter showCta={false} />
       </div>

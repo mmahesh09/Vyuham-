@@ -1371,7 +1371,7 @@ class DynamicTable(Base):
     # Target freshness: refresh every N minutes (None = manual only).
     interval_minutes: Mapped[int | None] = mapped_column(Integer)
     on_upstream_change: Mapped[bool] = mapped_column(Boolean, default=False)
-    # "full" always works. "incremental" appends rows whose `watermark_column` is newer than the last max.
+    # "full" always works. "incremental" adds rows past the largest `watermark_column` and replaces those at it.
     refresh_mode: Mapped[str] = mapped_column(String(12), default="full")
     watermark_column: Mapped[str | None] = mapped_column(String(200))
     watermark_value: Mapped[str | None] = mapped_column(String(64))

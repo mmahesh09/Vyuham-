@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
+  BrainCircuit,
   ChevronDown,
   Download,
   LayoutGrid,
@@ -21,22 +22,20 @@ import { Fragment, useState, type ReactNode } from "react";
 import { Logo } from "@/components/layout/logo";
 import { ThemeSwitch } from "@/components/marketing/theme-switch";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { AREAS, type AreaSlug } from "@/content/platform";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { area } from "@/content/platform";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 type NavLink = { href: string; label: string; match: (path: string) => boolean };
 type MenuItem = { href: string; name: string; kind?: string; text: string; icon: LucideIcon };
 
-const AREA_ICONS: Record<AreaSlug, LucideIcon> = {
-  "data-engineering": Workflow,
-  analytics: BarChart3,
-};
-/** The "Platform" menu: the overview, then the two areas from src/content/platform.ts. */
+/** The "Platform" menu: the three services, then the overview. Machine learning has no page of its own yet. */
 export const PRODUCTS: MenuItem[] = [
-  { href: "/platform", name: "Platform overview", text: "How data engineering and analytics work together on your own data.", icon: LayoutGrid },
-  ...AREAS.map((a) => ({ href: a.href, name: a.name, text: a.summary, icon: AREA_ICONS[a.slug] })),
+  { href: area("analytics").href, name: "Data Analytics", text: area("analytics").summary, icon: BarChart3 },
+  { href: area("data-engineering").href, name: "Data Engineering", text: area("data-engineering").summary, icon: Workflow },
+  { href: "/#machine-learning", name: "Machine Learning", kind: "Rolling out", text: "Predict a column, with models tested on rows they never saw.", icon: BrainCircuit },
+  { href: "/platform", name: "Platform overview", text: "How the services work together on your own data.", icon: LayoutGrid },
 ];
 /** The "Resources" menu: the docs, the blog, help and support, and the downloads. */
 export const RESOURCES: MenuItem[] = [
@@ -45,6 +44,9 @@ export const RESOURCES: MenuItem[] = [
   { href: "/support-center", name: "Help & support", text: "Help articles, system status and a way to reach the team.", icon: LifeBuoy },
   { href: "/downloads", name: "Downloads", text: "Vyuham for Windows and for your own server, coming soon.", icon: Download },
 ];
+type SideLinks = { title: string; links: [label: string, href: string][] };
+const PLATFORM_SIDE: SideLinks = { title: "Databases", links: [["PostgreSQL", "/integrations/postgresql"], ["MySQL and MariaDB", "/integrations/mysql"], ["SQL Server", "/integrations/sql-server"], ["All integrations", "/integrations"]] };
+const RESOURCES_SIDE: SideLinks = { title: "More", links: [["Help center", "/help"], ["System status", "/status"], ["Integrations", "/integrations"], ["About Vyuham", "/about"]] };
 const TRY = { href: "/try", label: "Try Vyuham with sample data" };
 const productsActive = (p: string) => p.startsWith("/try") || p.startsWith("/product") || p.startsWith("/platform");
 const resourcesActive = (p: string) =>
@@ -56,36 +58,34 @@ export const NAV: NavLink[] = [
   { href: "/about", label: "About", match: (p) => p.startsWith("/about") },
 ];
 
-/** A desktop menu button (Product, Resources): a card per item, and an optional last link under a rule. */
-function NavMenu({ label, items, active, extra }: { label: string; items: MenuItem[]; active: boolean; extra?: typeof TRY }) {
+/** A desktop menu, laid out like modal.com's: the items two by two, then a ruled column of short links. */
+function NavMenu({ label, items, active, side }: { label: string; items: MenuItem[]; active: boolean; side: SideLinks }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<button type="button" data-active={active || undefined} className="s-nav__link group gap-1" />}
-      >
+      <DropdownMenuTrigger render={<button type="button" data-active={active || undefined} className="s-nav__link group gap-1" />}>
         {label}
         <ChevronDown className="size-3.5 opacity-70 transition-transform duration-200 group-data-[popup-open]:rotate-180 motion-reduce:transition-none" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={14} className="w-[min(360px,90vw)] rounded-xl p-1.5 font-display">
-        {items.map(({ href, name, kind, text, icon: Icon }) => (
-          <DropdownMenuItem key={name} render={<Link href={href} />} className="items-start gap-3 rounded-md p-3">
-            <Icon className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-[14px] font-medium text-text">{name}</span>
-              {kind && <span className="text-[13px] text-faint">{kind}</span>}
-              <span className="text-[13px] leading-snug text-muted">{text}</span>
-            </span>
-          </DropdownMenuItem>
-        ))}
-        {extra && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href={extra.href} />} className="gap-3 rounded-md px-3 py-2.5 text-[12.5px] text-muted">
-              <MousePointerClick className="size-4 text-faint" aria-hidden />
-              {extra.label}
+      <DropdownMenuContent align="center" sideOffset={18} className="s-menu w-[min(860px,94vw)] rounded-3xl p-7">
+        <div className="s-menu__main">
+          <p>{label}</p>
+          {items.map(({ href, name, kind, text, icon: Icon }) => (
+            <DropdownMenuItem key={name} render={<Link href={href} />} className="s-menu__item flex-col items-start gap-1 rounded-xl p-3">
+              <span className="s-menu__name">
+                <Icon aria-hidden /> {name} {kind && <small>{kind}</small>}
+              </span>
+              <span className="s-menu__text">{text}</span>
             </DropdownMenuItem>
-          </>
-        )}
+          ))}
+        </div>
+        <div className="s-menu__side">
+          <p>{side.title}</p>
+          {side.links.map(([name, href]) => (
+            <DropdownMenuItem key={name} render={<Link href={href} />} className="s-menu__link min-h-10 rounded-xl px-3 py-2">
+              {name}
+            </DropdownMenuItem>
+          ))}
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -123,8 +123,8 @@ function MobileGroup({ label, items, pathname, onNavigate, children }: { label: 
 }
 
 /**
- * The marketing navbar: a floating rounded bar, the same on every page. The logo on the left, four links in the middle
- * (Platform ▾ (overview and two areas) · Resources ▾ (Docs, Blog, Help & support, Downloads) · Pricing · About), log in
+ * The marketing navbar: a floating pill, the same on every page. The logo on the left, four links in the middle
+ * (Platform ▾ (the three services and the overview) · Resources ▾ (Docs, Blog, Help & support, Downloads) · Pricing · About), log in
  * and an orange free-account button on the right. `bar` stays 12px from the top of the window; `overlay` is the same
  * bar without the stickiness, for pages that place it over their own first section.
  * Below lg the links move into a slide-in sheet, where the products are listed under their own heading.
@@ -155,8 +155,8 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
         <div className="s-nav__pill">
           <Logo href="/" />
           <nav aria-label="Main" className="s-nav__links max-lg:hidden">
-            <NavMenu label="Platform" items={PRODUCTS} active={productsActive(pathname)} extra={TRY} />
-            <NavMenu label="Resources" items={RESOURCES} active={resourcesActive(pathname)} />
+            <NavMenu label="Platform" items={PRODUCTS} active={productsActive(pathname)} side={PLATFORM_SIDE} />
+            <NavMenu label="Resources" items={RESOURCES} active={resourcesActive(pathname)} side={RESOURCES_SIDE} />
             {NAV.slice(1).map(link)}
           </nav>
 
