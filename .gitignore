@@ -44,3 +44,14 @@ desktop/dist/
 desktop/resources/
 desktop/.build/
 frontend/.next-desktop/
+
+# Local business material and reference files (kept on disk, not in the repo)
+/seed/
+/Datafolder/
+/design refers/
+/ascii-magic-1.jpg
+/matches.csv
+/docs/industry-data-problems-2026-12.pptx
+/docs/vyuham-industry-pitch-2026-12.pptx
+/docs/pitch-deck-2026-12.md
+/docs/plans/pricing-2027.md
