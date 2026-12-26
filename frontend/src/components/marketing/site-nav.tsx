@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 
 import { Logo } from "@/components/layout/logo";
 import { ThemeSwitch } from "@/components/marketing/theme-switch";
@@ -122,6 +122,28 @@ function MobileGroup({ label, items, pathname, onNavigate, children }: { label: 
   );
 }
 
+/** Whether the bar is over one of the page's off-white bands (.d-day), where it takes their colours. */
+function useOverDaylight(pathname: string) {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    const bands = [...document.querySelectorAll(".d-day")];
+    if (!bands.length) return;
+    const check = () => setOver(bands.some((el) => {
+      const { top, bottom } = el.getBoundingClientRect();
+      return top <= 40 && bottom > 40; // the bar's middle
+    }));
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+      setOver(false);
+    };
+  }, [pathname]);
+  return over;
+}
+
 /**
  * The marketing navbar: a floating pill, the same on every page. The logo on the left, four links in the middle
  * (Platform ▾ (the three services and the overview) · Resources ▾ (Docs, Blog, Help & support, Downloads) · Pricing · About), log in
@@ -132,6 +154,7 @@ function MobileGroup({ label, items, pathname, onNavigate, children }: { label: 
 export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
+  const day = useOverDaylight(pathname);
   const overlay = variant === "overlay";
   const link = (l: NavLink) => {
     const active = l.match(pathname);
@@ -149,6 +172,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
 
   return (
     <header
+      data-day={day || undefined}
       className={cn("s-nav z-30 font-display", overlay ? "relative" : "sticky top-3")}
     >
       <div className="s-container">

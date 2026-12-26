@@ -98,7 +98,7 @@ const SERVICES = [
     ],
     more: { href: "/product/analytics", label: "Explore data analytics" },
     visual: <AskVisual />,
-    sky: "92% 20%",
+    cells: "rows",
   },
   {
     id: "data-engineering",
@@ -111,7 +111,7 @@ const SERVICES = [
     ],
     more: { href: "/product/data-engineering", label: "Explore data engineering" },
     visual: <EngineeringVisual />,
-    sky: "4% 62%",
+    cells: "lanes",
   },
   {
     id: "machine-learning",
@@ -125,7 +125,7 @@ const SERVICES = [
     ],
     more: { href: "/pricing", label: "See which plans include it" },
     visual: <LearningVisual />,
-    sky: "58% 84%",
+    cells: "nodes",
   },
 ];
 
@@ -138,22 +138,17 @@ export function FeaturesSection() {
       <div className="d-tour">
         <FeatureRail />
         <div className="d-tour__panels">
-          {SERVICES.map(({ id, title, status, lead, points, more, visual, sky }) => (
+          {SERVICES.map(({ id, title, status, lead, points, more, visual, cells }) => (
             <article key={id} id={id} aria-labelledby={`${id}-title`} className="d-feature">
               <div className="d-feature__head">
-                <div>
-                  {status && <p className="d-status">{status}</p>}
-                  <h3 id={`${id}-title`}>{title}</h3>
-                </div>
-                <div>
-                  <p className="d-lead">{lead}</p>
-                  <Link href={more.href} className="d-more">
-                    {more.label} <ArrowRight aria-hidden />
-                  </Link>
-                </div>
+                {status && <p className="d-status">{status}</p>}
+                <h3 id={`${id}-title`}>{title}</h3>
+                <p className="d-lead">{lead}</p>
+                <Link href={more.href} className="d-more">
+                  {more.label} <ArrowRight aria-hidden />
+                </Link>
               </div>
-              <div className="d-stage">
-                <Image src="/product/hero-clouds.webp" alt="" fill sizes="(min-width: 1088px) 84vw, 200vw" style={{ objectPosition: sky, transformOrigin: sky }} />
+              <div className="d-stage" data-cells={cells}>
                 {visual}
               </div>
               <ul className="d-points">
