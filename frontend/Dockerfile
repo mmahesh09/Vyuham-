@@ -22,6 +22,8 @@ RUN npm run build
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
+# Alpine's security fixes since the base image was built.
+RUN apk upgrade --no-cache
 # npm is only needed to build. The base image's npm bundles its own old dependencies (brace-expansion,
 # picomatch, pacote...) that image scans flag, so the runtime starts Next directly and drops npm.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx

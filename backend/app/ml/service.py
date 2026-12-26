@@ -52,7 +52,7 @@ def read_frame(db: Session, ds: Dataset, user_id: str | None) -> pd.DataFrame:
     """Every row the person may see, masking applied, in the dataset's stored order."""
     con = connect(ds.workspace_id, [ds], access=access_of_user(db, ds.workspace_id, user_id))
     try:
-        return con.execute(f'SELECT * FROM "{view_name(ds.id)}" LIMIT {int(get_settings().report_max_rows)}').df()
+        return con.execute(f'SELECT * FROM "{view_name(ds.id)}" LIMIT {int(get_settings().report_max_rows)}').df()  # nosec B608 - our view name and an integer
     finally:
         con.close()
 

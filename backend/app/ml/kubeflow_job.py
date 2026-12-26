@@ -16,10 +16,12 @@ import urllib.request
 
 
 def send(method, url, body=None, kind="application/json"):
+    if not url.startswith(("https://", "http://")):  # never file: or another scheme urlopen would follow
+        raise SystemExit("The Vyuham address must start with https:// or http://.")
     for attempt in range(4):
         req = urllib.request.Request(url, data=body, method=method, headers={"Content-Type": kind, "User-Agent": "Vyuham-ML/1.0"})
         try:
-            with urllib.request.urlopen(req, timeout=300) as resp:
+            with urllib.request.urlopen(req, timeout=300) as resp:  # nosec B310 - the scheme is checked above
                 return resp.read()
         except urllib.error.HTTPError as e:
             if e.code < 500 or attempt == 3:  # a refusal won't change by asking again

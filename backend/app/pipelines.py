@@ -8,7 +8,7 @@ A pipeline's `graph` is the canvas document ({nodes, edges}). Each node's `data.
     sql          {sql, python?}                              a SELECT over upstream steps and/or datasets
     dedupe       {keys: [..], order_by?}                     keep one row per key (the latest by order_by)
     validate     {checks: [..], on_fail: fail|warn|drop}     data quality checks; passes rows through
-    destination  {target_name, layer, mode, watermark?, keys?} write the input to a managed dataset
+    destination  {target_name, layer, mode, watermark?, lookback_minutes?, keys?} write the input to a managed dataset
 
 Steps are referred to in SQL by their `name` (config.name, an identifier). Every step's result is a
 DuckDB temp table in one sandboxed connection for the run, and is also saved under the run's folder
@@ -16,9 +16,11 @@ so "retry selected steps" can reuse what already succeeded. Python code on a sql
 export (to run in your own orchestrator); Vyuham executes the SQL, and says so.
 
 Writes: `replace` rebuilds the target (a full refresh), `append` adds every row, `incremental` adds only
-rows whose watermark column is newer than the target's current maximum, `merge` upserts by `keys`
+rows whose watermark column is newer than the target's current maximum (or, with `lookback_minutes`, late
+rows that far behind it too, replacing their old version by `keys`), `merge` upserts by `keys`
 (rows whose key is already in the target replace it, the rest are added). Overwriting a dataset that
-this pipeline didn't create needs explicit confirmation when the run is started.
+this pipeline didn't create needs explicit confirmation when the run is started. After a write, the
+target's own quality rules run, and a failed blocking rule stops whatever reads it next.
 
 Triggers: a pipeline can run after others succeed (`Pipeline.triggers`); app/jobs.py finds those runs
 each scheduler pass, and `trigger_cycle` refuses a loop.
@@ -48,6 +50,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app import files
 from app import pipeline_steps as ps
+from app.incremental import MAX_LOOKBACK_MINUTES
 from app.models import Dataset, Pipeline, PipelineRun, PipelineVersion
 from app.pipeline_history import diff, fingerprint, is_empty, summarize
 from app.query import FILE_LIKE, QueryError, connect, duckdb_message, quote, table_names, validate_select, view_name, workspace_dir
@@ -247,6 +250,12 @@ def validate_graph(graph: dict, datasets: list[Dataset]) -> list[str]:
                     problems.append(f'"{label}": name the table to write.')
                 if c.get("mode") == "incremental" and not c.get("watermark"):
                     problems.append(f'"{label}": incremental writes need a watermark column (a date or increasing id).')
+                back = c.get("lookback_minutes") or 0
+                if c.get("mode") == "incremental" and back:
+                    if type(back) is not int or not 0 <= back <= MAX_LOOKBACK_MINUTES:
+                        problems.append(f'"{label}": the look back for late rows must be between 0 minutes and 7 days.')
+                    elif not merge_keys(c):
+                        problems.append(f'"{label}": looking back reads rows again, so it needs key columns to avoid adding them twice.')
                 if c.get("mode") == "merge" and not merge_keys(c):
                     problems.append(f'"{label}": merge writes need at least one key column.')
     return problems
@@ -959,6 +968,20 @@ def _find_target(db: Session, run: PipelineRun, c: dict) -> Dataset | None:
 def write_destination(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: str, con: duckdb.DuckDBPyConnection,
                       datasets: list[Dataset]) -> tuple[int, str]:
     """Write the upstream step's rows to the target dataset. Returns (rows written, log line)."""
+    target, rows, line = _locked_write(db, run, p, node, src, con, datasets)
+    # Outside the write lock, because storing the checks commits.
+    from app.quality import run_checks
+
+    checks = run_checks(db, target, "refresh")
+    if checks is not None and checks.status in ("fail", "error"):
+        line += " Its quality checks failed" + ("; what reads it is stopped until they pass." if checks.blocked else ".")
+    elif checks is not None and checks.blocked:
+        line += " A blocking quality check didn't pass; what reads it is stopped until it does."
+    return rows, line
+
+
+def _locked_write(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: str, con: duckdb.DuckDBPyConnection,
+                  datasets: list[Dataset]) -> tuple[Dataset, int, str]:
     c = config(node)
     target = _find_target(db, run, c)
     if target is None:
@@ -975,7 +998,7 @@ def write_destination(db: Session, run: PipelineRun, p: Pipeline, node: dict, sr
 
 
 def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: str, con: duckdb.DuckDBPyConnection,
-                  datasets: list[Dataset], target: Dataset | None) -> tuple[int, str]:
+                  datasets: list[Dataset], target: Dataset | None) -> tuple[Dataset, int, str]:
     """The write itself, under the target's lock. No target means create it."""
     from app.ingest import profile_frame, write_parquet
     from app.materialize import record_lineage
@@ -1001,6 +1024,12 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
     path = files.local(parquet_path(run.workspace_id, target.id), fresh=True)  # the write builds on exactly this file
     if mode == "merge":
         keys, updated = check_merge_keys(frame, merge_keys(c)), 0
+    lookback = int(c.get("lookback_minutes") or 0) if mode == "incremental" else 0
+    if lookback:
+        keys = merge_keys(c)
+        if c["watermark"] in frame.columns and pd.api.types.is_numeric_dtype(frame[c["watermark"]]):
+            raise PipelineError(LOOKBACK_NEEDS_DATE.format(c["watermark"]))
+    notes = ""
     added = len(frame)
     partition = (run.options or {}).get("partition")
     if partition and path.exists() and not created:
@@ -1033,16 +1062,17 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
             if wm not in frame.columns:
                 raise PipelineError(f'The watermark column "{wm}" isn\'t in the rows being written.')
             if wm in existing.columns and len(existing):
-                current = existing[wm].max()
-                try:
-                    newer = pd.to_datetime(frame[wm], errors="coerce") > pd.to_datetime(current) if not pd.api.types.is_numeric_dtype(frame[wm]) else frame[wm] > current
-                except (TypeError, ValueError):
-                    newer = frame[wm].astype(str) > str(current)
-                frame = frame[newer.fillna(False)]
+                keep, notes = past_watermark(frame[wm], existing[wm].dropna(), wm, lookback)
+                frame = frame[keep]
             added = len(frame)
         common = [col for col in existing.columns if col in frame.columns]
         if set(existing.columns) != set(frame.columns):
             raise PipelineError("The new rows have different columns from the target. Use replace mode once to change its shape.")
+        if lookback:
+            check_merge_keys(frame, keys)
+            matched = pd.MultiIndex.from_frame(existing[keys]).isin(pd.MultiIndex.from_frame(frame[keys]))
+            existing = existing.loc[~matched]
+            notes = f" {int(matched.sum())} of them replaced a row." + notes
         frame = pd.concat([existing[common], frame[common]], ignore_index=True)
     result = profile_frame(frame, get_settings().report_max_rows)
     target.file_size = write_parquet(result.frame, path)
@@ -1061,14 +1091,51 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
     p.graph = {**graph}
     db.commit()
     if mode == "partition":
-        return added, (f"Backfilled {partition['from']} to {partition['to']}: replaced {replaced} rows with {added} in “{target.name}”; "
+        return target, added, (f"Backfilled {partition['from']} to {partition['to']}: replaced {replaced} rows with {added} in “{target.name}”; "
                        f"it now has {target.row_count} rows.")
     if mode == "merge":
-        return added, (f"Merged {added} rows into “{target.name}” on {', '.join(keys)}: {updated} updated, {added - updated} added; "
+        return target, added, (f"Merged {added} rows into “{target.name}” on {', '.join(keys)}: {updated} updated, {added - updated} added; "
                        f"it now has {target.row_count} rows.")
     verb = {"replace": "Replaced", "append": "Appended", "incremental": "Incrementally appended"}.get(mode, "Wrote")
     full = " (full refresh)" if mode == "replace" else ""
-    return added, f"{verb} {added} rows into “{target.name}”{full}; it now has {target.row_count} rows."
+    return target, added, f"{verb} {added} rows into “{target.name}”{full}; it now has {target.row_count} rows.{notes}"
+
+
+LOOKBACK_NEEDS_DATE = 'Looking back for late rows needs a date or time watermark, and "{}" isn\'t one.'
+
+
+def past_watermark(values: pd.Series, known: pd.Series, wm: str, lookback: int) -> tuple[pd.Series, str]:
+    """Which new rows an incremental write takes, and a note on the ones it skips.
+
+    `known` is the target's non-empty watermarks. Rows past the largest are taken; with a look back, so are
+    rows up to that many minutes behind it.
+    """
+    if known.empty:  # nothing to compare with yet
+        empty = values.isna()
+        return ~empty, _skipped(empty, wm)
+    top = known.max()
+    try:
+        if not pd.api.types.is_numeric_dtype(values):
+            values, top = pd.to_datetime(values, errors="coerce", utc=True), pd.to_datetime(top, utc=True)
+        if lookback:
+            top -= pd.Timedelta(minutes=lookback)
+        keep = values >= top if lookback else values > top
+    except (TypeError, ValueError):
+        if lookback:
+            raise PipelineError(LOOKBACK_NEEDS_DATE.format(wm)) from None
+        top = str(top)
+        keep = values.astype(str) > top
+    empty = values.isna()
+    keep = keep.fillna(False).astype(bool) & ~empty
+    old = int((~keep & ~empty).sum())
+    if isinstance(top, pd.Timestamp):
+        top = f"{top:%Y-%m-%d}" if top == top.normalize() else f"{top:%Y-%m-%d %H:%M:%S}"
+    note = f" Skipped {old} rows {'before' if lookback else 'at or before'} {top}." if old else ""
+    return keep, note + _skipped(empty, wm)
+
+
+def _skipped(empty: pd.Series, wm: str) -> str:
+    return f" Skipped {int(empty.sum())} rows with an empty {wm}." if empty.any() else ""
 
 
 def merge_keys(c: dict) -> list[str]:
@@ -1254,7 +1321,7 @@ def dry_run(db: Session, member, graph: dict) -> dict[str, str]:
                 if t == "destination":
                     src = output_table(nodes, *ins[0])
                     wm = config(n).get("watermark")
-                    keys = merge_keys(config(n)) if config(n).get("mode") == "merge" else []
+                    keys = merge_keys(config(n)) if config(n).get("mode") == "merge" or (config(n).get("mode") == "incremental" and config(n).get("lookback_minutes")) else []
                     if wm or keys:
                         cols = [r[0] for r in con.execute(f"DESCRIBE {quote(src)}").fetchall()]
                         if wm and wm not in cols:
