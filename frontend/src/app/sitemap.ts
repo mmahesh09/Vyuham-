@@ -29,7 +29,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/try`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/platform`, lastModified, changeFrequency: "monthly", priority: 0.9 },
     ...AREAS.map((a) => ({ url: `${SITE_URL}${a.href}`, lastModified, changeFrequency: "monthly" as const, priority: 0.9 })),
-    { url: `${SITE_URL}/downloads`, lastModified, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/integrations`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     ...INTEGRATIONS.map((i) => ({
       url: `${SITE_URL}/integrations/${i.slug}`,
@@ -39,6 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     { url: `${SITE_URL}/pricing`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/about`, lastModified, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${SITE_URL}/contact`, lastModified, changeFrequency: "yearly", priority: 0.6 },
     { url: `${SITE_URL}/support-center`, lastModified, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_URL}/help`, lastModified, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_URL}/status`, lastModified, changeFrequency: "daily", priority: 0.4 },

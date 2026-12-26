@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { LogoMark } from "@/components/layout/logo";
+import { DATABASES, TEAM_SIZES } from "@/features/contact/options";
 
 import "./enquiry-widget.css";
 
@@ -310,13 +311,6 @@ function Reveal({ text }: { text: string }) {
     </span>
   );
 }
-
-const DATABASES = [
-  ["postgres", "PostgreSQL"],
-  ["mysql", "MySQL"],
-  ["other", "Something else"],
-] as const;
-const TEAM_SIZES = ["1-10", "11-50", "51-200", "200+"] as const;
 
 function PilotForm({ questions, onCancel }: { questions: string[]; onCancel: () => void }) {
   const id = useId();

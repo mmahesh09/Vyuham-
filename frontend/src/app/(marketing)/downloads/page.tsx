@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/downloads" },
+  // Nothing to download yet, so no page links here and search engines skip it. When a download ships, remove this and
+  // add /downloads back to site-nav.tsx, site-footer.tsx and sitemap.ts.
+  robots: { index: false },
   openGraph: {
     type: "website",
     url: "/downloads",

@@ -39,7 +39,6 @@ const COLUMNS: { title: string; links: LinkList }[] = [
       ["Platform overview", "/platform"],
       ["Try Vyuham", "/try"],
       ["Pricing", "/pricing"],
-      ["Downloads", "/downloads"],
       ["Log in", "/login"],
     ],
   },
@@ -47,6 +46,7 @@ const COLUMNS: { title: string; links: LinkList }[] = [
     title: "Company",
     links: [
       ["About", "/about"],
+      ["Contact", "/contact"],
       ["Blog", "/blog"],
       ["Documentation", "/docs"],
       ["Integrations", "/integrations"],

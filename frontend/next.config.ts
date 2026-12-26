@@ -23,6 +23,9 @@ const nextConfig: NextConfig = {
   // Forme (PDF reports, src/app/internal/pdf) loads a WebAssembly engine at runtime; let Node require it
   // instead of bundling it.
   serverExternalPackages: ["@formepdf/core", "@formepdf/react"],
+  // /help and /support-center are rendered on the server at request time and list the docs, so their functions need
+  // the docs files (src/lib/docs.ts reads them from disk).
+  outputFileTracingIncludes: { "/help": ["./content/docs/**/*"], "/support-center": ["./content/docs/**/*"] },
   // AVIF first (smaller than WebP for diagrams and screenshots), WebP for browsers without it.
   images: { formats: ["image/avif", "image/webp"] },
   // The browser only talks to Next.js. /api/auth/* is Better Auth (src/app/api/auth);

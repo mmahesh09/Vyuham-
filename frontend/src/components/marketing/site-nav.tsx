@@ -5,7 +5,6 @@ import {
   BarChart3,
   BookOpen,
   ChevronDown,
-  Download,
   LayoutGrid,
   LifeBuoy,
   Menu,
@@ -38,17 +37,16 @@ export const PRODUCTS: MenuItem[] = [
   { href: "/platform", name: "Platform overview", text: "How data engineering and analytics work together on your own data.", icon: LayoutGrid },
   ...AREAS.map((a) => ({ href: a.href, name: a.name, text: a.summary, icon: AREA_ICONS[a.slug] })),
 ];
-/** The "Resources" menu: the docs, the blog, help and support, and the downloads. */
+/** The "Resources" menu: the docs, the blog, and help and support. */
 export const RESOURCES: MenuItem[] = [
   { href: "/docs", name: "Documentation", text: "Step-by-step guides from first upload to Gold tables and roles.", icon: BookOpen },
   { href: "/blog", name: "Blog", text: "Guides to data engineering, analytics and AI, and product news.", icon: Newspaper },
   { href: "/support-center", name: "Help & support", text: "Help articles, system status and a way to reach the team.", icon: LifeBuoy },
-  { href: "/downloads", name: "Downloads", text: "Vyuham for Windows and for your own server, coming soon.", icon: Download },
 ];
 const TRY = { href: "/try", label: "Try Vyuham with sample data" };
 const productsActive = (p: string) => p.startsWith("/try") || p.startsWith("/product") || p.startsWith("/platform");
 const resourcesActive = (p: string) =>
-  ["/docs", "/blog", "/help", "/support-center", "/status", "/downloads"].some((r) => p.startsWith(r));
+  ["/docs", "/blog", "/help", "/support-center", "/status", "/contact"].some((r) => p.startsWith(r));
 
 export const NAV: NavLink[] = [
   { href: "/", label: "Home", match: (p) => p === "/" },
@@ -124,7 +122,7 @@ function MobileGroup({ label, items, pathname, onNavigate, children }: { label: 
 
 /**
  * The marketing navbar: a floating rounded bar, the same on every page. The logo on the left, four links in the middle
- * (Platform ▾ (overview and two areas) · Resources ▾ (Docs, Blog, Help & support, Downloads) · Pricing · About), log in
+ * (Platform ▾ (overview and two areas) · Resources ▾ (Docs, Blog, Help & support) · Pricing · About), log in
  * and an orange free-account button on the right. `bar` stays 12px from the top of the window; `overlay` is the same
  * bar without the stickiness, for pages that place it over their own first section.
  * Below lg the links move into a slide-in sheet, where the products are listed under their own heading.
