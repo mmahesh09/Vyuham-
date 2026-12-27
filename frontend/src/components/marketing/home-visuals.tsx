@@ -206,10 +206,13 @@ export function MaskedVisual() {
   );
 }
 
-/** The command in DEPLOY.md, wrapped. */
+/** Some of the services docker-compose.prod.yml starts, as Docker names them. */
+const CONTAINERS = ["caddy", "backend", "worker", "redis"];
+
+/** The command in DEPLOY.md, wrapped, and what it brings up. */
 export function ServerVisual() {
   return (
-    <div className="v-panel v-panel--card" role="img" aria-label="The command that starts Vyuham on your own server: docker compose up, with the production file and your settings.">
+    <div className="v-panel v-panel--card" role="img" aria-label="The command that starts Vyuham on your own server: docker compose up, with the production file and your settings. The caddy, backend, worker and redis containers come up.">
       <div className="v-card v-code">
         <p className="v-card__top">Your server</p>
         <pre>
@@ -222,6 +225,11 @@ export function ServerVisual() {
             {"  "}
             <span data-t="k">up -d --build</span>
           </code>
+          {CONTAINERS.map((name) => (
+            <code key={name}>
+              <span data-t="h">✔</span> <span data-t="s">Container</span> vyuham-{name}-1
+            </code>
+          ))}
         </pre>
       </div>
     </div>

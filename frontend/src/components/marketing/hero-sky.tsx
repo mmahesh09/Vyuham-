@@ -1,5 +1,6 @@
 "use client";
 
+import { Pause, Play } from "lucide-react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useTheme } from "next-themes";
@@ -85,27 +86,36 @@ void main() {
   fragColor = vec4(color, 1.0);
 }`;
 
-/** Dark theme only. The still picture paints first and stays for reduced motion or a browser without WebGL2. */
+/** The sky shows in the dark theme only. The still picture paints first and stays for reduced motion or a browser without
+ *  WebGL2. It is lazy so the off-white theme, which hides it, never downloads it. The button also stops the rings and the
+ *  logo row (light-home.css). */
 export function HeroSky() {
   const { resolvedTheme } = useTheme();
   const [uniforms, setUniforms] = useState<{ u_image: string } | null>(null);
+  const [paused, setPaused] = useState(false);
   return (
-    <div className="d-sky" aria-hidden>
-      <Image
-        src="/product/hero-clouds.webp"
-        alt=""
-        fill
-        priority
-        sizes="(max-width: 40rem) 780px, 100vw"
-        onLoad={(e) => {
-          // The file the browser already picked, so the animation downloads nothing more
-          const src = e.currentTarget.currentSrc;
-          if (!matchMedia("(prefers-reduced-motion: reduce)").matches && hasWebGL2()) setUniforms((now) => now ?? { u_image: src });
-        }}
-      />
-      {uniforms && resolvedTheme === "dark" && (
-        <ShaderMount className="d-sky__move" fragmentShader={SKY} uniforms={uniforms} speed={1} minPixelRatio={1} maxPixelCount={1920 * 1080} />
-      )}
-    </div>
+    <>
+      <div className="d-sky" aria-hidden>
+        <Image
+          src="/product/hero-clouds.webp"
+          alt=""
+          fill
+          loading="lazy"
+          fetchPriority="high"
+          sizes="(max-width: 40rem) 780px, 100vw"
+          onLoad={(e) => {
+            // The file the browser already picked, so the animation downloads nothing more
+            const src = e.currentTarget.currentSrc;
+            if (!matchMedia("(prefers-reduced-motion: reduce)").matches && hasWebGL2()) setUniforms((now) => now ?? { u_image: src });
+          }}
+        />
+        {uniforms && resolvedTheme === "dark" && (
+          <ShaderMount className="d-sky__move" fragmentShader={SKY} uniforms={uniforms} speed={paused ? 0 : 1} minPixelRatio={1} maxPixelCount={1920 * 1080} />
+        )}
+      </div>
+      <button type="button" className="d-pause" data-paused={paused || undefined} aria-label={paused ? "Play background motion" : "Pause background motion"} onClick={() => setPaused(!paused)}>
+        {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
+      </button>
+    </>
   );
 }

@@ -36,6 +36,8 @@ const Frontmatter = z.object({
   header: z.enum(["coral", "matcha"]).default("coral"),
   // A file under public/, e.g. /blog/what-is-vyuham/cover.png. Without one, the generated share image is used.
   image: z.string().startsWith("/").optional(),
+  // The 16:9 picture on the post's card, a file under public/. Decorative, so it carries no facts of its own.
+  cover: z.string().startsWith("/").default("/blog/covers/default.webp"),
 });
 
 export type PostMeta = z.infer<typeof Frontmatter> & { slug: string; readingMinutes: number };

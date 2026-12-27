@@ -6,6 +6,7 @@ import { ANNOUNCEMENT } from "@/content/announcement";
 import { getAllPosts } from "@/lib/blog";
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { Announcement } from "@/components/marketing/announcement";
+import { GlyphField } from "@/components/marketing/glyph-field";
 import {
   ClosingSection,
   ControlSection,
@@ -136,9 +137,12 @@ export default async function LandingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
       />
       <div className="d-home">
+        <a href="#content" className="d-skip">
+          Skip to content
+        </a>
         {news && <Announcement {...news} />}
         <SiteNav />
-        <main>
+        <main id="content">
           <LightHero />
           <FeaturesSection />
           <PrinciplesSection />
@@ -146,9 +150,12 @@ export default async function LandingPage() {
           <ControlSection />
           <section id="faq" aria-labelledby="faq-title" className="d-day">
             <div className="d-in d-faq">
-              <h2 id="faq-title" className="d-h2">
-                Enquiries, resolved
-              </h2>
+              <div className="d-faq__side">
+                <h2 id="faq-title" className="d-h2">
+                  Enquiries, resolved
+                </h2>
+                <GlyphField />
+              </div>
               <div className="s-faq">
                 {FAQ.map(({ q, text, more }) => (
                   <details key={q}>

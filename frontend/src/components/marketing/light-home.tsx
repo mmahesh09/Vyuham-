@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -9,6 +9,7 @@ import { FeatureRail } from "@/components/marketing/feature-rail";
 import { AskVisual, EngineeringVisual, LearningVisual, MaskedVisual, ReaderVisual, ServerVisual } from "@/components/marketing/home-visuals";
 import { RowField } from "@/components/marketing/row-field";
 import { ServiceFigure } from "@/components/marketing/service-figure";
+import { StageField, type Field } from "@/components/marketing/stage-field";
 import LogoCloud from "@/components/ui/logo-cloud-3";
 import { OrbitingCircles } from "@/components/ui/orbiting-circles";
 import { formatDate, type PostMeta } from "@/lib/blog";
@@ -27,6 +28,11 @@ export function Actions({ place, more }: { place: string; more: { href: string; 
       <SlideTextButton place={place} href={more.href} text={more.label} animateIn={false} className="d-btn tracking-normal md:min-w-0" />
     </div>
   );
+}
+
+/** Keeps the product's name as it is when a browser translates the page. */
+function brand(text: string) {
+  return text.split("Vyuham").flatMap((part, i) => (i ? [<span key={i} translate="no">Vyuham</span>, part] : [part]));
 }
 
 function DbLogo({ name }: { name: string }) {
@@ -74,7 +80,7 @@ export function LightHero() {
           <span className="d-hot">Scrutinise every&nbsp;answer.</span>
         </h1>
         <p className="d-lead">
-          Vyuham unites data analytics, data engineering and machine learning in one workspace. It reads your databases
+          <span translate="no">Vyuham</span> unites data analytics, data engineering and machine learning in one workspace. It reads your databases
           without altering them, and substantiates each answer with the rows it consulted.
         </p>
         <Actions place="hero" more={{ href: "/try", label: "Try sample data" }} />
@@ -86,7 +92,7 @@ export function LightHero() {
 
 /* ---------- The three services beside a rail that follows the scroll ---------- */
 
-const SERVICES = [
+const SERVICES: { id: string; title: string; status?: string; lead: string; points: { title: string; text: string }[]; more: { href: string; label: string }; visual: React.ReactNode; field: Field }[] = [
   {
     id: "data-analytics",
     title: "Data analytics that explains itself",
@@ -98,7 +104,7 @@ const SERVICES = [
     ],
     more: { href: "/product/analytics", label: "Explore data analytics" },
     visual: <AskVisual />,
-    cells: "rows",
+    field: "rows",
   },
   {
     id: "data-engineering",
@@ -111,7 +117,7 @@ const SERVICES = [
     ],
     more: { href: "/product/data-engineering", label: "Explore data engineering" },
     visual: <EngineeringVisual />,
-    cells: "lanes",
+    field: "lanes",
   },
   {
     id: "machine-learning",
@@ -125,7 +131,7 @@ const SERVICES = [
     ],
     more: { href: "/pricing", label: "See which plans include it" },
     visual: <LearningVisual />,
-    cells: "nodes",
+    field: "nodes",
   },
 ];
 
@@ -138,27 +144,28 @@ export function FeaturesSection() {
       <div className="d-tour">
         <FeatureRail />
         <div className="d-tour__panels">
-          {SERVICES.map(({ id, title, status, lead, points, more, visual, cells }) => (
+          {SERVICES.map(({ id, title, status, lead, points, more, visual, field }) => (
             <article key={id} id={id} aria-labelledby={`${id}-title`} className="d-feature">
-              <div className="d-feature__head">
+              <div className="d-feature__text">
                 {status && <p className="d-status">{status}</p>}
                 <h3 id={`${id}-title`}>{title}</h3>
-                <p className="d-lead">{lead}</p>
-                <Link href={more.href} className="d-more">
+                <p className="d-lead">{brand(lead)}</p>
+                <ul className="d-points">
+                  {points.map((p) => (
+                    <li key={p.title}>
+                      <h4>{p.title}</h4>
+                      <p>{p.text}</p>
+                    </li>
+                  ))}
+                </ul>
+                <Link href={more.href} className="d-btn d-btn--s d-more">
                   {more.label} <ArrowRight aria-hidden />
                 </Link>
               </div>
-              <div className="d-stage" data-cells={cells}>
+              <div className="d-stage">
+                <StageField kind={field} />
                 {visual}
               </div>
-              <ul className="d-points">
-                {points.map((p) => (
-                  <li key={p.title}>
-                    <h4>{p.title}</h4>
-                    <p>{p.text}</p>
-                  </li>
-                ))}
-              </ul>
             </article>
           ))}
         </div>
@@ -172,17 +179,17 @@ export function FeaturesSection() {
 const PRINCIPLES = [
   {
     figure: <ServiceFigure kind="analytics" label="Four bars of rising height, drawn in orange dots." />,
-    title: "Data Analytics",
+    title: "Data analytics",
     text: "For every question the AI submits a plan. Vyuham verifies each column, filter and date in it before the query proceeds.",
   },
   {
-    figure: <ServiceFigure kind="engineering" label="Three stacked layers, for Bronze, Silver and Gold, drawn in orange dots." />,
-    title: "Data Engineering",
+    figure: <ServiceFigure kind="engineering" label="Three stacked layers drawn in dots: bronze, silver and gold." />,
+    title: "Data engineering",
     text: "After the initial sync, a refresh can convey only new and amended rows, sparing your database needless exertion.",
   },
   {
     figure: <ServiceFigure kind="learning" label="A small network of nodes with a signal crossing it, drawn in orange dots." />,
-    title: "Machine Learning",
+    title: "Machine learning",
     status: "Rolling out",
     text: "No model is commended on familiar evidence. Each must prove itself on rows withheld from its training.",
   },
@@ -205,7 +212,7 @@ export function PrinciplesSection() {
               <h3>
                 {title} {status && <span className="d-status">{status}</span>}
               </h3>
-              <p>{text}</p>
+              <p>{brand(text)}</p>
             </li>
           ))}
         </ol>
@@ -226,21 +233,21 @@ const PROOF = [
 export function RowsSection() {
   return (
     <section aria-labelledby="rows-title" className="d-band d-band--cool">
-      <div className="d-in">
-        <div className="d-head">
+      <div className="d-evidence">
+        <div className="d-in d-evidence__head">
           <h2 id="rows-title" className="d-h2">
             One conclusion, and the evidence beneath it
           </h2>
           <p className="d-lead">Each dot represents an order in the sample workspace. “Revenue by channel” consulted all 5,475 of them.</p>
         </div>
+        <RowField />
       </div>
-      <RowField />
       <div className="d-in">
         <ul className="d-proof">
           {PROOF.map(({ title, text }) => (
             <li key={title}>
               <h3>{title}</h3>
-              <p>{text}</p>
+              <p>{brand(text)}</p>
             </li>
           ))}
         </ul>
@@ -249,7 +256,7 @@ export function RowsSection() {
   );
 }
 
-/* ---------- Three cards ---------- */
+/* ---------- Three cards: the drawing in its frame, the words under it ---------- */
 
 const CARDS = [
   {
@@ -284,7 +291,7 @@ export function ControlSection() {
             {visual}
             <div>
               <h3>{title}</h3>
-              <p>{text}</p>
+              <p>{brand(text)}</p>
             </div>
           </li>
         ))}
@@ -293,12 +300,12 @@ export function ControlSection() {
   );
 }
 
-/* ---------- The three newest posts, as a list ---------- */
+/* ---------- The three newest posts, as picture cards ---------- */
 
 export function UpdatesSection({ posts }: { posts: PostMeta[] }) {
   return (
     <section aria-labelledby="updates-title" className="d-day d-day--next">
-      <div className="d-in d-faq">
+      <div className="d-in">
         <h2 id="updates-title" className="d-h2">
           Recent writing
         </h2>
@@ -306,10 +313,12 @@ export function UpdatesSection({ posts }: { posts: PostMeta[] }) {
           {posts.map((post) => (
             <li key={post.slug}>
               <Link href={`/blog/${post.slug}`}>
-                <time dateTime={post.date}>{formatDate(post.date)}</time>
+                <span className="d-posts__art">
+                  <Image src={post.cover} alt="" fill sizes="(min-width: 961px) 31vw, 92vw" />
+                </span>
                 <h3>{post.seoTitle ?? post.title}</h3>
                 <p>{post.description}</p>
-                <ArrowUpRight aria-hidden />
+                <time dateTime={post.date}>{formatDate(post.date)}</time>
               </Link>
             </li>
           ))}

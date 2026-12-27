@@ -8,8 +8,8 @@ import { SiteProviders } from "@/providers/site-providers";
 
 import "./site.css";
 
-/** The phone's status bar takes the page's own black. */
-export const viewport: Viewport = { themeColor: "#000000" };
+/** The phone's status bar takes the page's own black; SiteProviders changes it for the off-white theme. */
+export const viewport: Viewport = { themeColor: "#0a0a0b" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
