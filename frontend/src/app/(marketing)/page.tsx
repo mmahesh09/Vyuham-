@@ -128,7 +128,7 @@ const JSON_LD = {
 export default async function LandingPage() {
   const posts = await getAllPosts();
   const [post] = posts;
-  const news = ANNOUNCEMENT ?? (post ? { text: `New on the blog: ${post.seoTitle ?? post.title}`, href: `/blog/${post.slug}` } : null);
+  const news = ANNOUNCEMENT ?? (post ? { text: `Read ${post.seoTitle ?? post.title}`, href: `/blog/${post.slug}` } : null);
   return (
     <>
       <script

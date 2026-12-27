@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -6,10 +7,14 @@ import { ReadingProgress } from "@/components/marketing/reading-progress";
 import { ShareLinks } from "@/components/marketing/share-links";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
+import { PostCard } from "@/features/blog/post-card";
 import { PostContents } from "@/features/blog/post-contents";
 import { formatDate, getAllPosts, getPost, getRelatedPosts, tagLabel } from "@/lib/blog";
 import { renderMdx, sectionsOf } from "@/lib/mdx";
 import { LINKEDIN_URL, RSS_ALTERNATE, SITE_NAME, SITE_URL } from "@/lib/site";
+
+import "@/components/marketing/light-home.css";
+import "../blog.css";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -53,6 +58,8 @@ export default async function BlogPost({ params }: Params) {
   if (!post) notFound();
 
   const content = await renderMdx(post.body);
+  // Links carry no punctuation marks, so a question loses its mark in the contents list; the heading keeps it.
+  const sections = sectionsOf(post.body).map(({ id, title }) => ({ id, title: title.replace(/[?!:]/g, "") }));
 
   const postUrl = `${SITE_URL}/blog/${post.slug}`;
   const related = await getRelatedPosts(post.slug, 2);
@@ -81,40 +88,33 @@ export default async function BlogPost({ params }: Params) {
     keywords: post.tags.join(", "),
   };
 
-
   return (
-    <div className="min-h-screen">
+    <div className="d-home b-page">
       <script
         type="application/ld+json"
         // Escaped like the landing page's JSON-LD: a "</script>" inside a title can't close the tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumb]).replace(/</g, "\\u003c") }}
       />
       <ReadingProgress targetId="post-body" />
+      <a href="#post-body" className="d-skip">
+        Skip to the article
+      </a>
       <SiteHeader />
       <main>
         <article>
-          <header className="s-hero">
-            <div className="s-container s-stack-xl">
-              <nav aria-label="Breadcrumb" className="s-small">
-                <ol className="flex flex-wrap items-center gap-[var(--space-xs)]">
-                  <li>
-                    <Link href="/blog" className="s-link">
-                      Blog
-                    </Link>
-                  </li>
-                  {post.tags[0] && (
-                    <>
-                      <li aria-hidden>/</li>
-                      <li>{tagLabel(post.tags[0])}</li>
-                    </>
-                  )}
-                  {post.draft && <li className="text-highlight">(draft)</li>}
-                </ol>
-              </nav>
-              <h1 className="s-h1 s-h1--s">{post.title}</h1>
-              <div className="s-grid items-end">
-                <p className="s-lead col-span-12 lg:col-span-7">{post.description}</p>
-                <dl className="s-meta col-span-12 lg:col-start-9 lg:col-span-4">
+          <header>
+            <div className="d-in b-top">
+              <p className="b-top__path">
+                <Link href="/blog" className="s-link">
+                  All posts
+                </Link>
+                {post.tags[0] && <span>{tagLabel(post.tags[0])}</span>}
+                {post.draft && <span className="d-hot">Draft</span>}
+              </p>
+              <h1 className="d-h1">{post.title}</h1>
+              <div className="b-top__row">
+                <p className="d-lead">{post.description}</p>
+                <dl className="b-top__facts">
                   <div>
                     <dt>Published</dt>
                     <dd>
@@ -140,17 +140,20 @@ export default async function BlogPost({ params }: Params) {
                 </dl>
               </div>
             </div>
+            <div className="b-cover">
+              <Image src={post.cover} alt="" fill priority sizes="100vw" />
+            </div>
           </header>
 
-          <div className="s-container s-grid s-rule s-pad-top">
-            <aside className="hidden lg:col-span-3 lg:block">
-              <PostContents sections={sectionsOf(post.body)} />
+          <div className="d-in b-body">
+            <aside>
+              <PostContents sections={sections} />
             </aside>
-            <div className="col-span-12 min-w-0 lg:col-span-8 lg:col-start-5 xl:col-span-7 xl:col-start-5">
+            <div className="b-body__main">
               <div id="post-body" className="post-body flex flex-col gap-[var(--space-lg)]">
                 {content}
               </div>
-              <div className="s-mt-2xl s-rule s-pad-top-s">
+              <div className="b-share">
                 <ShareLinks url={postUrl} />
               </div>
             </div>
@@ -158,25 +161,16 @@ export default async function BlogPost({ params }: Params) {
         </article>
 
         {related.length > 0 && (
-          <section aria-labelledby="related-title" className="s-section">
-            <div className="s-container">
-              <h2 id="related-title" className="s-h2 s-gap-head">
-                Read next
-              </h2>
-              <ol className="s-posts">
+          <section aria-label="Read next" className="b-next">
+            <div className="d-in">
+              <p className="d-h2">Read next</p>
+              <ul>
                 {related.map((r) => (
                   <li key={r.slug}>
-                    <p className="s-small">
-                      <time dateTime={r.date}>{formatDate(r.date)}</time>, {r.readingMinutes} min read
-                    </p>
-                    <h3 className="s-h3">
-                      <Link href={`/blog/${r.slug}`} className="s-posts__link">
-                        {r.title}
-                      </Link>
-                    </h3>
+                    <PostCard post={r} sizes="(min-width: 641px) 46vw, 92vw" />
                   </li>
                 ))}
-              </ol>
+              </ul>
             </div>
           </section>
         )}

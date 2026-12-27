@@ -1,38 +1,27 @@
-import { Rss } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
-import { formatDate, getAllPosts, tagLabel, type PostMeta } from "@/lib/blog";
+import { PostCard } from "@/features/blog/post-card";
+import { getAllPosts } from "@/lib/blog";
 import { RSS_ALTERNATE, SITE_NAME, SITE_URL } from "@/lib/site";
+
+import "@/components/marketing/light-home.css";
+import "./blog.css";
 
 const description =
   "Guides to enterprise data and AI with Vyuham: data engineering, analytics and BI, AI, automation and data governance, plus product news.";
 
 export const metadata: Metadata = {
-  title: "Blog: AI Data Intelligence Guides",
+  title: "Data Engineering and Analytics Blog",
   description,
   alternates: { canonical: "/blog", types: RSS_ALTERNATE },
   openGraph: { type: "website", url: "/blog", title: `${SITE_NAME} blog`, description },
 };
 
-function Meta({ post }: { post: PostMeta }) {
-  return (
-    <p className="s-small">
-      <time dateTime={post.date}>{formatDate(post.date)}</time>, {post.readingMinutes} min read
-      {post.tags.length > 0 && (
-        <>
-          <br />
-          {post.tags.map(tagLabel).join(", ")}
-        </>
-      )}
-    </p>
-  );
-}
-
 export default async function BlogIndex() {
   const posts = await getAllPosts();
+  const [newest, ...older] = posts;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -50,50 +39,38 @@ export default async function BlogIndex() {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="d-home b-page">
       <script
         type="application/ld+json"
         // Escape "<" so a title can never close the script tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
+      <a href="#content" className="d-skip">
+        Skip to content
+      </a>
       <SiteHeader />
-      <main>
-        <header className="s-hero">
-          <div className="s-container s-grid items-end">
-            <h1 className="s-h1 s-h1--s col-span-12 lg:col-span-8">Guides to data engineering, analytics and AI.</h1>
-            <div className="col-span-12 lg:col-start-9 lg:col-span-4 s-stack-md">
-              <p className="s-body">
-                How to get answers, dashboards and clean pipelines out of the data you already have, with Vyuham.
-              </p>
-              <a href="/blog/rss.xml" className="s-link inline-flex w-fit items-center gap-[var(--space-xs)] text-[15px]">
-                <Rss className="size-4" aria-hidden /> Follow the RSS feed
-              </a>
-            </div>
+      <main id="content">
+        <header className="d-in b-head">
+          <h1 className="d-h1">Blog</h1>
+          <div>
+            <p className="d-lead">
+              Guides to data engineering, analytics and AI, and how to get answers out of the data you already have.
+            </p>
+            <a href="/blog/rss.xml" className="s-link">
+              Follow by RSS
+            </a>
           </div>
         </header>
-
-        <section aria-labelledby="all-posts" className="s-pad-bottom">
-          <div className="s-container">
-            <h2 id="all-posts" className="visually-hidden">
-              All guides
-            </h2>
-            <ol className="s-posts">
-              {posts.map((post, i) => (
-                <li key={post.slug} className={i === 0 ? "s-posts__lead" : undefined}>
-                  <Meta post={post} />
-                  <div className="s-stack-md">
-                    <h3 className={i === 0 ? "s-h2" : "s-h3"}>
-                      <Link href={`/blog/${post.slug}`} className="s-posts__link">
-                        {post.title}
-                      </Link>
-                    </h3>
-                    <p className={i === 0 ? "s-lead" : "s-body"}>{post.description}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+        {newest && <PostCard post={newest} lead sizes="(min-width: 961px) 62vw, 100vw" />}
+        {older.length > 0 && (
+          <ul className="d-in b-grid">
+            {older.map((post) => (
+              <li key={post.slug}>
+                <PostCard post={post} sizes="(min-width: 961px) 54vw, 92vw" />
+              </li>
+            ))}
+          </ul>
+        )}
       </main>
       <SiteFooter />
     </div>

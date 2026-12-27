@@ -1,6 +1,6 @@
 ---
-title: "Kaveri vs other data engineering platforms: what's actually different"
-seoTitle: "Kaveri vs Databricks, Snowflake and dbt + Airflow"
+title: "How Kaveri differs from other data engineering platforms"
+seoTitle: "Kaveri vs Databricks vs Snowflake vs dbt with Airflow"
 description: "Kaveri is Vyuham's data engineering workspace: read-only database syncs, Bronze to Gold pipelines on a canvas, quality gates and dynamic tables in one place. Here's how it differs from Databricks, Snowflake, Fabric, BigQuery and a dbt + Airflow stack, and where it falls short."
 date: 2026-12-09
 author: The Vyuham team
@@ -28,7 +28,7 @@ Five things, in the order data moves through them:
 
 The pipelines follow the Bronze, Silver and Gold layering that Databricks popularised as the [medallion architecture](https://docs.databricks.com/aws/en/lakehouse/medallion.html): raw data as it arrived, the same rows cleaned and typed, then tables shaped for the people who read them. Databricks itself calls the pattern a recommended practice, not a requirement, and Teradata notes that [smaller setups often merge Silver and Gold](https://www.teradata.com/insights/data-architecture/what-is-medallion-architecture). Kaveri keeps all three layers but puts the quality gate between Silver and Gold, because that's the last point where a bad row can still be stopped.
 
-## Kaveri compared, job by job
+## Kaveri compared job by job
 
 | Job | Kaveri | Databricks / Snowflake / Fabric / BigQuery | dbt + Airflow + an ingestion tool |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ The integration column is the real difference. In a stack built from separate to
 
 In Kaveri, the sync, the pipeline, the quality gate and the dashboard are one system. When a run fails, the failure, the step that caused it and the dashboard that's now showing yesterday's numbers are all in the same place.
 
-## Things Kaveri has that most stacks don't
+## What Kaveri has that most stacks lack
 
 **Dynamic tables.** Write a query in the SQL Workbench and save it as a dynamic table. Kaveri works out which tables it depends on and refreshes those first, keeping a history of every refresh. In a dbt project you'd get the same result from model dependencies, but you'd have to set up the project and schedule it yourself.
 

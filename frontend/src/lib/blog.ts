@@ -23,10 +23,13 @@ const isoDate = z.preprocess(
   z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD"),
 );
 
+// Titles are links all over the site: letters, numbers and spaces only.
+const plainTitle = z.string().regex(/^[\p{L}\p{N} ]+$/u, "use only letters, numbers and spaces");
+
 const Frontmatter = z.object({
-  title: z.string().min(1).max(120),
+  title: plainTitle.max(120),
   // A shorter title for search results and share cards. The page heading keeps `title`.
-  seoTitle: z.string().min(1).max(70).optional(),
+  seoTitle: plainTitle.max(70).optional(),
   description: z.string().min(1).max(300),
   date: isoDate,
   updated: isoDate.optional(),
