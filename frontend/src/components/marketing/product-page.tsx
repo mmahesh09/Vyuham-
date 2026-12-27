@@ -48,7 +48,7 @@ export function ProductPage({ c, description }: { c: ProductPageContent; descrip
               operatingSystem: "Web",
               description,
               featureList: c.features.map(([title]) => title),
-              offers: { "@type": "Offer", price: "0", priceCurrency: "INR", description: "Free during the beta" },
+              offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free during the beta" },
             },
             faqPage(c.faq),
           ],

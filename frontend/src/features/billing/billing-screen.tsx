@@ -11,11 +11,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
-import { formatBytes, formatInr, planName, PLANS } from "./plans";
+import { formatBytes, formatUsd, planName, PLANS } from "./plans";
 
 type Usage = { metric: string; used: number; limit: number | null; percent: number | null; resets_at: string | null };
 type Billing = {
-  plan: { id: string; name: string; monthly_price: number | null; annual_price: number | null; support: string };
+  plan: { id: string; name: string; support: string };
   status: string;
   billing_available: boolean;
   enforced: boolean;
@@ -57,6 +57,8 @@ export function BillingScreen() {
 }
 
 function BillingBody({ b }: { b: Billing }) {
+  // From the site's own plan file, so an older backend can't show its price in another currency.
+  const price = PLANS.find((p) => p.id === b.plan.id)?.monthly_price ?? null;
   return (
     <>
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
@@ -65,7 +67,7 @@ function BillingBody({ b }: { b: Billing }) {
           <p className="font-display text-2xl font-semibold text-text">
             {b.plan.name}
             <span className="ml-2 align-middle text-[13px] font-normal text-muted">
-              {b.plan.monthly_price === null ? "Custom pricing" : b.plan.monthly_price === 0 ? "Free" : `${formatInr(b.plan.monthly_price)} / month`}
+              {price === null ? "Custom pricing" : price === 0 ? "Free" : `${formatUsd(price)} / month`}
             </span>
           </p>
           <p className="text-[13px] text-muted">
@@ -107,7 +109,7 @@ function BillingBody({ b }: { b: Billing }) {
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="font-semibold text-text">{p.name}</span>
                   <span className="text-[13px] text-muted">
-                    {p.monthly_price === null ? "Custom" : p.monthly_price === 0 ? "Free" : `${formatInr(p.monthly_price)}/mo`}
+                    {p.monthly_price === null ? "Custom" : p.monthly_price === 0 ? "Free" : `${formatUsd(p.monthly_price)}/mo`}
                   </span>
                 </div>
                 <p className="text-[13px] leading-relaxed text-muted">{p.description}</p>

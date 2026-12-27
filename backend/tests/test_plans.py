@@ -45,8 +45,8 @@ def upload(client, name="a.csv"):
 
 def test_config_loads_and_annual_price_is_computed():
     assert list(plans.PLANS) == ["free", "starter", "pro", "business", "enterprise"]
-    assert plans.PLANS["pro"].monthly_price == 4999
-    assert plans.PLANS["pro"].annual_price(20) == round(4999 * 12 * 0.8)
+    assert plans.PLANS["pro"].monthly_price == 55
+    assert plans.PLANS["pro"].annual_price(20) == 528
     assert plans.PLANS["pro"].viewers == 50 and plans.PLANS["enterprise"].viewers is None
     assert plans.required_plan("ml.predict") == "pro" and plans.required_plan("analytics.alerts") == "starter"
     assert plans.PLANS["enterprise"].annual_price(20) is None

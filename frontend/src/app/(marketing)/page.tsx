@@ -114,7 +114,7 @@ const JSON_LD = {
       description: DESCRIPTION,
       featureList: FEATURES,
       publisher: { "@id": `${SITE_URL}/#organization` },
-      offers: { "@type": "Offer", price: "0", priceCurrency: "INR", description: "Free during the beta" },
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free during the beta" },
     },
     {
       "@type": "FAQPage",

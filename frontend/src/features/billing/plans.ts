@@ -17,8 +17,8 @@ export function annualPrice(monthly: number | null): number | null {
   return monthly === null ? null : Math.round((monthly * 12 * (100 - config.annual_discount_percent)) / 100);
 }
 
-export function formatInr(amount: number): string {
-  return `₹${amount.toLocaleString("en-IN")}`;
+export function formatUsd(amount: number): string {
+  return `$${amount.toLocaleString("en-US")}`;
 }
 
 export function formatBytes(bytes: number): string {

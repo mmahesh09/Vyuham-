@@ -176,7 +176,7 @@ export function PriceSection() {
     <section id="pricing" aria-labelledby="pricing-title" className="a-sec a-soft a-dots">
       <DotField className="a-dots__field a-dots__field--warm">
       <p className="a-zero" aria-hidden>
-        ₹0
+        $0
       </p>
       <Head id="pricing-title" title="Free during the beta.">
         No card needed. Keep everything you build.

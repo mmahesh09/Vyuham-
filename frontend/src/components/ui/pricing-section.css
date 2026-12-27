@@ -34,6 +34,7 @@
 .p-price b { margin-right: 4px; font-family: var(--font-display); font-size: clamp(1.75rem, 2.5vw, 2.25rem); font-weight: 500; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--color-ink); }
 .p-price p + p { margin-top: 8px; line-height: 1.45; }
 .p-plan > a { align-self: end; }
+.p-plan[data-recommended] > a { background: var(--color-rule-2); }
 
 .p-limits { margin: 0; }
 .p-limits > div { padding-block: 12px; border-top: 1px solid var(--line); }
@@ -43,6 +44,14 @@
 /* The two values that can wrap keep two lines on every plan, so the rows below them stay level */
 @media (min-width: 72.01rem) { .p-limits > :is(:nth-child(1), :nth-child(4)) dd { min-height: 2lh; } }
 .p-foot { margin-top: 20px; }
+
+/* ---------- Today's limits ---------- */
+.p-beta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--line); }
+.p-beta > div { padding: 20px 20px 0 0; }
+.p-beta dt { font-size: 0.9375rem; color: var(--color-muted); }
+.p-beta dd { margin: 6px 0 0; font-size: 0.9375rem; color: var(--color-ink-2); }
+.p-beta b { display: block; margin-bottom: 4px; font-family: var(--font-display); font-size: clamp(1.75rem, 2.5vw, 2.25rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--color-ink); }
+@media (max-width: 60rem) { .p-beta { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; } }
 
 /* ---------- Compare: a tick or a dash reads faster than a word, and the plan names stay in view ---------- */
 .p-table .s-compare td svg { width: 18px; height: 18px; color: var(--color-ink); }
@@ -57,6 +66,7 @@
   .p-table .s-compare thead th[data-pro] { background: var(--surface); }
 }
 @media (max-width: 60rem) { .p-table { overflow-x: auto; } }
+.p-soon { display: block; margin-top: 2px; font-size: 0.875rem; color: var(--color-highlight); }
 /* A group heading spans every column, so its text is what stays put when the table scrolls sideways */
 .p-table .s-compare__group span { position: sticky; left: 0; display: inline-block; }
 

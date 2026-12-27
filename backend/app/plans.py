@@ -50,7 +50,7 @@ class Plan:
     viewers: int | None = None  # viewer members, free up to this many; None = unlimited
 
     def annual_price(self, discount_percent: int) -> int | None:
-        """The yearly amount: twelve months less the annual discount, rounded to whole rupees."""
+        """The yearly amount: twelve months less the annual discount, rounded to whole dollars."""
         if self.monthly_price is None:
             return None
         return round(self.monthly_price * 12 * (100 - discount_percent) / 100)

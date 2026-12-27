@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { TrackedLink } from "@/components/marketing/tracked-link";
+import { formatUsd } from "@/features/billing/plans";
 import { cn } from "@/lib/utils";
 
 import "./pricing-section.css";
@@ -11,9 +12,9 @@ export type PricingPlan = {
   id: string;
   name: string;
   description: string;
-  /** Rupees a month; null = custom pricing. */
+  /** US dollars a month; null = custom pricing. */
   monthlyPrice: number | null;
-  /** Rupees a year after the annual discount; null = custom pricing. */
+  /** US dollars a year after the annual discount; null = custom pricing. */
   annualPrice: number | null;
   /** People on the plan; null = custom. */
   editors: number | null;
@@ -29,15 +30,17 @@ type Props = {
   subtitle: React.ReactNode;
   plans: PricingPlan[];
   annualDiscountPercent: number;
+  /** Rupees for one US dollar; null leaves the rupee estimates out. */
+  inrPerUsd: number | null;
   /** Shown above the plans while payments aren't switched on. */
   paidNote?: string;
   footnote?: React.ReactNode;
 };
 
-const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+const rupees = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
 /** Every plan on one ruled sheet, with a monthly/annual switch. Prices and limits come in as props. */
-export function PricingSection({ title, subtitle, plans, annualDiscountPercent, paidNote, footnote }: Props) {
+export function PricingSection({ title, subtitle, plans, annualDiscountPercent, inrPerUsd, paidNote, footnote }: Props) {
   const [annual, setAnnual] = useState(false);
 
   return (
@@ -67,7 +70,7 @@ export function PricingSection({ title, subtitle, plans, annualDiscountPercent, 
 
         <div className="p-sheet">
           {plans.map((plan) => (
-            <Plan key={plan.id} plan={plan} annual={annual} />
+            <Plan key={plan.id} plan={plan} annual={annual} inrPerUsd={inrPerUsd} />
           ))}
         </div>
 
@@ -77,7 +80,7 @@ export function PricingSection({ title, subtitle, plans, annualDiscountPercent, 
   );
 }
 
-function Plan({ plan, annual }: { plan: PricingPlan; annual: boolean }) {
+function Plan({ plan, annual, inrPerUsd }: { plan: PricingPlan; annual: boolean; inrPerUsd: number | null }) {
   const { monthlyPrice, annualPrice, editors, viewers } = plan;
   const free = monthlyPrice === 0;
   const shown = monthlyPrice === null || annualPrice === null ? null : annual ? Math.round(annualPrice / 12) : monthlyPrice;
@@ -100,20 +103,21 @@ function Plan({ plan, annual }: { plan: PricingPlan; annual: boolean }) {
 
       <div className="p-price" aria-live="polite">
         <p>
-          <b>{shown === null ? "Custom" : inr(shown)}</b> {shown !== null && (free ? "forever" : "a month")}
+          <b>{shown === null ? "Custom" : formatUsd(shown)}</b> {shown !== null && "a month"}
         </p>
+        {shown !== null && !free && inrPerUsd !== null && <p>About {rupees((annual ? annualPrice! / 12 : shown) * inrPerUsd)} a month</p>}
         <p>
           {monthlyPrice === null || annualPrice === null
             ? "Priced for your organization"
             : free
               ? "No card needed"
               : annual
-                ? `${inr(annualPrice)} billed yearly, saving ${inr(monthlyPrice * 12 - annualPrice)}`
-                : `Billed monthly, or ${inr(annualPrice)} a year on annual`}
+                ? `Planned price. ${formatUsd(annualPrice)} a year, saving ${formatUsd(monthlyPrice * 12 - annualPrice)}`
+                : `Planned price. ${formatUsd(annualPrice)} if paid yearly`}
         </p>
       </div>
 
-      <TrackedLink place={`pricing:${plan.id}`} href={plan.cta.href} className={cn("s-btn w-full", plan.recommended ? "s-btn--primary" : "s-btn--ghost")}>
+      <TrackedLink place={`pricing:${plan.id}`} href={plan.cta.href} className={cn("s-btn w-full", free ? "s-btn--primary" : "s-btn--ghost")}>
         {plan.cta.label}
       </TrackedLink>
 

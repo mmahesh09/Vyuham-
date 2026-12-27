@@ -4,18 +4,21 @@ import type { Metadata } from "next";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { PricingSection } from "@/components/ui/pricing-section";
+import { getExchangeRate } from "@/features/billing/exchange-rate";
 import { PLAN_CONFIG, PLANS } from "@/features/billing/plans";
-import { PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
+import { BETA_LIMITS, PAID_NOTE, priceFootnote, PRICING_PLANS } from "@/features/billing/pricing-plans";
 
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Vyuham plans for the whole platform: data engineering, analytics and BI, AI, automation and governance in one workspace. Start free; see what each plan includes in users, storage, AI credits and pipeline runs.",
+    "Vyuham is free during the beta. See what you get today, the planned prices, and what each plan will include in people, storage and pipeline runs.",
   alternates: { canonical: "/pricing" },
 };
 
 const TONE: Record<string, string> = {
   Limited: "text-muted",
+  Planned: "text-muted",
+  "Planned, limited": "text-muted",
   Custom: "text-highlight",
 };
 
@@ -25,7 +28,14 @@ const MARK: Record<string, React.ReactNode> = {
   "Not included": <Minus aria-hidden />,
 };
 
-export default function PricingPage() {
+/** A feature that isn't switched on yet gets no tick, whichever plan it will come with. */
+const SOON: Record<string, string> = { Included: "Planned", Limited: "Planned, limited" };
+
+/** Rebuilt hourly, so a failed rate fetch is retried soon; the rate itself is fetched once a day. */
+export const revalidate = 3600;
+
+export default async function PricingPage() {
+  const rate = await getExchangeRate();
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
@@ -33,13 +43,38 @@ export default function PricingPage() {
         <div className="relative isolate overflow-x-clip">
           <PricingSection
             title="Power your data. Not your overhead."
-            subtitle="Analytics, data engineering and AI in one platform. Start free and scale when your team is ready."
+            subtitle="Vyuham is free during the beta. These are the plans and prices we intend to open after it."
             plans={PRICING_PLANS}
             annualDiscountPercent={PLAN_CONFIG.annual_discount_percent}
             paidNote={PAID_NOTE}
-            footnote={PRICE_FOOTNOTE}
+            inrPerUsd={rate?.inr ?? null}
+            footnote={priceFootnote(rate)}
           />
         </div>
+
+        <section aria-labelledby="beta" className="s-section s-rule">
+          <div className="s-container">
+            <div className="p-head s-gap-head">
+              <h2 id="beta" className="s-h2">
+                What you get today
+              </h2>
+              <p className="s-body">
+                Every account has the same limits during the beta, and the plan limits above don&apos;t apply yet. AI help and
+                machine learning are coming soon, and the comparison below marks them.
+              </p>
+            </div>
+            <dl className="p-beta">
+              {BETA_LIMITS.map((l) => (
+                <div key={l.label}>
+                  <dt>{l.label}</dt>
+                  <dd>
+                    <b>{l.value}</b> {l.note}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
 
         <section aria-labelledby="compare" className="s-section s-rule s-anchor">
           <div className="s-container">
@@ -72,8 +107,9 @@ export default function PricingPage() {
                       <tr key={row.label}>
                         <th scope="row" className="s-compare__pin">
                           {row.label}
+                          {"soon" in row && <span className="p-soon">Coming soon</span>}
                         </th>
-                        {row.values.map((v, i) => (
+                        {row.values.map((value) => ("soon" in row && SOON[value]) || value).map((v, i) => (
                           <td key={PLANS[i].id} data-pro={PLANS[i].highlight || undefined} data-no={v === "Not included" || undefined} className={TONE[v] ?? "text-text"}>
                             {MARK[v] ? (
                               <>
@@ -98,15 +134,15 @@ export default function PricingPage() {
           <div className="s-container s-grid">
             <div className="col-span-12 lg:col-span-5 s-stack-lg">
               <h2 id="credits" className="s-h2">
-                How AI credits work
+                AI credits, coming soon
               </h2>
               <p className="s-lead">
-                AI credits measure your use of Vyuham&apos;s AI features. Bigger jobs cost more: designing a whole pipeline takes
-                more work than explaining one query. Credits reset at the start of each month.
+                AI help isn&apos;t switched on yet, so nothing uses credits today. When it opens, each task will cost a set number
+                of credits, and your allowance will renew at the start of each month.
               </p>
               <p className="s-body">
-                You&apos;re only charged when the AI returns an answer. Failed or declined requests cost nothing. Asking questions
-                on the home page and running SQL yourself don&apos;t use credits.
+                A task will only use credits when the AI returns an answer. Questions that fixed rules can read, and SQL you write
+                yourself, won&apos;t use any.
               </p>
             </div>
             <table className="s-index col-span-12 lg:col-start-7 lg:col-span-6 self-start">
@@ -114,7 +150,7 @@ export default function PricingPage() {
                 <tr>
                   <th scope="col">Task</th>
                   <th scope="col" className="text-right">
-                    Cost
+                    Planned cost
                   </th>
                 </tr>
               </thead>

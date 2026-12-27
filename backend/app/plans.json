@@ -1,7 +1,7 @@
 {
   "version": 2,
   "effective_date": "2027-01-01",
-  "currency": "INR",
+  "currency": "USD",
   "annual_discount_percent": 20,
   "ai_credit_costs": {
     "sql_explain": 1,
@@ -88,7 +88,7 @@
       "id": "starter",
       "name": "Starter",
       "description": "For freelancers and small businesses running on their own databases.",
-      "monthly_price": 1499,
+      "monthly_price": 15,
       "seats": 2,
       "viewers": 10,
       "workspaces": 1,
@@ -108,15 +108,15 @@
       "support": "Email",
       "highlight": false,
       "cta": {
-        "label": "Choose Starter",
-        "href": "/signup?plan=starter"
+        "label": "Start on Free",
+        "href": "/signup"
       }
     },
     {
       "id": "pro",
       "name": "Pro",
-      "description": "For growing teams: pipelines, quality checks and machine learning on your data.",
-      "monthly_price": 4999,
+      "description": "For growing teams: more pipelines, quality checks and shared dashboards.",
+      "monthly_price": 55,
       "seats": 5,
       "viewers": 50,
       "workspaces": 3,
@@ -140,15 +140,15 @@
       "support": "Priority email",
       "highlight": true,
       "cta": {
-        "label": "Start with Pro",
-        "href": "/signup?plan=pro"
+        "label": "Start on Free",
+        "href": "/signup"
       }
     },
     {
       "id": "business",
       "name": "Business",
       "description": "For organizations with several data teams and an audit trail.",
-      "monthly_price": 12999,
+      "monthly_price": 139,
       "seats": 15,
       "viewers": 250,
       "workspaces": 10,
@@ -173,8 +173,8 @@
       "support": "Priority tickets",
       "highlight": false,
       "cta": {
-        "label": "Choose Business",
-        "href": "/signup?plan=business"
+        "label": "Start on Free",
+        "href": "/signup"
       }
     },
     {
@@ -247,6 +247,7 @@
         },
         {
           "label": "AI help in the SQL Workbench",
+          "soon": true,
           "values": [
             "Limited",
             "Included",
@@ -282,6 +283,7 @@
       "rows": [
         {
           "label": "Predict a column (classification and regression)",
+          "soon": true,
           "values": [
             "Not included",
             "Not included",
@@ -292,6 +294,7 @@
         },
         {
           "label": "Plain-words accuracy against guessing, what mattered most",
+          "soon": true,
           "values": [
             "Not included",
             "Not included",
@@ -302,6 +305,7 @@
         },
         {
           "label": "Save predictions as a dataset, with lineage",
+          "soon": true,
           "values": [
             "Not included",
             "Not included",
@@ -357,6 +361,7 @@
         },
         {
           "label": "AI pipeline generation",
+          "soon": true,
           "values": [
             "Not included",
             "Included",
@@ -367,6 +372,7 @@
         },
         {
           "label": "AI pipeline debugging",
+          "soon": true,
           "values": [
             "Not included",
             "Not included",
