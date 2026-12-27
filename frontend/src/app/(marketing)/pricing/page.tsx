@@ -65,7 +65,7 @@ export default function PricingPage() {
                   <tbody key={group.group}>
                     <tr>
                       <th colSpan={PLANS.length + 1} scope="colgroup" className="s-compare__group">
-                        {group.group}
+                        <span>{group.group}</span>
                       </th>
                     </tr>
                     {group.rows.map((row) => (

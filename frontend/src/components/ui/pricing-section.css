@@ -57,6 +57,8 @@
   .p-table .s-compare thead th[data-pro] { background: var(--surface); }
 }
 @media (max-width: 60rem) { .p-table { overflow-x: auto; } }
+/* A group heading spans every column, so its text is what stays put when the table scrolls sideways */
+.p-table .s-compare__group span { position: sticky; left: 0; display: inline-block; }
 
 /* ---------- Credits: a dot for each one ---------- */
 .p-credits { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; }
