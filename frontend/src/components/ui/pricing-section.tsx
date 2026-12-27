@@ -1,12 +1,11 @@
 "use client";
 
-import { Check } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 
 import { TrackedLink } from "@/components/marketing/tracked-link";
-
 import { cn } from "@/lib/utils";
+
+import "./pricing-section.css";
 
 export type PricingPlan = {
   id: string;
@@ -16,176 +15,145 @@ export type PricingPlan = {
   monthlyPrice: number | null;
   /** Rupees a year after the annual discount; null = custom pricing. */
   annualPrice: number | null;
-  /** Short "what you get" lines: limits first, then features. */
-  highlights: string[];
+  /** People on the plan; null = custom. */
+  editors: number | null;
+  viewers: number | null;
+  /** The plan's limits, in the same order for every plan so they read across. */
+  limits: { label: string; value: string }[];
   cta: { label: string; href: string };
   recommended?: boolean;
 };
 
 type Props = {
-  /** Heading level for the title: h1 on /pricing, h2 where it is one section of a page. */
-  as?: "h1" | "h2";
-  /** Header alignment. */
-  align?: "center" | "start";
-  /** A label above the title. */
-  eyebrow?: React.ReactNode;
   title: React.ReactNode;
   subtitle: React.ReactNode;
   plans: PricingPlan[];
   annualDiscountPercent: number;
-  /** Shown under the CTA of paid plans while payments aren't switched on. */
+  /** Shown above the plans while payments aren't switched on. */
   paidNote?: string;
   footnote?: React.ReactNode;
-  /** Show at most this many "what you get" lines per card, then a link to /pricing for the rest. */
-  maxHighlights?: number;
-  /** Shown under the cards, above the footnote (the homepage's "larger teams" row). */
-  after?: React.ReactNode;
 };
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
-/** Plan cards with a monthly/annual switch. Prices and limits come in as props (one config, many pages). */
-export function PricingSection({
-  as: Heading = "h1",
-  align = "center",
-  eyebrow,
-  title,
-  subtitle,
-  plans,
-  annualDiscountPercent,
-  paidNote,
-  footnote,
-  maxHighlights,
-  after,
-}: Props) {
+/** Every plan on one ruled sheet, with a monthly/annual switch. Prices and limits come in as props. */
+export function PricingSection({ title, subtitle, plans, annualDiscountPercent, paidNote, footnote }: Props) {
   const [annual, setAnnual] = useState(false);
-  const start = align === "start";
-  // Five plans in a page section squeeze into one row on wide screens; three get room to breathe.
-  const compact = plans.length > 3;
 
   return (
-    <div className={cn("w-full", start ? "s-section s-rule" : "s-section--s")}>
+    <div className="s-section--s">
       <div className="s-container">
-        <div className={cn("s-gap-head flex flex-col gap-[var(--space-lg)]", start ? "items-start" : "items-center text-center")}>
-          {eyebrow}
-          <Heading className={Heading === "h1" ? "s-h1 s-h1--s" : "s-h2"}>{title}</Heading>
-          <p className="s-lead">{subtitle}</p>
-
-          <div className="flex items-center gap-[var(--space-sm)]" role="group" aria-label="Billing period">
-            <span className={cn("text-[15px] font-medium", annual ? "text-faint" : "text-text")}>Monthly</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={annual}
-              aria-label="Bill annually"
-              onClick={() => setAnnual((a) => !a)}
-              className="relative flex h-11 w-14 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight"
-            >
-              <span className="relative flex h-6 w-11 items-center rounded-full bg-surface-2 ring-1 ring-line-strong">
-                <span
-                  className={cn(
-                    "absolute size-4 rounded-full bg-text transition-transform duration-200 ease-out motion-reduce:transition-none",
-                    annual ? "translate-x-6" : "translate-x-1",
-                  )}
-                />
-              </span>
-            </button>
-            <span className={cn("text-[15px] font-medium", annual ? "text-text" : "text-faint")}>
-              Annually, save {annualDiscountPercent}%
-            </span>
+        <div className="p-head">
+          <h1 className="s-h1 s-h1--s">{title}</h1>
+          <div className="p-head__side">
+            <p className="s-lead">{subtitle}</p>
+            <div className="p-switch" role="group" aria-label="Billing period">
+              <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>
+                Monthly
+              </button>
+              <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>
+                Annually, save {annualDiscountPercent}%
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className={cn("grid w-full grid-cols-1 gap-[var(--space-md)] sm:grid-cols-2 lg:grid-cols-3", compact && "xl:grid-cols-5 xl:gap-[var(--space-sm)]")}>
+        <div className="p-key">
+          <p>
+            Each dot is a person: <span data-kind="editor">editors</span> and <span data-kind="viewer">free viewers</span>.
+          </p>
+          {paidNote && <p>{paidNote}</p>}
+        </div>
+
+        <div className="p-sheet">
           {plans.map((plan) => (
-            <PlanCard key={plan.id} plan={plan} annual={annual} paidNote={paidNote} maxHighlights={maxHighlights} />
+            <Plan key={plan.id} plan={plan} annual={annual} />
           ))}
         </div>
 
-        {after && <div className="s-mt-xl">{after}</div>}
-        {footnote && <div className={cn("s-small pt-[var(--space-xl)]", !start && "text-center")}>{footnote}</div>}
+        {footnote && <p className="s-small p-foot">{footnote}</p>}
       </div>
     </div>
   );
 }
 
-function PlanCard({
-  plan,
-  annual,
-  paidNote,
-  maxHighlights,
-}: {
-  plan: PricingPlan;
-  annual: boolean;
-  paidNote?: string;
-  maxHighlights?: number;
-}) {
-  const custom = plan.monthlyPrice === null;
-  const free = plan.monthlyPrice === 0;
-  const shown = custom ? null : annual && plan.annualPrice !== null ? Math.round(plan.annualPrice / 12) : plan.monthlyPrice;
-  const savings = !custom && !free && plan.annualPrice !== null ? plan.monthlyPrice! * 12 - plan.annualPrice : 0;
-  const lines = maxHighlights ? plan.highlights.slice(0, maxHighlights) : plan.highlights;
-  const more = plan.highlights.length - lines.length;
+function Plan({ plan, annual }: { plan: PricingPlan; annual: boolean }) {
+  const { monthlyPrice, annualPrice, editors, viewers } = plan;
+  const free = monthlyPrice === 0;
+  const shown = monthlyPrice === null || annualPrice === null ? null : annual ? Math.round(annualPrice / 12) : monthlyPrice;
 
   return (
-    <div
-      className={cn(
-        "relative flex min-w-0 flex-col gap-[var(--space-lg)] rounded-[var(--radius-card)] border p-[var(--space-lg)]",
-        plan.recommended ? "border-primary/60 bg-surface" : "border-line bg-surface",
-      )}
-    >
-      <div className="flex flex-col gap-[var(--space-xs)]">
-        <h3 className="flex items-baseline justify-between gap-[var(--space-sm)] font-display text-[22px] font-semibold tracking-[-0.02em] text-text">
-          {plan.name}
-          {plan.recommended && <span className="font-sans text-[14px] font-medium tracking-normal text-highlight">Recommended</span>}
-        </h3>
-        <p className="text-[15px] leading-relaxed text-muted xl:min-h-[4lh]">{plan.description}</p>
+    <section aria-labelledby={`plan-${plan.id}`} className="p-plan" data-recommended={plan.recommended || undefined}>
+      <div className="p-plan__name">
+        <h2 id={`plan-${plan.id}`}>
+          {plan.name} {plan.recommended && <span>Recommended</span>}
+        </h2>
+        <p>{plan.description}</p>
       </div>
 
-      <div className="flex flex-col gap-[var(--space-2xs)]">
-        <p className="flex items-baseline gap-[var(--space-xs)]">
-          <span className="font-display text-[44px] xl:text-[34px] font-semibold leading-none tracking-[-0.035em] text-text tabular-nums">
-            {shown === null ? "Custom" : inr(shown)}
-          </span>
-          {shown !== null && <span className="whitespace-nowrap text-[14px] text-faint">{free ? "forever" : "a month"}</span>}
+      <figure className="p-people">
+        <People editors={editors} viewers={viewers} />
+        <figcaption>
+          {editors === null || viewers === null ? "As many as you need" : `${editors} ${editors === 1 ? "editor" : "editors"}, ${viewers} viewers`}
+        </figcaption>
+      </figure>
+
+      <div className="p-price" aria-live="polite">
+        <p>
+          <b>{shown === null ? "Custom" : inr(shown)}</b> {shown !== null && (free ? "forever" : "a month")}
         </p>
-        <p className="min-h-[1.25rem] text-[14px] text-faint xl:min-h-[2lh]">
-          {custom
+        <p>
+          {monthlyPrice === null || annualPrice === null
             ? "Priced for your organization"
             : free
               ? "No card needed"
               : annual
-                ? `${inr(plan.annualPrice!)} billed yearly, saving ${inr(savings)}`
-                : `Billed monthly, or ${inr(plan.annualPrice!)} a year on annual`}
+                ? `${inr(annualPrice)} billed yearly, saving ${inr(monthlyPrice * 12 - annualPrice)}`
+                : `Billed monthly, or ${inr(annualPrice)} a year on annual`}
         </p>
       </div>
 
-      <div className="flex flex-col gap-[var(--space-xs)]">
-        <TrackedLink
-          place={`pricing:${plan.id}`}
-          href={plan.cta.href}
-          className={cn("s-btn w-full", plan.recommended ? "s-btn--primary" : "s-btn--ghost")}
-        >
-          {plan.cta.label}
-        </TrackedLink>
-        <p className={cn("text-center text-[13px] text-faint xl:min-h-[2lh]", (free || custom) && "max-xl:hidden")}>{!free && !custom ? paidNote : null}</p>
-      </div>
+      <TrackedLink place={`pricing:${plan.id}`} href={plan.cta.href} className={cn("s-btn w-full", plan.recommended ? "s-btn--primary" : "s-btn--ghost")}>
+        {plan.cta.label}
+      </TrackedLink>
 
-      <ul className="flex flex-col gap-[var(--space-sm)] border-t border-line pt-[var(--space-lg)] text-[15px] text-muted">
-        {lines.map((h) => (
-          <li key={h} className="flex items-start gap-[var(--space-sm)]">
-            <Check className={cn("mt-1 size-4 shrink-0", plan.recommended ? "text-primary" : "text-faint")} aria-hidden />
-            <span className="min-w-0">{h}</span>
-          </li>
+      <dl className="p-limits">
+        {plan.limits.map(({ label, value }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
         ))}
-        {more > 0 && (
-          <li className="pl-[28px]">
-            <Link href="/pricing" className="s-link s-nowrap text-faint">
-              {more} more on the pricing page
-            </Link>
-          </li>
-        )}
-      </ul>
-    </div>
+      </dl>
+    </section>
+  );
+}
+
+const ACROSS = 20, DOWN = 14, STEP = 10; // room for the largest plan's 265 people
+
+/** Dots `from` to `to`, counted from the bottom left. Each is a line of no length with a round cap, so all share one path. */
+const dots = (from: number, to: number) =>
+  Array.from({ length: to - from }, (_, k) => {
+    const i = from + k;
+    return `M${(i % ACROSS) * STEP + STEP / 2} ${(DOWN - Math.floor(i / ACROSS)) * STEP - STEP / 2}h0`;
+  }).join("");
+
+/** One dot per person on the plan. A custom plan is a full field of open places. */
+function People({ editors, viewers }: { editors: number | null; viewers: number | null }) {
+  const custom = editors === null || viewers === null;
+  return (
+    <svg viewBox={`0 0 ${ACROSS * STEP} ${DOWN * STEP}`} aria-hidden>
+      {custom ? (
+        <>
+          <path d={dots(0, ACROSS * DOWN)} data-kind="open" />
+          <path d={dots(0, ACROSS * DOWN)} data-kind="hole" />
+        </>
+      ) : (
+        <>
+          <path d={dots(editors, editors + viewers)} data-kind="viewer" />
+          <path d={dots(0, editors)} data-kind="editor" />
+        </>
+      )}
+    </svg>
   );
 }

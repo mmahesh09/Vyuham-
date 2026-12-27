@@ -9,31 +9,32 @@ const STANDOUT: Record<string, string> = {
   starter: "Database connections and scheduled pipelines",
   pro: "Data quality rules and Predict a column",
   business: "Audit log",
+  enterprise: "Every feature on Business, with invoice billing",
 };
 
-/** A plan's six "what you get" lines, in the same order on every card so they compare across. */
-function highlights(p: PlanConfig): string[] {
-  if (p.monthly_price === null) {
-    return ["Custom users, storage and usage", "Every feature on Business", "Custom support agreement", "Invoice billing"];
-  }
+/** A plan's limits, in the same order on every plan so they compare across. */
+function limits(p: PlanConfig): PricingPlan["limits"] {
+  const custom = p.monthly_price === null;
   return [
-    `${p.seats} ${p.seats === 1 ? "user" : "users"}, ${p.workspaces} ${p.workspaces === 1 ? "workspace" : "workspaces"}`,
-    `${formatBytes(p.storage_bytes!)} storage`,
-    `${n(p.ai_credits_per_month!)} AI credits a month${p.ai_credit_scope === "workspace" ? " per workspace" : ""}`,
-    `${n(p.pipeline_runs_per_day!)} pipeline runs a day`,
-    STANDOUT[p.id],
-    /email$/i.test(p.support) ? `${p.support} support` : p.support,
+    { label: "Chosen for", value: STANDOUT[p.id] },
+    { label: "Workspaces", value: custom ? "Custom" : n(p.workspaces!) },
+    { label: "Storage", value: custom ? "Custom" : formatBytes(p.storage_bytes!) },
+    { label: "AI credits", value: custom ? "Custom" : `${n(p.ai_credits_per_month!)} a month${p.ai_credit_scope === "workspace" ? " per workspace" : ""}` },
+    { label: "Pipeline runs", value: custom ? "Custom" : `${n(p.pipeline_runs_per_day!)} a day` },
+    { label: "Support", value: p.support },
   ];
 }
 
-/** The plan cards, from the backend's plan config. Shared by /pricing and the homepage. */
+/** The plans on /pricing, from the backend's plan config. */
 export const PRICING_PLANS: PricingPlan[] = PLANS.map((p) => ({
   id: p.id,
   name: p.name,
   description: p.description,
   monthlyPrice: p.monthly_price,
   annualPrice: annualPrice(p.monthly_price),
-  highlights: highlights(p),
+  editors: p.seats,
+  viewers: p.viewers,
+  limits: limits(p),
   cta: p.cta,
   recommended: p.highlight,
 }));

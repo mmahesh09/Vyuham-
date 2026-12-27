@@ -1,3 +1,4 @@
+import { Check, Minus } from "lucide-react";
 import type { Metadata } from "next";
 
 import { SiteFooter } from "@/components/marketing/site-footer";
@@ -5,7 +6,6 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { PricingSection } from "@/components/ui/pricing-section";
 import { PLAN_CONFIG, PLANS } from "@/features/billing/plans";
 import { PAID_NOTE, PRICE_FOOTNOTE, PRICING_PLANS } from "@/features/billing/pricing-plans";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -15,10 +15,14 @@ export const metadata: Metadata = {
 };
 
 const TONE: Record<string, string> = {
-  Included: "text-text",
-  "Not included": "text-faint",
   Limited: "text-muted",
   Custom: "text-highlight",
+};
+
+/** The two answers most rows give, drawn. The words stay for screen readers. */
+const MARK: Record<string, React.ReactNode> = {
+  Included: <Check aria-hidden />,
+  "Not included": <Minus aria-hidden />,
 };
 
 export default function PricingPage() {
@@ -42,8 +46,8 @@ export default function PricingPage() {
             <h2 id="compare" className="s-h2 s-gap-head">
               Compare plans
             </h2>
-            {/* The table scrolls inside its own box on small screens; the page never does. The feature column stays pinned. */}
-            <div className="overflow-x-auto">
+            {/* On small screens the table scrolls inside its own box, never the page, and the feature column stays pinned. */}
+            <div className="p-table">
               <table className="s-index s-compare">
                 <thead>
                   <tr>
@@ -51,7 +55,7 @@ export default function PricingPage() {
                       Feature
                     </th>
                     {PLANS.map((p) => (
-                      <th key={p.id} scope="col" className={cn(p.highlight && "text-highlight")}>
+                      <th key={p.id} scope="col" data-pro={p.highlight || undefined}>
                         {p.name}
                       </th>
                     ))}
@@ -70,8 +74,15 @@ export default function PricingPage() {
                           {row.label}
                         </th>
                         {row.values.map((v, i) => (
-                          <td key={PLANS[i].id} className={TONE[v] ?? "text-text"}>
-                            {v}
+                          <td key={PLANS[i].id} data-pro={PLANS[i].highlight || undefined} data-no={v === "Not included" || undefined} className={TONE[v] ?? "text-text"}>
+                            {MARK[v] ? (
+                              <>
+                                {MARK[v]}
+                                <span className="sr-only">{v}</span>
+                              </>
+                            ) : (
+                              v
+                            )}
                           </td>
                         ))}
                       </tr>
@@ -114,8 +125,13 @@ export default function PricingPage() {
                     <tr key={t.kind}>
                       <td className="text-text">{t.label}</td>
                       <td className="text-right">
-                        <span className="s-num">
-                          {cost} {cost === 1 ? "credit" : "credits"}
+                        <span className="s-num p-credits">
+                          {Array.from({ length: cost }, (_, i) => (
+                            <i key={i} aria-hidden />
+                          ))}
+                          <span>
+                            {cost} {cost === 1 ? "credit" : "credits"}
+                          </span>
                         </span>
                       </td>
                     </tr>

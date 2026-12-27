@@ -1,0 +1,90 @@
+/* The pricing page (app/(marketing)/pricing). Plans share one ruled sheet, and every dot on the page counts something:
+ * a person on a plan, or an AI credit. */
+.p-head { display: grid; grid-template-columns: 7fr 5fr; align-items: end; gap: 24px 48px; }
+.p-head__side { display: grid; justify-items: start; gap: 24px; }
+.p-switch { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.p-switch button { min-height: 40px; padding-inline: 16px; border-radius: 8px; font-size: 0.9375rem; font-weight: 500; color: var(--color-ink-2); cursor: pointer; transition: color 0.2s ease, background-color 0.2s ease; }
+.p-switch button:hover { color: var(--color-ink); }
+.p-switch button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.p-switch [aria-pressed="true"] { background: var(--color-rule-2); color: var(--color-ink); }
+
+.p-key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 32px; margin: 56px 0 16px; font-size: 0.9375rem; color: var(--color-ink-2); }
+.p-key span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 6px 0 2px; border-radius: 50%; background: var(--dot-viewer); }
+.p-key [data-kind="editor"]::before { background: #f76b15; }
+.p-key, .p-people { --dot-viewer: color-mix(in srgb, var(--color-ink) 40%, var(--color-paper)); }
+
+/* Five columns share their rows, so names, dots, prices and limits line up across the sheet */
+.p-sheet { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.p-plan { position: relative; display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 24px; padding: 24px 20px; }
+.p-plan + .p-plan { border-left: 1px solid var(--line); }
+.p-plan[data-recommended] { background: var(--surface-2); box-shadow: inset 0 3px #f76b15; }
+.p-plan__name h2 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; font-family: var(--font-display); font-size: 1.375rem; font-weight: 500; letter-spacing: -0.02em; color: var(--color-ink); }
+.p-plan__name h2 span { font-family: var(--font-text), sans-serif; font-size: 0.875rem; letter-spacing: 0; color: var(--color-highlight); }
+.p-plan__name p { margin-top: 8px; font-size: 0.9375rem; line-height: 1.5; color: var(--color-ink-2); text-wrap: pretty; }
+
+.p-people { margin: 0; }
+.p-people svg { display: block; width: 100%; }
+.p-people path { fill: none; stroke: var(--dot-viewer); stroke-width: 6.4; stroke-linecap: round; }
+.p-people [data-kind="editor"] { stroke: #f76b15; }
+.p-people [data-kind="open"] { stroke: var(--color-rule-2); }
+.p-people [data-kind="hole"] { stroke: var(--surface); stroke-width: 4.2; }
+.p-people figcaption { margin-top: 12px; font-size: 0.9375rem; font-weight: 500; color: var(--color-ink); }
+
+.p-price { font-size: 0.875rem; color: var(--color-muted); }
+.p-price b { margin-right: 4px; font-family: var(--font-display); font-size: clamp(1.75rem, 2.5vw, 2.25rem); font-weight: 500; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--color-ink); }
+.p-price p + p { margin-top: 8px; line-height: 1.45; }
+.p-plan > a { align-self: end; }
+
+.p-limits { margin: 0; }
+.p-limits > div { padding-block: 12px; border-top: 1px solid var(--line); }
+.p-plan[data-recommended] .p-limits > div { border-color: var(--color-rule-2); }
+.p-limits dt { font-size: 0.875rem; color: var(--color-muted); }
+.p-limits dd { margin: 2px 0 0; font-size: 0.9375rem; line-height: 1.45; font-variant-numeric: tabular-nums; color: var(--color-ink); }
+/* The two values that can wrap keep two lines on every plan, so the rows below them stay level */
+@media (min-width: 72.01rem) { .p-limits > :is(:nth-child(1), :nth-child(4)) dd { min-height: 2lh; } }
+.p-foot { margin-top: 20px; }
+
+/* ---------- Compare: a tick or a dash reads faster than a word, and the plan names stay in view ---------- */
+.p-table .s-compare td svg { width: 18px; height: 18px; color: var(--color-ink); }
+.p-table .s-compare td[data-no] svg { color: color-mix(in srgb, var(--color-ink) 38%, var(--color-paper)); }
+.p-table .s-compare [data-pro] { background: var(--surface); }
+.p-table .s-compare td[data-pro]:not([data-no]) svg { color: #f76b15; }
+.p-table .s-compare tbody tr:hover :is(td, th[scope="row"]) { background: var(--surface-2); }
+.p-table .s-compare thead th { padding-top: 12px; font-size: 1rem; color: var(--color-ink); }
+@media (min-width: 60.01rem) {
+  .p-table .s-compare { border-collapse: separate; border-spacing: 0; }
+  .p-table .s-compare thead th { position: sticky; z-index: calc(var(--z-raised) + 1); top: 82px; background: var(--color-paper); }
+  .p-table .s-compare thead th[data-pro] { background: var(--surface); }
+}
+@media (max-width: 60rem) { .p-table { overflow-x: auto; } }
+
+/* ---------- Credits: a dot for each one ---------- */
+.p-credits { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; }
+.p-credits i { width: 8px; height: 8px; border-radius: 50%; background: #f76b15; }
+.p-credits span { min-width: 5.2em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .p-people path { animation: p-fill 1.1s cubic-bezier(0.33, 1, 0.68, 1) backwards; }
+}
+@keyframes p-fill { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+
+@media (max-width: 72rem) {
+  .p-sheet { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .p-plan { grid-row: auto; grid-template: "name people" auto "price people" auto "go go" auto "limits limits" auto / minmax(0, 1fr) minmax(0, 220px); gap: 20px 32px; }
+  .p-plan + .p-plan { border-top: 1px solid var(--line); border-left: 0; }
+  .p-plan__name { grid-area: name; }
+  .p-people { grid-area: people; }
+  .p-price { grid-area: price; align-self: end; }
+  .p-price b { font-size: 2.25rem; }
+  .p-plan > a { grid-area: go; }
+  .p-limits { grid-area: limits; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; }
+}
+@media (max-width: 60rem) { .p-head { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 40rem) {
+  .p-key { margin-top: 40px; }
+  .p-switch { display: flex; width: 100%; }
+  .p-switch button { flex: 1; padding-inline: 10px; }
+  .p-plan { grid-template-columns: minmax(0, 1fr) 116px; column-gap: 20px; }
+  .p-people figcaption { font-size: 0.875rem; }
+  .p-limits { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+}
