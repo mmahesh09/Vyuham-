@@ -77,8 +77,8 @@ export function LightHero() {
 
       <div className="d-hero__in">
         <h1 id="hero-title" className="d-h1">
-          Interrogate your data. <br />
-          <span className="d-hot">Scrutinise every&nbsp;answer.</span>
+          Ask your data a question. <br />
+          <span className="d-hot">Check the answer&nbsp;yourself.</span>
         </h1>
         <p className="d-lead">
           <span translate="no">Vyuham</span> unites data analytics, data engineering and machine learning in one workspace. It reads your databases
