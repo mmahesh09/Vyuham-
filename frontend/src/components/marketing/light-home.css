@@ -138,9 +138,21 @@ h3 .d-status { margin: 0 0 0 8px; }
 .d-evidence__head { z-index: 1; align-self: start; pointer-events: none; }
 .d-evidence__head > * { pointer-events: auto; width: fit-content; }
 .d-evidence__head .d-lead { max-width: 25em; margin-top: 18px; }
-.d-rows { display: block; width: 100%; height: clamp(460px, 42vw, 720px); color: var(--color-ink); mask-image: linear-gradient(90deg, #0007 34%, #000 54%); }
-.d-read { z-index: 1; align-self: end; margin-block: 0; font-size: 0.9375rem; color: var(--color-ink-2); pointer-events: none; }
+.d-rows { display: block; width: 100%; height: clamp(460px, 42vw, 720px); color: var(--color-ink); mask-image: linear-gradient(90deg, #0007 32%, #000 46%); }
+.d-read { z-index: 1; align-self: end; font-size: 0.9375rem; color: var(--color-ink-2); pointer-events: none; }
+.d-read p { margin: 0; }
 .d-read b { display: block; font-family: var(--font-display); font-size: clamp(3rem, 5.6vw, 5.25rem); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.05; letter-spacing: -0.04em; color: var(--d-hot); }
+/* The same dots as an answer: a name and its figures over each bar. The canvas packs the dots into the empty <i>. */
+.d-field { position: relative; }
+.d-chart { position: absolute; inset-block: 0; left: 46%; right: max(var(--d-side), (100% - var(--d-max)) / 2); display: grid; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 2vw, 28px); margin: 0; padding: 0; list-style: none; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+.d-field[data-grouped] .d-chart { opacity: 1; transition: opacity 0.6s 1.1s ease; }
+.d-chart li { display: flex; flex-direction: column; gap: 10px; }
+.d-chart p { display: flex; align-items: baseline; gap: 12px; margin: 0; font-size: 0.9375rem; font-variant-numeric: tabular-nums; color: var(--color-ink-2); }
+.d-chart b { font-weight: 500; color: var(--color-ink); }
+.d-chart span { margin-left: auto; font-family: var(--font-display); font-size: clamp(1.25rem, 1.7vw, 1.5rem); font-weight: 500; line-height: 1; letter-spacing: -0.02em; color: var(--color-ink); }
+.d-chart li:first-child span { color: var(--d-hot); }
+.d-home .d-chart small { margin-left: 4px; font-family: var(--font-text), sans-serif; font-size: 0.875rem; letter-spacing: 0; }
+.d-chart i { flex: 1; min-height: 0; }
 .d-views { display: inline-flex; gap: 4px; width: fit-content; margin-top: 20px; padding: 4px; border: 1px solid var(--d-line); border-radius: 12px; background: var(--d-panel); pointer-events: auto; }
 .d-views button { min-height: 40px; padding-inline: 16px; border: 0; border-radius: 8px; background: none; font: inherit; font-weight: 500; color: var(--color-ink-2); cursor: pointer; transition: color 0.2s ease, background-color 0.2s ease; }
 .d-views button:hover { color: var(--color-ink); }
@@ -201,7 +213,9 @@ h3 .d-status { margin: 0 0 0 8px; }
   .d-glyphs { display: none; }
   /* Words, then dots, then the count */
   .d-evidence > * { grid-area: auto; }
-  .d-rows { height: clamp(380px, 70vw, 560px); margin-block: 32px 20px; mask-image: none; }
+  .d-field { margin-block: 32px 20px; }
+  .d-rows { height: clamp(380px, 70vw, 560px); mask-image: none; }
+  .d-chart { left: var(--d-side); right: var(--d-side); }
   .d-proof { grid-template-columns: 1fr 1fr; }
   .d-rules { gap: 56px; }
   .d-posts { grid-template-columns: minmax(0, 1fr); gap: 40px; }
