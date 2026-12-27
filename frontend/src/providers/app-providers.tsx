@@ -25,14 +25,8 @@ export function AppProviders({ user, children }: { user: User; children: React.R
 
     if (identifiedUserId.current && identifiedUserId.current !== user.id) posthog.reset();
 
-    posthog.identify(user.id, {
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      job_role: user.job_role,
-      email_verified: user.email_verified,
-      is_staff: user.is_staff,
-    });
+    // The privacy policy promises PostHog gets this id and no name or email.
+    posthog.identify(user.id);
     identifiedUserId.current = user.id;
   }, [user]);
 

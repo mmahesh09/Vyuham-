@@ -1,0 +1,46 @@
+<template>
+  <style>
+    @font-face { font-family: "Instrument Sans"; src: url("assets/fonts/instrument.woff2") format("woff2"); font-weight: 400 700; }
+    @font-face { font-family: "Geist"; src: url("assets/fonts/geist.woff2") format("woff2"); font-weight: 100 900; }
+    #root { position: absolute; inset: 0; background: #0a0a0b; color: #f4f3f0; font-family: "Geist", sans-serif; }
+    .head { position: absolute; left: 96px; top: 64px; font-family: "Instrument Sans", sans-serif; font-weight: 500; font-size: 84px; line-height: 1.05; letter-spacing: -0.04em; white-space: nowrap; }
+    .sub { position: absolute; left: 98px; top: 168px; font-size: 38px; line-height: 1.3; color: #a9a8a4; white-space: nowrap; }
+    .tag { position: absolute; right: 98px; top: 178px; font-size: 30px; color: #a9a8a4; }
+    .win { position: absolute; left: 96px; top: 252px; width: 1728px; height: 760px; overflow: hidden; border: 2px solid #2a2a2c; border-radius: 20px; }
+    .cam { position: absolute; left: 0; top: 0; width: 1361px; height: 800px; transform-origin: 0 0; }
+    .cam img { position: absolute; left: 0; top: 0; width: 1361px; height: 800px; display: block; }
+  </style>
+  <div id="root" data-composition-id="demo" data-width="1920" data-height="1080">
+    <div id="demo-c1" class="clip" data-start="0" data-duration="4.6" data-track-index="1"><div id="demo-c1-in"><p class="head">Ask in plain English</p><p class="sub">Which channel brings the most revenue?</p></div></div>
+    <div id="demo-c2" class="clip" data-start="4.6" data-duration="4.4" data-track-index="1"><div id="demo-c2-in"><p class="head">Open the orders behind it</p><p class="sub">2,305 direct orders add up to that 3.2M.</p></div></div>
+    <div id="demo-c3" class="clip" data-start="9" data-duration="3.6" data-track-index="1"><div id="demo-c3-in"><p class="head">Read the SQL</p><p class="sub">The query that matches the answer.</p></div></div>
+    <div id="demo-c4" class="clip" data-start="12.6" data-duration="5.4" data-track-index="1"><div id="demo-c4-in"><p class="head">See what was checked</p><p class="sub">Five checks on this answer, each one explained.</p></div></div>
+    <div id="demo-tag" class="tag">Sample data</div>
+    <div id="demo-win" class="win" data-layout-allow-overflow>
+      <div id="demo-cam" class="cam">
+        <img id="demo-ask" src="assets/ask.png" alt="" />
+        <img id="demo-rows" src="assets/rows.png" alt="" />
+        <img id="demo-sql" src="assets/sql.png" alt="" />
+        <img id="demo-checks" src="assets/checks.png" alt="" />
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Where the camera looks: a point on the screen (in its own pixels) and how close.
+    const at = (x, y, s) => ({ x: Math.min(0, Math.max(1724 - 1361 * s, 862 - x * s)), y: Math.min(0, Math.max(756 - 800 * s, 378 - y * s)), scale: s });
+    const looks = [
+      [0, 0, at(300, 60, 2.1)],
+      [1.5, 1.1, at(380, 330, 1.75)],
+      [5.5, 1, at(1100, 372, 2.6)],
+      [9.3, 0.7, at(1100, 350, 2.75)],
+      [12.6, 0.6, at(1100, 448, 2.5)],
+      [14.4, 0.9, at(1100, 606, 2.5)],
+      [16.3, 1.1, at(680, 440, 1.267)],
+    ];
+    looks.slice(1).forEach(([t, d, to], i) => tl.fromTo("#demo-cam", { ...looks[i][2] }, { ...to, duration: d, ease: "power3.inOut", immediateRender: i === 0 }, t));
+    [["#demo-rows", 4.6], ["#demo-sql", 9], ["#demo-checks", 12.6]].forEach(([id, t]) => tl.fromTo(id, { opacity: 0 }, { opacity: 1, duration: 0.01, ease: "none" }, t));
+    [["#demo-c2-in", 4.6], ["#demo-c3-in", 9], ["#demo-c4-in", 12.6]].forEach(([id, t]) => tl.fromTo(id, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, t));
+    window.__timelines["demo"] = tl;
+  </script>
+</template>

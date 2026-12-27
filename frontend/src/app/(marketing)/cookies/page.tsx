@@ -147,8 +147,8 @@ export default function CookiesPage() {
           <p className={p}>
             We use PostHog to see which pages and buttons are used and to catch errors. We run it without cookies or local storage, so it
             can&apos;t recognise you from one page load to the next while you are signed out. Session recording is off. Earlier versions of
-            this site did store a PostHog cookie; it is deleted when you next open the site. When you are signed in, PostHog receives your
-            account details, as section 7 of the{" "}
+            this site did store a PostHog cookie; it is deleted when you next open the site. When you are signed in, PostHog receives a
+            user ID but not your name or email, as section 7 of the{" "}
             <Link href="/privacy#sharing" className="s-link">
               Privacy Policy
             </Link>{" "}

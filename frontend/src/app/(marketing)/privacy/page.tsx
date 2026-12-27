@@ -247,8 +247,8 @@ export default function PrivacyPage() {
               DPDP-level protection.
             </li>
             <li className={li}>
-              <strong className="text-text">PostHog</strong>, our product analytics provider. While you are signed in it receives your user
-              ID, name, email, role, the pages you open and the features you use, with error reports. Page text and filter values are left
+              <strong className="text-text">PostHog</strong>, our product analytics provider. While you are signed in it receives a user
+              ID, the pages you open and the features you use, with error reports. It does not receive your name or email from us. Page text and filter values are left
               out of page and click events. Our PostHog project is on its United States service.
             </li>
             <li className={li}>
