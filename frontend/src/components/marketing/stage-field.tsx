@@ -52,14 +52,14 @@ export function StageField({ kind }: { kind: Field }) {
 
   useEffect(() => {
     const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
+    const ctx = canvas?.getContext("2d", { willReadFrequently: true }); // kept in memory: one upload a frame, not thousands of GPU stamps
     if (!canvas || !ctx) return;
     let clock: Timer | null = null;
     let now = 0, width = 0, height = 0;
 
     let ratio = 1;
     let stamps: HTMLCanvasElement[][] = [];
-    let dots: { x: number; y: number; u: number; v: number; tone: number; level: number }[] = [];
+    let dots: { x: number; y: number; u: number; v: number; tone: number; level: number; hidden: boolean }[] = [];
 
     /** One picture of a dot per ramp and shade: stamping them is far cheaper than drawing thousands of circles. */
     const cut = () => {
@@ -83,8 +83,9 @@ export function StageField({ kind }: { kind: Field }) {
     };
 
     /** Repaints only the dots whose shade changed. They never touch, so each can be wiped on its own. */
-    const draw = () => {
+    const draw = (moving = false) => {
       for (const dot of dots) {
+        if (moving && dot.hidden) continue;
         const level = Math.round(Math.min(1, Math.max(0, FIELDS[kind](dot.u, dot.v, now))) * LEVELS);
         if (level === dot.level) continue;
         dot.level = level;
@@ -101,13 +102,18 @@ export function StageField({ kind }: { kind: Field }) {
       canvas.height = height * ratio;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       dots = [];
+      // Dots behind the drawing are painted once, for while it fades in, and then left alone
+      const box = canvas.getBoundingClientRect();
+      const covers = [...(canvas.parentElement?.querySelectorAll(".v-card, .v-ask__box") ?? [])].map((el) => el.getBoundingClientRect());
+      const covered = (x: number, y: number) =>
+        covers.some((c) => x - CELL > c.left - box.left && x + CELL < c.right - box.left && y - CELL > c.top - box.top && y + CELL < c.bottom - box.top);
       for (let row = 0; row * ROW < height + PITCH; row++) {
         for (let col = 0; col * PITCH < width + PITCH; col++) {
           const px = col * PITCH + (row % 2 ? PITCH / 2 : 0), py = row * ROW;
           // Lanes refine from bronze to gold, as the pipeline's stages do
           const grain = Math.abs((Math.sin(row * 78.233 + col * 12.9898) * 43758.5453) % 1);
           const tone = kind === "lanes" && px / width > 0.3 + 0.4 * grain ? 1 : 0;
-          dots.push({ x: px - CELL / 2, y: py - CELL / 2, u: px / width, v: py / height, tone, level: 0 });
+          dots.push({ x: px - CELL / 2, y: py - CELL / 2, u: px / width, v: py / height, tone, level: 0, hidden: covered(px, py) });
         }
       }
       cut();
@@ -128,11 +134,11 @@ export function StageField({ kind }: { kind: Field }) {
         const from = now;
         let last = -1;
         clock = timer((ms) => {
-          if (ms - last < 32) return; // 30 frames a second is plenty
+          if (ms - last < 48) return; // 20 frames a second is plenty for a slow drift
           last = ms;
           const done = Math.min(1, ms / (SECONDS * 1000));
           now = from + SECONDS * easeCubicOut(done);
-          draw();
+          draw(true);
           if (done === 1) clock?.stop();
         });
       },
