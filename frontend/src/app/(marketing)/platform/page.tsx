@@ -41,6 +41,15 @@ const TOOLS_NOW = [
 ];
 const TOOLS_LATER = ["Apache Iceberg tables", "Your own Spark and Trino", "Your own MLflow", "Kafka as a source", "The LLM provider you choose"];
 
+/** What happens to data between the source and the screen: docs/architecture.md, in plain words. */
+const ARCHITECTURE: [string, string][] = [
+  ["Connect", "Read-only connections and uploads bring data in. After the first copy, a sync fetches only the rows that changed."],
+  ["Store", "Each dataset is kept as typed columns in Parquet, an open format, inside its own workspace. When a dataset is rewritten, the earlier version stays."],
+  ["Govern", "Access rules and masking are applied inside the query engine, before a result leaves it. Postgres row-level security keeps each workspace apart."],
+  ["Compute", "Every query runs in its own DuckDB session. If that engine fails, DataFusion takes over, and the log records which one answered."],
+  ["Deliver", "Dashboards, Ask, SQL, exports, alerts and share links all read through the same rules, so everyone works from the same figure."],
+];
+
 export default function PlatformPage() {
   return (
     <div className="flex min-h-screen flex-col">
@@ -98,6 +107,22 @@ export default function PlatformPage() {
         </section>
 
         <PlatformSection />
+
+        <section id="architecture" aria-labelledby="architecture-title" className="s-section s-rule s-anchor">
+          <div className="s-container">
+            <h2 id="architecture-title" className="s-h2 s-gap-head">
+              From your database to a chart
+            </h2>
+            <dl className="s-rows">
+              {ARCHITECTURE.map(([title, text]) => (
+                <div key={title}>
+                  <dt>{title}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
 
         <section aria-labelledby="tools-title" className="s-section s-rule">
           <div className="s-container s-grid">

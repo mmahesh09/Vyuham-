@@ -28,7 +28,7 @@ export const RELEASES: Release[] = [
         ],
       },
       {
-        title: "Kaveri: data engineering",
+        title: "Data engineering",
         body: [
           "Upload Excel or CSV files, or connect read-only to PostgreSQL, MySQL and MariaDB, SQL Server and Amazon Redshift. Tables copy in the background and can sync incrementally.",
           "Build Bronze-to-Gold pipelines on a visual canvas. Run them on a schedule, after another pipeline, or as a backfill, and write results by replacing or merging on a key.",
@@ -36,7 +36,7 @@ export const RELEASES: Release[] = [
         ],
       },
       {
-        title: "Vyuham: analytics",
+        title: "Analytics",
         body: [
           "Ask a question in plain English and get one line, a chart and the query behind it, with a note on how the answer was worked out.",
           "Dashboards have variables, a shared date filter, auto-refresh, annotations, pivots, and forecasts with unusual points flagged on line charts.",

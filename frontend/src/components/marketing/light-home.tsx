@@ -6,10 +6,11 @@ import SlideTextButton from "@/components/kokonutui/slide-text-button";
 import { HeroSky } from "@/components/marketing/hero-sky";
 import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
 import { FeatureRail } from "@/components/marketing/feature-rail";
-import { AskVisual, EngineeringVisual, LearningVisual, MaskedVisual, ReaderVisual, ServerVisual } from "@/components/marketing/home-visuals";
+import { AskVisual, EngineeringVisual, LearningVisual } from "@/components/marketing/home-visuals";
 import { RowField } from "@/components/marketing/row-field";
 import { ServiceFigure } from "@/components/marketing/service-figure";
 import { StageField, type Field } from "@/components/marketing/stage-field";
+import { WhyExplorer } from "@/components/marketing/why-explorer";
 import LogoCloud from "@/components/ui/logo-cloud-3";
 import { OrbitingCircles } from "@/components/ui/orbiting-circles";
 import { formatDate, type PostMeta } from "@/lib/blog";
@@ -256,46 +257,24 @@ export function RowsSection() {
   );
 }
 
-/* ---------- Three cards: the drawing in its frame, the words under it ---------- */
+/* ---------- Why did it change: the app's Why panel, on the sample's twelve months ---------- */
 
-const CARDS = [
-  {
-    visual: <MaskedVisual />,
-    title: "Discretion, enforced once",
-    text: "Mask a column and it stays concealed from that role in every query, dashboard, export and share link. Masked values never reach the AI.",
-  },
-  {
-    visual: <ReaderVisual />,
-    title: "Access confined to reading",
-    text: "Every session is read-only. Should your login possess the power to alter data, Vyuham alerts you and supplies the SQL for one that cannot.",
-  },
-  {
-    visual: <ServerVisual />,
-    title: "Our cloud, or your own premises",
-    text: "Operate the entire platform yourself with Docker Compose. AI and outgoing email remain dormant until an administrator enables them.",
-  },
-];
-
-export function ControlSection() {
+export function WhySection() {
   return (
-    <section id="security" aria-labelledby="security-title" className="d-sec d-control">
+    <section id="why" aria-labelledby="why-title" className="d-sec d-why">
       <div className="d-head">
-        <h2 id="security-title" className="d-h2">
-          Sovereignty over your data, by design
+        <h2 id="why-title" className="d-h2">
+          Every change, called to account
         </h2>
-        <p className="d-lead">Two-factor sign-in and sign-in history accompany every plan. Workspace roles and an audit log distinguish the larger ones.</p>
+        <p className="d-lead">Select a month. Vyuham sets it against the one before and names the part of the business that moved the figure.</p>
       </div>
-      <ul className="d-cards">
-        {CARDS.map(({ visual, title, text }) => (
-          <li key={title}>
-            {visual}
-            <div>
-              <h3>{title}</h3>
-              <p>{brand(text)}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <WhyExplorer />
+      <div className="w-foot">
+        <p>Drawn from the sample workspace: twelve months, 5,475 orders. On your own dashboards, choose “Why?” above a chart.</p>
+        <Link href="/try" className="d-btn">
+          Try with sample data
+        </Link>
+      </div>
     </section>
   );
 }

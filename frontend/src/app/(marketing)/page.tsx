@@ -9,7 +9,7 @@ import { Announcement } from "@/components/marketing/announcement";
 import { GlyphField } from "@/components/marketing/glyph-field";
 import {
   ClosingSection,
-  ControlSection,
+  WhySection,
   FeaturesSection,
   LightHero,
   PrinciplesSection,
@@ -147,7 +147,7 @@ export default async function LandingPage() {
           <FeaturesSection />
           <PrinciplesSection />
           <RowsSection />
-          <ControlSection />
+          <WhySection />
           <section id="faq" aria-labelledby="faq-title" className="d-day">
             <div className="d-in d-faq">
               <div className="d-faq__side">

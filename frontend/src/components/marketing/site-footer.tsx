@@ -3,56 +3,26 @@ import Link from "next/link";
 
 import { LogoMark } from "@/components/layout/logo";
 import { TrackedLink } from "@/components/marketing/tracked-link";
+import { MENUS } from "@/content/navigation";
 import { LINKEDIN_URL, SITE_NAME } from "@/lib/site";
 
 import "./site-footer.css";
 
 type LinkList = [label: string, href: string][];
 
-const COLUMNS: { title: string; links: LinkList }[] = [
-  {
-    title: "Platform",
-    links: [
-      ["Data Analytics", "/product/analytics"],
-      ["Data Engineering", "/product/data-engineering"],
-      ["Machine Learning", "/#machine-learning"],
-      ["Platform overview", "/platform"],
-    ],
-  },
-  {
-    title: "Get started",
-    links: [
-      ["Try sample data", "/try"],
-      ["Pricing", "/pricing"],
-      ["Downloads", "/downloads"],
-      ["Log in", "/login"],
-    ],
-  },
-  {
-    title: "Resources",
-    links: [
-      ["Documentation", "/docs"],
-      ["Glossary", "/glossary"],
-      ["Blog", "/blog"],
-      ["Integrations", "/integrations"],
-    ],
-  },
-  {
-    title: "Support",
-    links: [
-      ["Support center", "/support-center"],
-      ["Help center", "/help"],
-      ["System status", "/status"],
-    ],
-  },
-  {
-    title: "Company",
-    links: [
-      ["About", "/about"],
-      ["Our story", "/story"],
-    ],
-  },
-];
+/** The navbar's menus, less what isn't built and the legal pages (they have the last row), plus a few pages only listed here. */
+const EXTRA: Record<string, LinkList> = {
+  Platform: [["Pricing", "/pricing"]],
+  Developers: [["System status", "/status"]],
+  Company: [["Our story", "/story"]],
+};
+const COLUMNS = MENUS.map(({ label, items }) => ({
+  title: label,
+  links: [
+    ...items.flatMap(({ name, href }): LinkList => (href && !["/privacy", "/terms"].includes(href) ? [[name, href]] : [])),
+    ...(EXTRA[label] ?? []),
+  ],
+}));
 
 const LEGAL: LinkList = [
   ["Privacy", "/privacy"],

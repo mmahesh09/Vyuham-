@@ -1,0 +1,67 @@
+/* The homepage's "why did it change" section (WhySection in light-home.tsx). It stands open on the page: twelve months
+ * across the full width, then the verdict in large type beside the parts that moved. */
+.d-why { padding-bottom: var(--d-gap); }
+.w-why fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+
+/* ---------- The months ---------- */
+.w-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(3px, 0.9vw, 14px); border-bottom: 1px solid var(--color-rule-2) !important; }
+.w-months > :is(label, div) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: clamp(200px, 21vw, 300px) 44px; text-align: center; }
+.w-months > label { cursor: pointer; }
+.w-col { display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; border-bottom: 1px solid var(--d-line); }
+.w-col i { flex: none; height: calc((100% - 32px) * var(--h)); border-radius: 6px 6px 0 0; background: var(--color-rule-2); transition: background-color 0.25s ease; }
+.w-value { padding-bottom: 8px; font-size: 0.875rem; font-variant-numeric: tabular-nums; line-height: 1.5; color: var(--color-muted); transition: color 0.25s ease; }
+.w-name { align-self: center; font-size: 0.9375rem; color: var(--color-ink-2); }
+.w-months label:hover i { background: color-mix(in srgb, var(--color-ink) 26%, var(--color-paper)); }
+.w-months label:hover :is(.w-value, .w-name) { color: var(--color-ink); }
+.w-months [data-from] i { background: color-mix(in srgb, var(--color-ink) 46%, var(--color-paper)); }
+.w-months [data-from] .w-value { color: var(--color-ink); }
+.w-months label:has(:checked) i { background: #f76b15; }
+.w-months label:has(:checked) :is(.w-value, .w-name) { font-weight: 500; color: var(--color-ink); }
+.w-months label:has(:checked)::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: #f76b15; }
+.w-why label:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 6px; }
+
+/* ---------- The answer ---------- */
+.w-answer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px clamp(40px, 6vw, 96px); padding-top: clamp(32px, 3.6vw, 52px); }
+.w-verdict { max-width: 17em; margin: 0; font-family: var(--font-display); font-size: clamp(1.5rem, 2.5vw, 2.25rem); font-weight: 500; line-height: 1.15; letter-spacing: -0.03em; color: var(--color-ink); text-wrap: pretty; }
+.w-verdict span { color: var(--d-hot); }
+.w-from { margin: 9px 0 16px; font-size: 0.9375rem; font-variant-numeric: tabular-nums; color: var(--color-muted); }
+.w-split { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.w-split legend { float: left; margin-right: 12px; font-size: 0.9375rem; color: var(--color-muted); }
+.w-split label { display: flex; align-items: center; min-height: 40px; padding-inline: 14px; border-radius: 10px; font-size: 0.9375rem; font-weight: 500; text-transform: capitalize; color: var(--color-ink-2); cursor: pointer; transition: color 0.2s ease, background-color 0.2s ease; }
+.w-split label:hover { color: var(--color-ink); }
+.w-split label:has(:checked) { background: var(--d-raise); color: var(--color-ink); }
+.w-breakdown { min-height: 352px; } /* room for the six products, so the page holds still between splits */
+.w-parts { margin: 12px 0 0; padding: 0; list-style: none; }
+.w-parts li { display: grid; grid-template-columns: 10.5em minmax(0, 1fr) 4.4em; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--d-line); font-size: 0.9375rem; color: var(--color-ink-2); }
+.w-track { position: relative; height: 12px; }
+.w-track::before { content: ""; position: absolute; inset: -16px auto -16px 50%; width: 1px; background: var(--d-line); }
+.w-track i { position: absolute; inset: 0 0 0 50%; border-radius: 1px; background: color-mix(in srgb, var(--color-ink) 38%, var(--color-paper)); transform-origin: left; transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+.w-parts b { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; color: var(--color-ink); }
+.w-parts [data-top] > span:first-child { font-weight: 500; color: var(--color-ink); }
+.w-parts [data-top] i { background: #f76b15; }
+.w-note { margin: 14px 0 0; font-size: 0.875rem; color: var(--color-muted); }
+
+.w-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px; margin-top: 24px; }
+.w-foot p { max-width: 44em; margin: 0; font-size: 0.9375rem; line-height: 1.55; color: var(--color-ink-2); text-wrap: pretty; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .w-col i { animation: w-rise 0.7s calc(var(--i) * 45ms) cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .w-value { animation: w-show 0.3s calc(0.45s + var(--i) * 45ms) ease-out backwards; }
+}
+@keyframes w-rise { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes w-show { from { opacity: 0; } }
+
+@media (max-width: 60rem) {
+  .w-answer { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 40rem) {
+  .w-name { font-size: 0.6875rem; }
+  /* No room for twelve figures: the two months being compared keep theirs */
+  .w-value { align-self: center; font-size: 0.75rem; white-space: nowrap; }
+  .w-months > :is(label, div):not([data-from], :has(:checked)) .w-value { visibility: hidden; }
+  .w-months [data-from] .w-value { translate: -8px; }
+  .w-months label:has(:checked) .w-value { translate: 8px; }
+  .w-split label { min-height: 44px; }
+  .w-parts li { grid-template-columns: 9em minmax(0, 1fr) 3.8em; gap: 8px; font-size: 0.875rem; }
+}
+@media (prefers-reduced-motion: reduce) { .w-col i, .w-value, .w-track i, .w-split label { transition: none; } }

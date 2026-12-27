@@ -1,126 +1,189 @@
 "use client";
 
-import {
-  ArrowRight,
-  BarChart3,
-  BookA,
-  BookOpen,
-  BrainCircuit,
-  ChevronDown,
-  Download,
-  LayoutGrid,
-  LifeBuoy,
-  Menu,
-  MousePointerClick,
-  Newspaper,
-  Workflow,
-  type LucideIcon,
-} from "lucide-react";
+import { NavigationMenu } from "@base-ui/react/navigation-menu";
+import { ChevronDown, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { Logo } from "@/components/layout/logo";
+import { NavFigure } from "@/components/marketing/nav-figure";
 import { ThemeSwitch } from "@/components/marketing/theme-switch";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { area } from "@/content/platform";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { MENUS, menuFor, type NavItem, type NavMenu } from "@/content/navigation";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-type NavLink = { href: string; label: string; match: (path: string) => boolean };
-type MenuItem = { href: string; name: string; kind?: string; text: string; icon: LucideIcon };
+import "./site-nav.css";
 
-/** The "Platform" menu: the three services, then the overview. Machine learning has no page of its own yet. */
-export const PRODUCTS: MenuItem[] = [
-  { href: area("analytics").href, name: "Data Analytics", text: area("analytics").summary, icon: BarChart3 },
-  { href: area("data-engineering").href, name: "Data Engineering", text: area("data-engineering").summary, icon: Workflow },
-  { href: "/#machine-learning", name: "Machine Learning", kind: "Rolling out", text: "Predict a column, with models tested on rows they never saw.", icon: BrainCircuit },
-  { href: "/platform", name: "Platform overview", text: "How the services work together on your own data.", icon: LayoutGrid },
-];
-/** The "Resources" menu: the docs, the glossary, the blog, help and support, and the downloads. */
-export const RESOURCES: MenuItem[] = [
-  { href: "/docs", name: "Documentation", text: "Step-by-step guides from first upload to Gold tables and roles.", icon: BookOpen },
-  { href: "/glossary", name: "Glossary", text: "Data engineering, analytics and machine learning terms in plain words.", icon: BookA },
-  { href: "/blog", name: "Blog", text: "Guides to data engineering, analytics and AI, and product news.", icon: Newspaper },
-  { href: "/support-center", name: "Help & support", text: "Help articles, system status and a way to reach the team.", icon: LifeBuoy },
-  { href: "/downloads", name: "Downloads", text: "Vyuham for Windows and for your own server, coming soon.", icon: Download },
-];
-type SideLinks = { title: string; links: [label: string, href: string][] };
-const PLATFORM_SIDE: SideLinks = { title: "Databases", links: [["PostgreSQL", "/integrations/postgresql"], ["MySQL and MariaDB", "/integrations/mysql"], ["SQL Server", "/integrations/sql-server"], ["All integrations", "/integrations"]] };
-const RESOURCES_SIDE: SideLinks = { title: "More", links: [["Help center", "/help"], ["System status", "/status"], ["Integrations", "/integrations"], ["About Vyuham", "/about"]] };
-const TRY = { href: "/try", label: "Try Vyuham with sample data" };
-const productsActive = (p: string) => p.startsWith("/try") || p.startsWith("/product") || p.startsWith("/platform");
-const resourcesActive = (p: string) =>
-  ["/docs", "/glossary", "/blog", "/help", "/support-center", "/status", "/downloads"].some((r) => p.startsWith(r));
-
-export const NAV: NavLink[] = [
-  { href: "/", label: "Home", match: (p) => p === "/" },
-  { href: "/pricing", label: "Pricing", match: (p) => p.startsWith("/pricing") },
-  { href: "/about", label: "About", match: (p) => p.startsWith("/about") },
-];
-
-/** A desktop menu, laid out like modal.com's: the items two by two, then a ruled column of short links. */
-function NavMenu({ label, items, active, side }: { label: string; items: MenuItem[]; active: boolean; side: SideLinks }) {
+/** A page in a menu. One without an address isn't built yet, so it is named and marked but can't be followed. */
+function MenuCard({ item: { name, text, href, note, figure } }: { item: NavItem }) {
+  const body = (
+    <>
+      {figure && <NavFigure kind={figure} />}
+      <span className="n-name">
+        {name} {note && <small>{note}</small>}
+        {!href && <small className="n-soon">Coming soon</small>}
+      </span>
+      <span className="n-text">{text}</span>
+    </>
+  );
+  if (!href) return <span className="n-card">{body}</span>;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<button type="button" data-active={active || undefined} className="s-nav__link group gap-1" />}>
-        {label}
-        <ChevronDown className="size-3.5 opacity-70 transition-transform duration-200 group-data-[popup-open]:rotate-180 motion-reduce:transition-none" aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" sideOffset={18} className="s-menu w-[min(860px,94vw)] rounded-3xl p-7">
-        <div className="s-menu__main">
-          <p>{label}</p>
-          {items.map(({ href, name, kind, text, icon: Icon }) => (
-            <DropdownMenuItem key={name} render={<Link href={href} />} className="s-menu__item flex-col items-start gap-1 rounded-xl p-3">
-              <span className="s-menu__name">
-                <Icon aria-hidden /> {name} {kind && <small>{kind}</small>}
-              </span>
-              <span className="s-menu__text">{text}</span>
-            </DropdownMenuItem>
-          ))}
-        </div>
-        <div className="s-menu__side">
-          <p>{side.title}</p>
-          {side.links.map(([name, href]) => (
-            <DropdownMenuItem key={name} render={<Link href={href} />} className="s-menu__link min-h-10 rounded-xl px-3 py-2">
-              {name}
-            </DropdownMenuItem>
-          ))}
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <NavigationMenu.Link closeOnClick render={<Link href={href} />} className="n-card">
+      {body}
+    </NavigationMenu.Link>
   );
 }
 
-/** A menu's items in the mobile sheet, boxed under the menu's name. */
-function MobileGroup({ label, items, pathname, onNavigate, children }: { label: string; items: MenuItem[]; pathname: string; onNavigate: () => void; children?: ReactNode }) {
+/** What a menu opens to: pages drawn in dots with the plain ones in a ruled column, or one drawing beside the list. */
+function MenuPanel({ menu: { items, intro } }: { menu: NavMenu }) {
+  const drawn = items.filter((i) => i.figure);
+  const plain = items.filter((i) => !i.figure);
   return (
-    <div className="my-1 flex flex-col gap-1 rounded-2xl border border-line p-1.5" role="group" aria-label={label}>
-      <p className="px-3 pb-0.5 pt-1.5 text-[12px] font-medium text-faint">{label}</p>
-      {items.map(({ href, name, kind, icon: Icon }) => {
-        const active = pathname.startsWith(href);
-        return (
-          <Link
-            key={name}
-            href={href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex min-h-12 items-center gap-3 rounded-full px-3 text-[15px] transition-colors",
-              active ? "bg-surface-2 text-text" : "text-muted hover:bg-surface hover:text-text",
-            )}
-          >
-            <Icon className="size-4 shrink-0 text-faint" aria-hidden />
-            <span>
-              <span className="font-medium text-text">{name}</span>
-              {kind && <span className="text-[13px] text-faint"> ({kind})</span>}
-            </span>
-          </Link>
-        );
-      })}
-      {children}
+    <div className="n-panel" data-kind={intro ? "list" : plain.length ? "split" : "drawn"}>
+      {intro && (
+        <div className="n-intro">
+          <NavFigure kind={intro.figure} />
+          <p>{intro.text}</p>
+        </div>
+      )}
+      {[drawn, plain].map(
+        (list, i) =>
+          list.length > 0 && (
+            <ul key={i} className={i ? "n-plain" : "n-drawn"}>
+              {list.map((item) => (
+                <li key={item.name}>
+                  <MenuCard item={item} />
+                </li>
+              ))}
+            </ul>
+          ),
+      )}
     </div>
+  );
+}
+
+/** The links in the bar. The menus share one panel, as wide as the bar, which resizes as you move between them. */
+function DesktopNav({ pathname, bar }: { pathname: string; bar: RefObject<HTMLElement | null> }) {
+  const here = menuFor(pathname);
+  const pricing = pathname.startsWith("/pricing");
+  return (
+    <NavigationMenu.Root aria-label="Main" className="s-nav__links max-lg:hidden">
+      <NavigationMenu.List className="flex items-center">
+        {MENUS.map((menu) => (
+          <NavigationMenu.Item key={menu.label} value={menu.label}>
+            <NavigationMenu.Trigger className="s-nav__link gap-1" data-here={menu.label === here || undefined}>
+              {menu.label}
+              <NavigationMenu.Icon className="n-chevron">
+                <ChevronDown className="size-3.5" aria-hidden />
+              </NavigationMenu.Icon>
+            </NavigationMenu.Trigger>
+            <NavigationMenu.Content className="n-content">
+              <MenuPanel menu={menu} />
+            </NavigationMenu.Content>
+          </NavigationMenu.Item>
+        ))}
+        <NavigationMenu.Item>
+          <NavigationMenu.Link render={<Link href="/pricing" />} aria-current={pricing ? "page" : undefined} data-here={pricing || undefined} className="s-nav__link">
+            Pricing
+          </NavigationMenu.Link>
+        </NavigationMenu.Item>
+      </NavigationMenu.List>
+      <NavigationMenu.Portal>
+        <NavigationMenu.Positioner anchor={bar} sideOffset={8} collisionPadding={0} className="n-positioner">
+          <NavigationMenu.Popup className="site n-popup">
+            <NavigationMenu.Viewport className="n-viewport" />
+          </NavigationMenu.Popup>
+        </NavigationMenu.Positioner>
+      </NavigationMenu.Portal>
+    </NavigationMenu.Root>
+  );
+}
+
+/** One menu on phones and tablets: a large row that opens to its pages. Opening one closes the last. */
+function MobileGroup({ menu: { label, items }, open, pathname }: { menu: NavMenu; open: boolean; pathname: string }) {
+  return (
+    <details name="site-menu" open={open}>
+      <summary className="n-row" data-here={open || undefined}>
+        {label} <ChevronDown aria-hidden />
+      </summary>
+      <ul>
+        {items.map(({ href, name, note, text }) => {
+          const body = (
+            <>
+              <b>{name}</b> {note && <small>{note}</small>}
+              {!href && <small className="n-soon">Coming soon</small>}
+              <span className="n-text">{text}</span>
+            </>
+          );
+          return (
+            <li key={name}>
+              {href ? (
+                <Link href={href} aria-current={pathname === href ? "page" : undefined}>
+                  {body}
+                </Link>
+              ) : (
+                <span>{body}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
+/** Phones and tablets: the menu fills the screen under the same bar, with log in and sign up always in reach. */
+function MobileNav({ pathname }: { pathname: string }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    // Turning a tablet to landscape brings the desktop bar back, so the menu steps aside
+    const wide = window.matchMedia("(min-width: 64rem)");
+    const close = () => wide.matches && setOpen(false);
+    wide.addEventListener("change", close);
+    return () => wide.removeEventListener("change", close);
+  }, []);
+  const here = menuFor(pathname);
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="s-nav__menu lg:hidden">
+        <Menu className="size-5" aria-hidden />
+      </button>
+      <SheetContent side="top" showCloseButton={false} className="site n-sheet" data-lenis-prevent>
+        <SheetTitle className="sr-only">Menu</SheetTitle>
+        <div className="s-nav n-sheet__bar">
+          <div className="s-container">
+            <div className="s-nav__pill">
+              <Logo href="/" />
+              <div className="s-nav__actions">
+                <ThemeSwitch />
+                <SheetClose className="s-nav__menu" aria-label="Close menu">
+                  <X className="size-5" aria-hidden />
+                </SheetClose>
+              </div>
+            </div>
+          </div>
+        </div>
+        <nav aria-label="Main" className="n-sheet__links" onClick={(e) => (e.target as Element).closest("a") && setOpen(false)}>
+          {MENUS.map((menu) => (
+            <MobileGroup key={menu.label} menu={menu} open={menu.label === here} pathname={pathname} />
+          ))}
+          <Link href="/pricing" aria-current={pathname.startsWith("/pricing") ? "page" : undefined} className="n-row">
+            Pricing
+          </Link>
+        </nav>
+        <div className="n-sheet__foot">
+          <Link href="/login" onClick={() => setOpen(false)} className="s-btn s-btn--ghost">
+            Log in
+          </Link>
+          <TrackedLink place="nav-menu" href="/signup" className="s-btn s-btn--primary">
+            Start for free
+          </TrackedLink>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -147,131 +210,36 @@ function useOverDaylight(pathname: string) {
 }
 
 /**
- * The marketing navbar: a floating pill, the same on every page. The logo on the left, four links in the middle
- * (Platform ▾ (the three services and the overview) · Resources ▾ (Docs, Glossary, Blog, Help & support, Downloads) · Pricing · About), log in
- * and an orange free-account button on the right. `bar` stays 12px from the top of the window; `overlay` is the same
- * bar without the stickiness, for pages that place it over their own first section.
- * Below lg the links move into a slide-in sheet, where the products are listed under their own heading.
+ * The marketing navbar: a floating pill, the same on every page. The logo on the left, the five menus of
+ * src/content/navigation.ts and Pricing in the middle, log in and an orange free-account button on the right. An orange dot marks the
+ * page you are on. `bar` stays 12px from the top of the window; `overlay` is the same bar without the stickiness, for
+ * pages that place it over their own first section. Below lg the links move into a full-screen menu.
  */
 export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
   const pathname = usePathname() ?? "/";
-  const [open, setOpen] = useState(false);
+  const bar = useRef<HTMLElement>(null);
   const day = useOverDaylight(pathname);
-  const overlay = variant === "overlay";
-  const link = (l: NavLink) => {
-    const active = l.match(pathname);
-    return (
-      <Link
-        key={l.href}
-        href={l.href}
-        aria-current={active ? "page" : undefined}
-        className="s-nav__link"
-      >
-        {l.label}
-      </Link>
-    );
-  };
 
   return (
-    <header
-      data-day={day || undefined}
-      className={cn("s-nav z-30 font-display", overlay ? "relative" : "sticky top-3")}
-    >
+    <header ref={bar} data-day={day || undefined} className={cn("s-nav z-30 font-display", variant === "overlay" ? "relative" : "sticky top-3")}>
       <div className="s-container">
         <div className="s-nav__pill">
           <Logo href="/" />
-          <nav aria-label="Main" className="s-nav__links max-lg:hidden">
-            <NavMenu label="Platform" items={PRODUCTS} active={productsActive(pathname)} side={PLATFORM_SIDE} />
-            <NavMenu label="Resources" items={RESOURCES} active={resourcesActive(pathname)} side={RESOURCES_SIDE} />
-            {NAV.slice(1).map(link)}
-          </nav>
-
+          <DesktopNav pathname={pathname} bar={bar} />
           <div className="s-nav__actions">
-            <ThemeSwitch />
+            <span className="max-sm:hidden">
+              <ThemeSwitch />
+            </span>
             <Link href="/login" className="s-nav__link max-sm:hidden">
               Log in
             </Link>
-            <TrackedLink
-              place="nav"
-              href="/signup"
-              className="s-btn s-btn--primary s-nav__cta max-sm:hidden"
-            >
+            <TrackedLink place="nav" href="/signup" className="s-btn s-btn--primary s-nav__cta">
               Start for free
             </TrackedLink>
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              aria-label="Open menu"
-              aria-expanded={open}
-              className="s-nav__menu lg:hidden"
-            >
-              <Menu className="size-5" aria-hidden />
-            </button>
+            <MobileNav pathname={pathname} />
           </div>
         </div>
       </div>
-
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="w-[min(320px,88vw)] gap-6 border-line bg-bg px-4 py-5 font-display">
-          <SheetTitle className="sr-only">Menu</SheetTitle>
-          <div className="pr-10">
-            <Logo href="/" />
-          </div>
-          <nav aria-label="Main" className="flex flex-col gap-1">
-            {NAV.map((l, i) => {
-              const active = l.match(pathname);
-              return (
-                <Fragment key={l.href}>
-                  <Link
-                    href={l.href}
-                    onClick={() => setOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex min-h-12 items-center rounded-full px-3 text-[16px] transition-colors",
-                      active ? "bg-surface-2 font-medium text-text" : "text-muted hover:bg-surface hover:text-text",
-                    )}
-                  >
-                    {l.label}
-                  </Link>
-                  {i === 0 && (
-                    <MobileGroup label="Platform" items={PRODUCTS} pathname={pathname} onNavigate={() => setOpen(false)}>
-                      <Link
-                        href={TRY.href}
-                        onClick={() => setOpen(false)}
-                        aria-current={pathname.startsWith(TRY.href) ? "page" : undefined}
-                        className={cn(
-                          "flex min-h-11 items-center gap-3 rounded-full px-3 text-[14px] transition-colors",
-                          pathname.startsWith(TRY.href) ? "bg-surface-2 text-text" : "text-muted hover:bg-surface hover:text-text",
-                        )}
-                      >
-                        <MousePointerClick className="size-4 shrink-0 text-faint" aria-hidden />
-                        {TRY.label}
-                      </Link>
-                    </MobileGroup>
-                  )}
-                  {i === 0 && <MobileGroup label="Resources" items={RESOURCES} pathname={pathname} onNavigate={() => setOpen(false)} />}
-                </Fragment>
-              );
-            })}
-          </nav>
-          <div className="mt-auto flex flex-col gap-2 border-t border-line pt-5">
-            <Link
-              href="/login"
-              onClick={() => setOpen(false)}
-              className="btn-ghost flex min-h-12 items-center justify-center rounded-xl! text-[15px] text-text"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/signup"
-              onClick={() => setOpen(false)}
-              className="btn-primary flex min-h-12 items-center justify-center gap-2 rounded-xl! text-[15px] font-medium"
-            >
-              Start for free <ArrowRight className="size-4" aria-hidden />
-            </Link>
-          </div>
-        </SheetContent>
-      </Sheet>
     </header>
   );
 }

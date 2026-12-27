@@ -1,0 +1,14 @@
+/* The Solutions page: four ruled rows, each a drawing from the menu, what the team gets, and the charts by name. */
+.v-page { --container: calc(var(--d-max) + 2 * var(--d-side)); --gutter: var(--d-side); }
+.v-hero { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: 32px clamp(40px, 6vw, 96px); padding-block: clamp(56px, 7vw, 112px) clamp(48px, 5vw, 80px); }
+.d-home .v-hero .d-h1 { max-width: 11em; font-size: clamp(2.5rem, 4.7vw, 4.25rem); font-weight: 500; line-height: 1.06; letter-spacing: -0.04em; }
+.v-row { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 3fr); align-items: start; gap: 32px clamp(32px, 4.5vw, 72px); padding-block: clamp(40px, 4.6vw, 72px); border-top: 1px solid var(--color-rule-2); scroll-margin-top: 84px; }
+.v-row .n-figure { margin: 6px 0 0; }
+.v-row .d-lead { margin-top: 16px; }
+.d-home .v-row h3 { margin: 0 0 6px; font-size: 0.9375rem; font-weight: 400; letter-spacing: 0; color: var(--color-muted); }
+.v-row ul { margin: 0 0 24px; padding: 0; list-style: none; }
+.v-row li { padding-block: 10px; border-bottom: 1px solid var(--color-rule); font-size: 1rem; line-height: 1.4; color: var(--color-ink); }
+.v-row h3 + p { margin: 0; font-size: 1rem; line-height: 1.5; color: var(--color-ink); }
+.v-row:target .n-figure [data-lit] { stroke: var(--color-ink); }
+@media (max-width: 64rem) { .v-row { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); } .v-row > :last-child { grid-column: 2; } }
+@media (max-width: 40rem) { .v-hero, .v-row { grid-template-columns: minmax(0, 1fr); } .v-row > :last-child { grid-column: auto; } .v-row .n-figure { max-width: 260px; } }

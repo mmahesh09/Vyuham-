@@ -102,7 +102,7 @@ export default function DownloadsPage() {
           </div>
         </section>
 
-        <section aria-labelledby="srv-title" className="s-section s-rule">
+        <section id="server" aria-labelledby="srv-title" className="s-section s-rule s-anchor">
           <div className="s-container s-grid">
             <div className="col-span-12 lg:col-span-5 s-stack-md">
               <h2 id="srv-title" className="s-h2">
