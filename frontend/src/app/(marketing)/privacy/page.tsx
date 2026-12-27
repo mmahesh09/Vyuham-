@@ -6,12 +6,13 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { LEGAL, PRIVACY_VERSION } from "@/lib/legal";
 
 // Bump PRIVACY_VERSION in src/lib/legal.ts when this page changes.
-const UPDATED = "19 November 2026";
+const UPDATED = "27 December 2026";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
     "How Vyuham collects, uses and protects personal data under India's Digital Personal Data Protection Act, 2023. We never collect card numbers and never sell or train AI on your data.",
+  alternates: { canonical: "/privacy" },
 };
 
 const SECTIONS = [
@@ -67,7 +68,7 @@ export default function PrivacyPage() {
             <p className="s-small">Last updated {UPDATED}, version {PRIVACY_VERSION}</p>
             <h1 className="s-h1 s-h1--s">Privacy Policy</h1>
             <p className={p}>
-              This policy explains how {LEGAL.entity} (&ldquo;Vyuham&rdquo;, &ldquo;we&rdquo;) handles personal data when you use
+              This policy explains how {LEGAL.entity ? <>{LEGAL.entity} (&ldquo;Vyuham&rdquo;, &ldquo;we&rdquo;)</> : <>the operator of Vyuham (&ldquo;Vyuham&rdquo;, &ldquo;we&rdquo;)</>} handles personal data when you use
               vyuham and its website. It is written to meet India&apos;s <strong className="text-text">Digital Personal Data Protection Act, 2023</strong>{" "}
               (&ldquo;DPDP Act&rdquo;) and the <strong className="text-text">Digital Personal Data Protection Rules, 2025</strong>. In those laws,
               you are the <em>Data Principal</em> and, for your account data, we are the <em>Data Fiduciary</em>.
@@ -84,7 +85,7 @@ export default function PrivacyPage() {
                 <p className="mb-2 text-sm font-semibold text-highlight">What we use</p>
                 <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[16px] text-muted">
                   <li>Your name, work email and company, to run your account</li>
-                  <li>The spreadsheets you upload, only to build <em>your</em> charts</li>
+                  <li>The files you upload and the database tables you pick, only to build <em>your</em> charts and answers</li>
                   <li>How the charts and dashboards are used (which chart types, filters and views), to improve the product</li>
                 </ul>
               </div>
@@ -108,11 +109,11 @@ export default function PrivacyPage() {
               and how it is processed, so we are its <strong className="text-text">Data Fiduciary</strong>.
             </li>
             <li className={li}>
-              <strong className="text-text">Data inside the files you upload</strong>. A spreadsheet may contain your own customers&apos;,
+              <strong className="text-text">Data inside the files you upload and the databases you connect</strong>. It may contain your own customers&apos;,
               employees&apos; or suppliers&apos; details. Your organisation decides what goes in and why, so your organisation is the Data
               Fiduciary for it. We process it <strong className="text-text">only on your instructions</strong>, as your{" "}
               <strong className="text-text">Data Processor</strong> (section 8(2) of the DPDP Act), to show you your charts and
-              answers. You are responsible for having a lawful basis to upload it. We recommend leaving out columns you don&apos;t need
+              answers. You are responsible for having a lawful basis to bring it here. We recommend leaving out columns you don&apos;t need
               for reporting, such as phone numbers, addresses or ID numbers.
             </li>
           </ul>
@@ -131,8 +132,10 @@ export default function PrivacyPage() {
                 {[
                   ["Account", "Name, work email, company name, password (stored only as a one-way hash), Google or Apple sign-in ID if you use it", "Creating and securing your account"],
                   ["Profile and team", "Role, phone number, time zone, working hours, signature image, status (Available, Busy, On leave…), leave type (sick, casual or paid), leave dates and backup person", "Showing teammates who you are, when you're available and who covers for you"],
-                  ["Uploaded data", "CSV and Excel files, the columns detected in them, and the tables we build from them", "Building your charts, dashboards and answers"],
+                  ["Uploaded data", "CSV, Excel, JSON and Parquet files, the columns detected in them, and the tables we build from them", "Building your charts, dashboards and answers"],
+                  ["Database connections", "The address, user name and password you enter (the password is encrypted), and a copy of the tables you pick", "Reading your tables and answering from the copy"],
                   ["Chart and dashboard usage", "Chart types you create, filters and date ranges you apply, dashboards you open, features you click", "Improving the product (see section 4)"],
+                  ["AI requests", "Which AI feature was used, the model, token counts, timing and what it proposed. The prompt isn't stored", "Showing your team what AI proposed and measuring usage"],
                   ["Technical", "IP address, browser and device type stored with your sign-in session, error logs", "Keeping you signed in, preventing fraud and abuse, fixing bugs"],
                   ["Team and tasks", "Invite links (and the invitee's email if you type one), workspace roles, data tasks: title, details, assignee, priority, dates and the dataset or dashboard they're about", "Letting teams work together on their data"],
                   ["Alerts, automations and SQL", "Alert rules and their history, digest schedules, the emails and webhook URLs you add, saved SQL queries", "Notifying you about your numbers and saving your work"],
@@ -162,7 +165,7 @@ export default function PrivacyPage() {
             </li>
             <li className={li}>
               <strong className="text-text">We don&apos;t use your customers&apos; personal information.</strong> We don&apos;t look up,
-              profile, contact, enrich or build lists from the people whose details appear in your uploaded files. Their data is used for one
+              profile, contact, enrich or build lists from the people whose details appear in your files or databases. Their data is used for one
               thing only: computing <em>your</em> charts, totals and answers.
             </li>
             <li className={li}>
@@ -170,12 +173,12 @@ export default function PrivacyPage() {
               don&apos;t use it for targeted advertising or behavioural monitoring.
             </li>
             <li className={li}>
-              <strong className="text-text">No AI training on your data.</strong> We don&apos;t use your uploaded data or account data to
+              <strong className="text-text">No AI training on your data.</strong> We don&apos;t use your files, database copies or account data to
               train AI models.
             </li>
             <li className={li}>
-              <strong className="text-text">No tracking cookies</strong> and no advertising scripts. We use cookie-free website analytics to
-              count page visits (see section 12).
+              <strong className="text-text">No tracking cookies</strong> and no advertising scripts. Our analytics run without cookies (see
+              section 12).
             </li>
           </ul>
 
@@ -194,11 +197,22 @@ export default function PrivacyPage() {
 
           <H2 id="ai">5. AI features</H2>
           <p className={p}>
-            Vyuham doesn&apos;t currently send your data to a third-party AI model. Suggested charts, plain-English answers and insight
-            summaries are produced on our own servers using rules and calculations from your data.
+            <strong className="text-text">AI is switched off on the hosted service today</strong>, so nothing from your workspace is sent to
+            an AI provider. Suggested charts, plain-English answers and insight summaries are produced on our own servers using rules and
+            calculations from your data.
           </p>
           <p className={p}>
-            If we add an AI provider, we will update this policy first and tell you what would be sent, why, and which choices you have.
+            The product includes features that use Claude, a model made by Anthropic. If we switch them on, they would send your question,
+            the names and types of the tables and columns you can see, row counts and a few example values from columns not marked
+            sensitive. SQL you ask it to explain or fix would be sent as you wrote it. One optional feature, the data analyst agent, would
+            also send rows from query results.
+          </p>
+          <p className={p}>
+            We will update this policy and tell you before we switch them on.{" "}
+            <Link href="/docs/ai-data-flow" className="s-link">
+              AI and your data
+            </Link>{" "}
+            lists what each feature sends and holds back.
           </p>
 
           <H2 id="purposes">6. Why we process data (lawful basis)</H2>
@@ -233,6 +247,11 @@ export default function PrivacyPage() {
               DPDP-level protection.
             </li>
             <li className={li}>
+              <strong className="text-text">PostHog</strong>, our product analytics provider. While you are signed in it receives your user
+              ID, name, email, role, the pages you open and the features you use, with error reports. Page text and filter values are left
+              out of page and click events. Our PostHog project is on its United States service.
+            </li>
+            <li className={li}>
               <strong className="text-text">Places you choose to send alerts to.</strong> If you set up an alert or automation with an
               email address or a webhook (for example Slack, Microsoft Teams or Zapier), the alert text or dashboard headlines are sent
               there. That service&apos;s own privacy terms then apply to what it receives.
@@ -246,7 +265,7 @@ export default function PrivacyPage() {
           <H2 id="retention">8. How long we keep data</H2>
           <ul className="flex list-disc flex-col gap-2 pl-5">
             <li className={li}>Account and profile data: while your account is active.</li>
-            <li className={li}>Uploaded files and the tables built from them: until you delete them or your account.</li>
+            <li className={li}>Uploaded files, copies of database tables and the tables built from them: until you delete them or the workspace. During the beta they can also be lost, so keep your originals.</li>
             <li className={li}>Leave history: while your account is active, so you and your team have a record.</li>
             <li className={li}>Data tasks: while the workspace exists. If someone leaves the workspace, their tasks stay but become unassigned.</li>
             <li className={li}>Invite links: until used, revoked or expired (7 days).</li>
@@ -288,8 +307,8 @@ export default function PrivacyPage() {
             </li>
           </ul>
           <p className={p}>
-            To use any of these rights, email {LEGAL.grievanceEmail} from your account email. We may ask you to confirm your identity before
-            acting. If your data came to us inside an organisation&apos;s uploaded file, please contact that organisation first. They are the
+            To use any of these rights, {LEGAL.grievanceEmail ? <>email {LEGAL.grievanceEmail} from your account email</> : <>sign in and write to us through the <Link href="/support-center#contact" className="s-link">support center</Link></>}. We may ask you to confirm your identity before
+            acting. If your data came to us inside an organisation&apos;s files or database, please contact that organisation first. They are the
             Data Fiduciary, and we will help them respond.
           </p>
           <p className={p}>
@@ -323,7 +342,8 @@ export default function PrivacyPage() {
           </p>
           <p className={p}>
             We use Vercel Web Analytics to understand website traffic in aggregate, such as pages viewed, referring sites, device type and
-            approximate country. It doesn&apos;t use cookies.
+            approximate country. We use PostHog for product analytics and error reports, set up so that it keeps nothing in your browser and records no
+            sessions. Neither uses cookies.
           </p>
           <p className={p}>
             The{" "}
@@ -335,7 +355,8 @@ export default function PrivacyPage() {
 
           <H2 id="transfers">13. Where data is stored</H2>
           <p className={p}>
-            Your data is stored in {LEGAL.hosting}. Some service providers, such as hosting, analytics or email providers, may process data outside India. The DPDP
+            {LEGAL.hosting ? <>Your data is stored in {LEGAL.hosting}.</> : <>We will name the hosting region here once it is confirmed. Until then, assume your data may be stored outside India.</>}{" "}
+            Some service providers, such as hosting, analytics or email providers, may process data outside India. The DPDP
             Act allows this except to countries the Central Government restricts, and we will not transfer data to any restricted country.
           </p>
 
@@ -347,14 +368,28 @@ export default function PrivacyPage() {
 
           <H2 id="contact">15. Grievance Officer and contact</H2>
           <div className="rounded-xl border border-line bg-surface p-5 text-[15px] leading-relaxed text-muted">
-            <p className="font-semibold text-text">{LEGAL.entity}</p>
-            <p>{LEGAL.address}</p>
-            <p className="mt-3">
-              Grievance Officer: <span className="text-text">{LEGAL.grievanceOfficer}</span>
-            </p>
-            <p>
-              Email: <span className="text-highlight">{LEGAL.grievanceEmail}</span>
-            </p>
+            {LEGAL.entity && <p className="font-semibold text-text">{LEGAL.entity}</p>}
+            {LEGAL.address && <p>{LEGAL.address}</p>}
+            {LEGAL.grievanceOfficer && (
+              <p className="mt-3">
+                Grievance Officer: <span className="text-text">{LEGAL.grievanceOfficer}</span>
+              </p>
+            )}
+            {LEGAL.grievanceEmail && (
+              <p>
+                Email: <span className="text-highlight">{LEGAL.grievanceEmail}</span>
+              </p>
+            )}
+            {!(LEGAL.entity && LEGAL.address && LEGAL.grievanceOfficer && LEGAL.grievanceEmail) && (
+              <p>
+                The registered company details and the Grievance Officer&apos;s name and email are not all published yet. They will appear
+                here. Until then, sign in and write to us through the{" "}
+                <Link href="/support-center#contact" className="s-link">
+                  support center
+                </Link>
+                .
+              </p>
+            )}
           </div>
         </article>
       </main>

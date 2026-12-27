@@ -181,7 +181,7 @@ const PRINCIPLES = [
   {
     figure: <ServiceFigure kind="analytics" label="Four bars of rising height, drawn in orange dots." />,
     title: "Data analytics",
-    text: "For every question the AI submits a plan. Vyuham verifies each column, filter and date in it before the query proceeds.",
+    text: "Every question becomes a plan. Vyuham verifies each column, filter and date in it before the query proceeds.",
   },
   {
     figure: <ServiceFigure kind="engineering" label="Three stacked layers drawn in dots: bronze, silver and gold." />,

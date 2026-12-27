@@ -421,7 +421,7 @@
           ]
         },
         {
-          "label": "Masked columns never reach the AI, 2FA, sign-in history",
+          "label": "Column masking, 2FA, sign-in history",
           "values": [
             "Included",
             "Included",

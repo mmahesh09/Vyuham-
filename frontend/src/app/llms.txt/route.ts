@@ -22,7 +22,7 @@ Key facts:
 - Analytics: plain-English questions, dashboards, a SQL Workbench, metrics, alerts and scheduled reports.
 - Data engineering: pipelines of SQL steps, dynamic tables that refresh on a schedule, data quality rules and lineage.
 - Governance: roles per workspace, column masking and hidden columns, enforced inside the query engine.
-- AI: an assistant that writes, explains and fixes SQL and drafts pipelines. Changes it proposes are shown for approval before anything runs.
+- AI help (coming soon to the hosted service): writes, explains and fixes SQL and drafts pipelines for a person to approve. Plain-English questions work today by rules.
 - Automation: pipeline schedules, cron and run-after triggers, alerts by app, email or webhook, scheduled digests, reports and SQL, and refresh hooks for Airflow, Airbyte or cron.
 - Operations: self-hosting with Docker Compose, optional OpenTelemetry traces, metrics and logs in Grafana, pipeline run history with per-step logs, and workload reports.
 

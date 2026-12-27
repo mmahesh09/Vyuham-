@@ -8,8 +8,31 @@ import posthog from "posthog-js";
 const posthogToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
 const isDev = process.env.NODE_ENV === "development";
 
+/** Page addresses hold dashboard filters, which can be values from someone's data, so query strings stay here. */
+function withoutQueries(value: unknown): unknown {
+  if (typeof value === "string") return /^https?:/.test(value) ? value.split("?")[0] : value;
+  if (Array.isArray(value)) return value.map(withoutQueries);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, v]) => [key.split("?")[0], withoutQueries(v)]));
+  return value;
+}
+
 if (posthogToken) {
   posthog.init(posthogToken, {
+    // The /cookies and /privacy pages promise all of this: nothing kept in the browser (and anything an earlier version
+    // kept is deleted), no session recordings, and no text from the page in click events.
+    disable_persistence: true,
+    disable_session_recording: true,
+    capture_heatmaps: false,
+    mask_all_text: true,
+    mask_all_element_attributes: true,
+    advanced_disable_feature_flags: true, // none are used, and the request for them carries the full address
+    before_send: (event) =>
+      event && {
+        ...event,
+        properties: withoutQueries(event.properties) as typeof event.properties,
+        $set: withoutQueries(event.$set) as typeof event.$set,
+        $set_once: withoutQueries(event.$set_once) as typeof event.$set_once,
+      },
     // Same-origin reverse proxy (next.config.ts rewrites /relay to PostHog), so ad blockers don't drop events.
     api_host: "/relay",
     // Links PostHog builds (toolbar, "view in PostHog") still point at the PostHog app, not at /relay.

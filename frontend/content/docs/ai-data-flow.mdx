@@ -1,0 +1,80 @@
+---
+title: AI and your data
+seoTitle: "What Vyuham sends to an AI model, feature by feature"
+description: Which features can use an AI model, exactly what each one sends, what is held back, and what happens when AI is off.
+section: Security
+order: 9
+updated: 2026-12-27
+---
+
+## The short answer
+
+**On the hosted service, AI is switched off today.** Nothing from your workspace goes to an AI provider. Questions are read by rules on Vyuham's own servers, and charts and forecasts are calculated there too.
+
+The AI features are built and will come to the hosted service later. They need an Anthropic API key, which only the person running the server can add. Workspaces can't add their own key, or choose another AI provider. This page says what each feature will send, so you can decide before you use it. The [privacy policy](/privacy) will be updated before AI is enabled on the hosted service.
+
+## A question, step by step
+
+1. You ask, for example, "Revenue by region last month".
+2. Anything in the question that looks like an email, phone, card or ID number is replaced with `[redacted]`.
+3. Vyuham sends the question to Claude, made by Anthropic, with a description of the tables you are allowed to see.
+4. Claude returns a plan: which table, which column, which filter. It doesn't return an answer or SQL.
+5. Vyuham checks that every table, column, filter value and date in the plan exists. A plan that fails is sent back once with the reason, and after that the built-in rules take over.
+6. Vyuham's own query engine calculates the answer. **For this feature, the result and the rows behind it are not sent to the model.** The data analyst agent below is different.
+
+## The data analyst agent sends rows
+
+The data analyst agent answers harder questions in several steps. It has its own switch, separate from the API key, and is off unless the server's administrator turns it on. **It sends query results to Claude**, because it reads one result before deciding what to look at next:
+
+- up to 50 rows from each query, with each value cut at 200 characters,
+- only from tables and columns the person asking can see,
+- with columns classified as sensitive scrambled, even for owners and admins,
+- with emails, phone, card and ID numbers in text replaced where a pattern catches them.
+
+It stops after 8 rounds or 90 seconds, and lists every query it ran.
+
+## What the table description contains
+
+| Sent | Held back |
+| --- | --- |
+| Table and dataset names | Tables you can't see |
+| Column names and types | Columns hidden from you |
+| Row counts | The rows themselves |
+| Up to three example values from category columns, such as `North` | Examples from masked or classified columns, and from numbers, dates and free text |
+| Names of approved metrics and dimensions | Database passwords and connection details |
+
+Owners and admins see unmasked data in Vyuham, so for them a category column is held back only when it has been classified. Classify sensitive columns in **Governance** before using AI.
+
+## What each feature sends
+
+| Feature | Sent besides the table description |
+| --- | --- |
+| Ask a question | The question, redacted |
+| Write SQL | The question, redacted |
+| Explain, fix, optimize or convert SQL | Your SQL as written. Fixing adds the error message, redacted. Optimizing adds the query plan |
+| Design a pipeline | Your request, redacted |
+| Debug a pipeline run | The error, logs and step definitions, redacted. Quoted cell values are removed from the error and logs |
+| Data analyst agent | The question, redacted, and up to 50 rows of each query result |
+| Website chat | The visitor's message, redacted, with public pages of this site |
+
+<Callout tone="warning" title="Values typed into SQL">
+SQL sent for explaining, fixing or optimizing is not redacted. If a query contains a customer's email or ID, that value is sent with it.
+</Callout>
+
+Redaction works on patterns. It catches common formats, not every name or address, so leave personal details out of questions.
+
+## What is recorded
+
+Each request is logged in **AI activity** with the feature, the model, the token count, the time and what the AI proposed. The prompt isn't stored. If product analytics are enabled, they receive the model, timing and token counts, without the prompt or the reply.
+
+Vyuham does not use your data to train AI models. How long the AI provider keeps a request is set by its own terms, not by Vyuham.
+
+The AI activity log belongs to the workspace and is deleted with it. Your datasets stay until you delete them or the workspace.
+
+## Running without any AI provider
+
+You don't need one. With no API key, no feature contacts an AI provider. That is how the hosted service runs today, and it will also be the default when the version for your own server is released. That version is [coming soon](/downloads).
+
+## When AI is off
+
+Asking questions still works, using rules that understand totals, averages, counts, groups, filters and dates. Dashboards, pipelines, SQL, forecasts and alerts don't need a model. Buttons that do need one say that AI isn't set up.

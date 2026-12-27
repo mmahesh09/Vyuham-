@@ -20,7 +20,7 @@ const CONTENT: ProductPageContent = {
   name: "Analytics & BI, for analysts and managers",
   breadcrumb: "Analytics & BI",
   headline: "Ask in plain English. Share the answer.",
-  lead: "Type a question and get the chart with a one-line headline. Claude plans it, Vyuham checks it against your tables, and the answer names the datasets it used. Then put it on a dashboard everyone reads.",
+  lead: "Type a question and get the chart with a one-line headline. Vyuham plans it, checks it against your tables, and the answer names the datasets it used. Then put it on a dashboard everyone reads.",
   shot: {
     src: "/product/ask.webp",
     width: 2400,
@@ -34,7 +34,7 @@ const CONTENT: ProductPageContent = {
   },
   featuresTitle: "What analysts and managers get",
   features: [
-    ["Ask in plain English", "Press ⌘K and type “revenue by month”. Claude turns the question into a short plan, Vyuham checks every column, filter and date in it, and the answer cites the datasets it read. Every number comes from a query you can open."],
+    ["Ask in plain English", "Press ⌘K and type “revenue by month”. Vyuham turns the question into a short plan, checks every column, filter and date in it, and the answer cites the datasets it read. Every number comes from a query you can open."],
     ["Dashboards that explain", "Every chart opens with a sentence saying what changed, and one date filter moves them all. Variables, auto-refresh, annotations and pivot tables are built in."],
     ["Forecasts and “Why did it change”", "Turn on a forecast and a line chart continues with a dashed line and a range, and past points that were far off are flagged. Open Why on a chart to see which segments drove the change between two periods."],
     ["Templates", "Sales, startup metrics and expenses. Map your columns once and get the whole dashboard, then lay it out freely in Dashboard Lab."],
@@ -51,11 +51,11 @@ const CONTENT: ProductPageContent = {
   faq: [
     {
       q: "Can the AI make up a number?",
-      a: "No. Claude returns a short plan, not SQL and not numbers. Vyuham checks every column, filter and date in the plan against your tables, runs the query and writes the headline from its result. If Claude isn't available, keyword matching answers instead.",
+      a: "Not when you ask a question. Today questions are read by rules, without an AI model. When AI help is switched on, Claude will return a short plan, not numbers. Either way Vyuham checks every column, filter and date in the plan, runs the query and writes the headline from its result.",
     },
     {
       q: "What does the AI see?",
-      a: "The datasets and columns you can access, with a few example values from columns that aren't masked. Hidden columns are left out, and masked columns never send values.",
+      a: "Nothing today: AI is switched off on the hosted service. When it arrives, it will see your question, the tables and columns you can access and a few example values from columns not marked sensitive. SQL you ask it to explain is sent as written, and an optional analyst agent also reads rows from query results. The AI and your data page in the documentation lists it feature by feature.",
     },
     {
       q: "What kinds of questions work best?",

@@ -37,7 +37,7 @@ const TOOLS_NOW = [
   "Airflow, Airbyte and cron, through refresh hooks",
   "Email and webhooks for alerts and digests",
   "Docker Compose on your own server, with OpenTelemetry, Prometheus, Loki, Tempo and Grafana for monitoring",
-  "Claude for Ask, AI SQL and pipeline drafts, with masked values never sent",
+  "Claude for AI help with questions, SQL and pipeline drafts (coming soon)",
 ];
 const TOOLS_LATER = ["Apache Iceberg tables", "Your own Spark and Trino", "Your own MLflow", "Kafka as a source", "The LLM provider you choose"];
 

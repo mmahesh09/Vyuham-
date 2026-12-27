@@ -16,7 +16,7 @@ import { z } from "zod";
 const CONTENT_DIR = path.join(process.cwd(), "content", "docs");
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export const DOC_SECTIONS = ["Get started", "Analytics", "Data engineering", "Admin", "Help"] as const;
+export const DOC_SECTIONS = ["Get started", "Analytics", "Data engineering", "Admin", "Security", "Help"] as const;
 
 const isoDate = z.preprocess(
   (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v),

@@ -1,17 +1,17 @@
 /** Bump when the privacy policy changes; signup records which version the user agreed to (DPDP Act s.6(10)). */
-export const PRIVACY_VERSION = "2026-11-19";
+export const PRIVACY_VERSION = "2026-12-27";
 
-/*
- * ─── FILL THESE IN BEFORE LAUNCH ──────────────────────────────────────────────
- * The DPDP Act requires a named Data Fiduciary and a reachable grievance contact.
- * Have a lawyer review the privacy policy and terms before they go live.
+/**
+ * Facts only the founders can supply. While one is null, the legal pages say it hasn't been published yet: never put
+ * a bracketed placeholder or a guess here. The DPDP Act requires a named Data Fiduciary and a reachable grievance
+ * contact, so fill these in, and have a lawyer review the privacy policy and terms, before launch.
  */
-export const LEGAL = {
-  entity: "[Registered company name]",
-  address: "[Registered office address, India]",
-  grievanceOfficer: "[Name of Grievance Officer]",
-  grievanceEmail: "[privacy@your-domain]",
-  supportEmail: "[support@your-domain]",
-  hosting: "[Hosting region, e.g. India (Mumbai)]",
-  courts: "[City, India]",
+export const LEGAL: Record<"entity" | "address" | "grievanceOfficer" | "grievanceEmail" | "supportEmail" | "hosting" | "courts", string | null> = {
+  entity: null, // registered company name
+  address: null, // registered office address
+  grievanceOfficer: null, // full name
+  grievanceEmail: null, // a monitored mailbox
+  supportEmail: null, // a monitored mailbox
+  hosting: null, // where customer data is stored; render.yaml asks for Singapore, confirm it and the database's region
+  courts: null, // the city whose courts have jurisdiction
 };

@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { LEGAL } from "@/lib/legal";
 
-const UPDATED = "19 November 2026";
+const UPDATED = "27 December 2026";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -68,7 +68,7 @@ const SECTIONS: { title: string; body: React.ReactNode[] }[] = [
   {
     title: "Changes and governing law",
     body: [
-      <>We may update these terms and will change the date above. For significant changes we will give notice by email or in the app. These terms are governed by the laws of India, and the courts of {LEGAL.courts} have jurisdiction.</>,
+      <>We may update these terms and will change the date above. For significant changes we will give notice by email or in the app. These terms are governed by the laws of India{LEGAL.courts && <>, and the courts of {LEGAL.courts} have jurisdiction</>}.</>,
     ],
   },
 ];
@@ -82,7 +82,7 @@ export default function TermsPage() {
           <p className="s-small">Last updated {UPDATED}</p>
           <h1 className="s-h1 s-h1--s">Terms of Service</h1>
           <p className="text-[16px] leading-[1.7] text-muted">
-            These terms are an agreement between you and {LEGAL.entity} (&ldquo;Vyuham&rdquo;, &ldquo;we&rdquo;) for using the Vyuham website and app.
+            These terms are an agreement between you and {LEGAL.entity ? <>{LEGAL.entity} (&ldquo;Vyuham&rdquo;, &ldquo;we&rdquo;)</> : <>the operator of Vyuham (&ldquo;Vyuham&rdquo;, &ldquo;we&rdquo;)</>} for using the Vyuham website and app.
           </p>
         </div>
 
@@ -101,9 +101,13 @@ export default function TermsPage() {
 
         <section className="max-w-[68ch] rounded-[var(--radius-card)] bg-surface p-[var(--space-xl)] text-[16px] leading-relaxed text-muted">
           <h2 className="font-semibold text-text">Contact</h2>
-          <p className="mt-2">{LEGAL.entity}</p>
-          <p>{LEGAL.address}</p>
-          <p>{LEGAL.supportEmail}</p>
+          {LEGAL.entity && <p className="mt-2">{LEGAL.entity}</p>}
+          {LEGAL.address && <p>{LEGAL.address}</p>}
+          {LEGAL.supportEmail && <p>{LEGAL.supportEmail}</p>}
+          {!(LEGAL.entity && LEGAL.address) && <p className="mt-2">The registered company name and address are not published yet. They will appear here.</p>}
+          <p className="mt-2">
+            You can write to us through the <Link href="/support-center#contact" className="s-link">support center</Link> once you are signed in.
+          </p>
         </section>
       </main>
       <SiteFooter />

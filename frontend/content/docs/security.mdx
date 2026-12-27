@@ -1,0 +1,71 @@
+---
+title: Security overview
+seoTitle: "Vyuham security: access, encryption, isolation and limits"
+description: How Vyuham reads your database, what it stores, how workspaces are kept apart, and what it does not offer yet.
+section: Security
+order: 8
+updated: 2026-12-27
+---
+
+This page describes what the product does today, including the gaps. Vyuham is in beta. If your review needs something that isn't answered here, ask through the [support center](/support-center).
+
+## How your data moves
+
+1. You upload a file, or connect a database with a user you create.
+2. Vyuham reads the tables you pick and keeps a copy as a dataset in your workspace.
+3. Questions, dashboards and pipelines run against that copy, not against your database.
+4. Results go to people in your workspace, according to their role and your masking rules, and to anyone you give a share link.
+
+Vyuham doesn't write to your source database at any step.
+
+## Reading your database
+
+| Protection | What it does |
+| --- | --- |
+| Read-only sessions | PostgreSQL, MySQL, MariaDB and Redshift are read inside read-only transactions |
+| One checked `SELECT` | A custom query must be a single `SELECT`; statements that write or lock are refused |
+| Time limits | A query stops after 60 seconds, and waits at most 5 seconds for a locked table |
+| Write-access warning | If the user you connect with can change data, Vyuham says so and gives you the SQL for one that can't |
+| Public addresses only | Private network addresses are refused, and the address is checked again when connecting |
+
+<Callout tone="warning" title="SQL Server and Trino">
+These have no read-only transaction for Vyuham to use. Queries are still limited to one checked `SELECT`, but the user's own rights are what stop a write. Always connect with a read-only user.
+</Callout>
+
+## Encryption
+
+- **In transit.** The app is served over HTTPS. Database connections use SSL unless you turn it off, and PostgreSQL can verify the server with your own CA certificate.
+- **Database passwords and certificates.** Encrypted before they are stored (AES-128 with an HMAC-SHA256 integrity check). The API never returns them.
+- **Account passwords.** Stored only as salted hashes.
+- **Dataset files.** Vyuham does not add its own encryption to the copies it keeps. They rely on the protection of the server's disk or storage bucket.
+
+## Keeping workspaces apart
+
+Each request is tied to one workspace, and the server checks the person's role before it answers. Below that, PostgreSQL row-level security limits the API's own database user to rows from that workspace, so a missed check in the code doesn't open another customer's records.
+
+Roles and column masking are covered in [Roles, masking and security](/docs/governance-and-roles).
+
+## Signing in
+
+- Email and password, Google or Apple where enabled, and passkeys.
+- Two-factor sign-in, which an organization can require of its owners and admins.
+- Sessions end after 7 days without use. You can sign out every device from your profile.
+- Repeated sign-in attempts are limited.
+
+## What is recorded
+
+The activity log keeps who changed what and when. It does not hold SQL text, data values, passwords or tokens. The separate SQL history in the workbench does keep the queries you run, so you can open them again.
+
+## What Vyuham does not have yet
+
+- No SOC 2 report or ISO 27001 certificate.
+- No connection to databases on a private network or behind a VPN.
+- No customer-managed encryption keys.
+- No guarantee of storage during the beta. Keep your original files.
+- No release for your own server. It is [coming soon](/downloads), so if your data can't leave your servers, Vyuham isn't ready for you yet.
+
+AI features have their own page: [AI and your data](/docs/ai-data-flow).
+
+## Reporting a problem
+
+If you find a security problem, tell us through the [support center](/support-center) before sharing it publicly. Please leave customer data out of the report.

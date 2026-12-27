@@ -54,7 +54,7 @@ export const RELEASES: Release[] = [
         title: "Optional AI",
         body: [
           "AI helps with SQL, answers Ask questions and drafts pipelines for a person to approve. It is off until an administrator adds an Anthropic API key. Without one, Ask uses its own keyword matching and nothing leaves your server.",
-          "With AI on, the model sees table and column names and a few example values, never values from columns marked sensitive.",
+          "With AI on, the model sees table and column names and a few example values, never example values from columns marked sensitive. SQL you ask it to explain or fix is sent as written.",
         ],
       },
       {

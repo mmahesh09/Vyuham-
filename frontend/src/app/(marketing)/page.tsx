@@ -71,7 +71,7 @@ const FAQ: { q: string; text: string; more?: { href: string; label: string } }[]
   },
   {
     q: "Which capabilities exist, and which are forthcoming?",
-    text: "Data engineering, analytics, governance, scheduling, alerts and run history are available. AI assists today with questions, SQL and pipeline drafts. Machine learning, beginning with predicting a column, is rolling out. Retrieval over documents, agents and monitoring of your other compute are planned.",
+    text: "Data engineering, analytics, governance, scheduling, alerts and run history are available. Plain-English questions work today by rules. AI help with SQL and pipelines, and machine learning, are coming soon. Retrieval over documents, agents and monitoring of your other compute are planned.",
     more: { href: "/platform", label: "See the platform" },
   },
   {
@@ -80,7 +80,8 @@ const FAQ: { q: string; text: string; more?: { href: string; label: string } }[]
   },
   {
     q: "What is the AI permitted to see?",
-    text: "When you pose a question, Claude sees the datasets and columns you can access, with a few example values from columns that aren’t masked. Hidden columns are omitted, and masked columns never divulge values. Claude returns a concise plan, not SQL, and Vyuham verifies every column, filter and date in it before running the query.",
+    text: "Nothing at present: AI is switched off on the hosted service, and questions are read by rules on our own servers. When AI help arrives, Claude, made by Anthropic, will receive your question, the names of the tables and columns you can access, and a few example values from columns not marked sensitive. SQL you ask it to explain is sent as written, and an optional analyst agent would also read rows from its query results.",
+    more: { href: "/docs/ai-data-flow", label: "See what each feature sends" },
   },
 ];
 
