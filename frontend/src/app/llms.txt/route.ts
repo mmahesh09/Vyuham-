@@ -36,6 +36,7 @@ ${AREAS.map((a) => `- [${a.name}](${u(a.href)}): ${a.summary}`).join("\n")}
 - [Integrations](${u("/integrations")}): PostgreSQL, MySQL, SQL Server, Amazon Redshift (beta) and file uploads, with a page for each database
 
 ## Help
+- [Glossary](${u("/glossary")}): data engineering, data analytics and machine learning terms in plain words
 - [Support center](${u("/support-center")}): help topics and how to reach support
 - [Help center](${u("/help")}): how-to articles
 - [System status](${u("/status")}): current status of the service

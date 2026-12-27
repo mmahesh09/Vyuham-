@@ -32,6 +32,7 @@ const COLUMNS: { title: string; links: LinkList }[] = [
     title: "Resources",
     links: [
       ["Documentation", "/docs"],
+      ["Glossary", "/glossary"],
       ["Blog", "/blog"],
       ["Integrations", "/integrations"],
     ],

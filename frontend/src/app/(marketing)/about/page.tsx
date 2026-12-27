@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { FormationField } from "@/components/marketing/formation-field";
+import { AskVisual, MaskedVisual, ReaderVisual, ServerVisual } from "@/components/marketing/home-visuals";
+import { Actions } from "@/components/marketing/light-home";
 import { SiteFooter } from "@/components/marketing/site-footer";
-import { SiteHeader } from "@/components/marketing/site-header";
+import { SiteNav } from "@/components/marketing/site-nav";
+import { StageField } from "@/components/marketing/stage-field";
+
+import "./about.css";
 
 export const metadata: Metadata = {
   title: "About: who builds it and why",
@@ -11,95 +17,122 @@ export const metadata: Metadata = {
   alternates: { canonical: "/about" },
 };
 
+const ROLES = [
+  { who: "Managers", text: "Ask questions and read dashboards." },
+  { who: "Analysts and data engineers", text: "Build pipelines, SQL and dynamic tables." },
+  { who: "Admins", text: "Decide who sees what, and where the platform runs." },
+];
+
 const DIFFERENCES = [
-  ["One platform instead of five tools", "Sync, pipelines, SQL, dashboards, AI, schedules and access rules live in one workspace. A pipeline writes a Gold table, and the dashboard and the AI read that same table."],
-  ["Run it where your data lives", "Use Vyuham in our cloud, or run the whole platform on your own server with Docker Compose. Connections are read-only either way."],
-  ["You can start with a question", "Type “Revenue by month” and you have your first chart, with a one-line headline above it."],
-  ["Data work you can see", "Pipelines are steps on a canvas with a log for each one, and dynamic tables keep a history of every refresh."],
-  ["The AI shows its work and waits", "Ask answers name the datasets they came from, and every column, filter and date is checked before the query runs. The AI drafts SQL and pipelines from your real tables, and nothing it writes runs until a person approves it."],
-  ["Access rules hold everywhere", "Masking and column access are applied in the query engine, so they cover queries, exports, shared links and AI requests."],
-  ["Your database stays yours", "PostgreSQL, MySQL, SQL Server and Redshift (beta) are read, never written to. What Vyuham builds lives in your workspace."],
-  ["One price per company", "Paid plans will be flat, so the people who ask and the people who build never add to the bill."],
+  { title: "One platform instead of five tools", text: "Sync, pipelines, SQL, dashboards, AI, schedules and access rules live in one workspace. A pipeline writes a Gold table, and the dashboard and the AI read that same table." },
+  { title: "You can start with a question", text: "Type “Revenue by month” and you have your first chart, with a one-line headline above it." },
+  { title: "The AI shows its work and waits", text: "Ask answers name the datasets they came from, and every column, filter and date is checked before the query runs. The AI drafts SQL and pipelines from your real tables, and nothing it writes runs until a person approves it." },
+  { title: "Data work you can see", text: "Pipelines are steps on a canvas with a log for each one, and dynamic tables keep a history of every refresh." },
+  { title: "One price per company", text: "Paid plans will be flat, so the people who ask and the people who build never add to the bill." },
+];
+
+/** The three differences about control, each with the piece of the product that proves it. */
+const CONTROL = [
+  { visual: <MaskedVisual />, title: "Access rules hold everywhere", text: "Masking and column access are applied in the query engine, so they cover queries, exports, shared links and AI requests." },
+  { visual: <ReaderVisual />, title: "Your database stays yours", text: "PostgreSQL, MySQL, SQL Server and Redshift (beta) are read, never written to. What Vyuham builds lives in your workspace." },
+  { visual: <ServerVisual />, title: "Run it where your data lives", text: "Use Vyuham in our cloud, or run the whole platform on your own server with Docker Compose. Connections are read-only either way." },
 ];
 
 const LIMITS = [
-  "Ask answers questions a chart can show: totals, rankings, trends and breakdowns. Use the SQL Workbench for the rest.",
-  "Pipeline steps run SQL. The AI also writes a pandas version of each step, which you can export but Vyuham doesn't run.",
-  "Incremental refresh appends rows newer than a date or ID column. It suits tables that only grow; a full refresh handles the rest.",
-  "Workload and cost reports measure Vyuham's own work and use rates you enter. They aren't connected to a cloud bill.",
-  "Google Sheets import needs a sheet shared by link and refreshes hourly or daily. There are no notebooks yet.",
+  { what: "Ask", text: "Answers questions a chart can show: totals, rankings, trends and breakdowns. Use the SQL Workbench for the rest." },
+  { what: "Pipeline steps", text: "Run SQL. The AI also writes a pandas version of each step, which you can export but Vyuham doesn’t run." },
+  { what: "Incremental refresh", text: "Appends rows newer than a date or ID column. It suits tables that only grow; a full refresh handles the rest." },
+  { what: "Cost reports", text: "Measure Vyuham’s own work and use rates you enter. They aren’t connected to a cloud bill." },
+  { what: "Google Sheets", text: "Import needs a sheet shared by link, and refreshes hourly or daily." },
+  { what: "Notebooks", text: "There are none yet." },
 ];
 
 export default function AboutPage() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <SiteHeader />
-      <main className="flex-1">
-        <section aria-labelledby="about-title" className="s-hero">
-          <div className="s-container s-stack-xl">
-            <h1 id="about-title" className="s-h1 s-h1--s">
+    <div className="d-home a-page">
+      <a href="#content" className="d-skip">
+        Skip to content
+      </a>
+      <SiteNav />
+      <main id="content">
+        <section aria-labelledby="about-title" className="d-in a-hero">
+          <div>
+            <h1 id="about-title" className="d-h1">
               One platform for your data, on your terms
             </h1>
-            <div className="s-grid">
-              <p className="s-lead col-span-12 lg:col-span-6">
-                In most companies data passes through a sync tool, a pipeline tool, a BI tool, an AI tool and a
-                monitoring tool before anyone trusts a number.
-              </p>
-              <p className="s-body col-span-12 lg:col-start-8 lg:col-span-5">
-                Each tool keeps its own copy and its own access rules. Vyuham brings data engineering and analytics into one
-                workspace, on databases you already run, so one set of
-                tables and one set of rules serve everyone.
+            <p className="d-lead">
+              In most companies data passes through a sync tool, a pipeline tool, a BI tool, an AI tool and a monitoring tool
+              before anyone trusts a number. Each keeps its own copy and its own access rules.
+            </p>
+            <p className="d-lead">
+              Vyuham brings data engineering and analytics into one workspace, on databases you already run, so one set of
+              tables and one set of rules serve everyone.
+            </p>
+            <Actions place="about" more={{ href: "/platform", label: "See the platform" }} />
+          </div>
+          <FormationField />
+        </section>
+
+        <section aria-labelledby="for-title" className="d-band d-band--warm">
+          <div className="d-in">
+            <div className="d-head">
+              <h2 id="for-title" className="d-h2">
+                Who it&apos;s for
+              </h2>
+              <p className="d-lead">
+                Companies that want their data, analytics and AI in one place and under their own control.
               </p>
             </div>
-          </div>
-        </section>
-
-        <section aria-labelledby="for-title" className="s-section--s s-rule">
-          <div className="s-container s-head s-head--flush">
-            <h2 id="for-title" className="s-h2">
-              Who it&apos;s for
-            </h2>
-            <p className="s-lead">
-              Companies that want their data, analytics and AI in one place and under their own control. Managers ask
-              questions and read dashboards. Analysts and data engineers build pipelines, SQL and dynamic tables. Admins
-              decide who sees what and where the platform runs. In a small team, that can be the same person on the same
-              afternoon.
-            </p>
-          </div>
-        </section>
-
-        <section aria-labelledby="diff-title" className="s-section s-rule">
-          <div className="s-container">
-            <h2 id="diff-title" className="s-h2 s-gap-head">
-              How we&apos;re different
-            </h2>
-            <dl className="s-rows">
-              {DIFFERENCES.map(([title, text]) => (
-                <div key={title}>
-                  <dt>{title}</dt>
-                  <dd>{text}</dd>
-                </div>
+            <ul className="a-roles">
+              {ROLES.map(({ who, text }) => (
+                <li key={who}>
+                  <h3>{who}</h3>
+                  <p>{text}</p>
+                </li>
               ))}
-            </dl>
+            </ul>
+            <p className="d-small">In a small team, that can be the same person on the same afternoon.</p>
           </div>
         </section>
 
-        <section aria-labelledby="limits-title" className="s-section s-rule">
-          <div className="s-container s-grid">
-            <h2 id="limits-title" className="s-h2 col-span-12 lg:col-span-4">
-              What it doesn&apos;t do yet
-            </h2>
-            <div className="col-span-12 lg:col-start-6 lg:col-span-7 s-stack-xl">
-              <ul className="s-rows">
-                {LIMITS.map((l) => (
-                  <li key={l}>
-                    <p className="s-rows__d s-rows__d--full">
-                      {l}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-              <p className="s-body">
+        <section aria-labelledby="diff-title" className="d-sec a-diff">
+          <h2 id="diff-title" className="d-h2">
+            How we&apos;re different
+          </h2>
+          <div className="a-diff__main">
+            <ul className="a-list">
+              {DIFFERENCES.map(({ title, text }) => (
+                <li key={title}>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="d-stage a-diff__stage">
+              <StageField kind="rows" />
+              <AskVisual />
+            </div>
+          </div>
+          <ul className="d-cards">
+            {CONTROL.map(({ visual, title, text }) => (
+              <li key={title}>
+                {visual}
+                <div>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="limits-title" className="d-day">
+          <div className="d-in a-limits">
+            <div className="a-limits__side">
+              <h2 id="limits-title" className="d-h2">
+                What it doesn&apos;t do yet
+              </h2>
+              <p className="d-lead">
                 Planned work, such as machine learning on your own MLflow and monitoring for the rest of your compute, is
                 listed on{" "}
                 <Link href="/platform" className="s-link">
@@ -107,7 +140,17 @@ export default function AboutPage() {
                 </Link>
                 , marked as planned.
               </p>
-              <p className="s-body">
+            </div>
+            <div>
+              <dl className="a-terms">
+                {LIMITS.map(({ what, text }) => (
+                  <div key={what}>
+                    <dt>{what}</dt>
+                    <dd>{text}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="a-limits__note">
                 If you need custom data models across many systems or a large orchestration platform, tools like Power BI and
                 Airflow go deeper. Vyuham connects to them where it can: a refresh hook lets Airflow, Airbyte or cron trigger
                 its refreshes.
@@ -116,29 +159,26 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section aria-labelledby="name-title" className="s-section s-rule">
-          <div className="s-container s-stack-xl">
-            <h2 id="name-title" className="s-h3 s-quiet">
-              The name
-            </h2>
-            <p className="s-statement">
-              Vyuham comes from the Sanskrit vyūha, a formation or arrangement.
+        <section aria-labelledby="name-title" className="d-band d-band--cool a-name">
+          <div className="d-in">
+            <p className="a-name__word" aria-hidden>
+              <span>vyūha</span> <span lang="sa">व्यूह</span>
             </p>
-            <div className="s-grid">
-              <p className="s-lead col-span-12 lg:col-span-6">
-                For us it means scattered data lined up around the one answer that matters. The logo is the same idea, three
-                pieces forming around an open centre.
-              </p>
-              <p className="s-body col-span-12 lg:col-start-8 lg:col-span-5">
-                <Link href="/blog/what-is-vyuham" className="s-link">
-                  Read the full guide to Vyuham
-                </Link>
-                , or{" "}
-                <Link href="/signup" className="s-link">
-                  create a free account
-                </Link>
-                . It&apos;s free during the beta, and you won&apos;t need a card.
-              </p>
+            <div className="d-head">
+              <h2 id="name-title" className="d-h2">
+                Vyuham comes from the Sanskrit <i lang="sa-Latn">vyūha</i>, a formation or arrangement
+              </h2>
+              <div>
+                <p className="d-lead">
+                  For us it means scattered data lined up around the one answer that matters. The logo is the same idea,
+                  three pieces forming around an open centre.
+                </p>
+                <p className="a-name__more">
+                  <Link href="/blog/what-is-vyuham" className="s-link">
+                    Read the full guide to Vyuham
+                  </Link>
+                </p>
+              </div>
             </div>
           </div>
         </section>

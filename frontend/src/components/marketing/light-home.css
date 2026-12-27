@@ -141,6 +141,10 @@ h3 .d-status { margin: 0 0 0 8px; }
 .d-rows { display: block; width: 100%; height: clamp(460px, 42vw, 720px); color: var(--color-ink); mask-image: linear-gradient(90deg, #0007 34%, #000 54%); }
 .d-read { z-index: 1; align-self: end; margin-block: 0; font-size: 0.9375rem; color: var(--color-ink-2); pointer-events: none; }
 .d-read b { display: block; font-family: var(--font-display); font-size: clamp(3rem, 5.6vw, 5.25rem); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.05; letter-spacing: -0.04em; color: var(--d-hot); }
+.d-views { display: inline-flex; gap: 4px; width: fit-content; margin-top: 20px; padding: 4px; border: 1px solid var(--d-line); border-radius: 12px; background: var(--d-panel); pointer-events: auto; }
+.d-views button { min-height: 40px; padding-inline: 16px; border: 0; border-radius: 8px; background: none; font: inherit; font-weight: 500; color: var(--color-ink-2); cursor: pointer; transition: color 0.2s ease, background-color 0.2s ease; }
+.d-views button:hover { color: var(--color-ink); }
+.d-views [aria-pressed="true"] { background: var(--color-rule-2); color: var(--color-ink); }
 .d-proof { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px clamp(20px, 2.4vw, 40px); margin: 44px 0 0; padding: 0; list-style: none; }
 .d-proof li { padding-left: 18px; border-left: 1px solid var(--color-rule-2); }
 

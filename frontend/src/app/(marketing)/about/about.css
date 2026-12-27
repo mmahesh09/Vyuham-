@@ -1,0 +1,56 @@
+/* The About page. It borrows the homepage's bands, cards and drawings (light-home.css) and adds what is its own. */
+.a-page { --container: calc(var(--d-max) + 2 * var(--d-side)); --gutter: var(--d-side); }
+.a-page .s-close .s-h2, .a-page .s-close .s-statement { font-weight: 500; }
+
+/* ---------- Hero: the words, and the five tools that become the mark ---------- */
+.a-hero { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); align-items: center; gap: 40px clamp(40px, 6vw, 96px); padding-block: clamp(40px, 5vw, 72px) clamp(64px, 6vw, 96px); }
+.d-home .a-hero .d-h1 { max-width: 11em; font-size: clamp(2.5rem, 4.7vw, 4.25rem); font-weight: 500; line-height: 1.06; letter-spacing: -0.04em; }
+.a-hero .d-lead { margin-top: 24px; }
+.a-hero .d-lead + .d-lead { margin-top: 14px; }
+.a-form { display: grid; justify-items: center; }
+.a-form__art { position: relative; width: 100%; max-width: 540px; aspect-ratio: 1; }
+.a-form__art canvas { display: block; width: 100%; height: 100%; color: var(--color-muted); }
+.a-form__art ul { margin: 0; padding: 0; list-style: none; }
+.a-form__art li { position: absolute; translate: -50% 0; font-size: 0.875rem; line-height: 1.4; color: var(--color-ink-2); transition: opacity 0.5s 1.5s ease; }
+.a-form__art[data-formed] li { opacity: 0; transition: opacity 0.3s ease; }
+@media (prefers-reduced-motion: reduce) { .a-form__art li, .a-form__art[data-formed] li { transition: none; } }
+
+/* ---------- Who it's for ---------- */
+.a-roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(20px, 3vw, 48px); margin: 0; padding: 0; list-style: none; }
+.a-roles li { padding-top: 20px; border-top: 1px solid var(--color-rule-2); }
+.d-home :is(.a-roles, .a-list) h3 { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 500; line-height: 1.25; letter-spacing: -0.02em; color: var(--color-ink); }
+.d-home :is(.a-roles, .a-list) p { margin: 8px 0 0; font-size: 1rem; line-height: 1.55; color: var(--color-ink-2); text-wrap: pretty; }
+
+/* ---------- Differences: the list beside a real answer, then the three about control ---------- */
+.a-diff { padding-bottom: var(--d-gap); }
+.a-diff__main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px clamp(32px, 5vw, 80px); margin: clamp(32px, 3.4vw, 48px) 0 clamp(56px, 6vw, 88px); }
+.a-list { margin: 0; padding: 0; list-style: none; }
+.a-list li { padding-block: 20px; border-top: 1px solid var(--color-rule); }
+.a-list li:last-child { padding-bottom: 0; }
+
+/* ---------- Limits, in daylight ---------- */
+.a-limits { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 32px clamp(40px, 6vw, 88px); }
+.a-limits__side { position: sticky; top: 112px; align-self: start; }
+.a-limits__side .d-lead { margin-top: 18px; }
+.a-terms { margin: 0; border-bottom: 1px solid var(--color-rule); }
+.a-terms > div { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 4px 24px; padding-block: 20px; border-top: 1px solid var(--color-rule); line-height: 1.55; }
+.a-terms dt { font-weight: 500; color: var(--color-ink); }
+.a-terms dd { margin: 0; color: var(--color-ink-2); text-wrap: pretty; }
+.a-limits__note { max-width: 62ch; margin: 24px 0 0; line-height: 1.6; color: var(--color-ink-2); text-wrap: pretty; }
+
+/* ---------- The name ---------- */
+.a-name__word { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.3em; margin: 0 0 clamp(32px, 4vw, 56px); font-family: var(--font-display); font-size: clamp(5rem, 17vw, 15.5rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.055em; color: var(--color-ink); }
+.a-name__word [lang="sa"] { font-size: 0.72em; font-weight: 400; letter-spacing: 0; color: var(--d-hot); }
+.a-name .d-head { align-items: start; margin-bottom: 0; }
+.a-name .d-h2 { max-width: 15em; }
+.a-name__more { margin: 18px 0 0; }
+
+@media (max-width: 60rem) {
+  .a-hero, .a-roles, .a-diff__main, .a-limits { grid-template-columns: minmax(0, 1fr); }
+  .a-limits__side { position: static; }
+  .a-form__art { max-width: 440px; }
+  .a-roles { gap: 24px; }
+}
+@media (max-width: 40rem) {
+  .a-terms > div { grid-template-columns: minmax(0, 1fr); }
+}
