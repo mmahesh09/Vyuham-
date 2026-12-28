@@ -85,6 +85,7 @@ ANONYMOUS_ROUTES = ("/enquiry", "/invitations/lookup/", "/public/", "/report-fil
 
 def _rule(method: str, path: str) -> tuple[str, str] | None:
     """(bucket name, limit) for this request, or None when it isn't limited."""
+    method = "GET" if method == "HEAD" else method  # FastAPI answers HEAD by running the GET endpoint
     for m, prefix, limit in RULES:
         if (m == "*" or m == method) and (path == prefix.rstrip("/") or path.startswith(prefix)):
             return (f"{m}:{prefix}", limit) if limit else None

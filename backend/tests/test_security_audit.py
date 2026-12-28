@@ -455,3 +455,18 @@ def test_membership_stays_inside_the_company(world, engine):
     with Session(engine) as s:
         assert {m.workspace_id for m in s.scalars(select(WorkspaceMember).where(WorkspaceMember.user_id == a.uid))} == {a.workspace}
         assert s.scalar(select(Dataset.workspace_id).where(Dataset.workspace_id == b.workspace)) is None
+
+
+def test_head_requests_share_the_get_limit(client, monkeypatch):
+    """FastAPI answers HEAD by running the GET endpoint, so HEAD must not get the looser default limit."""
+    from app import ratelimit
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "rate_limit_enabled", True)
+    ratelimit.reset()
+    try:
+        assert 429 not in [client.request(m, "/account/export").status_code for m in ("GET", "HEAD", "GET", "HEAD", "GET")]
+        assert client.head("/account/export").status_code == 429
+        assert client.get("/account/export").status_code == 429
+    finally:
+        ratelimit.reset()
