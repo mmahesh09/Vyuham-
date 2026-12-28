@@ -241,10 +241,11 @@ data, switch to `plan: standard`, add back a `disk` (`mountPath: /data`, `DATA_D
 With `DATASET_STORAGE=s3`, datasets, their versions, original uploads and trained models live in an S3-compatible
 bucket and the server's disk is only a cache, so a restart or deploy loses none of them (`backend/app/files.py`).
 
-1. Create a **private** bucket (Cloudflare R2 works) and an API token that can read and write objects in it only.
+1. Create a **private** bucket (Neon Object Storage and Cloudflare R2 both work) and a key that can only read and write
+   files. On Neon, create both on the branch `DATABASE_URL` uses: each branch has its own storage address and keys.
 2. Set `DATASET_STORAGE=s3`, `REPORT_STORAGE=s3` (exported reports and support attachments), `S3_BUCKET`,
-   `S3_ENDPOINT_URL` (R2: `https://<account id>.r2.cloudflarestorage.com`), `S3_REGION` (R2: `auto`), `S3_ACCESS_KEY`
-   and `S3_SECRET_KEY`.
+   `S3_ENDPOINT_URL` (Neon: the branch's storage address; R2: `https://<account id>.r2.cloudflarestorage.com`),
+   `S3_REGION` (Neon: the project's region, such as `ap-southeast-1`; R2: `auto`), `S3_ACCESS_KEY` and `S3_SECRET_KEY`.
 3. `/health/ready` should list `"file_storage": "ok"`. Upload a small dataset, restart the service, and open it again.
 
 **Existing files aren't copied.** A dataset goes to the bucket the next time it is written. On Render's free plan,
@@ -253,8 +254,8 @@ saving the settings restarts the service and clears `/tmp`, so export the data f
 **Going back:** `DATASET_STORAGE=local` reads only the local disk. Copy the bucket's `data/` folder into `DATA_DIR`
 first, or anything not cached there will look empty.
 
-**What this isn't:** a backup against mistakes. Deleting a dataset deletes it from the bucket too, and R2 has no object
-versioning. Keep separate copies as well.
+**What this isn't:** a backup against mistakes. Deleting a dataset deletes it from the bucket too, and neither Neon nor R2
+keeps old versions of a file. Keep separate copies as well.
 
 Preview deployments on Vercel use the same `DATABASE_URL` as Production unless you give Preview a Neon branch of
 its own; do that so previews never touch real data.

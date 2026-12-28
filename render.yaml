@@ -11,8 +11,7 @@ services:
     # Same region as the Neon database: the API talks to Postgres on almost every request.
     region: singapore
     # Free plan: 512 MB memory, sleeps after 15 minutes without traffic (about a minute to wake), no disk.
-    # Uploaded datasets live in /tmp and are lost on every restart or deploy. Moving to `standard` with the
-    # disk below (DEPLOY.md, "Render") keeps them; it needs a payment card.
+    # /tmp is emptied on every restart or deploy, so uploaded files live in a bucket (DATASET_STORAGE below).
     plan: free
     branch: main
     autoDeploy: true
@@ -27,7 +26,7 @@ services:
       - key: PORT
         value: "8000"
       - key: DATA_DIR
-        value: /tmp/vyuham-data # not persistent on the free plan (see `plan` above)
+        value: /tmp/vyuham-data # only a cache: the bucket holds the master copy (DATASET_STORAGE)
       # Fit in 512 MB: one query at a time, each capped at 160 MB, and no Chromium for PDFs.
       - key: MAX_CONCURRENT_QUERIES
         value: "1"
@@ -43,6 +42,20 @@ services:
         value: https://vyuham-six.vercel.app
       - key: PRINT_BASE_URL
         value: https://vyuham-six.vercel.app
+      # Uploaded files live in a private Neon bucket on the live database's branch, so a restart keeps them.
+      # DEPLOY.md, "Keeping data files in a bucket".
+      - key: DATASET_STORAGE
+        value: s3
+      - key: S3_BUCKET
+        value: vyuham-data
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_REGION
+        value: ap-southeast-1
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
       - key: SIGNING_SECRET
         generateValue: true
       # Neon, pooled URL, as the vyuham_api role (no BYPASSRLS). DEPLOY.md, "Render", step 2.

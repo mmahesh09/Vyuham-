@@ -1,8 +1,8 @@
 """Data files that must outlive the server: datasets, their versions, original uploads and trained models.
 
 DATASET_STORAGE=local (the default): the files under DATA_DIR are the only copy, and everything here is a thin
-wrapper over the file system. DATASET_STORAGE=s3: the bucket (Cloudflare R2 or any S3-compatible store) holds the
-master copy under "data/", and DATA_DIR is a cache that may vanish at any time.
+wrapper over the file system. DATASET_STORAGE=s3: the bucket (Neon Object Storage, Cloudflare R2 or any
+S3-compatible store) holds the master copy under "data/", and DATA_DIR is a cache that may vanish at any time.
 
 - A write is uploaded before it becomes visible locally (`upload`, then `put_in_place`), so a file anyone can read is
   already safe. A failed upload fails the write and leaves the old data in place.
@@ -62,6 +62,7 @@ def _client(endpoint: str, region: str, access_key: str, secret_key: str) -> Any
         aws_secret_access_key=secret_key or None,
         config=Config(
             connect_timeout=5, read_timeout=60, retries={"max_attempts": 4, "mode": "standard"},
+            s3={"addressing_style": "path"},  # Neon has no bucket.host addresses
             # Some S3-compatible stores reject the newer default checksums.
             request_checksum_calculation="when_required", response_checksum_validation="when_required",
         ),

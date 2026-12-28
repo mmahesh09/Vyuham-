@@ -56,6 +56,7 @@ class LocalStorage:
 class S3Storage:
     def __init__(self) -> None:
         import boto3  # optional dependency, only for REPORT_STORAGE=s3
+        from botocore.config import Config
 
         s = get_settings()
         if not s.s3_bucket:
@@ -67,6 +68,7 @@ class S3Storage:
             region_name=s.s3_region,
             aws_access_key_id=s.s3_access_key or None,
             aws_secret_access_key=s.s3_secret_key or None,
+            config=Config(s3={"addressing_style": "path"}),  # Neon has no bucket.host addresses
         )
 
     def put(self, key: str, src_path: str) -> None:
