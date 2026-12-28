@@ -12,6 +12,7 @@ Owners always see everything, so a workspace can't lock itself out of its own da
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
@@ -110,9 +111,22 @@ def member_access(db: Session, member: WorkspaceMember | None) -> Access:
 
 def connect_as(db: Session, member: WorkspaceMember, datasets: list[Dataset], *, sql: str | None = None):
     """A DuckDB connection that applies this member's access rules and masking (views only for `sql`'s tables when given)."""
+    return connect_recorded(db, member.workspace_id, datasets, member_access(db, member), user_id=member.user_id, sql=sql)
+
+
+def connect_recorded(
+    db: Session, workspace_id: str, datasets: list[Dataset], access: Access, *, user_id: str | None = None, sql: str | None = None
+):
+    """`query.connect`, leaving a record when it fails: the callers only record queries that got as far as running."""
+    from app.audit import log_failed_start
     from app.query import connect
 
-    return connect(member.workspace_id, datasets, access=member_access(db, member), sql=sql)
+    started = time.perf_counter()
+    try:
+        return connect(workspace_id, datasets, access=access, sql=sql)
+    except Exception:
+        log_failed_start(db, workspace_id, user_id, started)
+        raise
 
 
 def role_for_user(db: Session, workspace_id: str, user_id: str | None) -> str:

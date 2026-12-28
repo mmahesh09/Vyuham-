@@ -22,9 +22,9 @@ def fresh(monkeypatch):
 def test_run_checks_writes_once_per_minute(engine):
     db = sessionmaker(bind=engine)()
     now = datetime.now(timezone.utc)
-    assert status_mod.run_checks(db, now) == 4
+    assert status_mod.run_checks(db, now) == 5
     assert status_mod.run_checks(db, now + timedelta(seconds=10)) == 0  # too soon
-    assert status_mod.run_checks(db, now + timedelta(seconds=61)) == 4
+    assert status_mod.run_checks(db, now + timedelta(seconds=61)) == 5
     db.close()
 
 
@@ -34,7 +34,7 @@ def test_status_is_public_and_operational(client, engine):
     db.close()
     body = client.get("/status").json()
     assert body["overall"] == "operational" and body["checks_stale"] is False
-    assert [c["id"] for c in body["components"]] == ["api", "database", "jobs", "storage"]
+    assert [c["id"] for c in body["components"]] == ["api", "database", "queries", "jobs", "storage"]
     assert all(c["uptime_90d"] == 100.0 for c in body["components"])
 
 
@@ -43,6 +43,19 @@ def test_no_recent_checks_means_jobs_down(client):
     jobs = next(c for c in body["components"] if c["id"] == "jobs")
     assert body["checks_stale"] is True and jobs["state"] == "major_outage"
     assert next(c for c in body["components"] if c["id"] == "api")["state"] == "operational"
+
+
+def test_a_query_engine_that_cannot_start_shows_as_down(client, engine, monkeypatch):
+    """2026-12-28: every query failed for days while this page said all was well."""
+    monkeypatch.setattr(get_settings(), "duckdb_memory_limit", "160")  # past the settings check, as DuckDB sees it
+    db = sessionmaker(bind=engine)()
+    status_mod.run_checks(db)
+    stored = {c.component: c.ok for c in db.query(StatusCheck)}
+    db.close()
+    assert stored == {"api": True, "database": True, "queries": False, "jobs": True, "storage": True}
+    body = client.get("/status").json()
+    assert body["overall"] == "major_outage"
+    assert [c["id"] for c in body["components"] if c["state"] != "operational"] == ["queries"]
 
 
 def test_daily_uptime_math(engine):

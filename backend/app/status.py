@@ -27,6 +27,7 @@ log = logging.getLogger("app.status")
 COMPONENTS: list[tuple[str, str]] = [
     ("api", "API"),
     ("database", "Database"),
+    ("queries", "Queries"),
     ("jobs", "Background jobs"),
     ("storage", "File storage"),
 ]
@@ -72,6 +73,12 @@ def _check_jobs() -> bool:
     return _check_redis(s.redis_url) if s.redis_url else True
 
 
+def _check_queries() -> bool:
+    from app.routers.health import _check_query_engine
+
+    return _check_query_engine()
+
+
 def _check_storage() -> bool:
     from app.routers.health import _check_data_dir
 
@@ -89,6 +96,7 @@ def run_checks(db: Session, now: datetime | None = None) -> int:
     results = {
         "api": _timed(_check_api),
         "database": _timed(lambda: _check_db(db)),
+        "queries": _timed(_check_queries),
         "jobs": _timed(_check_jobs),
         "storage": _timed(_check_storage),
     }
@@ -151,7 +159,7 @@ def _build_summary(db: Session, now: datetime) -> dict:
     stale = newest is None or newest < now - STALE_AFTER
 
     # Live where we can check right now; the stored result otherwise.
-    live = {"api": True, "database": _check_db(db), "storage": _check_storage()}
+    live = {"api": True, "database": _check_db(db), "queries": _check_queries(), "storage": _check_storage()}
     state: dict[str, str] = {}
     for c in COMPONENT_IDS:
         if c in live:

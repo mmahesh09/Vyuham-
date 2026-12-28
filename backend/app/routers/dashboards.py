@@ -21,8 +21,8 @@ from app.insights import chart_insight, is_current_bucket, finish_insight, insig
 from app.analytics.semantic import require_approved
 from app.audit import log_query, record_action
 from app.models import Chart, ChartAnnotation, Dashboard, Dataset, UserProfile, WorkspaceMember
-from app.governance import access_for, connect_as
-from app.query import Filters, Plan, QueryError, connect, distinct_values, metric_key, run_plan, run_spec, validate_select, view_signature
+from app.governance import access_for, connect_as, connect_recorded
+from app.query import Filters, Plan, QueryError, distinct_values, metric_key, run_plan, run_spec, validate_select, view_signature
 from app.permissions import Perm, require
 from app.product_analytics import track
 from app.sharing import ensure_visible, set_visibility, touched, visible_clause
@@ -288,7 +288,7 @@ def _view_impl(
         page_ids = [p["id"] for p in _pages(d)]
         charts = [c for c in charts if _page_of(page_ids, c) == page]
     datasets = _all_datasets(db, d.workspace_id) if any(c.spec.get("sql") for c in charts) else _datasets(db, d)
-    con = connect(d.workspace_id, list(datasets.values()), access=access_for(db, d.workspace_id, role))
+    con = connect_recorded(db, d.workspace_id, list(datasets.values()), access_for(db, d.workspace_id, role))
     cross = cross or {}
     results: dict[str, ChartViewOut] = {}
     planned = []  # (chart, InsightPlan, its `vyuham.insights` span) in chart order
@@ -603,7 +603,7 @@ def drill(chart_id: str, body: DrillIn, member: WorkspaceMember = Depends(curren
     spec, added, level, deeper = drill_spec(chart.spec, ds, body.path)
     filters = _chart_filters(d, ds, body.date_from, body.date_to, body.filters)
     started = time.perf_counter()
-    con = connect(d.workspace_id, [ds], access=access_for(db, d.workspace_id, member.role))
+    con = connect_recorded(db, d.workspace_id, [ds], access_for(db, d.workspace_id, member.role), user_id=member.user_id)
     try:
         rows, insight = chart_insight(con, spec, ds, filters)
     except QueryError as e:
@@ -632,7 +632,7 @@ def forecast(chart_id: str, body: ForecastIn, member: WorkspaceMember = Depends(
     spec = {**spec, "sort": "label", "limit": 1000}
     filters = _chart_filters(d, ds, body.date_from, body.date_to, body.filters)
     started = time.perf_counter()
-    con = connect(d.workspace_id, [ds], access=access_for(db, d.workspace_id, member.role))
+    con = connect_recorded(db, d.workspace_id, [ds], access_for(db, d.workspace_id, member.role), user_id=member.user_id)
     try:
         rows = run_spec(con, spec, ds, filters)
     except QueryError as e:
@@ -671,7 +671,7 @@ def explain_change(chart_id: str, body: ExplainIn, member: WorkspaceMember = Dep
     access = access_for(db, d.workspace_id, member.role)
     masked = set(access[ds.id].columns) if ds.id in access else set()
     started = time.perf_counter()
-    con = connect(d.workspace_id, [ds], access=access)
+    con = connect_recorded(db, d.workspace_id, [ds], access, user_id=member.user_id)
     try:
         labels = [str(r[group_by]) for r in run_spec(con, {**spec, "sort": "label", "limit": 1000}, ds, filters)]
         if body.from_label and body.to_label:
@@ -717,7 +717,7 @@ def _filter_values(db: Session, d: Dashboard, column: str, role: str) -> list[st
     datasets = [ds for ds in _datasets(db, d).values() if any(c["name"] == column for c in ds.columns)]
     if not datasets:
         return []
-    con = connect(d.workspace_id, datasets, access=access_for(db, d.workspace_id, role))
+    con = connect_recorded(db, d.workspace_id, datasets, access_for(db, d.workspace_id, role))
     try:
         values: dict[str, None] = {}
         for ds in datasets:

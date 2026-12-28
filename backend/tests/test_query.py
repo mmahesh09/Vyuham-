@@ -209,3 +209,55 @@ def test_queries_run_when_the_memory_limit_has_no_unit(client, engine, monkeypat
     r = client.post("/sql/run", json={"sql": "SELECT 1 AS one"})
     assert r.status_code == 200 and r.json()["rows"] == [{"one": 1}]
     assert client.get(f"/datasets/{ds['id']}/rows").json()["total"] == 6
+
+
+def _failed_starts(engine):
+    from app.models import QueryExecution
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    with Session(engine) as s:
+        s.info["rls_bypass"] = True
+        return [(r.workspace_id, r.user_id, r.status, r.dataset_ids) for r in s.scalars(select(QueryExecution).where(QueryExecution.kind == "connect"))]
+
+
+def test_a_query_that_never_starts_is_still_recorded(client, engine, monkeypatch):
+    """SQL, row previews and dashboards all open the engine first; a failure there used to leave no record."""
+    from fastapi.testclient import TestClient
+
+    from app.config import get_settings
+    from app.main import app
+
+    ws = sign_in(client, engine)
+    ds = upload(client)
+    dash = client.post("/dashboards", json={"name": "D", "dataset_id": ds["id"]}).json()
+    assert client.post(f"/dashboards/{dash['id']}/charts", json={"spec": spec(dataset=ds["id"], groupBy="Region")}).status_code == 201
+    quiet = TestClient(app, raise_server_exceptions=False, cookies=client.cookies)
+    monkeypatch.setattr(get_settings(), "duckdb_memory_limit", "160")  # past the settings check, as DuckDB sees it
+
+    assert quiet.post("/sql/run", json={"sql": "SELECT 1"}).status_code == 500
+    assert _failed_starts(engine) == [(ws, "u1", "error", None)]
+    assert quiet.get(f"/datasets/{ds['id']}/rows").status_code == 500
+    assert quiet.get(f"/dashboards/{dash['id']}/view").status_code == 500
+    assert _failed_starts(engine) == [(ws, "u1", "error", None)] * 2 + [(ws, None, "error", None)]
+
+
+def test_recording_a_failed_start_never_commits_the_requests_own_work(sales, engine, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.config import get_settings
+    from app.governance import connect_as
+    from app.models import AuditLog
+    from sqlalchemy.orm import Session
+
+    ws, ds = sales
+    monkeypatch.setattr(get_settings(), "duckdb_memory_limit", "160")
+    with Session(engine) as db:
+        db.info["rls_workspace_id"] = ws
+        db.add(AuditLog(workspace_id=ws, user_id="u1", action="half.done", target_type="test"))  # not flushed
+        with pytest.raises(Exception, match="Unknown unit for memory"):
+            connect_as(db, SimpleNamespace(workspace_id=ws, user_id="u1", role="owner"), [ds])
+        assert len(db.new) == 1  # still pending: the request decides
+        db.rollback()
+        assert db.query(AuditLog).filter_by(action="half.done").count() == 0
+    assert len(_failed_starts(engine)) == 1

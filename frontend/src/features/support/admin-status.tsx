@@ -23,6 +23,7 @@ import { ago } from "./parts";
 export const COMPONENTS = [
   ["api", "API"],
   ["database", "Database"],
+  ["queries", "Queries"],
   ["jobs", "Background jobs"],
   ["storage", "File storage"],
 ] as const;

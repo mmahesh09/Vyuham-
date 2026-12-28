@@ -80,3 +80,11 @@ def log_query(
     except Exception:
         db.rollback()
         log.exception("couldn't record a query execution")
+
+
+def log_failed_start(db: Session, workspace_id: str, user_id: str | None, started: float) -> None:
+    """Record a query that failed before it could run (kind "connect"). Saved in a session of its own, for the same
+    workspace: the request is failing, and committing its session would keep whatever it had half done."""
+    with Session(db.get_bind()) as own:
+        own.info.update({k: db.info[k] for k in ("rls_workspace_id", "rls_bypass", "worker") if k in db.info})
+        log_query(own, workspace_id, user_id, "connect", started, "error")
