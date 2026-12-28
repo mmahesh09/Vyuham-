@@ -52,3 +52,26 @@ def test_production_warnings_name_what_is_missing():
     assert any("SENTRY_DSN" in w for w in warnings)
     assert any("REDIS_URL" in w for w in warnings)
     assert Settings().production_warnings() == []  # development: nothing to warn about
+
+
+@pytest.mark.parametrize(
+    "given, used",
+    [("160", "160MB"), (" 160 ", "160MB"), ("160MB", "160MB"), ("160 mb", "160 mb"), ("160M", "160M"), ("1.5GiB", "1.5GiB")],
+)
+def test_memory_limit_reads_a_bare_number_as_megabytes(given, used, monkeypatch):
+    import duckdb
+
+    monkeypatch.setenv("DUCKDB_MEMORY_LIMIT", given)
+    limit = Settings(_env_file=None).duckdb_memory_limit
+    assert limit == used
+    duckdb.connect(config={"memory_limit": limit}).close()  # and DuckDB takes it
+
+
+@pytest.mark.parametrize("given", ["", "  ", '"160MB"', "'160MB'", "0", "0MB", "0.0GB", "-1", "80%", "160XB", "DUCKDB_MEMORY_LIMIT=160MB", "secret"])
+def test_memory_limit_that_makes_no_sense_stops_the_start(given, monkeypatch):
+    from pydantic import ValidationError
+
+    monkeypatch.setenv("DUCKDB_MEMORY_LIMIT", given)
+    with pytest.raises(ValidationError, match="DUCKDB_MEMORY_LIMIT must be a size such as 512MB") as err:
+        Settings(_env_file=None)
+    assert "secret" not in str(err.value)  # the value is never repeated

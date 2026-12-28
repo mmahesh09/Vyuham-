@@ -174,13 +174,23 @@ def test_health_live_and_ready(client, monkeypatch):
     assert client.get("/health").json() == {"status": "ok"}
     assert client.get("/health/live").status_code == 200
     r = client.get("/health/ready")
-    assert r.status_code == 200 and r.json()["checks"] == {"database": "ok", "data_dir": "ok"} | _bucket_check()
+    assert r.status_code == 200 and r.json()["checks"] == {"database": "ok", "data_dir": "ok", "query_engine": "ok"} | _bucket_check()
 
     from app.config import get_settings
 
     monkeypatch.setattr(get_settings(), "redis_url", "redis://127.0.0.1:1/0")  # nothing listens there
     r = client.get("/health/ready")
     assert r.status_code == 503 and r.json()["checks"]["redis"] == "fail"
+
+
+def test_health_ready_reports_a_query_engine_that_cannot_start(client, monkeypatch, caplog):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "duckdb_memory_limit", "160")  # past the settings check, as DuckDB sees it
+    r = client.get("/health/ready")
+    assert r.status_code == 503
+    assert r.json() == {"status": "unavailable", "checks": {"database": "ok", "data_dir": "ok", "query_engine": "fail"} | _bucket_check()}
+    assert "query engine couldn't start: ParserException" in caplog.text and "Unknown unit for memory" in caplog.text
 
 
 def test_health_ready_reports_database_outage_without_details(client):
@@ -200,5 +210,5 @@ def test_health_ready_reports_database_outage_without_details(client):
     finally:
         app.dependency_overrides[get_db] = previous
     assert r.status_code == 503
-    assert r.json() == {"status": "unavailable", "checks": {"database": "fail", "data_dir": "ok"} | _bucket_check()}
+    assert r.json() == {"status": "unavailable", "checks": {"database": "fail", "data_dir": "ok", "query_engine": "ok"} | _bucket_check()}
     assert "10.0.0.5" not in r.text and "vyuham_api" not in r.text

@@ -192,3 +192,20 @@ def test_other_workspace_and_viewer_rules(client, engine):
     assert client.get(f"/datasets/{ds['id']}/rows").status_code == 200
     assert client.patch(f"/datasets/{ds['id']}", json={"name": "x"}).status_code == 403
     assert client.delete(f"/datasets/{ds['id']}").status_code == 403
+
+
+# ---------- starting the engine ----------
+
+
+def test_queries_run_when_the_memory_limit_has_no_unit(client, engine, monkeypatch):
+    """Production ran with a bare number, which DuckDB refuses ("Unknown unit for memory"): every query failed."""
+    from app.config import Settings, get_settings
+
+    monkeypatch.setenv("DUCKDB_MEMORY_LIMIT", "160")
+    monkeypatch.setattr(get_settings(), "duckdb_memory_limit", Settings(_env_file=None).duckdb_memory_limit)
+    sign_in(client, engine)
+    ds = upload(client)
+
+    r = client.post("/sql/run", json={"sql": "SELECT 1 AS one"})
+    assert r.status_code == 200 and r.json()["rows"] == [{"one": 1}]
+    assert client.get(f"/datasets/{ds['id']}/rows").json()["total"] == 6

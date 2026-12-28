@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 from typing import Literal
 
@@ -45,7 +46,19 @@ class Settings(BaseSettings):
     # processes (WEB_CONCURRENCY), the server-wide limit is processes × this.
     max_concurrent_queries: int = 4
     # Memory one DuckDB query may use. Lower it on small instances (Render free: 512 MB for everything).
+    # A number without a unit is megabytes.
     duckdb_memory_limit: str = "512MB"
+
+    @field_validator("duckdb_memory_limit")
+    @classmethod
+    def _memory_limit_with_unit(cls, value: str) -> str:
+        """DuckDB refuses a size without a unit, and only when a query runs: every query then fails on a server that
+        looks healthy. Read a bare number as megabytes, and stop at startup on anything that isn't a size."""
+        size = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([KMGT](?:i?B)?)?", value.strip(), re.IGNORECASE | re.ASCII)
+        if not size or float(size[1]) == 0:
+            raise ValueError("DUCKDB_MEMORY_LIMIT must be a size such as 512MB, without quotes")
+        return size[0] if size[2] else f"{size[1]}MB"
+
     # When DuckDB fails with an engine fault (out of memory, internal error), answer from DataFusion with the
     # same masked views (app/engines/router.py). ENGINE_FALLBACK=false turns that off.
     engine_fallback: bool = True

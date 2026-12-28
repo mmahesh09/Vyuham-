@@ -12,6 +12,7 @@ Charts are described by a JSON chart spec (frontend/src/features/charts/chart-sp
 from __future__ import annotations
 
 import functools
+import logging
 import math
 import os
 import threading
@@ -34,7 +35,9 @@ from app.engines import router
 from app.engines.base import BuildContext, QueryError  # QueryError lives with the engines; imported from here as before
 from app.ingest import DATE_FORMATS, NUMBER_RE
 from app.models import Dataset
-from app.telemetry import count
+from app.telemetry import count, scrub
+
+log = logging.getLogger("app.query")
 
 AGGS = {"sum": "SUM", "count": "COUNT", "avg": "AVG", "min": "MIN", "max": "MAX", "count_distinct": "COUNT_DISTINCT"}
 NUMERIC_AGGS = {"sum", "avg"}
@@ -202,6 +205,25 @@ def tables_in(sql: str) -> set[str] | None:
     return names
 
 
+def open_engine() -> duckdb.DuckDBPyConnection:
+    """An empty in-memory DuckDB with the server's limits. Also what /health/ready opens to check the engine."""
+    try:
+        return duckdb.connect(
+            ":memory:",
+            config={
+                "autoinstall_known_extensions": False, "autoload_known_extensions": False, "threads": 2, "memory_limit": get_settings().duckdb_memory_limit,
+                "temp_directory": "",  # no spilling to disk: a big sort can't fill the volume every customer shares
+                # Saved customer SQL was written for DuckDB 1.x. Keep its meaning: x % 0 is empty, ~ matches the whole
+                # text, and x -> x + 1 works (DuckDB 2.1 removes that last setting; saved SQL must move to `lambda x:`).
+                "error_on_division_by_zero": False, "regex_match_operator_semantics": "full",
+                "lambda_syntax": "enable_single_arrow",
+            },
+        )
+    except Exception as e:
+        log.error("query engine couldn't start: %s: %s", type(e).__name__, scrub(str(e)))
+        raise
+
+
 def connect(
     workspace_id: str, datasets: list[Dataset], access: dict | None = None, *, sql: str | None = None
 ) -> duckdb.DuckDBPyConnection:
@@ -227,17 +249,7 @@ def connect(
         used = [d for d in datasets if wanted is not None and (aliases.get(d.id) in wanted or view_name(d.id) in wanted)]
         if used or wanted == set():
             datasets = used
-    con = duckdb.connect(
-        ":memory:",
-        config={
-            "autoinstall_known_extensions": False, "autoload_known_extensions": False, "threads": 2, "memory_limit": get_settings().duckdb_memory_limit,
-            "temp_directory": "",  # no spilling to disk: a big sort can't fill the volume every customer shares
-            # Saved customer SQL was written for DuckDB 1.x. Keep its meaning: x % 0 is empty, ~ matches the whole
-            # text, and x -> x + 1 works (DuckDB 2.1 removes that last setting; saved SQL must move to `lambda x:`).
-            "error_on_division_by_zero": False, "regex_match_operator_semantics": "full",
-            "lambda_syntax": "enable_single_arrow",
-        },
-    )
+    con = open_engine()
     for macro in _NUMBER_MACROS:
         con.execute(macro)
     statements: list[str] = []  # every view, in order, for the fallback engine (app/engines/router.py)
