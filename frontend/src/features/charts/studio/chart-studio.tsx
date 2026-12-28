@@ -464,7 +464,7 @@ export function ChartStudio({ open, onOpenChange, chart, defaultKind = "card", d
                 </div>
 
                 {/* Preview */}
-                <div className="min-h-[300px] flex-1 rounded-xl border border-line bg-surface p-5">
+                <div className="min-h-[300px] shrink-0 grow rounded-xl border border-line bg-surface p-5">
                   {!spec ? (
                     <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 text-center">
                       <p className="text-[15px] text-text">Your chart appears here</p>
