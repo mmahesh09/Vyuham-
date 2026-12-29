@@ -51,5 +51,5 @@ boto3==1.45.8  # DATASET_STORAGE=s3 (app/files.py) and REPORT_STORAGE=s3
 croniter==8.0.1  # pipeline cron schedules
 # Product analytics and error tracking (app/product_analytics.py); off unless POSTHOG_PROJECT_TOKEN is set. PosthogASGIMiddleware needs 7.69.0+.
 posthog==8.20.1
-packaging==26.4  # plugin versions and Python package requirements (app/hub)
+packaging==26.3  # plugin versions and Python package requirements (app/hub)
 kafka-python==3.0.13  # the Kafka plugin (app/hub/adapters/kafka.py); pure Python
