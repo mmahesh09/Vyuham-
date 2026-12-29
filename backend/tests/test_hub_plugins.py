@@ -189,6 +189,16 @@ def test_kafka(kafka):
         p.execute("partitions", {"topic": "gone"})
 
 
+def test_kafka_only_uses_settings_the_library_knows(private):
+    """The other tests replace the clients, so they'd accept a setting that makes the real ones refuse to start."""
+    from kafka import KafkaAdminClient, KafkaConsumer
+
+    for config, secrets in (KAFKA, ({"servers": "127.0.0.1:9", "security": "PLAINTEXT"}, {})):
+        options = make("kafka", config, secrets)._options()
+        for client in (KafkaAdminClient, KafkaConsumer):
+            assert set(options) <= set(client.DEFAULT_CONFIG), client.__name__
+
+
 def test_kafka_refuses_bad_settings(public_only):
     for config, secrets, says in [
         ({"servers": "example.com"}, {"password": "p"}, "should look like"),

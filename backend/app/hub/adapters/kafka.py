@@ -86,7 +86,7 @@ class Kafka(Plugin):
         security = c.get("security") or "SASL_SSL"
         o = {
             "bootstrap_servers": self.servers, "security_protocol": security, "client_id": "vyuham", "proxy_url": "vyuham-public://",
-            "request_timeout_ms": TIMEOUT_MS, "socket_connection_setup_timeout_ms": 5_000, "socket_connection_setup_timeout_max_ms": 5_000,
+            "request_timeout_ms": TIMEOUT_MS, "bootstrap_timeout_ms": TIMEOUT_MS,
         }
         if security.endswith("SSL"):
             ca = self.ctx.secrets.get("ca")
