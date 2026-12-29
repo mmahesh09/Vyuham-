@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { LEGAL, PRIVACY_VERSION } from "@/lib/legal";
 
 // Bump PRIVACY_VERSION in src/lib/legal.ts when this page changes.
-const UPDATED = "27 December 2026";
+const UPDATED = "29 December 2026";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -342,8 +342,8 @@ export default function PrivacyPage() {
           </p>
           <p className={p}>
             We use Vercel Web Analytics to understand website traffic in aggregate, such as pages viewed, referring sites, device type and
-            approximate country. We use PostHog for product analytics and error reports, set up so that it keeps nothing in your browser and records no
-            sessions. Neither uses cookies.
+            approximate country, and Umami Cloud for the same purpose on our public pages. We use PostHog for product analytics and error reports, set up so that it keeps nothing in your browser and records no
+            sessions. None of them uses cookies.
           </p>
           <p className={p}>
             The{" "}

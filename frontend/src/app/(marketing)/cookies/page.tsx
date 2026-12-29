@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { COOKIE_NOTICE_KEY } from "@/lib/site";
 
-const UPDATED = "27 December 2026";
+const UPDATED = "29 December 2026";
 
 export const metadata: Metadata = {
   title: "Cookie Policy",
@@ -143,6 +143,10 @@ export default function CookiesPage() {
           <p className={p}>
             We use Vercel Web Analytics to count page views, referring sites, device types and approximate countries in aggregate. It
             doesn&apos;t set cookies and doesn&apos;t follow you to other sites.
+          </p>
+          <p className={p}>
+            We also use Umami Cloud on our public pages to count visits, referring sites, device types and approximate countries. It
+            doesn&apos;t set cookies either.
           </p>
           <p className={p}>
             We use PostHog to see which pages and buttons are used and to catch errors. We run it without cookies or local storage, so it

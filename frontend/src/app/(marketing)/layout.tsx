@@ -1,4 +1,5 @@
 import type { Viewport } from "next";
+import Script from "next/script";
 
 import { CookieNotice } from "@/components/marketing/cookie-notice";
 import { EnquiryWidget } from "@/components/marketing/enquiry-widget";
@@ -21,6 +22,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <CookieNotice />
       <SmoothScroll />
       <HeadlineReveal />
+      {/* Public pages only: Umami records page addresses, and share, invite and password-reset links carry secret tokens. */}
+      <Script defer src="https://cloud.umami.is/script.js" data-website-id="302e3d69-6660-4fe6-9240-42d9a692e9b3" />
     </SiteProviders>
   );
 }
