@@ -1,0 +1,15 @@
+/* The Plugin Store page: one ruled shelf per kind of library, its packages by their PyPI names. */
+.ps-shelf { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 24px clamp(32px, 4.5vw, 72px); padding-block: clamp(32px, 3.6vw, 52px); border-top: 1px solid var(--color-rule-2); scroll-margin-top: 16px; }
+.ps-shelf h3 { margin: 0; font-family: var(--font-display); font-size: clamp(1.5rem, 2.2vw, 2rem); font-weight: 500; line-height: 1.15; letter-spacing: -0.03em; color: var(--color-ink); }
+.ps-shelf h3 + p { max-width: 24em; margin: 10px 0 0; font-size: var(--text-md); line-height: 1.55; color: var(--color-ink-2); text-wrap: pretty; }
+.ps-shelf ul { margin: 0; padding: 0; list-style: none; }
+.ps-shelf li + li { border-top: 1px solid var(--color-rule); }
+.ps-shelf li a { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); align-items: baseline; gap: 2px 24px; margin-inline: -14px; padding: 14px; border-radius: 10px; color: var(--color-ink-2); text-decoration: none; transition: background-color var(--dur-short) var(--ease-out); }
+.ps-shelf li a:hover { background: var(--color-paper-3); }
+.ps-shelf li a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.ps-shelf b { font-size: 1.0625rem; font-weight: 500; color: var(--color-ink); }
+.ps-shelf li span { font-size: var(--text-md); line-height: 1.5; }
+.ps-shelf:target h3 { color: var(--color-focus); }
+@media (max-width: 60rem) { .ps-shelf { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 34rem) { .ps-shelf li a { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .ps-shelf li a { transition: none; } }

@@ -1,16 +1,17 @@
 "use client";
 
 import { NavigationMenu } from "@base-ui/react/navigation-menu";
-import { ChevronDown, Menu, X } from "lucide-react";
+import type { BaseUIEvent } from "@base-ui/react/types";
+import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 
 import { Logo } from "@/components/layout/logo";
 import { NavFigure } from "@/components/marketing/nav-figure";
 import { ThemeSwitch } from "@/components/marketing/theme-switch";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { LINKS, MENUS, menuFor, type NavItem, type NavMenu } from "@/content/navigation";
+import { MENUS, menuFor, type NavGroup, type NavItem, type NavMenu } from "@/content/navigation";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
@@ -36,43 +37,136 @@ function MenuCard({ item: { name, text, href, note, figure } }: { item: NavItem 
   );
 }
 
-/** What a menu opens to: pages drawn in dots with the plain ones in a ruled column, or one drawing beside the list. */
-function MenuPanel({ menu: { items, intro } }: { menu: NavMenu }) {
-  const drawn = items.filter((i) => i.figure);
-  const plain = items.filter((i) => !i.figure);
+/** Half of the Ecosystem menu: the destination by name, six ways into it, and all of it. */
+function GroupPanel({ group: { name, text, href, note, items, all } }: { group: NavGroup }) {
+  const link = (to: string, className: string, body: ReactNode) => (
+    <NavigationMenu.Link closeOnClick render={<Link href={to} />} className={className}>
+      {body}
+    </NavigationMenu.Link>
+  );
   return (
-    <div className="n-panel" data-kind={intro ? "list" : plain.length ? "split" : "drawn"}>
+    <section aria-label={name} className="n-group">
+      {link(
+        href,
+        "n-group__head",
+        <>
+          <span className="n-group__name">
+            {name} {note && <small>{note}</small>}
+          </span>
+          <span className="n-text">{text}</span>
+        </>,
+      )}
+      <ul>
+        {items.map((item) => (
+          <li key={item.name}>{link(item.href!, "n-line", item.name)}</li>
+        ))}
+      </ul>
+      {link(
+        all.href,
+        "n-all",
+        <>
+          {all.name} <ArrowRight aria-hidden />
+        </>,
+      )}
+    </section>
+  );
+}
+
+/** What a menu opens to: two destinations side by side, a row of cards, or one drawing beside a list. */
+function MenuPanel({ menu: { items = [], groups, intro } }: { menu: NavMenu }) {
+  if (groups)
+    return (
+      <div className="n-panel" data-kind="groups">
+        {groups.map((group) => (
+          <GroupPanel key={group.name} group={group} />
+        ))}
+      </div>
+    );
+  return (
+    <div className="n-panel" data-kind={intro ? "list" : "cards"}>
       {intro && (
         <div className="n-intro">
           <NavFigure kind={intro.figure} />
           <p>{intro.text}</p>
         </div>
       )}
-      {[drawn, plain].map(
-        (list, i) =>
-          list.length > 0 && (
-            <ul key={i} className={i ? "n-plain" : "n-drawn"}>
-              {list.map((item) => (
-                <li key={item.name}>
-                  <MenuCard item={item} />
-                </li>
-              ))}
-            </ul>
-          ),
-      )}
+      <ul style={intro ? undefined : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map((item) => (
+          <li key={item.name}>
+            <MenuCard item={item} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
+}
+
+const REST = 80, CLOSE = 400, SETTLE = 500;
+
+/**
+ * Menus that open on hover without closing on the way to a card. The library switches the moment the pointer touches
+ * another name, so its own hover is off: here the pointer has to rest on a name, which then counts as a click on it.
+ */
+function useHoverIntent() {
+  const [open, setOpen] = useState<string | null>(null);
+  const root = useRef<HTMLElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const openedAt = useRef(0);
+  const later = (ms: number, run: () => void) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(run, ms);
+  };
+  useEffect(() => {
+    const el = root.current;
+    const stop = (e: Event) => e.stopPropagation();
+    for (const type of ["mouseenter", "mouseleave"]) el?.addEventListener(type, stop, true);
+    return () => {
+      window.clearTimeout(timer.current);
+      for (const type of ["mouseenter", "mouseleave"]) el?.removeEventListener(type, stop, true);
+    };
+  }, []);
+  const leave = (e: PointerEvent) => e.pointerType === "mouse" && later(CLOSE, () => setOpen(null));
+  const own = (e: BaseUIEvent<MouseEvent>) => e.preventBaseUIHandler();
+
+  return {
+    open,
+    root,
+    change: (next: string | null, { reason }: NavigationMenu.Root.ChangeEventDetails) => {
+      // Pressing a name just as its menu opens under the pointer means "open", not "close again"
+      if (next === null && reason === "trigger-press" && Date.now() - openedAt.current < SETTLE) return;
+      window.clearTimeout(timer.current);
+      setOpen(next);
+    },
+    trigger: (name: string) => ({
+      onMouseEnter: own,
+      onMouseMove: own,
+      onMouseLeave: own,
+      onPointerMove: (e: PointerEvent<HTMLButtonElement>) => {
+        if (e.pointerType !== "mouse") return;
+        const el = e.currentTarget;
+        if (open === name) return window.clearTimeout(timer.current);
+        later(REST, () => {
+          openedAt.current = Date.now();
+          el.click();
+        });
+      },
+      onPointerLeave: leave,
+    }),
+    // Over and out, not enter and leave: React doesn't send those to a panel in a portal
+    panel: { onPointerOver: () => window.clearTimeout(timer.current), onPointerOut: leave },
+  };
 }
 
 /** The links in the bar. The menus share one panel, as wide as the bar, which resizes as you move between them. */
 function DesktopNav({ pathname, bar }: { pathname: string; bar: RefObject<HTMLElement | null> }) {
   const here = menuFor(pathname);
+  const hover = useHoverIntent();
   return (
-    <NavigationMenu.Root aria-label="Main" className="s-nav__links max-[72rem]:hidden">
+    <NavigationMenu.Root ref={hover.root} value={hover.open} onValueChange={hover.change} aria-label="Main" className="s-nav__links max-[64rem]:hidden">
       <NavigationMenu.List className="flex items-center">
         {MENUS.map((menu) => (
           <NavigationMenu.Item key={menu.label} value={menu.label}>
-            <NavigationMenu.Trigger className="s-nav__link gap-1" data-here={menu.label === here || undefined}>
+            <NavigationMenu.Trigger {...hover.trigger(menu.label)} className="s-nav__link gap-1" data-here={menu.label === here || undefined}>
               {menu.label}
               <NavigationMenu.Icon className="n-chevron">
                 <ChevronDown className="size-3.5" aria-hidden />
@@ -83,17 +177,10 @@ function DesktopNav({ pathname, bar }: { pathname: string; bar: RefObject<HTMLEl
             </NavigationMenu.Content>
           </NavigationMenu.Item>
         ))}
-        {LINKS.map(({ label, href }) => (
-          <NavigationMenu.Item key={href}>
-            <NavigationMenu.Link render={<Link href={href} />} aria-current={pathname === href ? "page" : undefined} data-here={pathname.startsWith(href) || undefined} className="s-nav__link">
-              {label}
-            </NavigationMenu.Link>
-          </NavigationMenu.Item>
-        ))}
       </NavigationMenu.List>
       <NavigationMenu.Portal>
         <NavigationMenu.Positioner anchor={bar} sideOffset={8} collisionPadding={0} className="n-positioner">
-          <NavigationMenu.Popup className="site n-popup">
+          <NavigationMenu.Popup className="site n-popup" {...hover.panel}>
             <NavigationMenu.Viewport className="n-viewport" />
           </NavigationMenu.Popup>
         </NavigationMenu.Positioner>
@@ -102,35 +189,49 @@ function DesktopNav({ pathname, bar }: { pathname: string; bar: RefObject<HTMLEl
   );
 }
 
+function MobileLinks({ items, pathname }: { items: NavItem[]; pathname: string }) {
+  return (
+    <ul>
+      {items.map(({ href, name, note, text }) => {
+        const body = (
+          <>
+            <b>{name}</b> {note && <small>{note}</small>}
+            {!href && <small className="n-soon">Coming soon</small>}
+            {text && <span className="n-text">{text}</span>}
+          </>
+        );
+        return (
+          <li key={name}>
+            {href ? (
+              <Link href={href} aria-current={pathname === href ? "page" : undefined}>
+                {body}
+              </Link>
+            ) : (
+              <span>{body}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** One menu on phones and tablets: a large row that opens to its pages. Opening one closes the last. */
-function MobileGroup({ menu: { label, items }, open, pathname }: { menu: NavMenu; open: boolean; pathname: string }) {
+function MobileGroup({ menu: { label, items, groups }, open, pathname }: { menu: NavMenu; open: boolean; pathname: string }) {
   return (
     <details name="site-menu" open={open}>
       <summary className="n-row" data-here={open || undefined}>
         {label} <ChevronDown aria-hidden />
       </summary>
-      <ul>
-        {items.map(({ href, name, note, text }) => {
-          const body = (
-            <>
-              <b>{name}</b> {note && <small>{note}</small>}
-              {!href && <small className="n-soon">Coming soon</small>}
-              <span className="n-text">{text}</span>
-            </>
-          );
-          return (
-            <li key={name}>
-              {href ? (
-                <Link href={href} aria-current={pathname === href ? "page" : undefined}>
-                  {body}
-                </Link>
-              ) : (
-                <span>{body}</span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {items && <MobileLinks items={items} pathname={pathname} />}
+      {groups?.map((group) => (
+        <section key={group.name} aria-label={group.name}>
+          <h3>
+            {group.name} {group.note && <small>{group.note}</small>}
+          </h3>
+          <MobileLinks items={[group.all, ...group.items]} pathname={pathname} />
+        </section>
+      ))}
     </details>
   );
 }
@@ -140,7 +241,7 @@ function MobileNav({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     // Turning a tablet to landscape brings the desktop bar back, so the menu steps aside
-    const wide = window.matchMedia("(min-width: 72rem)");
+    const wide = window.matchMedia("(min-width: 64rem)");
     const close = () => wide.matches && setOpen(false);
     wide.addEventListener("change", close);
     return () => wide.removeEventListener("change", close);
@@ -149,7 +250,7 @@ function MobileNav({ pathname }: { pathname: string }) {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="s-nav__menu min-[72rem]:hidden">
+      <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="s-nav__menu min-[64rem]:hidden">
         <Menu className="size-5" aria-hidden />
       </button>
       <SheetContent side="top" showCloseButton={false} className="site n-sheet" data-lenis-prevent>
@@ -170,11 +271,6 @@ function MobileNav({ pathname }: { pathname: string }) {
         <nav aria-label="Main" className="n-sheet__links" onClick={(e) => (e.target as Element).closest("a") && setOpen(false)}>
           {MENUS.map((menu) => (
             <MobileGroup key={menu.label} menu={menu} open={menu.label === here} pathname={pathname} />
-          ))}
-          {LINKS.map(({ label, href }) => (
-            <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className="n-row">
-              {label}
-            </Link>
           ))}
         </nav>
         <div className="n-sheet__foot">
@@ -214,9 +310,9 @@ function useOverDaylight(pathname: string) {
 
 /**
  * The marketing navbar: a floating pill, the same on every page. The logo on the left, the five menus of
- * src/content/navigation.ts and its plain links in the middle, log in and an orange free-account button on the right. An orange dot marks the
+ * src/content/navigation.ts in the middle, log in and an orange free-account button on the right. An orange dot marks the
  * page you are on. `bar` stays 12px from the top of the window; `overlay` is the same bar without the stickiness, for
- * pages that place it over their own first section. Below 72rem the links move into a full-screen menu.
+ * pages that place it over their own first section. Below 64rem the links move into a full-screen menu.
  */
 export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
   const pathname = usePathname() ?? "/";

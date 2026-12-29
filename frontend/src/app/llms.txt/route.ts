@@ -34,6 +34,7 @@ Key facts:
 - [Platform](${u("/platform")}): data engineering and analytics, with what is available now and what is planned
 ${AREAS.map((a) => `- [${a.name}](${u(a.href)}): ${a.summary}`).join("\n")}
 - [Integrations](${u("/integrations")}): PostgreSQL, MySQL, SQL Server, Amazon Redshift (beta) and file uploads, with a page for each database
+- [Plugin Store](${u("/plugin-store")}): Python packages and extensions, coming soon to the hosted service
 
 ## Help
 - [Glossary](${u("/glossary")}): data engineering, data analytics and machine learning terms in plain words

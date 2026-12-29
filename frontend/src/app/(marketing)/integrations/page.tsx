@@ -64,7 +64,7 @@ export default function IntegrationsPage() {
           </div>
         </section>
 
-        <section aria-labelledby="all-title" className="s-pad-bottom">
+        <section id="all" aria-labelledby="all-title" className="s-pad-bottom">
           <div className="s-container">
             <h2 id="all-title" className="visually-hidden">
               All integrations
@@ -112,11 +112,38 @@ export default function IntegrationsPage() {
                 Hosted databases work when they accept connections from the internet: {HOSTS}. These hosts are examples,
                 not partners.
               </p>
-              <p className="s-body">
-                Running Airflow, Airbyte or cron already? They can call one secret URL to refresh your datasets when
-                your own jobs finish.
-              </p>
             </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="around-title" className="s-section s-rule">
+          <div className="s-container s-grid">
+            <h2 id="around-title" className="s-h2 col-span-12 lg:col-span-5">
+              Models and tools around your data
+            </h2>
+            <ul className="s-rows col-span-12 lg:col-start-7 lg:col-span-6">
+              <li id="ai-providers" className="s-anchor">
+                <p className="s-rows__t">AI model providers</p>
+                <p className="s-rows__d">
+                  Vyuham works with Claude, made by Anthropic. AI is off on the hosted service today. Read{" "}
+                  <Link href="/docs/ai-data-flow" className="s-link">
+                    what each feature will send
+                  </Link>{" "}
+                  before it opens.
+                </p>
+              </li>
+              <li id="developer-tools" className="s-anchor">
+                <p className="s-rows__t">Developer tools</p>
+                <p className="s-rows__d">
+                  Running Airflow, Airbyte or cron already? They can call one secret URL to refresh your datasets when
+                  your own jobs finish. Alerts can{" "}
+                  <Link href="/docs/dashboards-and-alerts#set-an-alert" className="s-link">
+                    call a webhook
+                  </Link>{" "}
+                  of yours.
+                </p>
+              </li>
+            </ul>
           </div>
         </section>
       </main>

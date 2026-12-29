@@ -21,6 +21,12 @@ const CELL: Record<Kind, (x: number, y: number) => 0 | 1 | 2> = {
     if (Math.abs(side) < 2) return 0;
     return (x * x * 3 + y * y * 5 + x * y * 2) % 7 > 2 ? 0 : side > 0 ? 2 : 1;
   },
+  // A table with one column masked
+  governance: (x, y) => {
+    if (y % 2) return 0;
+    if (x >= 10 && x <= 14) return y > 0 ? 2 : 1;
+    return (x <= 7 && (y === 0 || x < 4 + ((y * 3) % 5))) || (x >= 17 && (y === 0 || x < 20 + ((y * 5) % 4))) ? 1 : 0;
+  },
   // Monthly cohorts: each row starts later, and the edge is this month
   saas: (x, y) => {
     const month = Math.floor(x / 3) + Math.floor(y / 2);
@@ -47,19 +53,6 @@ const CELL: Record<Kind, (x: number, y: number) => 0 | 1 | 2> = {
     if (rise < 6 && [2 + rise, 3 + rise, 20 - rise, 21 - rise].includes(x) && (x < 8 || x > 15)) return 1;
     const slash = Math.round(14 - y * 0.45);
     return x === slash || x === slash - 1 ? 2 : 0;
-  },
-  // Two pages of text with one line marked
-  resources: (x, y) => {
-    const line = y / 2;
-    const width = x < 12 ? [10, 9, 10, 7, 10, 9, 5][line] : [10, 10, 8, 10, 9, 10, 7][line];
-    return y % 2 || x % 12 >= width ? 0 : x > 11 && y === 4 ? 2 : 1;
-  },
-  // The mark: three pieces around an open centre
-  company: (x, y) => {
-    const [dx, dy] = [x - 11.5, y - 6];
-    const far = Math.hypot(dx, dy);
-    const turn = ((Math.atan2(dy, dx) / Math.PI) * 180 + 450) % 120;
-    return far < 3.4 || far > 6.6 || turn < 14 || turn > 106 ? 0 : dy < 2 && dx > 0 ? 2 : 1;
   },
 };
 
