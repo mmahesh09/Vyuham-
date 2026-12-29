@@ -106,14 +106,25 @@ def _models_due(db: Session) -> list[Due]:
     return [Due(ML_SCORE, m.id, changed) for m, changed in models_due(db)]
 
 
+def _active_pipelines(db: Session) -> set[str]:
+    """Pipelines with a run queued or running. A slot that comes due meanwhile waits for a later pass."""
+    from app.models import PipelineRun
+    from app.pipelines import ACTIVE
+
+    return set(db.scalars(select(PipelineRun.pipeline_id).where(PipelineRun.status.in_(ACTIVE)).distinct()))
+
+
 def _pipelines_due(db: Session, now: datetime) -> list[Due]:
     from app.models import Pipeline
     from app.pipelines import schedule_slot
 
+    active = _active_pipelines(db)
     out = []
     for p in db.scalars(select(Pipeline).where(Pipeline.enabled.is_(True), Pipeline.schedule != "manual")).all():
         if p.generated_by_ai and p.approved_at is None:
             continue  # AI-generated pipelines run only after approval
+        if p.id in active:
+            continue
         slot = schedule_slot(p, now)
         created = _aware(p.created_at)
         if slot is not None and (created is None or slot > created):
@@ -127,9 +138,10 @@ def _triggered_due(db: Session) -> list[Due]:
     from app.models import Pipeline
     from app.pipelines import upstream_success
 
+    active = _active_pipelines(db)
     out = []
     for p in db.scalars(select(Pipeline).where(Pipeline.enabled.is_(True), Pipeline.triggers.is_not(None))).all():
-        if p.generated_by_ai and p.approved_at is None:
+        if (p.generated_by_ai and p.approved_at is None) or p.id in active:
             continue
         run = upstream_success(db, p)
         if run is not None:
@@ -401,8 +413,12 @@ def _run_platform_job(db: Session, job: JobRun) -> tuple[str, str | None]:
         run = db.get(PipelineRun, job.target_id)
         if run is None:
             return "done", "Skipped: run deleted."
+        if run.status == "running" and job.attempts > 1:  # its worker is gone; the next window needs the turn
+            run.status, run.error, run.finished_at = "failed", STOPPED, datetime.now(timezone.utc)
+            db.commit()
         run = pipelines.execute(db, run)
-        pipelines.continue_backfill(db, run)  # the next window of a backfill, one at a time
+        if run.status != "running":  # running elsewhere: that worker starts the next one
+            pipelines.continue_backfill(db, run)  # the next window of a backfill, one at a time
         return ("done", None) if run.status in ("success", "cancelled") else ("failed", run.error)
     if job.kind == DYNAMIC:
         t = db.get(DynamicTable, job.target_id)
@@ -521,15 +537,21 @@ def reap_stuck(db: Session, now: datetime) -> int:
     """Fail pipeline runs and table refreshes that nothing is working on any more. Without this one dead
     worker leaves them "running" for good, and the pipeline refuses to start again."""
     from app import dynamic_tables, pipelines
+    from app.config import get_settings
     from app.models import DynamicRefresh, DynamicTable, Pipeline, PipelineRun
 
-    def stuck(model):
+    def stuck(model, *lost):
         return db.scalars(select(model).where(or_(
             and_(model.status == "running", model.started_at < now - STALE_AFTER),
             and_(model.status == "queued", model.created_at < now - QUEUED_STALE_AFTER),
+            *lost,
         ))).all()
 
-    runs, refreshes = stuck(PipelineRun), stuck(DynamicRefresh)
+    # Without Redis there is no backlog: a run starts right after its request, so one still queued was lost in a
+    # restart. Backfill windows do wait their turn.
+    lost = [] if get_settings().redis_url else [
+        and_(PipelineRun.status == "queued", PipelineRun.backfill_id.is_(None), PipelineRun.created_at < now - STALE_AFTER)]
+    runs, refreshes = stuck(PipelineRun, *lost), stuck(DynamicRefresh)
     for run in runs:
         run.status, run.error, run.finished_at = "failed", STOPPED, now
         p = db.get(Pipeline, run.pipeline_id)

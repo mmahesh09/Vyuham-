@@ -44,7 +44,8 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 import pyarrow.parquet as pq
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -359,13 +360,22 @@ class _Log:
         self.put(node_id, e)
 
 
+ACTIVE = ("queued", "running")
+ALREADY_RUNNING = "This pipeline is already running."
+
+
+def has_active_run(db: Session, pipeline_id: str) -> bool:
+    return db.scalar(select(PipelineRun.id).where(PipelineRun.pipeline_id == pipeline_id, PipelineRun.status.in_(ACTIVE)).limit(1)) is not None
+
+
 def start_run(
     db: Session, p: Pipeline, trigger: str, user_id: str | None, only_steps: list[str] | None = None, retry_of: str | None = None,
     options: dict | None = None, *, mode: str | None = None, target_node: str | None = None, use_draft: bool = False,
     backfill_id: str | None = None,
 ) -> PipelineRun:
     """Queue a run. Over the plan's daily run allowance, a person gets 402; a scheduled run is recorded as
-    skipped with the reason (and never executed), so the schedule's history shows what happened.
+    skipped with the reason (and never executed), so the schedule's history shows what happened. The same goes
+    for a pipeline that already has an active run (409 for a person): the database allows only one.
 
     It runs the published version (frozen here, so later edits never change a run in progress), or the draft
     when `use_draft` (testing an edit before publishing).
@@ -392,8 +402,19 @@ def start_run(
         attempt=(prev.attempt or 1) + 1 if prev is not None else 1,
         steps={n["id"]: {"status": "pending", "logs": []} for n in nodes_of(graph)},
     )
+    pipeline_id = p.id
     db.add(run)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if not has_active_run(db, pipeline_id):
+            raise
+        if trigger not in ("schedule", "upstream"):
+            raise HTTPException(409, ALREADY_RUNNING) from None
+        run.status, run.error = "skipped", "Skipped: another run of this pipeline was still in progress."
+        db.add(run)
+        db.commit()
     db.refresh(run)
     return run
 
@@ -667,9 +688,22 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
         return run
     graph = run.graph or p.graph
     log = _Log(run, db)
-    run.status, run.started_at = "running", _now()
-    db.commit()
     started = time.perf_counter()
+    # Claimed in one conditional UPDATE, so two workers holding the same run can't both execute it.
+    run_id = run.id
+    try:
+        taken = db.execute(
+            update(PipelineRun).where(PipelineRun.id == run_id, PipelineRun.status.in_(("queued", "retry")))
+            .values(status="running", started_at=_now()).execution_options(synchronize_session=False)
+        ).rowcount
+        db.commit()
+    except IntegrityError:  # a backfill window and another run of this pipeline, started at the same moment
+        db.rollback()
+        run.error_category = "resource"
+        return _finish(db, run, p, "failed", "Another run of this pipeline was still in progress. Run this one again.", started)
+    db.refresh(run)
+    if not taken:  # cancelled, or running elsewhere
+        return run
     datasets = list(db.scalars(select(Dataset).where(Dataset.workspace_id == run.workspace_id)))
     problems = validate_graph(graph, datasets)
     if problems:

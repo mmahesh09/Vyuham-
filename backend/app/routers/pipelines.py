@@ -15,7 +15,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field, field_validator, model_validator
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import plans
@@ -411,7 +411,10 @@ def _run_graph(db: Session, p: Pipeline, use_draft: bool) -> dict:
 
 
 def _busy(db: Session, p: Pipeline) -> bool:
-    return db.scalar(select(PipelineRun.id).where(PipelineRun.pipeline_id == p.id, PipelineRun.status.in_(("queued", "running"))).limit(1)) is not None
+    """Locks the pipeline until the caller commits its run, so of two requests at once the second sees the first's
+    run. A backfill needs this: its many queued windows can't be covered by a unique index (models.PipelineRun)."""
+    db.execute(select(Pipeline.id).where(Pipeline.id == p.id).with_for_update(key_share=True))
+    return engine.has_active_run(db, p.id)
 
 
 @router.post("/{pid}/runs", response_model=RunOut, status_code=status.HTTP_202_ACCEPTED)
@@ -426,7 +429,7 @@ def start(pid: str, body: StartIn, background: BackgroundTasks, member: Workspac
     if problems:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, " ".join(problems[:3]))
     if _busy(db, p):
-        raise HTTPException(status.HTTP_409_CONFLICT, "This pipeline is already running.")
+        raise HTTPException(status.HTTP_409_CONFLICT, engine.ALREADY_RUNNING)
     if body.mode != "all" and body.node_id not in {n["id"] for n in engine.nodes_of(graph)}:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a step that is in the pipeline.")
     if body.retry_of:
@@ -500,6 +503,15 @@ def get_run(pid: str, rid: str, member: WorkspaceMember = Depends(current_member
     return _runs_out(db, [_run(db, p, rid)])[0]
 
 
+def _cancel(db: Session, r: PipelineRun) -> None:
+    """Close a run that is still queued, or ask a running one to stop. Conditional, because a worker may start the
+    run at this moment: it must stay "running" until it has really stopped, or a second run could begin beside it."""
+    db.execute(update(PipelineRun).where(PipelineRun.id == r.id, PipelineRun.status == "queued").values(
+        status="cancelled", finished_at=_now(), error="Cancelled before it started.", error_category="cancelled"))
+    db.execute(update(PipelineRun).where(PipelineRun.id == r.id).values(cancel_requested=True))
+    db.refresh(r)
+
+
 @router.post("/{pid}/runs/{rid}/cancel", response_model=RunOut)
 def cancel_run(pid: str, rid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     """Stop a queued run at once, or a running one at its current step. Finished steps keep their results."""
@@ -508,9 +520,7 @@ def cancel_run(pid: str, rid: str, member: WorkspaceMember = Depends(current_mem
     r = _run(db, p, rid)
     if r.status not in ("queued", "running"):
         raise HTTPException(status.HTTP_409_CONFLICT, "This run has already finished.")
-    if r.status == "queued":
-        r.status, r.finished_at, r.error, r.error_category = "cancelled", _now(), "Cancelled before it started.", "cancelled"
-    r.cancel_requested = True
+    _cancel(db, r)
     record_action(db, member, "pipeline.cancel", "pipeline", p.id, {"run": r.id})
     db.commit()
     return _runs_out(db, [r])[0]
@@ -556,7 +566,7 @@ def rerun_backfill(pid: str, bid: str, background: BackgroundTasks, member: Work
     require_editor(member)
     p = _pipeline(db, member, pid)
     if _busy(db, p):
-        raise HTTPException(status.HTTP_409_CONFLICT, "This pipeline is already running.")
+        raise HTTPException(status.HTTP_409_CONFLICT, engine.ALREADY_RUNNING)
     latest: dict[tuple, PipelineRun] = {}
     for r in _backfill_runs(db, p, bid):
         part = (r.options or {}).get("partition") or {}
@@ -584,11 +594,8 @@ def cancel_backfill(pid: str, bid: str, member: WorkspaceMember = Depends(curren
     p = _pipeline(db, member, pid)
     n = 0
     for r in _backfill_runs(db, p, bid):
-        if r.status == "queued":
-            r.status, r.finished_at, r.error, r.error_category, r.cancel_requested = "cancelled", _now(), "Cancelled before it started.", "cancelled", True
-            n += 1
-        elif r.status == "running":
-            r.cancel_requested = True
+        if r.status in engine.ACTIVE:
+            _cancel(db, r)
             n += 1
     record_action(db, member, "pipeline.backfill_cancel", "pipeline", p.id, {"backfill": bid})
     db.commit()

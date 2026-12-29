@@ -156,6 +156,25 @@ def test_hourly_and_daily_syncs_write_parquet_end_to_end(live, client, engine):
     assert len(pd.read_parquet(parquet_path(workspace, made["hourly"]))) == rows
 
 
+def test_from_a_real_database_to_a_dashboard(live, client, engine):
+    """Copy a table, then the same Bronze to dashboard chain as tests/test_pipeline_end_to_end.py."""
+    from tests.test_connections import sign_in
+    from tests.test_pipeline_end_to_end import check_chain, layers
+
+    kind, url, table = live
+    workspace = sign_in(client, engine)
+    spec = _spec(url, kind)
+    body = {"name": "Live", "kind": kind, "host": spec.host, "port": spec.port, "database": spec.database,
+            "username": spec.username, "password": spec.password, "ssl_mode": "require"}
+    connection_id = client.post("/connections", json=body).json()["id"]
+    r = client.post(f"/connections/{connection_id}/datasets", json={"tables": [table]})
+    assert r.status_code == 201, r.text
+    source = r.json()["datasets"][0]["id"]
+    clean = "SELECT id AS order_id, CASE WHEN id % 2 = 0 THEN 'North' ELSE 'South' END AS region, amount FROM raw WHERE id <= 100"
+    # orders holds id 1 to 500 with amount = id * 1.5, so the even ids up to 100 add up to 2550 and the odd ones to 2500
+    check_chain(client, workspace, source, layers(source, clean=clean), 100, {"North": 3825.0, "South": 3750.0})
+
+
 def test_a_user_that_can_write_is_noticed(live):
     kind, url, _ = live
     assert check_access(_spec(url, kind)) == Access(can_write=False, on_replica=False)

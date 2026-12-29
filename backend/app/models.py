@@ -1331,6 +1331,13 @@ class PipelineRun(Base):
         Index("ix_pipeline_runs_retry_due", "not_before",
               postgresql_where=text("status = 'queued' AND not_before IS NOT NULL"),
               sqlite_where=text("status = 'queued' AND not_before IS NOT NULL")),
+        # One active run per pipeline, however many requests or scheduler passes try to start one. A backfill
+        # queues many windows, so only the second index covers it: whatever the run is, one executes at a time.
+        Index("uq_pipeline_runs_active", "pipeline_id", unique=True,
+              postgresql_where=text("status IN ('queued', 'running') AND backfill_id IS NULL"),
+              sqlite_where=text("status IN ('queued', 'running') AND backfill_id IS NULL")),
+        Index("uq_pipeline_runs_running", "pipeline_id", unique=True,
+              postgresql_where=text("status = 'running'"), sqlite_where=text("status = 'running'")),
     )
 
 

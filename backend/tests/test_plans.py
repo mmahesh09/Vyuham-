@@ -126,7 +126,7 @@ def test_daily_runs_manual_gets_402_scheduled_is_skipped_not_run(engine, owner, 
     with Session(engine) as db:
         p = db.get(Pipeline, pid)
         for _ in range(plans.PLANS["free"].pipeline_runs_per_day):
-            pipelines.start_run(db, p, "manual", owner.user_id)
+            pipelines.execute(db, pipelines.start_run(db, p, "manual", owner.user_id))  # one at a time
         with pytest.raises(HTTPException) as e:
             pipelines.start_run(db, p, "manual", owner.user_id)
         assert e.value.status_code == 402
