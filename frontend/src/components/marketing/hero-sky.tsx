@@ -86,8 +86,12 @@ void main() {
   fragColor = vec4(color, 1.0);
 }`;
 
+/** Safari has no requestIdleCallback. */
+const whenIdle = (run: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(run, { timeout: 4000 }) : setTimeout(run, 1500));
+
 /** The sky shows in the dark theme only. The still picture paints first and stays for reduced motion or a browser without
- *  WebGL2. It is lazy so the off-white theme, which hides it, never downloads it. The button also stops the rings and the
+ *  WebGL2. It is the largest thing on a phone's first screen, so it is preloaded, and the clouds start to move once the page
+ *  has finished its own work. The button also stops the rings and the
  *  logo row (light-home.css). */
 export function HeroSky() {
   const { resolvedTheme } = useTheme();
@@ -100,13 +104,12 @@ export function HeroSky() {
           src="/product/hero-clouds.webp"
           alt=""
           fill
-          loading="lazy"
-          fetchPriority="high"
+          priority
           sizes="(max-width: 40rem) 780px, 100vw"
           onLoad={(e) => {
             // The file the browser already picked, so the animation downloads nothing more
             const src = e.currentTarget.currentSrc;
-            if (!matchMedia("(prefers-reduced-motion: reduce)").matches && hasWebGL2()) setUniforms((now) => now ?? { u_image: src });
+            if (!matchMedia("(prefers-reduced-motion: reduce)").matches && hasWebGL2()) whenIdle(() => setUniforms((now) => now ?? { u_image: src }));
           }}
         />
         {uniforms && resolvedTheme === "dark" && (

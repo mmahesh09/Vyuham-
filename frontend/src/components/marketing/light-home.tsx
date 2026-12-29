@@ -81,8 +81,8 @@ export function LightHero() {
           <span className="d-hot">Check the answer&nbsp;yourself.</span>
         </h1>
         <p className="d-lead">
-          <span translate="no">Vyuham</span> unites data analytics, data engineering and machine learning in one workspace. It reads your databases
-          without altering them, and substantiates each answer with the rows it consulted.
+          <span translate="no">Vyuham</span> connects to your database read-only, or takes a spreadsheet, and answers with a chart and the rows it
+          used. Pipelines, SQL and dashboards live in the same workspace.
         </p>
         <Actions place="hero" more={{ href: "/try", label: "Try sample data" }} />
       </div>

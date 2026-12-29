@@ -224,7 +224,7 @@ h3 .d-status { margin: 0 0 0 8px; }
   .d-act { gap: 10px; margin-top: 24px; }
   .d-btn { padding-inline: 18px; }
   .d-news { justify-content: space-between; font-size: 0.8125rem; }
-  .d-hero { min-height: 760px; padding-block: 124px 28px; }
+  .d-hero { gap: 32px; min-height: 760px; padding-block: 124px 28px; }
   .d-home .d-hero .d-h1 { font-size: clamp(1.875rem, 8.6vw, 2.25rem); line-height: 1.1; letter-spacing: -0.035em; }
   .d-home .d-hero .d-lead { margin-top: 16px; font-size: 1rem; }
   .d-home .d-hero .d-act { margin-top: 24px; }

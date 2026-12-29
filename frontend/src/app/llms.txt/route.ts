@@ -28,7 +28,7 @@ Key facts:
 
 ## Product
 - [Home](${u("/")}): what Vyuham does and who it is for
-- [Pricing](${u("/pricing")}): plans, limits, AI credits and a feature comparison
+- [Pricing](${u("/pricing")}): what the free beta includes, planned prices and a feature comparison
 - [Try with sample data](${u("/try")}): ask questions about a sample dataset without signing up
 - [About](${u("/about")}): why it exists and what it doesn't do yet
 - [Platform](${u("/platform")}): data engineering and analytics, with what is available now and what is planned

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { LOGO_PIECES } from "@/components/layout/logo-shapes";
 import { CHANNELS, ORDER_CHANNELS } from "@/components/marketing/sample-orders";
+import { whenNear } from "@/components/marketing/when-near";
 
 /** Rows in the sample workspace's orders table, as the app reports them (public/product/check-worked.webp). */
 const ROWS = 5475;
@@ -239,19 +240,22 @@ export function RowField() {
     const leave = () => { pointer = null; redraw(); };
 
     const size = new ResizeObserver(measure);
-    size.observe(canvas);
     const theme = new MutationObserver(measure);
-    theme.observe(document.documentElement, { attributeFilter: ["class"] });
     const seen = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       seen.disconnect();
       if (!still) frame = requestAnimationFrame(play);
     }, { threshold: 0.35 });
-    seen.observe(canvas);
+    const stopWaiting = whenNear(canvas, () => {
+      size.observe(canvas);
+      theme.observe(document.documentElement, { attributeFilter: ["class"] });
+      seen.observe(canvas);
+    });
     canvas.addEventListener("pointermove", move);
     canvas.addEventListener("pointerleave", leave);
     return () => {
       size.disconnect();
+      stopWaiting();
       theme.disconnect();
       seen.disconnect();
       canvas.removeEventListener("pointermove", move);

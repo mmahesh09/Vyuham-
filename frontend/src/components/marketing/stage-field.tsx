@@ -5,6 +5,7 @@ import { timer, type Timer } from "d3-timer";
 import { useEffect, useRef } from "react";
 
 import { RAMPS } from "@/components/marketing/service-figure";
+import { whenNear } from "@/components/marketing/when-near";
 
 /*
  * The field of dots behind each service's drawing, in the same dots as the figures below it and the blog covers. It moves
@@ -120,12 +121,10 @@ export function StageField({ kind }: { kind: Field }) {
       draw();
     };
     const resize = new ResizeObserver(measure);
-    resize.observe(canvas);
     const theme = new MutationObserver(() => {
       cut();
       draw();
     });
-    theme.observe(document.documentElement, { attributeFilter: ["class"] });
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const seen = new IntersectionObserver(
       ([entry]) => {
@@ -144,9 +143,14 @@ export function StageField({ kind }: { kind: Field }) {
       },
       { threshold: 0.35 },
     );
-    seen.observe(canvas);
+    const stopWaiting = whenNear(canvas, () => {
+      resize.observe(canvas);
+      theme.observe(document.documentElement, { attributeFilter: ["class"] });
+      seen.observe(canvas);
+    });
     return () => {
       clock?.stop();
+      stopWaiting();
       resize.disconnect();
       theme.disconnect();
       seen.disconnect();

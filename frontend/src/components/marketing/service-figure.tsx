@@ -5,6 +5,8 @@ import { interpolateRgbBasis } from "d3-interpolate";
 import { timer, type Timer } from "d3-timer";
 import { useEffect, useRef } from "react";
 
+import { whenNear } from "@/components/marketing/when-near";
+
 /*
  * The three services as solids drawn in dots, after modal.com's hero shapes. Each frame sends one ray per dot into a
  * small scene (boxes and spheres in a [-1, 1] space) and lights the dot by the face it meets. D3 supplies the clock,
@@ -193,9 +195,7 @@ export function ServiceFigure({ kind, label }: { kind: Service; label: string })
       draw(still ? 4 : elapsed);
     };
     const resize = new ResizeObserver(measure);
-    resize.observe(canvas);
     const theme = new MutationObserver(measure);
-    theme.observe(document.documentElement, { attributeFilter: ["class"] });
     const seen = new IntersectionObserver(([entry]) => {
       clock?.stop();
       clock = null;
@@ -209,9 +209,14 @@ export function ServiceFigure({ kind, label }: { kind: Service; label: string })
         draw(elapsed);
       });
     });
-    seen.observe(canvas);
+    const stopWaiting = whenNear(canvas, () => {
+      resize.observe(canvas);
+      theme.observe(document.documentElement, { attributeFilter: ["class"] });
+      seen.observe(canvas);
+    });
     return () => {
       clock?.stop();
+      stopWaiting();
       resize.disconnect();
       theme.disconnect();
       seen.disconnect();
