@@ -1207,6 +1207,8 @@ Indexes and unique constraints:
 - `ix_pipeline_runs_triggered_by_run_id` (triggered_by_run_id)
 - `ix_pipeline_runs_version_id` (version_id)
 - `ix_pipeline_runs_workspace_id` (workspace_id)
+- `uq_pipeline_runs_active` (pipeline_id) unique where status IN ('queued', 'running') AND backfill_id IS NULL
+- `uq_pipeline_runs_running` (pipeline_id) unique where status = 'running'
 
 ## pipeline_versions
 
