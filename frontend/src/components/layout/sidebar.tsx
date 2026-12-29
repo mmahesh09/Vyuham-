@@ -3,6 +3,7 @@
 import {
   Activity,
   BellRing,
+  Blocks,
   Cable,
   ChevronRight,
   Code2,
@@ -20,6 +21,7 @@ import {
   Moon,
   MoreHorizontal,
   Network,
+  NotebookText,
   PanelLeftClose,
   PanelLeftOpen,
   Presentation,
@@ -73,6 +75,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/home", label: "Overview", icon: House },
       { href: "/ask", label: "Ask", icon: Sparkles },
       { href: "/ai-activity", label: "AI activity", icon: Activity },
+      // The website can be newer than the API, which only grants this once it has the Hub.
+      { href: "/hub", label: "Hub", icon: Blocks, perm: "hub.view" },
     ],
   },
   {
@@ -94,6 +98,11 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/alerts", label: "Alerts", icon: BellRing },
       { href: "/reports", label: "Reports", icon: FileText },
     ],
+  },
+  {
+    label: "Machine learning",
+    // Shown once the API has notebooks, like the Hub above.
+    items: [{ href: "/ml-studio", label: "ML Studio", icon: NotebookText, perm: "notebooks.view" }],
   },
   {
     label: "Administration",

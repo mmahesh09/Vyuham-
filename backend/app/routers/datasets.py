@@ -232,6 +232,41 @@ def _unique_name(db: Session, workspace_id: str, base: str) -> str:
     return name
 
 
+def store_dataset(db: Session, member: WorkspaceMember, result, base: str, filename: str, raw: bytes | None, opts_json=None, origin: dict | None = None) -> Dataset:
+    """Save parsed data as a new dataset. `raw`: the original file, kept to read again; None when there was no file."""
+    dataset = Dataset(
+        workspace_id=member.workspace_id,
+        created_by=member.user_id,
+        name=_unique_name(db, member.workspace_id, base),
+        source_filename=filename[:255],
+        source_kind="hub" if raw is None else source_kind_for(filename),
+        sheet=result.sheet,
+        row_count=len(result.frame),
+        columns=[c.as_dict() for c in result.columns],
+        file_size=0,
+        origin=origin,
+    )
+    db.add(dataset)
+    db.flush()  # assigns the id
+    path = parquet_path(member.workspace_id, dataset.id)
+    kept = None
+    try:
+        dataset.file_size = write_parquet(result.frame, path)
+        if raw is not None:
+            kept = keep_upload(db, member, dataset, raw, filename, opts_json, result)
+        from app.audit import record_action
+
+        record_action(db, member, "dataset.upload", "dataset", dataset.id, {"rows": dataset.row_count, "kind": dataset.source_kind})
+        db.commit()
+    except Exception:
+        db.rollback()
+        files.remove(path)
+        if kept is not None:
+            files.remove(upload_file_path(member.workspace_id, kept.id, Path(filename).suffix.lower()))
+        raise
+    return dataset
+
+
 @router.post("", response_model=DatasetOut, status_code=status.HTTP_201_CREATED)
 def upload_dataset(
     file: UploadFile = File(...),
@@ -258,34 +293,7 @@ def upload_dataset(
     base = Path(filename).stem.strip()[:150] or "Untitled"
     if result.sheet and len(result.sheets) > 1:
         base = f"{base} · {result.sheet}"[:190]
-    dataset = Dataset(
-        workspace_id=member.workspace_id,
-        created_by=member.user_id,
-        name=_unique_name(db, member.workspace_id, base),
-        source_filename=filename[:255],
-        source_kind=source_kind_for(filename),
-        sheet=result.sheet,
-        row_count=len(result.frame),
-        columns=[c.as_dict() for c in result.columns],
-        file_size=0,
-    )
-    db.add(dataset)
-    db.flush()  # assigns the id
-    path = parquet_path(member.workspace_id, dataset.id)
-    kept = None
-    try:
-        dataset.file_size = write_parquet(result.frame, path)
-        kept = keep_upload(db, member, dataset, raw, filename, opts_json, result)
-        from app.audit import record_action
-
-        record_action(db, member, "dataset.upload", "dataset", dataset.id, {"rows": dataset.row_count, "kind": dataset.source_kind})
-        db.commit()
-    except Exception:
-        db.rollback()
-        files.remove(path)
-        if kept is not None:
-            files.remove(upload_file_path(member.workspace_id, kept.id, Path(filename).suffix.lower()))
-        raise
+    dataset = store_dataset(db, member, result, base, filename, raw, opts_json)
     get_posthog_logger().info("dataset upload ingested", extra={"source_kind": dataset.source_kind, "row_count": len(result.frame)})
     track("dataset_uploaded", {"source_kind": dataset.source_kind, "row_count": len(result.frame), "file_size_bytes": len(raw)})
     return dataset

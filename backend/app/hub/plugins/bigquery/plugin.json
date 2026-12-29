@@ -1,0 +1,94 @@
+{
+  "publisher": "vyuham",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "runtime": "builtin",
+  "minimum_vyuham_version": "0.1.0",
+  "status": "beta",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-28",
+      "changes": [
+        "First release."
+      ]
+    }
+  ],
+  "id": "app.vyuham.bigquery",
+  "name": "BigQuery",
+  "slug": "bigquery",
+  "icon": "bigquery",
+  "description": "Browse datasets, tables and columns, and import a table without starting a billed query.",
+  "category": "warehouses",
+  "more_categories": [
+    "cloud"
+  ],
+  "keywords": [
+    "google",
+    "gcp",
+    "warehouse",
+    "analytics"
+  ],
+  "documentation_url": "https://cloud.google.com/bigquery/docs/reference/rest",
+  "entrypoint": "app.hub.adapters.bigquery:BigQuery",
+  "permissions": [
+    {
+      "scope": "network.connect",
+      "reason": "To reach Google BigQuery."
+    },
+    {
+      "scope": "credentials.use",
+      "reason": "To sign in as the service account you create."
+    },
+    {
+      "scope": "metadata.read",
+      "reason": "To list datasets, tables and columns."
+    },
+    {
+      "scope": "data.read",
+      "reason": "To preview and import the tables you choose."
+    }
+  ],
+  "capabilities": {
+    "test_connection": true,
+    "browse": true,
+    "schemas": true,
+    "preview": true,
+    "import": true,
+    "scheduled_refresh": false,
+    "incremental": false
+  },
+  "configuration_schema": {
+    "properties": {
+      "project": {
+        "type": "string",
+        "title": "Project ID",
+        "description": "Such as my-company-data. Not the project's name or number."
+      }
+    },
+    "required": [
+      "project"
+    ]
+  },
+  "secrets_schema": {
+    "properties": {
+      "key": {
+        "type": "string",
+        "title": "Service account key",
+        "description": "The whole JSON key file.",
+        "multiline": true
+      }
+    },
+    "required": [
+      "key"
+    ]
+  },
+  "health_check": {
+    "interval_minutes": 60
+  },
+  "installation_instructions": [
+    "In Google Cloud, create a service account for Vyuham.",
+    "Give it the role BigQuery Data Viewer on the datasets it may read. It needs no permission to run queries.",
+    "Create a JSON key for it and paste the whole file here."
+  ]
+}

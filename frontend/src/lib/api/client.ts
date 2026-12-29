@@ -29,6 +29,8 @@ export class ApiError extends Error {
     public help?: { slug: string; title: string } | null,
     /** On a 402 plan limit or plan feature: the cheapest plan that would allow it (null = Enterprise). */
     public requiredPlan?: string | null,
+    /** On a form the server checked: what is wrong, by field name. */
+    public fields?: Record<string, string>,
   ) {
     super(message);
   }
@@ -48,6 +50,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     let help: ApiError["help"];
     let code: string | undefined;
     let requiredPlan: string | null | undefined;
+    let fields: Record<string, string> | undefined;
     try {
       const body = await res.json();
       if (typeof body.detail === "string") message = body.detail;
@@ -56,6 +59,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
         // Structured errors ({code, message, ...}), e.g. plan limits (402).
         message = body.detail.message;
         if (typeof body.detail.code === "string") code = body.detail.code;
+        if (body.detail.fields && typeof body.detail.fields === "object") fields = body.detail.fields;
         if ("required_plan" in body.detail) requiredPlan = body.detail.required_plan ?? null;
       }
       if (typeof body.error_ref === "string") errorRef = body.error_ref;
@@ -63,7 +67,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiError(res.status, message, code, errorRef, help, requiredPlan);
+    throw new ApiError(res.status, message, code, errorRef, help, requiredPlan, fields);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }

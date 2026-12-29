@@ -82,6 +82,7 @@
     "react-dom": "19.1.0",
     "react-grid-layout": "^2.3.0",
     "react-hook-form": "^7.91.0",
+    "react-markdown": "10.1.0",
     "react-phone-number-input": "^3.4.18",
     "react-qr-code": "2.2.0",
     "react-resizable-panels": "^4.24.0",

@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import type { NextConfig } from "next";
 
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
@@ -16,6 +20,26 @@ if (process.env.VERCEL_ENV === "production" && !process.env.BACKEND_URL) {
 // ("analytics", "posthog", "ingest").
 const POSTHOG_HOST = (process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com").replace(/\/$/, "");
 const POSTHOG_ASSETS = POSTHOG_HOST.replace("://us.i.", "://us-assets.i.").replace("://eu.i.", "://eu-assets.i.");
+
+/**
+ * ML Studio's frames (public/ml-runtime). `sandbox` without allow-same-origin gives them no origin, so a notebook's code has
+ * no cookies or storage and can't read the page, even when the file is opened directly. The kernel may reach only the
+ * Python package hosts. Results (HTML, Plotly) may reach nothing, and only the frame's own script, by its hash, and Plotly run.
+ */
+const outputScript = /<script>([\s\S]*?)<\/script>/.exec(readFileSync(path.join(process.cwd(), "public/ml-runtime/output.html"), "utf8"))![1].replace(/\r\n/g, "\n");
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/";
+const KERNEL_CSP =
+  `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: ${PYODIDE}; worker-src blob:; ` +
+  `connect-src ${PYODIDE} https://pypi.org/ https://files.pythonhosted.org/; frame-ancestors 'self'`;
+const OUTPUT_CSP =
+  `sandbox allow-scripts; default-src 'none'; script-src 'sha256-${createHash("sha256").update(outputScript).digest("base64")}' ` +
+  "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.4.0/plotly.min.js; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; frame-ancestors 'self'";
+const isolatedFrame = (csp: string) => [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
+  { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+];
 
 const nextConfig: NextConfig = {
   // PostHog calls end in a slash (/e/, /flags/); a trailing-slash redirect would break them behind /relay.
@@ -60,6 +84,8 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      { source: "/ml-runtime/kernel.html", headers: isolatedFrame(KERNEL_CSP) },
+      { source: "/ml-runtime/output.html", headers: isolatedFrame(OUTPUT_CSP) },
     ];
   },
   async rewrites() {

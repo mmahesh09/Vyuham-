@@ -1,0 +1,113 @@
+{
+  "publisher": "vyuham",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "runtime": "builtin",
+  "minimum_vyuham_version": "0.1.0",
+  "status": "beta",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-28",
+      "changes": [
+        "First release."
+      ]
+    }
+  ],
+  "id": "app.vyuham.aws-s3",
+  "name": "Amazon S3",
+  "slug": "aws-s3",
+  "icon": "aws-s3",
+  "description": "Browse your buckets, look inside files, and import CSV, JSON, Excel or Parquet as a dataset.",
+  "category": "storage",
+  "more_categories": [
+    "cloud"
+  ],
+  "keywords": [
+    "aws",
+    "bucket",
+    "files",
+    "object storage",
+    "parquet",
+    "csv"
+  ],
+  "documentation_url": "https://docs.aws.amazon.com/s3/",
+  "entrypoint": "app.hub.adapters.s3:S3",
+  "permissions": [
+    {
+      "scope": "network.connect",
+      "reason": "To reach Amazon S3."
+    },
+    {
+      "scope": "credentials.use",
+      "reason": "To sign requests with the access key you enter."
+    },
+    {
+      "scope": "metadata.read",
+      "reason": "To list buckets, folders and files."
+    },
+    {
+      "scope": "data.read",
+      "reason": "To open and import the files you choose."
+    }
+  ],
+  "capabilities": {
+    "test_connection": true,
+    "browse": true,
+    "preview": true,
+    "import": true,
+    "scheduled_refresh": false,
+    "incremental": false
+  },
+  "configuration_schema": {
+    "properties": {
+      "region": {
+        "type": "string",
+        "title": "Region",
+        "description": "Where the bucket is, such as us-east-1."
+      },
+      "access_key_id": {
+        "type": "string",
+        "title": "Access key ID"
+      },
+      "bucket": {
+        "type": "string",
+        "title": "Bucket",
+        "description": "Limits Vyuham to this one bucket. Leave empty to list all of them."
+      },
+      "endpoint": {
+        "type": "string",
+        "title": "Other endpoint",
+        "description": "Only when you run Vyuham yourself, for MinIO and similar."
+      }
+    },
+    "required": [
+      "region",
+      "access_key_id"
+    ]
+  },
+  "secrets_schema": {
+    "properties": {
+      "secret_access_key": {
+        "type": "string",
+        "title": "Secret access key"
+      },
+      "session_token": {
+        "type": "string",
+        "title": "Session token",
+        "description": "Only for temporary credentials."
+      }
+    },
+    "required": [
+      "secret_access_key"
+    ]
+  },
+  "health_check": {
+    "interval_minutes": 60
+  },
+  "installation_instructions": [
+    "In AWS IAM, create a user for Vyuham without console access.",
+    "Allow s3:ListBucket on the bucket and s3:GetObject on its files. Add s3:ListAllMyBuckets only if you leave the bucket empty.",
+    "Create an access key for that user and enter it here."
+  ]
+}

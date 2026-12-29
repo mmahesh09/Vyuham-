@@ -34,6 +34,9 @@ ALERT, AUTOMATION, SYNC, QUALITY = "alert", "automation", "sync", "quality"
 PIPELINE, PIPELINE_RUN, DYNAMIC, DYNAMIC_REFRESH = "pipeline", "pipeline_run", "dynamic", "dynamic_refresh"
 PIPELINE_AFTER = "pipeline_after"  # a pipeline set to run after another one succeeded
 ML_SCORE = "ml_score"  # a model in use whose dataset changed: predict the new rows
+HUB_JOB = "hub_job"  # install, upgrade, roll back or uninstall a Hub plugin (app/hub/lifecycle.py)
+HUB_HEALTH = "hub_health"  # a plugin's regular health check
+HUB_PYTHON = "hub_python"  # build a Python environment in the package runner (app/hub/python)
 FINISHED = ("done", "failed")
 # Longer than a job can legitimately take with all its retries (4 x 6 minutes plus backoff).
 STALE_AFTER = timedelta(minutes=45)
@@ -86,7 +89,14 @@ def find_due(db: Session, now: datetime) -> list[Due]:
     due.extend(_triggered_due(db))
     due.extend(_dynamic_due(db, now))
     due.extend(_models_due(db))
+    due.extend(_hub_due(db, now))
     return due
+
+
+def _hub_due(db: Session, now: datetime) -> list[Due]:
+    from app.hub.lifecycle import health_due
+
+    return [Due(HUB_HEALTH, inst_id, _second(at)) for inst_id, at in health_due(db, now)]
 
 
 def _models_due(db: Session) -> list[Due]:
@@ -281,6 +291,12 @@ def _run_job(db: Session, job_id: str, now: datetime | None = None) -> JobRun | 
             run.finished_at = datetime.now(timezone.utc)
             db.commit()
             return run
+        if run.kind in (HUB_JOB, HUB_HEALTH, HUB_PYTHON):
+            run.error = _run_hub_job(db, run)
+            run.status = "failed" if run.error else "done"
+            run.finished_at = datetime.now(timezone.utc)
+            db.commit()
+            return run
         if run.kind == QUALITY:
             from app.quality import run_checks
 
@@ -405,6 +421,23 @@ def _run_platform_job(db: Session, job: JobRun) -> tuple[str, str | None]:
     return ("done", None) if r.status == "success" else ("failed", r.error)
 
 
+def _run_hub_job(db: Session, job: JobRun) -> str | None:
+    """Their own failures are recorded on the plugin or environment, so none of these is retried."""
+    if job.kind == HUB_PYTHON:
+        from app.hub.python.environments import run_build
+
+        return run_build(db, job.target_id)
+    from app.hub import lifecycle
+    from app.models import PluginInstallation
+
+    if job.kind == HUB_JOB:
+        return lifecycle.run_job(db, job.target_id)
+    inst = db.get(PluginInstallation, job.target_id)
+    if inst is not None:
+        lifecycle.check_health(db, inst)
+    return None
+
+
 def _is_time_due(t) -> bool:
     nxt = _aware(t.next_refresh_at)
     return nxt is not None and nxt <= datetime.now(timezone.utc)
@@ -513,7 +546,10 @@ def reap_stuck(db: Session, now: datetime) -> int:
             t.failures += 1
             t.next_refresh_at = dynamic_tables.next_due(t, now)
         db.commit()
-    return len(runs) + len(refreshes)
+    from app.hub import lifecycle
+    from app.hub.python import environments
+
+    return len(runs) + len(refreshes) + lifecycle.reap(db, now) + environments.reap(db, now)
 
 
 def tick(db: Session, now: datetime | None = None, enqueue: Callable[[str], None] | None = None) -> dict:

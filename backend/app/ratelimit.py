@@ -58,6 +58,8 @@ RULES: list[tuple[str, str, str]] = [
     ("POST", "/invitations", "30/hour"),  # each invitation (and resend) sends an email
     ("POST", "/onboarding/organization", "10/hour"),
     ("POST", "/workspaces", "30/hour"),
+    ("POST", "/notebooks", "60/minute"),
+    ("GET", "/notebooks/data/", "30/minute"),  # a whole dataset, for a notebook
     ("POST", "/sql/", "60/minute"),
     # Expensive work (from the rate-limit review in PR #4): AI answers, chart previews, new dashboards.
     ("POST", "/formulas/", "120/minute"),  # validation runs as people type
@@ -70,6 +72,14 @@ RULES: list[tuple[str, str, str]] = [
     # Database connections: each request opens a connection to the customer's database.
     ("POST", "/connections/", "20/minute"),  # test, create, first sync
     ("GET", "/connections/", "60/minute"),  # table lists and previews
+    # The Hub: installs, tests and browsing open connections to customers' systems; package lookups call PyPI.
+    ("POST", "/hub/v1/plugins/", "40/minute"),
+    ("PUT", "/hub/v1/plugins/", "30/minute"),
+    ("GET", "/hub/v1/python/search", "120/minute"),  # search-as-you-type, answered from a local file
+    ("GET", "/hub/v1/python/", "90/minute"),
+    ("*", "/hub/v1/python/", "40/minute"),
+    ("POST", "/hub/v1/manifests/", "30/minute"),
+    ("*", "/hub/v1/publisher", "30/minute"),
     ("POST", "/support/webhooks/", "120/minute"),  # GlitchTip; checked by shared secret
     ("POST", "/hooks/", "30/minute"),  # refresh hooks from customers' pipelines, no sign-in
     ("POST", "/support/attachments", "30/minute"),  # files on requests and replies (10 MB each)

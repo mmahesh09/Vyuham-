@@ -151,6 +151,56 @@ jobs:
           exit 1
       - run: python -m pytest -q tests/test_connectors_live.py tests/test_sqlserver_live.py tests/test_trino_live.py
 
+  hub:
+    name: Hub on real servers
+    runs-on: ubuntu-latest
+    env:
+      SCHEDULER_ENABLED: "false"
+      TEST_KAFKA_SERVERS: 127.0.0.1:9092
+      TEST_AIRFLOW_URL: http://127.0.0.1:8080
+      TEST_AIRFLOW_PASSWORD: throwaway
+      TEST_HUB_RUNNER_URL: http://127.0.0.1:8090
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r backend/requirements-dev.txt
+      - name: Start Kafka, Airflow and the package runner
+        run: |
+          docker run -d --name live-kafka -p 9092:9092 apache/kafka:4.1.0
+          mkdir -p /tmp/airflow/dags
+          echo '{"admin": "throwaway"}' > /tmp/airflow/passwords.json
+          cat > /tmp/airflow/dags/smoke.py <<'DAG'
+          from airflow.providers.standard.operators.empty import EmptyOperator
+          from airflow.sdk import DAG
+
+          with DAG("smoke", schedule=None, tags=["ci"]):
+              EmptyOperator(task_id="only")
+          DAG
+          chmod -R a+rwX /tmp/airflow
+          docker run -d --name live-airflow -p 8080:8080 -v /tmp/airflow/dags:/opt/airflow/dags:ro -v /tmp/airflow/passwords.json:/opt/airflow/passwords.json \
+            -e AIRFLOW__CORE__LOAD_EXAMPLES=False -e AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=False -e AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS=admin:admin \
+            -e AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE=/opt/airflow/passwords.json apache/airflow:3.1.0 standalone
+          docker build -t hub-runner hub-runner
+          docker run -d --name live-runner -p 8090:8090 -e HUB_RUNNER_TOKEN=tttttttttttttttttttttttttttttttt --read-only --tmpfs /tmp:size=512m,mode=1777 \
+            -v hub-environments:/environments --cap-drop ALL --security-opt no-new-privileges --memory 1g --pids-limit 256 hub-runner
+      - name: Wait for them
+        run: |
+          for i in $(seq 60); do
+            curl -sf http://127.0.0.1:8080/api/v2/version && docker exec live-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list && exit 0
+            sleep 3
+          done
+          docker logs --tail 60 live-airflow; docker logs --tail 40 live-kafka
+          exit 1
+      - run: python -m pytest -q tests/test_hub_live.py
+        working-directory: backend
+        env:
+          REQUIRE_LIVE_HUB: "1"
+      - run: python -m pytest -q hub-runner/test_runner.py
+
   frontend:
     name: Frontend
     runs-on: ubuntu-latest

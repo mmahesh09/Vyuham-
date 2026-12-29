@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Notebook runtime</title>
+<!-- Runs a notebook's Python away from the app. This frame has no origin of its own (sandbox), so code in it has no
+     cookies, no storage and no way to read the page; its security header (next.config.ts) lets it reach only the Python
+     package hosts. The page sends the worker's source, so nothing here needs to fetch from the app. -->
+<script>
+let worker, flag;
+const say = (msg_type, content) => parent.postMessage({ msg_type, content }, "*");
+addEventListener("message", (e) => {
+  if (e.source !== parent) return;
+  const m = e.data;
+  if (m.type === "boot") {
+    worker = new Worker(URL.createObjectURL(new Blob([m.worker], { type: "text/javascript" })));
+    if (self.crossOriginIsolated) flag = new Uint8Array(new SharedArrayBuffer(1));
+    worker.onmessage = (w) => parent.postMessage(w.data, "*");
+    worker.onerror = (w) => say("kernel", { state: "failed", detail: w.message || "The Python runtime stopped." });
+    worker.postMessage({ type: "boot", python: m.python, flag: flag && flag.buffer });
+  } else if (m.type === "interrupt") {
+    if (flag) Atomics.store(flag, 0, 2); // Python checks this between instructions and raises KeyboardInterrupt
+    worker.postMessage(m);
+  } else {
+    worker.postMessage(m, m.buffer ? [m.buffer] : []);
+  }
+});
+say("frame", { interrupt: self.crossOriginIsolated });
+</script>

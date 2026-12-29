@@ -19,7 +19,9 @@ PROTECTED = (
     "sync_runs", "pipeline_versions", "saved_query_stars", "saved_query_comments", "sql_history",
     "metric_favorites", "metric_uses", "chart_annotations",
     "connection_secrets", "connection_schemas", "connection_tables", "uploaded_files",
-    "secrets", "ml_models", "connector_requests",
+    "secrets", "ml_models", "connector_requests", "notebooks", "notebook_versions",
+    "plugin_installations", "plugin_configurations", "plugin_permissions", "plugin_jobs", "plugin_events",
+    "python_environments", "python_packages", "python_builds",
 )
 # Protected tables added after c5e9a1f3b7d2, with the migration that creates their policy.
 ADDED_LATER = {
@@ -38,6 +40,16 @@ ADDED_LATER = {
     "secrets": "d4f8b2a6c913_data_engineer_role_and_secrets.py",
     "ml_models": "b7e3d1f9c2a6_ml_models.py",
     "connector_requests": "e8c3a5d7f120_connector_requests.py",
+    "notebooks": "c7e1b4a9f362_notebooks.py",
+    "notebook_versions": "c7e1b4a9f362_notebooks.py",
+    "plugin_installations": "e5d2a8c4b071_hub_installations.py",
+    "plugin_configurations": "e5d2a8c4b071_hub_installations.py",
+    "plugin_permissions": "e5d2a8c4b071_hub_installations.py",
+    "plugin_jobs": "e5d2a8c4b071_hub_installations.py",
+    "plugin_events": "e5d2a8c4b071_hub_installations.py",
+    "python_environments": "e5d2a8c4b071_hub_installations.py",
+    "python_packages": "e5d2a8c4b071_hub_installations.py",
+    "python_builds": "e5d2a8c4b071_hub_installations.py",
 }
 
 # Have a workspace_id but are filtered by the app instead, with the reason.

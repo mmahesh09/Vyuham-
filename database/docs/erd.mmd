@@ -514,6 +514,30 @@ erDiagram
         timestamp_with_time_zone started_at
         timestamp_with_time_zone finished_at
     }
+    notebook_versions {
+        varchar id PK
+        varchar workspace_id FK
+        varchar notebook_id FK
+        integer version
+        jsonb content
+        varchar created_by FK
+        timestamp_with_time_zone created_at
+    }
+    notebooks {
+        varchar id PK
+        varchar workspace_id FK
+        varchar project_id FK
+        varchar name
+        varchar kernel
+        jsonb content
+        integer size
+        integer revision
+        varchar outputs_role
+        varchar created_by FK
+        varchar updated_by FK
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone updated_at
+    }
     notifications {
         varchar id PK
         varchar workspace_id FK
@@ -650,12 +674,143 @@ erDiagram
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
+    plugin_configurations {
+        varchar id PK
+        varchar workspace_id FK
+        varchar installation_id FK
+        integer revision
+        jsonb values
+        varchar created_by FK
+        timestamp_with_time_zone created_at
+    }
+    plugin_events {
+        varchar id PK
+        varchar workspace_id FK
+        varchar plugin_id FK
+        varchar kind
+        varchar message
+        varchar user_id FK
+        timestamp_with_time_zone created_at
+    }
+    plugin_installations {
+        varchar id PK
+        varchar workspace_id FK
+        varchar plugin_id FK
+        varchar state
+        varchar version
+        varchar previous_version
+        varchar error
+        varchar health
+        varchar health_detail
+        timestamp_with_time_zone health_checked_at
+        varchar created_by FK
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone updated_at
+    }
+    plugin_jobs {
+        varchar id PK
+        varchar workspace_id FK
+        varchar plugin_id FK
+        varchar installation_id FK
+        varchar action
+        varchar status
+        jsonb steps
+        varchar error
+        varchar created_by FK
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone started_at
+        timestamp_with_time_zone finished_at
+    }
+    plugin_permissions {
+        varchar id PK
+        varchar workspace_id FK
+        varchar installation_id FK
+        varchar scope
+        varchar approved_by FK
+        timestamp_with_time_zone approved_at
+        timestamp_with_time_zone created_at
+    }
+    plugin_publishers {
+        varchar id PK
+        varchar slug
+        varchar name
+        varchar organization_id FK
+        varchar website
+        timestamp_with_time_zone approved_at
+        timestamp_with_time_zone suspended_at
+        timestamp_with_time_zone created_at
+    }
+    plugin_versions {
+        varchar id PK
+        varchar plugin_id FK
+        varchar version
+        jsonb manifest
+        varchar checksum
+        varchar state
+        varchar review_note
+        varchar submitted_by FK
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone published_at
+    }
+    plugins {
+        varchar id PK
+        varchar slug
+        varchar publisher_id FK
+        varchar name
+        varchar description
+        varchar category
+        jsonb more_categories
+        varchar documentation_url
+        varchar status
+        varchar today
+        varchar latest_version
+        boolean builtin
+        boolean listed
+        varchar blocked_reason
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone updated_at
+    }
     projects {
         varchar id PK
         varchar workspace_id FK
         varchar name
         varchar description
         varchar created_by FK
+        timestamp_with_time_zone created_at
+    }
+    python_builds {
+        varchar id PK
+        varchar workspace_id FK
+        varchar environment_id FK
+        integer number
+        jsonb packages
+        jsonb lock
+        varchar status
+        varchar error
+        bigint size_bytes
+        varchar created_by FK
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone finished_at
+    }
+    python_environments {
+        varchar id PK
+        varchar workspace_id FK
+        varchar project_id FK
+        varchar name
+        varchar python_version
+        varchar active_build_id
+        varchar created_by FK
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone updated_at
+    }
+    python_packages {
+        varchar id PK
+        varchar workspace_id FK
+        varchar environment_id FK
+        varchar name
+        varchar version
+        jsonb facts
+        varchar added_by FK
         timestamp_with_time_zone created_at
     }
     quality_rules {
@@ -1067,18 +1222,32 @@ erDiagram
     kb_articles ||--o{ kb_deflections : "article_id"
     kb_articles ||--o{ support_tickets : "kb_article_id"
     leave_records ||--o{ user_presence : "leave_id"
+    notebooks ||--o{ notebook_versions : "notebook_id"
     organizations ||--o{ audit_logs : "organization_id"
     organizations ||--o{ invitations : "organization_id"
     organizations ||--o{ organization_members : "organization_id"
+    organizations ||--o{ plugin_publishers : "organization_id"
     organizations ||--o{ workspaces : "organization_id"
     pipeline_runs ||--o{ pipeline_runs : "triggered_by_run_id"
     pipeline_versions ||--o{ pipeline_runs : "version_id"
     pipeline_versions ||--o{ pipelines : "published_version_id"
     pipelines ||--o{ pipeline_runs : "pipeline_id"
     pipelines ||--o{ pipeline_versions : "pipeline_id"
+    plugin_installations ||--o{ plugin_configurations : "installation_id"
+    plugin_installations ||--o{ plugin_jobs : "installation_id"
+    plugin_installations ||--o{ plugin_permissions : "installation_id"
+    plugin_publishers ||--o{ plugins : "publisher_id"
+    plugins ||--o{ plugin_events : "plugin_id"
+    plugins ||--o{ plugin_installations : "plugin_id"
+    plugins ||--o{ plugin_jobs : "plugin_id"
+    plugins ||--o{ plugin_versions : "plugin_id"
     projects ||--o{ dynamic_tables : "project_id"
+    projects ||--o{ notebooks : "project_id"
     projects ||--o{ pipelines : "project_id"
+    projects ||--o{ python_environments : "project_id"
     projects ||--o{ saved_queries : "project_id"
+    python_environments ||--o{ python_builds : "environment_id"
+    python_environments ||--o{ python_packages : "environment_id"
     reports ||--o{ report_runs : "report_id"
     saved_queries ||--o{ automations : "saved_query_id"
     saved_queries ||--o{ saved_query_comments : "query_id"
@@ -1120,6 +1289,9 @@ erDiagram
     user ||--o{ metric_favorites : "user_id"
     user ||--o{ metric_versions : "created_by"
     user ||--o{ ml_models : "created_by"
+    user ||--o{ notebook_versions : "created_by"
+    user ||--o{ notebooks : "created_by"
+    user ||--o{ notebooks : "updated_by"
     user ||--o{ notifications : "user_id"
     user ||--o{ organization_members : "user_id"
     user ||--o{ organizations : "created_by"
@@ -1128,7 +1300,16 @@ erDiagram
     user ||--o{ pipeline_versions : "created_by"
     user ||--o{ pipelines : "approved_by"
     user ||--o{ pipelines : "created_by"
+    user ||--o{ plugin_configurations : "created_by"
+    user ||--o{ plugin_events : "user_id"
+    user ||--o{ plugin_installations : "created_by"
+    user ||--o{ plugin_jobs : "created_by"
+    user ||--o{ plugin_permissions : "approved_by"
+    user ||--o{ plugin_versions : "submitted_by"
     user ||--o{ projects : "created_by"
+    user ||--o{ python_builds : "created_by"
+    user ||--o{ python_environments : "created_by"
+    user ||--o{ python_packages : "added_by"
     user ||--o{ quality_rules : "created_by"
     user ||--o{ query_executions : "user_id"
     user ||--o{ refresh_hooks : "created_by"
@@ -1186,11 +1367,21 @@ erDiagram
     workspaces ||--o{ metric_uses : "workspace_id"
     workspaces ||--o{ metric_versions : "workspace_id"
     workspaces ||--o{ ml_models : "workspace_id"
+    workspaces ||--o{ notebook_versions : "workspace_id"
+    workspaces ||--o{ notebooks : "workspace_id"
     workspaces ||--o{ notifications : "workspace_id"
     workspaces ||--o{ pipeline_runs : "workspace_id"
     workspaces ||--o{ pipeline_versions : "workspace_id"
     workspaces ||--o{ pipelines : "workspace_id"
+    workspaces ||--o{ plugin_configurations : "workspace_id"
+    workspaces ||--o{ plugin_events : "workspace_id"
+    workspaces ||--o{ plugin_installations : "workspace_id"
+    workspaces ||--o{ plugin_jobs : "workspace_id"
+    workspaces ||--o{ plugin_permissions : "workspace_id"
     workspaces ||--o{ projects : "workspace_id"
+    workspaces ||--o{ python_builds : "workspace_id"
+    workspaces ||--o{ python_environments : "workspace_id"
+    workspaces ||--o{ python_packages : "workspace_id"
     workspaces ||--o{ quality_rules : "workspace_id"
     workspaces ||--o{ quality_runs : "workspace_id"
     workspaces ||--o{ query_executions : "workspace_id"

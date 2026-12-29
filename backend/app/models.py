@@ -1546,6 +1546,206 @@ class ConnectorRequest(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class PluginPublisher(Base):
+    """Who a Hub plugin comes from: Vyuham itself, or an organization that submits manifests (app/hub)."""
+
+    __tablename__ = "plugin_publishers"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    slug: Mapped[str] = mapped_column(String(40), unique=True)
+    name: Mapped[str] = mapped_column(String(120))
+    organization_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)  # null: Vyuham
+    website: Mapped[str | None] = mapped_column(String(500))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # Vyuham staff checked who they are
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Plugin(Base):
+    """A plugin in the Hub's catalogue, the same for every workspace. A planned one has no version."""
+
+    __tablename__ = "plugins"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    slug: Mapped[str] = mapped_column(String(40), unique=True)
+    publisher_id: Mapped[str] = mapped_column(ForeignKey("plugin_publishers.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    description: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(24), index=True)
+    more_categories: Mapped[list] = mapped_column(JSONType, default=list)
+    documentation_url: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(16))  # production | beta | experimental | planned
+    today: Mapped[str | None] = mapped_column(String(300))  # planned: what Vyuham already does with this tool elsewhere
+    latest_version: Mapped[str | None] = mapped_column(String(32))
+    builtin: Mapped[bool] = mapped_column(Boolean, default=False)  # shipped with Vyuham: kept in step by registry.sync
+    listed: Mapped[bool] = mapped_column(Boolean, default=True)
+    blocked_reason: Mapped[str | None] = mapped_column(String(300))  # staff stopped it everywhere: nothing installs or runs it
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+    publisher: Mapped[PluginPublisher] = relationship(lazy="joined")
+
+
+class PluginVersion(Base):
+    """One version of a plugin and its whole manifest (app/hub/manifest.py)."""
+
+    __tablename__ = "plugin_versions"
+    __table_args__ = (UniqueConstraint("plugin_id", "version"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    plugin_id: Mapped[str] = mapped_column(ForeignKey("plugins.id", ondelete="CASCADE"))
+    version: Mapped[str] = mapped_column(String(32))
+    manifest: Mapped[dict] = mapped_column(JSONType)
+    checksum: Mapped[str] = mapped_column(String(64))  # sha256 of the manifest
+    state: Mapped[str] = mapped_column(String(16), default="in_review")  # in_review | rejected | published | deprecated
+    review_note: Mapped[str | None] = mapped_column(String(500))
+    submitted_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PluginInstallation(Base):
+    """A plugin in one workspace. Only app/hub/lifecycle.py changes `state`."""
+
+    __tablename__ = "plugin_installations"
+    __table_args__ = (UniqueConstraint("workspace_id", "plugin_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    plugin_id: Mapped[str] = mapped_column(ForeignKey("plugins.id", ondelete="RESTRICT"), index=True)
+    # draft | awaiting_approval | installing | installed | failed | disabled | upgrading | uninstalling
+    state: Mapped[str] = mapped_column(String(20))
+    version: Mapped[str] = mapped_column(String(32))
+    previous_version: Mapped[str | None] = mapped_column(String(32))  # what a rollback goes back to
+    error: Mapped[str | None] = mapped_column(String(500))
+    health: Mapped[str] = mapped_column(String(8), default="unknown")  # unknown | ok | failing
+    health_detail: Mapped[str | None] = mapped_column(String(500))
+    health_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+    plugin: Mapped[Plugin] = relationship(lazy="joined")
+
+
+class PluginConfiguration(Base):
+    """One saved revision of an installation's settings. Secrets are in `secrets` (kind "hub"), never here."""
+
+    __tablename__ = "plugin_configurations"
+    __table_args__ = (UniqueConstraint("installation_id", "revision"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    installation_id: Mapped[str] = mapped_column(ForeignKey("plugin_installations.id", ondelete="CASCADE"))
+    revision: Mapped[int] = mapped_column(Integer)
+    values: Mapped[dict] = mapped_column(JSONType, default=dict)
+    created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class PluginPermission(Base):
+    """One scope an installation asked for, and who allowed it. Not allowed until `approved_at` is set."""
+
+    __tablename__ = "plugin_permissions"
+    __table_args__ = (UniqueConstraint("installation_id", "scope"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    installation_id: Mapped[str] = mapped_column(ForeignKey("plugin_installations.id", ondelete="CASCADE"))
+    scope: Mapped[str] = mapped_column(String(40))
+    approved_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class PluginJob(Base):
+    """One piece of lifecycle work and how far it got. Outlives the installation, so an uninstall keeps its record."""
+
+    __tablename__ = "plugin_jobs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    plugin_id: Mapped[str] = mapped_column(ForeignKey("plugins.id", ondelete="CASCADE"), index=True)
+    installation_id: Mapped[str | None] = mapped_column(ForeignKey("plugin_installations.id", ondelete="SET NULL"), index=True)
+    action: Mapped[str] = mapped_column(String(16))  # install | upgrade | rollback | uninstall
+    status: Mapped[str] = mapped_column(String(10), default="queued")  # queued | running | done | failed
+    steps: Mapped[list] = mapped_column(JSONType, default=list)  # [{id, label, status, detail}]
+    error: Mapped[str | None] = mapped_column(String(500))
+    created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PluginEvent(Base):
+    """What happened to a plugin in a workspace: its history, kept after it is uninstalled."""
+
+    __tablename__ = "plugin_events"
+    __table_args__ = (Index("ix_plugin_events_history", "workspace_id", "plugin_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    plugin_id: Mapped[str] = mapped_column(ForeignKey("plugins.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    message: Mapped[str] = mapped_column(String(500))
+    user_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class PythonEnvironment(Base):
+    """A named set of pinned Python packages for a project. The packages live in the runner, never in this server."""
+
+    __tablename__ = "python_environments"
+    __table_args__ = (UniqueConstraint("workspace_id", "name"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    python_version: Mapped[str] = mapped_column(String(8))
+    active_build_id: Mapped[str | None] = mapped_column(String(32))  # the build in use; null: nothing installed yet
+    created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class PythonPackage(Base):
+    """A package someone chose for an environment, pinned to one version. What it needs in turn is in the build's lock."""
+
+    __tablename__ = "python_packages"
+    __table_args__ = (UniqueConstraint("environment_id", "name"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    environment_id: Mapped[str] = mapped_column(ForeignKey("python_environments.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))  # PEP 503 normalised
+    version: Mapped[str] = mapped_column(String(64))
+    # What PyPI said about this version when it was pinned: license, requires, requires_python, vulnerabilities, wheel.
+    facts: Mapped[dict] = mapped_column(JSONType, default=dict)
+    added_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class PythonBuild(Base):
+    """One installation of an environment in the runner: what was asked for, exactly what was installed, and how it went."""
+
+    __tablename__ = "python_builds"
+    __table_args__ = (UniqueConstraint("environment_id", "number"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    environment_id: Mapped[str] = mapped_column(ForeignKey("python_environments.id", ondelete="CASCADE"))
+    number: Mapped[int] = mapped_column(Integer)
+    packages: Mapped[dict] = mapped_column(JSONType, default=dict)  # {name: version} as chosen
+    lock: Mapped[list | None] = mapped_column(JSONType)  # [{name, version}] everything installed
+    status: Mapped[str] = mapped_column(String(10), default="queued")  # queued | running | done | failed
+    error: Mapped[str | None] = mapped_column(String(2000))
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class MlModel(Base):
     """One "Predict a column" training run on a dataset (app/ml/predict.py), its results and where its files are."""
 
@@ -1578,6 +1778,44 @@ class MlModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Notebook(Base):
+    """A Python notebook (ML Studio). `content` is Jupyter's own format, nbformat 4, so a file moves in and out unchanged.
+
+    The API never runs the code: it runs in the person's browser, in an isolated frame (docs/plans/ml-studio.md).
+    """
+
+    __tablename__ = "notebooks"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    kernel: Mapped[str] = mapped_column(String(16), default="pyodide")
+    content: Mapped[dict] = mapped_column(JSONType)
+    size: Mapped[int] = mapped_column(Integer, default=0)  # bytes of `content` as JSON, for the workspace's total
+    revision: Mapped[int] = mapped_column(Integer, default=1)  # goes up on every save; a save from an older one is refused
+    outputs_role: Mapped[str] = mapped_column(String(20))  # whose access the saved outputs were made with
+    created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    updated_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class NotebookVersion(Base):
+    """An earlier state of a notebook: its code and text, never its outputs (they can hold data, and they're large)."""
+
+    __tablename__ = "notebook_versions"
+    __table_args__ = (UniqueConstraint("notebook_id", "version", name="uq_notebook_versions_version"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    notebook_id: Mapped[str] = mapped_column(ForeignKey("notebooks.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    content: Mapped[dict] = mapped_column(JSONType)
+    created_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 # ---------- keep denormalised tenant columns filled ----------

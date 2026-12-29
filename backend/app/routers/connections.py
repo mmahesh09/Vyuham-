@@ -362,11 +362,8 @@ def _remember_columns(db: Session, connection_id: str, key: str, columns: list[d
         db.commit()
 
 
-@router.delete("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_connection(connection_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    """Its datasets stay as snapshots of the last sync (they stop refreshing)."""
-    require_sources(member)
-    conn = _owned(db, member, connection_id)
+def remove_connection(db: Session, member, conn: Connection) -> None:
+    """Delete a connection and its credentials; its datasets stay as they are. The caller commits."""
     for ds in db.scalars(select(Dataset).where(Dataset.connection_id == conn.id)).all():
         ds.connection_id, ds.refresh = None, "manual"
     _forget(conn)
@@ -375,6 +372,13 @@ def delete_connection(connection_id: str, member: WorkspaceMember = Depends(curr
             db.delete(row)
     record_action(db, member, "connection.delete", "connection", conn.id)
     db.delete(conn)
+
+
+@router.delete("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_connection(connection_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
+    """Its datasets stay as snapshots of the last sync (they stop refreshing)."""
+    require_sources(member)
+    remove_connection(db, member, _owned(db, member, connection_id))
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

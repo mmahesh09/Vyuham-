@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Notebook output</title>
+<!-- Shows HTML and Plotly results, which come from code and may come from someone else's notebook. The frame has no origin
+     of its own, and its header (next.config.ts) allows only this script (by its hash) and Plotly: scripts and event
+     handlers inside a result never run, and nothing here can reach the network. -->
+<style>
+  html { color-scheme: var(--scheme, light); }
+  body { margin: 0; color: var(--text); font: 13px/1.55 system-ui, sans-serif; background: transparent; }
+  #out { padding: 1px; overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 4px 10px; text-align: right; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; }
+  img, svg { max-width: 100%; }
+  a { color: inherit; }
+</style>
+<div id="out"></div>
+<script>
+const PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.4.0/plotly.min.js";
+const out = document.getElementById("out");
+const say = (m) => parent.postMessage(m, "*");
+new ResizeObserver(() => say({ msg_type: "height", height: Math.ceil(out.getBoundingClientRect().height) })).observe(out);
+let plotly;
+const loadPlotly = () => (plotly ??= new Promise((resolve, reject) => {
+  const s = document.createElement("script");
+  s.src = PLOTLY; s.onload = resolve; s.onerror = () => reject(new Error("Plotly couldn't be loaded. Check your connection."));
+  document.head.append(s);
+}));
+addEventListener("message", async (e) => {
+  if (e.source !== parent) return;
+  const { html, figure, theme } = e.data;
+  const root = document.documentElement.style;
+  root.setProperty("--text", theme.text); root.setProperty("--line", theme.line); root.setProperty("--scheme", theme.scheme);
+  if (html !== undefined) { out.innerHTML = html; return; }
+  try {
+    await loadPlotly();
+    const layout = { ...figure.layout };
+    const height = Number(layout.height) || 420;
+    out.style.height = height + "px";
+    // Transparent, with the app's text colour, unless the notebook chose its own.
+    await Plotly.newPlot(out, figure.data, {
+      ...layout, height, autosize: true, paper_bgcolor: layout.paper_bgcolor ?? "rgba(0,0,0,0)",
+      plot_bgcolor: layout.plot_bgcolor ?? "rgba(0,0,0,0)", font: { color: theme.text, ...layout.font },
+    }, { responsive: true, displaylogo: false });
+    say({ msg_type: "drawn" });
+  } catch (x) { out.textContent = "This chart couldn't be drawn. " + x.message; }
+});
+say({ msg_type: "ready" });
+</script>

@@ -7,12 +7,13 @@ addresses, as it does for database connections.
 
 from __future__ import annotations
 
+import base64
 import ipaddress
 import json
 import socket
 import urllib.error
 import urllib.request
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 from app.config import get_settings
 from app.connectors.base import blocked_address
@@ -59,12 +60,16 @@ def check_url(url: str, name: str, example: str) -> str | None:
     return sorted(addresses, key=lambda a: ":" in a)[0]
 
 
-def call(address: str | None, url: str, token: str, method: str, body: dict | None, *, name: str, product: str, timeout: float = 10) -> dict:
-    """One request; `address` is what check_url returned for this server."""
-    headers = {"Content-Type": "application/json", "User-Agent": "Vyuham-ML/1.0"}
+def call(address: str | None, url: str, token: str, method: str, body: dict | None, *, name: str, product: str, timeout: float = 10,
+         basic: tuple[str, str] | None = None, form: bool = False) -> dict:
+    """One request; `address` is what check_url returned for this server. `basic`: a username and password instead of
+    a token. `form`: send the body as form fields instead of JSON."""
+    headers = {"Content-Type": "application/x-www-form-urlencoded" if form else "application/json", "User-Agent": "Vyuham-ML/1.0"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    data = json.dumps(body).encode() if body is not None else None
+    elif basic:
+        headers["Authorization"] = "Basic " + base64.b64encode(f"{basic[0]}:{basic[1]}".encode()).decode()
+    data = None if body is None else urlencode(body).encode() if form else json.dumps(body).encode()
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     handlers = [urllib.request.ProxyHandler({}), _NoRedirect]
     if address is not None:

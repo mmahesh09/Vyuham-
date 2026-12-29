@@ -1,0 +1,103 @@
+{
+  "publisher": "vyuham",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "runtime": "builtin",
+  "minimum_vyuham_version": "0.1.0",
+  "status": "beta",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-28",
+      "changes": [
+        "First release."
+      ]
+    }
+  ],
+  "id": "app.vyuham.airflow",
+  "name": "Apache Airflow",
+  "slug": "airflow",
+  "icon": "airflow",
+  "description": "Workflows, run history and task results from your Airflow, and starting a run if you allow it.",
+  "category": "orchestration",
+  "more_categories": [
+    "apache",
+    "data-engineering"
+  ],
+  "keywords": [
+    "dag",
+    "scheduler",
+    "mwaa",
+    "composer",
+    "astronomer"
+  ],
+  "documentation_url": "https://airflow.apache.org/docs/apache-airflow/stable/stable-rest-api-ref.html",
+  "source_repository": "https://github.com/apache/airflow",
+  "entrypoint": "app.hub.adapters.airflow:Airflow",
+  "permissions": [
+    {
+      "scope": "network.connect",
+      "reason": "To reach your Airflow web server."
+    },
+    {
+      "scope": "credentials.use",
+      "reason": "To sign in to Airflow's REST API."
+    },
+    {
+      "scope": "metadata.read",
+      "reason": "To list workflows, their runs and their tasks."
+    },
+    {
+      "scope": "actions.trigger",
+      "reason": "To start a workflow when someone here presses Start.",
+      "optional": true
+    }
+  ],
+  "capabilities": {
+    "test_connection": true,
+    "browse": true,
+    "run_history": true,
+    "trigger": true,
+    "import": false,
+    "scheduled_refresh": false
+  },
+  "configuration_schema": {
+    "properties": {
+      "url": {
+        "type": "string",
+        "title": "Airflow address",
+        "description": "The address you open Airflow at, such as https://airflow.example.com."
+      },
+      "username": {
+        "type": "string",
+        "title": "Username",
+        "description": "Leave empty if you use an access token."
+      }
+    },
+    "required": [
+      "url"
+    ]
+  },
+  "secrets_schema": {
+    "properties": {
+      "password": {
+        "type": "string",
+        "title": "Password"
+      },
+      "token": {
+        "type": "string",
+        "title": "Access token",
+        "description": "Instead of a username and password."
+      }
+    }
+  },
+  "health_check": {
+    "interval_minutes": 30
+  },
+  "installation_instructions": [
+    "Use Airflow 2.5 or newer. Airflow 3 works too.",
+    "Create a user for Vyuham with the Viewer role. Give it the Op role only if you want to start workflows from here.",
+    "On Airflow 2, allow password sign-in for the API: set auth_backends in the [api] section to include airflow.api.auth.backend.basic_auth.",
+    "Make sure the web server can be reached from the internet over https, or run Vyuham yourself next to it."
+  ]
+}

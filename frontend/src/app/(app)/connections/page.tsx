@@ -4,6 +4,6 @@ import { ConnectionsScreen } from "@/features/connections/connections-screen";
 
 export const metadata: Metadata = { title: "Connections" };
 
-export default function ConnectionsPage() {
-  return <ConnectionsScreen />;
+export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ connect?: string }> }) {
+  return <ConnectionsScreen connect={(await searchParams).connect} />;
 }

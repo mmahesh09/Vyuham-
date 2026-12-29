@@ -37,6 +37,14 @@ class Settings(BaseSettings):
     # Uploads (beta limits; the browser checks the same size before sending).
     max_upload_bytes: int = 10 * 1024 * 1024
     max_upload_rows: int = 1_000_000
+    # Notebooks (app/notebooks.py): one notebook, all of a workspace's, and the rows one can load from a dataset.
+    max_notebook_bytes: int = 5 * 1024 * 1024
+    max_workspace_notebook_bytes: int = 50 * 1024 * 1024
+    notebook_max_rows: int = 500_000
+    # Vyuham Hub: the separate service that installs Python packages (hub-runner/). Empty: packages can be searched and
+    # checked, not installed. The token is shared with the runner and must be long and random.
+    hub_runner_url: str = ""
+    hub_runner_token: str = ""
     # What one workspace may keep on the shared data volume, so one customer can't fill it for everyone.
     max_workspace_datasets: int = 200
     max_workspace_bytes: int = 2 * 1024 * 1024 * 1024

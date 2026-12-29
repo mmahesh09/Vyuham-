@@ -1,0 +1,124 @@
+{
+  "publisher": "vyuham",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "runtime": "builtin",
+  "minimum_vyuham_version": "0.1.0",
+  "status": "beta",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-28",
+      "changes": [
+        "First release."
+      ]
+    }
+  ],
+  "id": "app.vyuham.kafka",
+  "name": "Apache Kafka",
+  "slug": "kafka",
+  "icon": "kafka",
+  "description": "Topics, partitions and how far behind each consumer group is, and recent messages if you allow it.",
+  "category": "streaming",
+  "more_categories": [
+    "apache"
+  ],
+  "keywords": [
+    "streaming",
+    "events",
+    "msk",
+    "confluent",
+    "redpanda",
+    "broker"
+  ],
+  "documentation_url": "https://kafka.apache.org/documentation/",
+  "source_repository": "https://github.com/apache/kafka",
+  "entrypoint": "app.hub.adapters.kafka:Kafka",
+  "permissions": [
+    {
+      "scope": "network.connect",
+      "reason": "To reach your brokers, including the ones they advertise."
+    },
+    {
+      "scope": "credentials.use",
+      "reason": "To sign in to the cluster."
+    },
+    {
+      "scope": "metadata.read",
+      "reason": "To list topics, partitions and consumer groups."
+    },
+    {
+      "scope": "messages.read",
+      "reason": "To show the last few messages of a topic someone opens.",
+      "optional": true
+    }
+  ],
+  "capabilities": {
+    "test_connection": true,
+    "browse": true,
+    "lag": true,
+    "preview": true,
+    "import": false,
+    "scheduled_refresh": false
+  },
+  "configuration_schema": {
+    "properties": {
+      "servers": {
+        "type": "string",
+        "title": "Bootstrap servers",
+        "description": "One or more, separated by commas, such as broker1.example.com:9092."
+      },
+      "security": {
+        "type": "string",
+        "title": "Security",
+        "description": "SASL_SSL is what most hosted clusters use. The PLAINTEXT ones only work when you run Vyuham yourself.",
+        "enum": [
+          "SASL_SSL",
+          "SSL",
+          "SASL_PLAINTEXT",
+          "PLAINTEXT"
+        ],
+        "default": "SASL_SSL"
+      },
+      "mechanism": {
+        "type": "string",
+        "title": "Sign-in method",
+        "enum": [
+          "SCRAM-SHA-512",
+          "SCRAM-SHA-256",
+          "PLAIN"
+        ],
+        "default": "SCRAM-SHA-512"
+      },
+      "username": {
+        "type": "string",
+        "title": "Username"
+      }
+    },
+    "required": [
+      "servers"
+    ]
+  },
+  "secrets_schema": {
+    "properties": {
+      "password": {
+        "type": "string",
+        "title": "Password"
+      },
+      "ca": {
+        "type": "string",
+        "title": "Server CA certificate",
+        "description": "Only for a private certificate authority. PEM text.",
+        "multiline": true
+      }
+    }
+  },
+  "health_check": {
+    "interval_minutes": 30
+  },
+  "installation_instructions": [
+    "Create a user that can Describe the cluster, topics and groups. Add Read on topics only if you want to see messages.",
+    "Every broker's advertised address has to be public, because Kafka sends clients there after the first connection.",
+    "Vyuham never joins a consumer group or commits an offset, so nobody's place in a topic moves."
+  ]
+}

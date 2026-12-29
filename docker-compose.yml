@@ -26,6 +26,9 @@ x-backend-env: &backend-env
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
   OTEL_SEMCONV_STABILITY_OPT_IN: http
   OTEL_LOGS_EXPORTER: ${OTEL_LOGS_EXPORTER:-none}
+  # The Hub's package runner (`--profile hub`). Off until HUB_RUNNER_TOKEN is set to a long random value.
+  HUB_RUNNER_URL: http://hub-runner:8090
+  HUB_RUNNER_TOKEN: ${HUB_RUNNER_TOKEN:-}
 
 services:
   db:
@@ -69,6 +72,7 @@ services:
     # database/ and docs/demo let `dbctl.py seed` run inside this container (read-only).
     volumes: [appdata:/data, "./database:/database:ro", "./docs/demo:/demo:ro"]
     ports: ["8000:8000"]
+    networks: [default, hub]
     depends_on:
       db-init: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -84,9 +88,28 @@ services:
     build: { context: ./backend, target: worker }
     environment: *backend-env
     volumes: [appdata:/data]
+    networks: [default, hub]
     depends_on:
       backend: { condition: service_healthy }
       frontend: { condition: service_started }
+
+  # Installs the Hub's Python packages (hub-runner/): `HUB_RUNNER_TOKEN=... docker compose --profile hub up`.
+  # Its own network, so it can reach PyPI and the API but not the database or Redis, and no settings but the token.
+  hub-runner:
+    profiles: ["hub"]
+    build: ./hub-runner
+    environment:
+      HUB_RUNNER_TOKEN: ${HUB_RUNNER_TOKEN:-}
+    networks: [hub]
+    volumes: [hub-environments:/environments]
+    read_only: true
+    tmpfs: ["/tmp:size=512m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 256
+    restart: unless-stopped
 
   # Platform module workers: one queue each (app/worker.py task_routes). Off by default; start with
   # `docker compose --profile ml --profile ai up`. They use the worker image until their modules add packages.
@@ -277,3 +300,7 @@ volumes:
   glitchtip-pg:
   glitchtip-uploads:
   lakehouse-data:
+  hub-environments:
+
+networks:
+  hub:

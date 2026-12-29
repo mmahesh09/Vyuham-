@@ -42,6 +42,15 @@ const MAX_TABLES = 10;
 const LARGE_TABLE_ROWS = 100_000; // worth an incremental refresh instead of reading it all every time
 const STEPS = ["Connect", "Choose data", "Done"] as const;
 
+/** Where each host shows its connection URL. */
+const FIND_URL: Record<ConnectionKind, string[]> = {
+  postgres: ["Supabase: open the project and press Connect.", "Neon: open the project and press Connect.", "Amazon RDS: use the endpoint and port on the Connectivity tab, with a database user you created."],
+  mysql: ["PlanetScale: open the database and press Connect.", "Amazon RDS: use the endpoint and port on the Connectivity tab, with a database user you created."],
+  sqlserver: ["Azure SQL: open the database and choose Connection strings, then copy the server, database and user into the fields."],
+  redshift: ["Open the cluster or workgroup in the AWS console and copy its endpoint."],
+  trino: ["Ask whoever runs the cluster for its address and your catalog name."],
+};
+
 type Form = {
   kind: ConnectionKind;
   name: string;
@@ -196,6 +205,8 @@ export function ConnectDatabaseDialog({
     test.reset();
   }
 
+  const urlUnread = urlText.trim().length > 0 && !parseConnectionUrl(urlText);
+
   function connect() {
     create.mutate(
       { ...fields, ...certs, name: form.name.trim() || `${KIND_LABEL[form.kind]} · ${fields.database}`, password: form.password },
@@ -287,7 +298,7 @@ export function ConnectDatabaseDialog({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="db-url">Connection URL (optional)</Label>
+              <Label htmlFor="db-url">Paste your connection URL</Label>
               <Input
                 id="db-url"
                 type="password"
@@ -296,8 +307,22 @@ export function ConnectDatabaseDialog({
                 placeholder={`${form.kind}://user:password@host:${DEFAULT_PORT[form.kind]}/database`}
                 autoComplete="new-password"
                 spellCheck={false}
+                aria-invalid={urlUnread || undefined}
+                aria-describedby="db-url-help"
               />
-              <p className="text-[12px] text-faint">Paste one to fill in the fields below. It&apos;s hidden because it can contain your password.</p>
+              <p id="db-url-help" className={cn("text-[12.5px]", urlUnread ? "text-accent" : "text-faint")} aria-live="polite">
+                {urlUnread
+                  ? `That isn't a URL Vyuham can read. It should look like ${form.kind}://user:password@host:${DEFAULT_PORT[form.kind]}/database. You can also fill in the fields below.`
+                  : "It fills in the fields below. It's hidden because it can contain your password."}
+              </p>
+              <details className="text-[13px] text-muted">
+                <summary className="w-fit cursor-pointer py-1 text-text">Where do I find it?</summary>
+                <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 leading-relaxed">
+                  {FIND_URL[form.kind].map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </details>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-[1fr_7rem]">
@@ -357,6 +382,8 @@ export function ConnectDatabaseDialog({
               <p>
                 Use a <strong className="font-medium text-text">read-only user</strong> that can only SELECT the tables you want to share. Your password
                 is stored encrypted and is never shown again.
+                {form.kind !== "sqlserver" && form.kind !== "trino" &&
+                  " Don't have one? Test with the user you have, and Vyuham gives you the SQL to create it."}
                 {(form.kind === "sqlserver" || form.kind === "trino") &&
                   ` ${KIND_LABEL[form.kind]} has no read-only session here, so the user's own rights are what stop writes.`}
                 {settings.data?.egress_ip && (

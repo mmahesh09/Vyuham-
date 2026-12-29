@@ -470,7 +470,7 @@ function StartHere({ isOwner, teamInvited }: { isOwner: boolean; teamInvited: bo
       </h2>
       <div className="grid gap-3 md:grid-cols-2">
         <StartCard primary href="/data" icon={Upload} title="Add your data" hint="Upload an Excel or CSV file" />
-        <StartCard href="/connections" icon={Cable} title="Connect a database" hint="PostgreSQL or MySQL" />
+        <StartCard href="/connections?connect=postgres" icon={Cable} title="Connect a database" hint="Paste a connection URL and pick tables" />
       </div>
       <ol start={2} className="flex flex-wrap gap-x-8 gap-y-1">
         {next.map((s, i) => (

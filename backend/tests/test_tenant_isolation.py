@@ -29,6 +29,9 @@ NOT_BY_ID = {
     "/ml/jobs/{token}": "a signed token for one training run, dead when the run ends",
     "/kb/articles/": "help articles are public",
     "/connectors/{connector_id}/request": "a name from the catalog, the same for everyone; the row is this workspace's own",
+    "/hub/v1/plugins/{slug}": "a name from the Hub's catalogue, the same for everyone; requests are this workspace's own",
+    "/hub/v1/python/packages/{name}": "a package name on PyPI, the same for everyone",
+    "/support/admin/hub/": "Vyuham's staff only; tests/test_hub_publish.py checks everyone else gets 404",
     "/templates/{template_id}": "templates are the same for everyone; the dataset is in the body (below)",
 }
 OK = {200, 201, 202, 204}
@@ -51,6 +54,9 @@ def owned(world, engine):  # noqa: F811
             workspace_id=ws, name=MARK, kind="postgres", host="db.example.com", port=5432, database="shop",
             username="reader", secret_enc=crypto.encrypt("s3cret"),
         ))
+        ids["environment"] = add(m.PythonEnvironment(workspace_id=ws, name=MARK, python_version="3.13"))
+        add(m.PythonPackage(workspace_id=ws, environment_id=ids["environment"], name="pandas", version="2.3.3"))
+        ids["build"] = add(m.PythonBuild(workspace_id=ws, environment_id=ids["environment"], number=1, status="done", packages={"pandas": "2.3.3"}))
         graph = {"nodes": [], "edges": []}
         ids["pipeline"] = add(m.Pipeline(workspace_id=ws, name=MARK, graph=graph))
         ids["backfill"] = "b" * 32
@@ -69,6 +75,9 @@ def owned(world, engine):  # noqa: F811
         ids["comment"] = add(m.SavedQueryComment(workspace_id=ws, query_id=ids["query"], body=MARK, user_id=uid))
         ids["ai_action"] = add(m.AiAction(workspace_id=ws, user_id=uid, kind="ask"))
         ids["model"] = add(m.MlModel(workspace_id=ws, dataset_id=ds, target="salary", task="regression", status="ready", result={"beat_baseline": True}))
+        nb = {"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [{"id": "a", "cell_type": "code", "source": MARK, "metadata": {}, "outputs": [], "execution_count": None}]}
+        ids["notebook"] = add(m.Notebook(workspace_id=ws, name=MARK, content=nb, outputs_role="owner", created_by=uid))
+        add(m.NotebookVersion(workspace_id=ws, notebook_id=ids["notebook"], version=1, content=nb))
         ids["ticket"] = add(m.SupportTicket(workspace_id=ws, user_id=uid, subject=MARK))
         ids["attachment"] = add(m.TicketAttachment(
             workspace_id=ws, ticket_id=ids["ticket"], filename="a.png", content_type="image/png", size=1, storage_key="x/a.png",
@@ -85,7 +94,7 @@ def _ids(path: str, ids: dict) -> dict[str, str]:
         "metric_id": ids["metric"], "column_id": ids["column"], "dimension_id": ids["dimension"], "test_id": ids["metric_test"],
         "workspace_id": ids["workspace"], "user_id": ids["user"], "invitation_id": ids["invitation"], "rule_id": ids["rule"],
         "hook_id": ids["hook"], "annotation_id": ids["annotation"], "cid": ids["comment"], "action_id": ids["ai_action"],
-        "attachment_id": ids["attachment"], "model_id": ids["model"], "tid": ids["dynamic_table"], "bid": ids["backfill"],
+        "attachment_id": ids["attachment"], "model_id": ids["model"], "notebook_id": ids["notebook"], "environment_id": ids["environment"], "build_id": ids["build"], "tid": ids["dynamic_table"], "bid": ids["backfill"],
         "column": "salary", "number": "1", "version_id": "v1",
         # Staff-only pages: the route must refuse before it looks anything up.
         "article_id": "x", "incident_id": "x", "group_id": "x",
@@ -107,6 +116,9 @@ def _ids(path: str, ids: dict) -> dict[str, str]:
     elif path.startswith("/alerts/"):
         p["aid"] = ids["alert"]
     return p
+
+
+_NOTEBOOK = {"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": []}
 
 
 def _bodies(ids: dict, spec: dict) -> dict[tuple[str, str], dict]:
@@ -142,6 +154,9 @@ def _bodies(ids: dict, spec: dict) -> dict[tuple[str, str], dict]:
         ("POST", "/datasets/{dataset_id}/predict/preview"): {"target": "salary"},
         ("POST", "/datasets/{dataset_id}/models"): {"target": "salary"},
         ("POST", "/models/{model_id}/score"): {"dataset_id": ids["dataset"]},
+        ("PUT", "/notebooks/{notebook_id}"): {"revision": 1, "content": _NOTEBOOK},
+        ("PATCH", "/notebooks/{notebook_id}"): {"name": "x"},
+        ("POST", "/notebooks/{notebook_id}/versions/{number}/restore"): {"revision": 1},
     }
 
 

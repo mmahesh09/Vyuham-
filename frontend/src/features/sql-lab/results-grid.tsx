@@ -64,7 +64,7 @@ export function matchesFilter(value: unknown, filter: string): boolean {
 }
 
 /** Sortable, filterable, resizable, virtualized result grid with a per-column stats view and copy/download. */
-export function ResultsGrid({ result, view }: { result: RunResult; view: "rows" | "stats" }) {
+export function ResultsGrid({ result, view, fit = false }: { result: RunResult; view: "rows" | "stats"; /** As tall as its rows, up to a limit, instead of a fixed height. */ fit?: boolean }) {
   const { columns } = result;
   const [filters, setFilters] = useState<Record<string, string>>({});
   const active = Object.entries(filters).filter(([, f]) => f.trim());
@@ -129,7 +129,7 @@ export function ResultsGrid({ result, view }: { result: RunResult; view: "rows" 
     )}
     <div
       ref={scroller}
-      className="relative h-[min(520px,60vh)] overflow-auto rounded-[16px] border border-line"
+      className={cn("relative overflow-auto rounded-[16px] border border-line", fit ? "max-h-[min(380px,60vh)]" : "h-[min(520px,60vh)]")}
       role="table"
       aria-label="Query results"
       aria-rowcount={sorted.length + 1}
