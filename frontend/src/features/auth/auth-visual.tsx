@@ -1,61 +1,80 @@
-import { Check, Workflow } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-import { AuthQuote } from "./auth-quote";
+import { PREVIEW } from "./preview";
+
+const number = new Intl.NumberFormat("en-US");
+const [top] = PREVIEW.bars;
 
 /**
- * Right-hand panel of the auth screens (direction C): one plain promise and one real-looking piece of the
- * product, a pipeline run with its steps and timings, over the homepage's orange horizon. Static markup; no
- * client JS. Sample data.
+ * Right-hand panel of the auth screens: one question from the sample shop, followed down to the orders behind it.
+ * The same answer as the live demo on /try. Static markup, no client JS.
  */
-
-const STEPS = [
-  ["Load orders from prod-postgres", "1m 02s"],
-  ["Clean and dedupe", "2m 40s"],
-  ["Mask email and phone", "8s"],
-  ["Check: amount is not null", "3s"],
-  ["Publish to sales.orders_clean", "21s"],
-];
-
-const SOURCES = ["Excel", "CSV", "PostgreSQL", "MySQL"];
-
-export function AuthVisual({ className = "" }: { className?: string }) {
+export function AuthVisual({ className }: { className?: string }) {
   return (
-    <aside
-      aria-hidden
-      className={`relative isolate flex-col items-center justify-center gap-10 overflow-hidden border-line bg-bg px-[clamp(32px,5vw,72px)] py-16 lg:border-l ${className}`}
-    >
-      <div className="hero-aurora" />
-      <div className="flex w-full max-w-[520px] flex-col gap-7">
-        <p className="font-display text-[clamp(26px,2.4vw,32px)] font-medium leading-[1.15] tracking-[-0.02em] text-text">
-          <AuthQuote />
-        </p>
+    <aside aria-labelledby="preview-title" className={cn("relative isolate flex-col items-center justify-center border-line bg-bg-alt px-[clamp(32px,4.5vw,72px)] py-12 lg:border-l", className)}>
+      <div className="app-dots" aria-hidden />
+      <div className="flex w-full max-w-[600px] flex-col gap-7">
+        <h2 id="preview-title" className="font-display text-[clamp(26px,2.4vw,34px)] font-medium leading-[1.15] tracking-[-0.025em] text-balance text-text">
+          An answer, and the orders it came from.
+        </h2>
 
-        <div className="overflow-hidden rounded-2xl border border-line bg-bg">
-          <div className="flex items-center gap-2.5 border-b border-line px-[18px] py-3.5">
-            <Workflow className="size-4 text-primary" />
-            <span className="text-[14px] font-medium text-text">orders_clean</span>
-            <span className="ml-auto inline-flex items-center gap-1.5 text-[12px] text-muted">
-              <span className="size-[7px] rounded-full bg-success" />
-              Succeeded in 4m 14s
-            </span>
+        <div className="overflow-hidden rounded-xl border border-line-strong bg-bg shadow-[0_24px_64px_-32px_rgb(0_0_0/0.8)]">
+          <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+            <p className="text-[15px] text-text">{PREVIEW.question}</p>
+            <span className="shrink-0 text-[13px] text-muted">Sample data</span>
           </div>
-          {STEPS.map(([step, time]) => (
-            <div key={step} className="flex items-center gap-3 border-b border-line px-[18px] py-3 text-[13.5px] text-text">
-              <Check className="size-[15px] shrink-0 text-success" />
-              <span className="truncate">{step}</span>
-              <span className="ml-auto font-mono text-[12.5px] text-faint">{time}</span>
-            </div>
-          ))}
-          <p className="px-[18px] py-3 font-mono text-[12.5px] text-faint">412,906 rows · 0 failed checks · sample run</p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <span className="text-[13px] text-text/70">Works with</span>
-          {SOURCES.map((s) => (
-            <span key={s} className="text-[13px] font-medium text-text">
-              {s}
-            </span>
-          ))}
+          <div className="px-6 py-6">
+            <p className="font-display text-[21px] font-medium leading-snug tracking-[-0.02em] text-text">{PREVIEW.answer}</p>
+            <ul className="mt-5 flex flex-col gap-2.5">
+              {PREVIEW.bars.map(({ label, value }, i) => (
+                <li key={label} className="grid grid-cols-[64px_minmax(0,1fr)_80px] items-center gap-3 text-[13.5px]">
+                  <span className="text-muted">{label}</span>
+                  <span className={cn("auth-bar h-5 rounded-[3px]", i === 0 ? "bg-primary" : "bg-faint/45")} style={{ width: `${(value / top.value) * 100}%`, animationDelay: `${200 + i * 70}ms` }} aria-hidden />
+                  <span className="text-right tabular-nums text-text">{number.format(value)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="border-t border-line px-6 py-5">
+            <h3 className="text-[13px] font-normal text-muted">The SQL it ran</h3>
+            <pre className="mt-2.5 overflow-x-auto font-mono text-[13px] leading-[1.65] text-text">{PREVIEW.sql.join("\n")}</pre>
+          </div>
+
+          <div className="border-t border-line px-6 pb-5 pt-4">
+            <table className="w-full text-left text-[13.5px] tabular-nums">
+              <caption className="pb-2 text-left text-[13px] text-muted">
+                The first {PREVIEW.rows.length} of {number.format(PREVIEW.orders)} direct orders
+              </caption>
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">Order</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Product</th>
+                  <th scope="col">Revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {PREVIEW.rows.map(({ id, date, product, revenue }) => (
+                  <tr key={id} className="border-t border-line">
+                    <td className="py-2 pr-3 text-muted">{id}</td>
+                    <td className="py-2 pr-3 text-muted">{date}</td>
+                    <td className="py-2 pr-3 text-text">{product}</td>
+                    <td className="py-2 text-right text-text">{number.format(revenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-line-strong font-medium text-text">
+                  <th scope="row" colSpan={3} className="pt-2.5 font-medium">
+                    All {number.format(PREVIEW.orders)}
+                  </th>
+                  <td className="pt-2.5 text-right text-highlight">{number.format(top.value)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </div>
       </div>
     </aside>

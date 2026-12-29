@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { Mark } from "@/components/ui/mark";
 import { AuthHeading } from "@/features/auth/auth-heading";
 import { TwoFactorForm } from "@/features/auth/two-factor-form";
 
@@ -11,11 +10,7 @@ export default function TwoFactorPage() {
     <>
       <AuthHeading
         title="One more step"
-        subtitle={
-          <>
-            Enter the code from your <Mark sweepOnLoad>authenticator app</Mark> to finish logging in.
-          </>
-        }
+        subtitle="Enter the code from your authenticator app to finish logging in."
       />
       <TwoFactorForm />
     </>

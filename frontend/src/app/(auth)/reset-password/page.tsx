@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { Mark } from "@/components/ui/mark";
 import { AuthHeading } from "@/features/auth/auth-heading";
 import { ResetPasswordForm } from "@/features/auth/auth-form";
 
@@ -13,12 +12,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
     <>
       <AuthHeading
         title="Set a new password"
-        subtitle={
-          <>
-            Choose a password with <Mark sweepOnLoad>at least 8 characters</Mark>. You’ll be signed in to your
-            workspace right after.
-          </>
-        }
+        subtitle="This signs you out on every device. You’ll log in again with the new password."
       />
       <ResetPasswordForm token={token} initialError={error ? "This reset link is invalid or has expired. Request a new one." : undefined} />
     </>

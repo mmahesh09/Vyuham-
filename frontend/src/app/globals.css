@@ -288,6 +288,13 @@ html {
   .auth-rise {
     animation: auth-rise 500ms var(--ease-out-expo) both;
   }
+  .auth-bar {
+    transform-origin: left;
+    animation: auth-bar 700ms var(--ease-out-expo) both;
+  }
+}
+@keyframes auth-bar {
+  from { transform: scaleX(0); }
 }
 @keyframes auth-rise {
   from { opacity: 0; transform: translateY(12px); }
@@ -481,53 +488,6 @@ html {
     transition: none;
   }
 }
-
-/* ---------- Homepage hero aurora ----------
- * The one glow on the site: a static orange horizon with a few faint stars behind the homepage hero and
- * its nav. Pure CSS, no motion. Hidden in the light theme, where the hero is flat. */
-.hero-aurora {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    /* stars */
-    radial-gradient(1.2px 1.2px at 8% 22%, rgb(255 255 255 / 0.55), transparent),
-    radial-gradient(1px 1px at 17% 61%, rgb(255 255 255 / 0.35), transparent),
-    radial-gradient(1.4px 1.4px at 24% 9%, rgb(255 255 255 / 0.45), transparent),
-    radial-gradient(1px 1px at 31% 38%, rgb(255 255 255 / 0.3), transparent),
-    radial-gradient(1.2px 1.2px at 39% 14%, rgb(255 255 255 / 0.4), transparent),
-    radial-gradient(1px 1px at 46% 31%, rgb(255 255 255 / 0.25), transparent),
-    radial-gradient(1.2px 1.2px at 58% 11%, rgb(255 255 255 / 0.4), transparent),
-    radial-gradient(1px 1px at 64% 42%, rgb(255 255 255 / 0.3), transparent),
-    radial-gradient(1.4px 1.4px at 72% 19%, rgb(255 255 255 / 0.5), transparent),
-    radial-gradient(1px 1px at 79% 57%, rgb(255 255 255 / 0.3), transparent),
-    radial-gradient(1.2px 1.2px at 86% 8%, rgb(255 255 255 / 0.45), transparent),
-    radial-gradient(1px 1px at 93% 34%, rgb(255 255 255 / 0.35), transparent),
-    radial-gradient(1px 1px at 4% 48%, rgb(255 255 255 / 0.3), transparent),
-    radial-gradient(1.2px 1.2px at 97% 66%, rgb(255 255 255 / 0.35), transparent),
-    /* the bright rim of the horizon */
-    radial-gradient(
-      82% 62% at 50% 128%,
-      transparent 58%,
-      color-mix(in srgb, var(--primary) 35%, transparent) 70%,
-      color-mix(in srgb, var(--primary) 92%, transparent) 82%,
-      color-mix(in srgb, #ffc9a0 85%, transparent) 85.5%,
-      color-mix(in srgb, var(--primary) 55%, transparent) 89%,
-      transparent 100%
-    ),
-    /* the glow the horizon throws up the page, strongest in the middle */
-    radial-gradient(70% 75% at 50% 62%, color-mix(in srgb, var(--primary) 34%, transparent), transparent 70%),
-    /* light falling from the top edge, like the reference's lit sky */
-    radial-gradient(55% 45% at 50% 0%, color-mix(in srgb, var(--primary) 30%, transparent), transparent 75%),
-    /* a wide, soft halo above the rim */
-    radial-gradient(120% 90% at 50% 128%, transparent 50%, color-mix(in srgb, var(--primary) 26%, transparent) 76%, transparent 100%),
-    /* warm haze inside the horizon */
-    radial-gradient(60% 40% at 50% 100%, color-mix(in srgb, var(--primary) 16%, transparent), transparent),
-    var(--bg);
-  /* fade the bottom into the page */
-  mask-image: linear-gradient(to bottom, black 82%, transparent);
-}
 /* Top-of-page glow for the other marketing pages and the sign-in screens: the hero's lit sky without the
  * horizon. Sits behind the page (z -1 inside an isolated wrapper). */
 .page-glow {
@@ -596,8 +556,7 @@ html {
     radial-gradient(40% 30% at 50% 100%, color-mix(in srgb, #ffb27a 18%, transparent), transparent);
 }
 :root.light .cta-glow,
-:root.light .page-glow,
-:root.light .hero-aurora {
+:root.light .page-glow {
   display: none;
 }
 

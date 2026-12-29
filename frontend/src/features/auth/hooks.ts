@@ -15,9 +15,9 @@ export const authKeys = { me: ["auth", "me"] as const };
 
 /** Better Auth error codes we show in our own words; anything else uses its message. */
 const MESSAGES: Record<string, string> = {
-  INVALID_EMAIL_OR_PASSWORD: "Wrong email or password",
-  USER_ALREADY_EXISTS: "An account with this email already exists",
-  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "An account with this email already exists",
+  INVALID_EMAIL_OR_PASSWORD: "That email and password don't match. Try again, or reset your password.",
+  USER_ALREADY_EXISTS: "This email already has an account. Log in instead.",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "This email already has an account. Log in instead.",
   INVALID_TOKEN: "This reset link is invalid or has expired. Request a new one.",
   INVALID_CODE: "That code didn't work. Check your authenticator app and try again.",
   INVALID_BACKUP_CODE: "That backup code didn't work, or it has already been used.",
@@ -37,6 +37,7 @@ type AuthResult<T> = { data: T | null; error: { message?: string; status: number
 async function unwrap<T>(call: Promise<AuthResult<T>>): Promise<T> {
   const { data, error } = await call;
   if (error) {
+    if (error.status === 429) throw new ApiError(429, "Too many tries. Wait a minute, then try again.", error.code);
     const message = (error.code && MESSAGES[error.code]) || error.message || "Something went wrong. Please try again.";
     throw new ApiError(error.status, message, error.code);
   }
@@ -52,18 +53,22 @@ export function useMe() {
   return useQuery({ queryKey: authKeys.me, queryFn: () => api<User>("/me") });
 }
 
+/** Where to go once signed in: back to the invite link the person came from, so they accept it before the app creates a workspace. */
+function afterSignIn() {
+  let invite: string | null = null;
+  try {
+    invite = sessionStorage.getItem("vyuham:pending-invite");
+  } catch {}
+  return invite ? `/invite/${invite}` : "/home";
+}
+
 /** Shared success path: go to the app and let the server load the user + workspace. */
 function useOnSignedIn() {
   const router = useRouter();
   const queryClient = useQueryClient();
   return () => {
     queryClient.removeQueries({ queryKey: authKeys.me });
-    // Came from an invite link: go back and accept it before the app creates a workspace.
-    let invite: string | null = null;
-    try {
-      invite = sessionStorage.getItem("vyuham:pending-invite");
-    } catch {}
-    router.replace(invite ? `/invite/${invite}` : "/home");
+    router.replace(afterSignIn());
     router.refresh();
   };
 }
@@ -117,7 +122,7 @@ export function useSignup() {
   const onSignedIn = useOnSignedIn();
   return useMutation({
     mutationFn: ({ consent: _consent, ...input }: SignupInput) =>
-      unwrap(authClient.signUp.email({ ...input, privacyConsentVersion: PRIVACY_VERSION })),
+      unwrap(authClient.signUp.email({ ...input, company: input.company || undefined, privacyConsentVersion: PRIVACY_VERSION })),
     onSuccess: () => {
       if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim()) posthog.capture("user_signed_up", { method: "email" });
       onSignedIn();
@@ -125,11 +130,11 @@ export function useSignup() {
   });
 }
 
-/** Redirects the browser to Google / Apple; comes back to /home or to /login?error=… */
+/** Redirects the browser to Google / Apple; comes back to /home (or the pending invite), or to /login?error=… */
 export function useSocialSignIn() {
   return useMutation({
     mutationFn: (provider: SocialProvider) =>
-      unwrap(authClient.signIn.social({ provider, callbackURL: "/home", errorCallbackURL: "/login" })),
+      unwrap(authClient.signIn.social({ provider, callbackURL: afterSignIn(), errorCallbackURL: "/login" })),
   });
 }
 

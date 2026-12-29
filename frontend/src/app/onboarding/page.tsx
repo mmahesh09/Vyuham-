@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { BackendUnavailable } from "@/components/layout/backend-unavailable";
 import { Logo } from "@/components/layout/logo";
-import { AuthHeading } from "@/features/auth/auth-heading";
-import { OrganizationForm } from "@/features/onboarding/organization-form";
+import { Setup } from "@/features/onboarding/organization-form";
 import { getSession } from "@/lib/api/server";
+import { getAuth } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Set up your organization", robots: { index: false } };
 
@@ -16,6 +17,9 @@ export default async function OnboardingPage() {
   if (session.status === "signed-in") redirect("/home");
   if (session.status === "backend-unavailable") return <BackendUnavailable detail={session.detail} />;
 
+  // The company typed at sign-up, if any, so nobody enters it twice.
+  const account = await (await getAuth()).api.getSession({ headers: await headers() });
+
   return (
     <main className="relative isolate flex min-h-screen flex-col px-4 py-6 sm:px-8">
       <div className="page-glow" aria-hidden />
@@ -24,11 +28,7 @@ export default async function OnboardingPage() {
       </header>
       <div className="flex flex-1 items-center justify-center py-12">
         <div className="w-full max-w-[380px]">
-          <AuthHeading
-            title="Set up your organization"
-            subtitle={`Welcome, ${session.name.split(" ")[0] || "there"}. Name your company and we'll create your first workspace.`}
-          />
-          <OrganizationForm />
+          <Setup firstName={session.name.split(" ")[0] || "there"} company={account?.user.company ?? ""} />
         </div>
       </div>
     </main>

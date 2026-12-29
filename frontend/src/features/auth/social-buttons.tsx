@@ -79,7 +79,7 @@ export function SocialButtons({
             onClick={() => start(id, label)}
             aria-label={inline ? `${verb} with ${label}` : undefined}
             disabled={pendingProvider !== undefined}
-            className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-line bg-surface text-[15px] font-medium text-text transition-[background-color,border-color] duration-200 hover:border-line-strong hover:bg-surface-2 disabled:cursor-wait disabled:opacity-70"
+            className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-line bg-surface text-[15px] font-medium text-text transition-[background-color,border-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight hover:border-line-strong hover:bg-surface-2 disabled:cursor-wait disabled:opacity-70"
           >
             {mark}
             {pendingProvider === id ? `Opening ${label}…` : inline ? label : `${verb} with ${label}`}

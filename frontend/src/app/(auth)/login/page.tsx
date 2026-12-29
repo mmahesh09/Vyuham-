@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { Mark } from "@/components/ui/mark";
 import { AuthHeading } from "@/features/auth/auth-heading";
 import { LoginForm } from "@/features/auth/auth-form";
 import { enabledProviders } from "@/lib/auth";
@@ -24,12 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <>
       <AuthHeading
         title="Welcome back"
-        subtitle={
-          <>
-            Log in to pick up where you left off: <Mark sweepOnLoad>your dashboards, saved answers</Mark> and shared
-            links.
-          </>
-        }
+        subtitle="Sign in to continue exploring your data with confidence."
       />
       <LoginForm providers={enabledProviders} initialError={initialError} />
     </>
