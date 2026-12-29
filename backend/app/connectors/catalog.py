@@ -4,7 +4,8 @@ The one list behind the store in the app, the staff request counts and the websi
 a copy (`npm run connectors:sync` in frontend/). `kind` names the registered Connector that does the work.
 
 `available` is earned: the connector is registered and `live_test` passes against a real server in CI
-(tests/test_connector_catalog.py). Until then it is `beta`, which people can connect, or `coming_soon`, which they can't.
+(tests/test_connector_catalog.py). Until then it is `beta`, which people can connect. People can't connect the
+other two, only ask for them: `coming_soon` is planned next, `on_request` isn't built and has no date.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-Status = Literal["available", "beta", "coming_soon"]
+Status = Literal["available", "beta", "coming_soon", "on_request"]
 Capability = Literal["schemas", "scheduled_refresh", "incremental", "delete_detection", "client_certificates"]
 
 
@@ -39,7 +40,7 @@ class Entry(BaseModel, extra="forbid"):
 
     @property
     def connectable(self) -> bool:
-        return self.status != "coming_soon"
+        return self.status in ("available", "beta")
 
 
 _raw = json.loads((Path(__file__).with_name("catalog.json")).read_text(encoding="utf-8"))

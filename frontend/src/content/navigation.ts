@@ -33,7 +33,6 @@ export const MENUS: NavMenu[] = [
     items: [
       { name: "Documentation", text: "Guides from first upload to Gold tables and roles.", href: "/docs" },
       { name: "API Reference", text: "Reach your workspace from your own code." },
-      { name: "Integrations", text: "The databases and files Vyuham reads.", href: "/integrations" },
       { name: "Deployment", text: "Our cloud today, your own server coming soon.", href: "/downloads#server" },
       { name: "Changelog", text: "What changed in each release.", href: "/changelog" },
     ],
@@ -60,6 +59,12 @@ export const MENUS: NavMenu[] = [
       { name: "Terms", text: "The agreement for using Vyuham.", href: "/terms" },
     ],
   },
+];
+
+/** Pages with their own place in the bar, after the menus. The footer lists them with the platform. */
+export const LINKS: { label: string; href: string }[] = [
+  { label: "Integrations", href: "/integrations" },
+  { label: "Pricing", href: "/pricing" },
 ];
 
 /** The menu a page belongs to: the longest link that starts its address, so a governance guide is Platform, not Developers. */

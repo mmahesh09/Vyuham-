@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { LogoMark } from "@/components/layout/logo";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { MENUS } from "@/content/navigation";
+import { LINKS, MENUS } from "@/content/navigation";
 import { LINKEDIN_URL, SITE_NAME } from "@/lib/site";
 
 import "./site-footer.css";
@@ -12,7 +12,7 @@ type LinkList = [label: string, href: string][];
 
 /** The navbar's menus, less what isn't built and the legal pages (they have the last row), plus a few pages only listed here. */
 const EXTRA: Record<string, LinkList> = {
-  Platform: [["Pricing", "/pricing"]],
+  Platform: LINKS.map(({ label, href }) => [label, href]),
   Developers: [["System status", "/status"]],
   Company: [["Our story", "/story"]],
 };

@@ -8,6 +8,7 @@ import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { Announcement } from "@/components/marketing/announcement";
 import { GlyphField } from "@/components/marketing/glyph-field";
 import { HomeDemo } from "@/components/marketing/home-demo";
+import { IntegrationsStrip } from "@/components/marketing/integrations-strip";
 import {
   ClosingSection,
   WhySection,
@@ -181,6 +182,7 @@ export default async function LandingPage() {
           </section>
           <UpdatesSection posts={posts.slice(0, 3)} />
           <ClosingSection />
+          <IntegrationsStrip />
         </main>
         <SiteFooter showCta={false} />
       </div>

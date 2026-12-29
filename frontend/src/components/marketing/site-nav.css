@@ -75,8 +75,9 @@ span.n-card .n-name, .n-sheet li > span b { color: var(--color-ink-2); }
 body:has(.n-sheet) :is(.ask, .cookie-notice) { visibility: hidden; }
 
 /* Five menus and Pricing: the bar tightens before it has to fold */
-@media (min-width: 64rem) and (max-width: 74.99rem) { .s-nav .s-nav__pill { gap: 8px; } .s-nav__links .s-nav__link { padding-inline: 9px; } .s-nav__links { gap: 0; } }
-@media (max-width: 63.99rem) { .s-nav__pill { gap: 12px; } }
+@media (min-width: 72rem) { .s-nav .s-nav__pill { gap: 22px; } .s-nav__links .s-nav__link { padding-inline: 10px; } }
+@media (min-width: 72rem) and (max-width: 77.99rem) { .s-nav .s-nav__pill { gap: 8px; } .s-nav__links .s-nav__link { padding-inline: 8px; } .s-nav__links { gap: 0; } }
+@media (max-width: 71.99rem) { .s-nav__pill { gap: 12px; } .s-nav__actions { margin-left: auto; } }
 @media (max-width: 24rem) { .s-nav .s-nav__pill { gap: 4px; } }
 .s-nav a[aria-label="Vyuham home"] { min-height: 44px; }
 @media (max-width: 40rem) { .s-nav__cta { margin-left: 0; padding-inline: 14px; } }

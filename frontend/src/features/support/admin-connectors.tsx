@@ -6,7 +6,8 @@ import { InlineAlert } from "@/components/app/inline-alert";
 import { PageContainer } from "@/components/app/page-container";
 import { PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ConnectorStatusBadge, type ConnectorStatus } from "@/features/connections/connector-store";
+import type { ConnectorStatus } from "@/features/connectors/status";
+import { ConnectorStatusBadge } from "@/features/connectors/status-badge";
 import { api } from "@/lib/api/client";
 
 import { AdminNav } from "./admin-nav";

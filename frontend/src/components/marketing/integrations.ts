@@ -1,13 +1,14 @@
 import catalog from "@/config/connectors.generated.json";
+import { isConnectable, type ConnectorStatus } from "@/features/connectors/status";
 
 /**
  * The databases Vyuham connects to, for the /integrations pages. Which ones exist, their names, status and setup
  * come from the connector catalog (backend/app/connectors/catalog.json, copied by `npm run connectors:sync`), the
  * same list as the store in the app. The longer copy is here: keep it in step when a connector changes.
  */
-export type ConnectorEntry = Omit<(typeof catalog.connectors)[number], "status"> & { status: "available" | "beta" | "coming_soon" };
-const CONNECTORS = catalog.connectors as ConnectorEntry[];
-export const COMING_SOON = CONNECTORS.filter((c) => c.status === "coming_soon");
+export type ConnectorEntry = Omit<(typeof catalog.connectors)[number], "status"> & { status: ConnectorStatus };
+export const CATEGORIES = catalog.categories;
+export const CONNECTORS = catalog.connectors as ConnectorEntry[];
 
 export type Integration = {
   slug: string;
@@ -182,7 +183,7 @@ const COPY: Omit<Integration, "name" | "status" | "setup">[] = [
 ];
 
 /** A connector people can use must have its page, and the other way round, or the build stops here. */
-export const INTEGRATIONS: Integration[] = CONNECTORS.filter((c) => c.status !== "coming_soon").map((c) => {
+export const INTEGRATIONS: Integration[] = CONNECTORS.filter((c) => isConnectable(c.status)).map((c) => {
   const copy = COPY.find((x) => x.slug === c.id);
   if (!copy) throw new Error(`No integration page copy for the connector ${c.id}`);
   return { ...copy, name: c.name, status: c.status, setup: [...c.setup, `Permissions needed: ${c.permissions.join(", ")}`] };

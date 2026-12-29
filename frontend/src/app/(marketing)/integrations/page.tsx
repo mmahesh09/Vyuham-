@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { COMING_SOON, INTEGRATIONS } from "@/components/marketing/integrations";
+import { CATEGORIES, CONNECTORS, INTEGRATIONS } from "@/components/marketing/integrations";
+import { IntegrationsBrowser, type IntegrationCard } from "@/components/marketing/integrations-browser";
 import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
+import { byStatus } from "@/features/connectors/status";
 import { SITE_URL } from "@/lib/site";
 
 const TITLE = "Integrations: PostgreSQL, MySQL, SQL Server, Redshift, Excel and CSV";
 const DESCRIPTION =
-  "Connect PostgreSQL, MySQL and MariaDB, SQL Server and Azure SQL, or Amazon Redshift to Vyuham read-only, or upload Excel and CSV files. Sync only the rows that changed.";
+  "Connect PostgreSQL, MySQL and MariaDB, SQL Server and Azure SQL, or Amazon Redshift to Vyuham read-only, or bring Excel, CSV and Google Sheets. Search every connector and request the next one.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -18,6 +20,9 @@ export const metadata: Metadata = {
   openGraph: { type: "website", url: "/integrations", title: TITLE, description: DESCRIPTION },
 };
 
+/** Only what a card shows, so the page doesn't send the whole catalog twice. */
+const CARDS: IntegrationCard[] = byStatus(CONNECTORS).map(({ id, name, category, status, description }) => ({ id, name, category, status, description }));
+const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const HOSTS = "Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway, Vultr or your own server";
 
 export default function IntegrationsPage() {
@@ -49,63 +54,51 @@ export default function IntegrationsPage() {
           <div className="s-container">
             <div className="s-stack-lg s-measure">
               <h1 id="int-title" className="s-h1 s-h1--s">
-                Four databases and your spreadsheets, read-only.
+                {NUMBERS[INTEGRATIONS.length] ?? INTEGRATIONS.length} databases and your spreadsheets, read-only.
               </h1>
               <p className="s-lead">
                 Connect where your data already lives. Vyuham reads it, never writes to it, and syncs only the rows that
-                changed.
+                changed. Files and public links work too.
               </p>
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="dbs-title" className="s-section s-rule">
+        <section aria-labelledby="all-title" className="s-pad-bottom">
           <div className="s-container">
-            <h2 id="dbs-title" className="s-h2 s-gap-head">
-              Databases
+            <h2 id="all-title" className="visually-hidden">
+              All integrations
             </h2>
-            <ul className="s-rows">
-              {INTEGRATIONS.map((db) => (
-                <li key={db.slug}>
-                  <p className="s-rows__t">
-                    <Link href={`/integrations/${db.slug}`} className="s-link">
-                      {db.name}
-                    </Link>
-                    {db.status === "beta" && <span className="s-tag ml-3">Beta</span>}
-                  </p>
-                  <p className="s-rows__d">{db.lead}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <section aria-labelledby="soon-title" className="s-section s-rule">
-          <div className="s-container s-grid">
-            <h2 id="soon-title" className="s-h2 col-span-12 lg:col-span-5">
-              Coming soon
-            </h2>
-            <div className="col-span-12 lg:col-start-7 lg:col-span-6 s-stack-md">
-              <p className="s-body">
-                Not ready yet: {COMING_SOON.map((c) => c.name).join(", ")}. The most requested get
-                built first.
-              </p>
-            </div>
+            <IntegrationsBrowser categories={CATEGORIES} connectors={CARDS} />
+            <p className="s-small mt-[var(--space-xl)]">
+              “On request” means it isn&apos;t built and has no date. The most requested get built first. Already have an
+              account? Ask in your{" "}
+              <Link href="/connections/store" className="s-link">
+                connector store
+              </Link>
+            </p>
           </div>
         </section>
 
         <section aria-labelledby="files-title" className="s-section s-rule">
           <div className="s-container s-grid">
             <h2 id="files-title" className="s-h2 col-span-12 lg:col-span-5">
-              Excel and CSV files
+              No database? Bring a file or a link.
             </h2>
-            <div className="col-span-12 lg:col-start-7 lg:col-span-6 s-stack-md">
-              <p className="s-lead">No database yet? Upload a spreadsheet and ask your first question about it.</p>
-              <p className="s-body">
-                CSV, Excel (.xlsx), JSON and Parquet files work, up to 10 MB each during the beta. Uploaded files become datasets like any synced table, so they work with dashboards, the SQL Workbench and
-                pipelines, and can be joined with database tables.
-              </p>
-            </div>
+            <ul className="s-rows col-span-12 lg:col-start-7 lg:col-span-6">
+              <li>
+                <p className="s-rows__t">Uploads</p>
+                <p className="s-rows__d">CSV, Excel (.xlsx), JSON and Parquet files, up to 10 MB each during the beta.</p>
+              </li>
+              <li>
+                <p className="s-rows__t">Public file links</p>
+                <p className="s-rows__d">Paste the address of a file anyone can open, and Vyuham reads it from there.</p>
+              </li>
+              <li>
+                <p className="s-rows__t">Google Sheets shared by link</p>
+                <p className="s-rows__d">Set the sheet to “Anyone with the link”, then paste its address. Private sheets can&apos;t be read yet.</p>
+              </li>
+            </ul>
           </div>
         </section>
 

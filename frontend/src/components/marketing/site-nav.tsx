@@ -10,7 +10,7 @@ import { Logo } from "@/components/layout/logo";
 import { NavFigure } from "@/components/marketing/nav-figure";
 import { ThemeSwitch } from "@/components/marketing/theme-switch";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { MENUS, menuFor, type NavItem, type NavMenu } from "@/content/navigation";
+import { LINKS, MENUS, menuFor, type NavItem, type NavMenu } from "@/content/navigation";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
@@ -67,9 +67,8 @@ function MenuPanel({ menu: { items, intro } }: { menu: NavMenu }) {
 /** The links in the bar. The menus share one panel, as wide as the bar, which resizes as you move between them. */
 function DesktopNav({ pathname, bar }: { pathname: string; bar: RefObject<HTMLElement | null> }) {
   const here = menuFor(pathname);
-  const pricing = pathname.startsWith("/pricing");
   return (
-    <NavigationMenu.Root aria-label="Main" className="s-nav__links max-lg:hidden">
+    <NavigationMenu.Root aria-label="Main" className="s-nav__links max-[72rem]:hidden">
       <NavigationMenu.List className="flex items-center">
         {MENUS.map((menu) => (
           <NavigationMenu.Item key={menu.label} value={menu.label}>
@@ -84,11 +83,13 @@ function DesktopNav({ pathname, bar }: { pathname: string; bar: RefObject<HTMLEl
             </NavigationMenu.Content>
           </NavigationMenu.Item>
         ))}
-        <NavigationMenu.Item>
-          <NavigationMenu.Link render={<Link href="/pricing" />} aria-current={pricing ? "page" : undefined} data-here={pricing || undefined} className="s-nav__link">
-            Pricing
-          </NavigationMenu.Link>
-        </NavigationMenu.Item>
+        {LINKS.map(({ label, href }) => (
+          <NavigationMenu.Item key={href}>
+            <NavigationMenu.Link render={<Link href={href} />} aria-current={pathname === href ? "page" : undefined} data-here={pathname.startsWith(href) || undefined} className="s-nav__link">
+              {label}
+            </NavigationMenu.Link>
+          </NavigationMenu.Item>
+        ))}
       </NavigationMenu.List>
       <NavigationMenu.Portal>
         <NavigationMenu.Positioner anchor={bar} sideOffset={8} collisionPadding={0} className="n-positioner">
@@ -139,7 +140,7 @@ function MobileNav({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     // Turning a tablet to landscape brings the desktop bar back, so the menu steps aside
-    const wide = window.matchMedia("(min-width: 64rem)");
+    const wide = window.matchMedia("(min-width: 72rem)");
     const close = () => wide.matches && setOpen(false);
     wide.addEventListener("change", close);
     return () => wide.removeEventListener("change", close);
@@ -148,7 +149,7 @@ function MobileNav({ pathname }: { pathname: string }) {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="s-nav__menu lg:hidden">
+      <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="s-nav__menu min-[72rem]:hidden">
         <Menu className="size-5" aria-hidden />
       </button>
       <SheetContent side="top" showCloseButton={false} className="site n-sheet" data-lenis-prevent>
@@ -170,9 +171,11 @@ function MobileNav({ pathname }: { pathname: string }) {
           {MENUS.map((menu) => (
             <MobileGroup key={menu.label} menu={menu} open={menu.label === here} pathname={pathname} />
           ))}
-          <Link href="/pricing" aria-current={pathname.startsWith("/pricing") ? "page" : undefined} className="n-row">
-            Pricing
-          </Link>
+          {LINKS.map(({ label, href }) => (
+            <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className="n-row">
+              {label}
+            </Link>
+          ))}
         </nav>
         <div className="n-sheet__foot">
           <Link href="/login" onClick={() => setOpen(false)} className="s-btn s-btn--ghost">
@@ -211,9 +214,9 @@ function useOverDaylight(pathname: string) {
 
 /**
  * The marketing navbar: a floating pill, the same on every page. The logo on the left, the five menus of
- * src/content/navigation.ts and Pricing in the middle, log in and an orange free-account button on the right. An orange dot marks the
+ * src/content/navigation.ts and its plain links in the middle, log in and an orange free-account button on the right. An orange dot marks the
  * page you are on. `bar` stays 12px from the top of the window; `overlay` is the same bar without the stickiness, for
- * pages that place it over their own first section. Below lg the links move into a full-screen menu.
+ * pages that place it over their own first section. Below 72rem the links move into a full-screen menu.
  */
 export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
   const pathname = usePathname() ?? "/";

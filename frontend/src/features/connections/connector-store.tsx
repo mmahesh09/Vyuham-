@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Database, SearchX } from "lucide-react";
+import { Check, SearchX } from "lucide-react";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/app/empty-state";
@@ -9,18 +9,17 @@ import { Facet, FilterBar } from "@/components/app/filter-bar";
 import { InlineAlert } from "@/components/app/inline-alert";
 import { PageContainer } from "@/components/app/page-container";
 import { PageHeader } from "@/components/app/page-header";
-import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/features/auth/hooks";
+import { ConnectorLogo } from "@/features/connectors/connector-logo";
+import { byStatus, isConnectable, matches, type ConnectorStatus } from "@/features/connectors/status";
+import { ConnectorStatusBadge } from "@/features/connectors/status-badge";
 import { api } from "@/lib/api/client";
-import { cn } from "@/lib/utils";
 
-import { KIND_TINT, type ConnectionKind } from "./api";
+import type { ConnectionKind } from "./api";
 import { ConnectDatabaseDialog } from "./connect-database-dialog";
 
-/** Mirrors backend/app/connectors/catalog.py. */
-export type ConnectorStatus = "available" | "beta" | "coming_soon";
 type Connector = {
   id: string;
   name: string;
@@ -37,11 +36,6 @@ type Connector = {
 type Store = { categories: { id: string; label: string }[]; connectors: Connector[] };
 
 const KEY = ["connectors"];
-const STATUS = {
-  available: { label: "Available", variant: "success-light" },
-  beta: { label: "Beta", variant: "warning-light" },
-  coming_soon: { label: "Coming soon", variant: "outline" },
-} as const;
 const CAPABILITY: Record<string, string> = {
   schemas: "Browse schemas",
   scheduled_refresh: "Hourly or daily refresh",
@@ -49,10 +43,6 @@ const CAPABILITY: Record<string, string> = {
   delete_detection: "Detect deleted rows",
   client_certificates: "Client certificates",
 };
-
-export function ConnectorStatusBadge({ status }: { status: ConnectorStatus }) {
-  return <Badge variant={STATUS[status].variant}>{STATUS[status].label}</Badge>;
-}
 
 function useRequestConnector() {
   const queryClient = useQueryClient();
@@ -86,10 +76,7 @@ export function ConnectorStore() {
   const [connecting, setConnecting] = useState<ConnectionKind | null>(null);
   const canConnect = Boolean(me) && me?.role !== "viewer";
 
-  const q = search.trim().toLowerCase();
-  const shown = (store.data?.connectors ?? []).filter(
-    (c) => (!category || c.category === category) && (!q || `${c.name} ${c.description}`.toLowerCase().includes(q)),
-  );
+  const shown = byStatus(store.data?.connectors ?? []).filter((c) => (!category || c.category === category) && matches(c, search));
   const clear = () => {
     setSearch("");
     setCategory(null);
@@ -102,7 +89,7 @@ export function ConnectorStore() {
         title="Connector store"
         description="What Vyuham can connect to. Ask for one that isn't ready, and your workspace's request helps decide what we build next."
       />
-      <FilterBar search={search} onSearch={setSearch} placeholder="Search connectors" onClear={q || category ? clear : undefined}>
+      <FilterBar search={search} onSearch={setSearch} placeholder="Search connectors" onClear={search.trim() || category ? clear : undefined}>
         <Facet
           label="Category"
           value={category}
@@ -138,16 +125,14 @@ export function ConnectorStore() {
         {shown.map((c) => (
           <li key={c.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface p-4">
             <div className="flex items-start gap-3">
-              <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", c.kind ? KIND_TINT[c.kind] : "bg-surface-2 text-faint")}>
-                <Database className="size-[18px]" aria-hidden />
-              </span>
+              <ConnectorLogo id={c.id} name={c.name} />
               <div className="min-w-0 flex-1">
                 <h2 className="font-medium text-text">{c.name}</h2>
                 <p className="text-[13px] text-muted">{c.description}</p>
               </div>
               <ConnectorStatusBadge status={c.status} />
             </div>
-            {c.status !== "coming_soon" && (
+            {isConnectable(c.status) && (
               <details className="text-[13px] text-muted">
                 <summary className="cursor-pointer font-medium text-text">Setup and permissions</summary>
                 <div className="mt-3 flex flex-col gap-3">
@@ -163,7 +148,7 @@ export function ConnectorStore() {
               </details>
             )}
             <div className="flex min-h-8 items-center border-t border-line pt-3">
-              {c.status === "coming_soon" ? (
+              {!isConnectable(c.status) ? (
                 <Button
                   variant={c.requested ? "ghost" : "outline"}
                   size="sm"

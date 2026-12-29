@@ -13,7 +13,7 @@ from tests.test_security_audit import world  # noqa: F401 - two companies
 
 ROOT = Path(__file__).resolve().parents[2]
 CONNECTABLE = [e for e in catalog.ENTRIES.values() if e.connectable]
-SOON = [e for e in catalog.ENTRIES.values() if not e.connectable]
+WANTED = [e for e in catalog.ENTRIES.values() if not e.connectable]
 
 
 def unearned(entry: catalog.Entry, ci: str) -> str | None:
@@ -48,7 +48,8 @@ def test_statuses_match_what_the_code_can_do():
             "delete_detection": c.capabilities.delete_detection, "client_certificates": c.capabilities.client_certificates}.items() if on}
         assert set(e.capabilities) == real, e.id
         assert e.setup and e.permissions and e.docs == f"/integrations/{e.id}", e.id
-    for e in SOON:  # nothing to follow or rely on yet, so nothing is promised
+    assert {e.status for e in CONNECTABLE} == {"available", "beta"} and {e.status for e in WANTED} == {"coming_soon", "on_request"}
+    for e in WANTED:  # nothing to follow or rely on yet, so nothing is promised
         assert (e.kind, e.docs, e.live_test, e.setup, e.permissions, e.capabilities) == (None, None, None, [], [], []), e.id
     assert {e.category for e in catalog.ENTRIES.values()} == {c.id for c in catalog.CATEGORIES}
 
@@ -66,8 +67,8 @@ def test_requests_are_kept_per_workspace_and_counted_for_staff(client, engine, w
     for _ in range(2):  # asking twice is one request
         assert a.request("PUT", "/connectors/snowflake/request").status_code == 204
     assert b.request("PUT", "/connectors/snowflake/request").status_code == 204
-    assert b.request("PUT", "/connectors/trino/request").status_code == 204
-    assert asked(a) == {"snowflake"} and asked(b) == {"snowflake", "trino"}
+    assert b.request("PUT", "/connectors/oracle/request").status_code == 204
+    assert asked(a) == {"snowflake"} and asked(b) == {"snowflake", "oracle"}
     with Session(engine) as db:
         db.info["rls_bypass"] = True
         assert len(db.scalars(select(ConnectorRequest)).all()) == 3
@@ -78,11 +79,11 @@ def test_requests_are_kept_per_workspace_and_counted_for_staff(client, engine, w
     assert a.get("/support/admin/connectors").status_code == 404  # customers can't see that it exists
     monkeypatch.setattr(get_settings(), "support_staff_emails", a.get("/me").json()["email"])
     counts = a.get("/support/admin/connectors").json()
-    assert [(c["id"], c["workspaces"]) for c in counts[:2]] == [("snowflake", 2), ("trino", 1)]
-    assert {c["id"] for c in counts} == {e.id for e in SOON}
+    assert [(c["id"], c["workspaces"]) for c in counts[:2]] == [("snowflake", 2), ("oracle", 1)]
+    assert {c["id"] for c in counts} == {e.id for e in WANTED}
 
     assert b.request("DELETE", "/connectors/snowflake/request").status_code == 204
-    assert asked(b) == {"trino"} and asked(a) == {"snowflake"}
+    assert asked(b) == {"oracle"} and asked(a) == {"snowflake"}
 
 
 def test_the_store_needs_sign_in(client):
