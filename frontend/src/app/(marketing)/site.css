@@ -515,8 +515,13 @@ html, body { overflow-x: clip; }
 .s-areagrid__now { display: flex; flex-direction: column; gap: var(--space-xs); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--color-ink-2); }
 .s-areagrid__now li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: var(--space-sm); line-height: 1.5; }
 .s-areagrid__now li::before { content: ""; width: 6px; height: 6px; margin-top: 0.55em; border-radius: 50%; background: var(--color-accent); }
-.s-areagrid__later { margin: auto 0 0; padding-top: var(--space-sm); font-size: var(--text-sm); line-height: 1.5; color: var(--color-muted); }
-.s-areagrid__later span { color: var(--color-ink-2); }
+.s-areagrid__later { margin-top: auto; }
+/* What isn't available yet: a name and its status on one line, with an optional line under it */
+.s-later { margin: 0; padding: 0; list-style: none; border-top: var(--rule-hair) solid var(--color-rule); }
+.s-later > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2xs) var(--space-md); padding-block: 14px; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.s-later :is(h3, p) { margin: 0; font-size: var(--text-md); line-height: 1.5; color: var(--color-ink-2); }
+.s-later h3 { font-family: var(--font-body); font-weight: 500; letter-spacing: 0; color: var(--color-ink); }
+.s-later > li > p:nth-child(3) { grid-column: 1 / -1; max-width: 62ch; }
 @media (max-width: 60rem) {
   .s-areagrid__item { padding: var(--space-xl) var(--space-lg) var(--space-xl) 0; }
   .s-areagrid__item:nth-child(2n) { padding-left: var(--space-lg); }

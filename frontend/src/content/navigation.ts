@@ -1,103 +1,77 @@
+import { type FeatureId } from "@/content/features";
 import { area } from "@/content/platform";
 
-export type NavFigureKind = "analytics" | "engineering" | "learning" | "governance" | "saas" | "finance" | "sales" | "operations" | "developers";
-/** No `href` means the page doesn't exist yet: the menus list it as coming soon. */
-export type NavItem = { name: string; text?: string; href?: string; note?: string; figure?: NavFigureKind };
-/** One half of the Ecosystem menu: a destination of its own, the ways into it, and a last link to all of it. */
-export type NavGroup = { name: string; text: string; href: string; note?: string; items: NavItem[]; all: { name: string; href: string } };
-/** `items` or `groups`. `pages` are addresses that belong to the menu without being listed in it. */
-export type NavMenu = { label: string; items?: NavItem[]; groups?: NavGroup[]; intro?: { figure: NavFigureKind; text: string }; pages?: string[] };
+export type NavFigureKind =
+  | "platform" | "analytics" | "engineering" | "learning" | "governance"
+  | "saas" | "finance" | "sales" | "operations"
+  | "databases" | "warehouses" | "storage" | "models" | "developers"
+  | "guide" | "api" | "webhooks" | "changelog";
+/** `feature` marks a page whose feature isn't available yet: the menus show its status from src/content/features.ts. */
+export type NavItem = { name: string; text: string; href: string; figure: NavFigureKind; feature?: FeatureId };
+/** A menu of `items` with a last link to `all` of them, or with an `href` of its own a plain link. `pages` are addresses that belong to it without being listed. */
+export type NavMenu = { label: string; href?: string; items?: NavItem[]; all?: { name: string; href: string }; pages?: string[] };
 
-/** The navbar's five menus, in order. */
+/** The navbar's five entries, in order. The integrations named here are the ones in src/content/integrations-directory.ts. */
 export const MENUS: NavMenu[] = [
   {
     label: "Platform",
-    pages: ["/platform"],
     items: [
-      { name: "Data Analytics", text: area("analytics").summary, href: area("analytics").href, figure: "analytics" },
-      { name: "Data Engineering", text: area("data-engineering").summary, href: area("data-engineering").href, figure: "engineering" },
-      { name: "Machine Learning", text: "Predict a column, with models tested on rows they never saw.", href: "/#machine-learning", note: "Rolling out", figure: "learning" },
-      { name: "Security & Governance", text: "Roles, column masking and read-only connections.", href: "/docs/governance-and-roles", figure: "governance" },
+      { name: "Platform Overview", text: "How the parts fit together, and what is still to come.", href: "/platform", figure: "platform" },
+      { name: "Data Analytics", text: "Plain-English questions, dashboards, metrics and reports.", href: area("analytics").href, figure: "analytics" },
+      { name: "Data Engineering", text: "Database sync, pipelines, quality checks and SQL.", href: area("data-engineering").href, figure: "engineering" },
+      { name: "AI & Machine Learning", text: "SQL help, drafted pipelines and predictions.", href: "/platform#ai-ml", figure: "learning", feature: "machine-learning" },
+      { name: "Security & Governance", text: "Roles, column masking and an audit log.", href: "/docs/governance-and-roles", figure: "governance" },
     ],
   },
   {
     label: "Solutions",
+    pages: ["/solutions"],
     items: [
-      { name: "SaaS Analytics", text: "Recurring revenue, burn and paying customers, month by month.", href: "/solutions#saas", figure: "saas" },
-      { name: "Finance Analytics", text: "Where the money goes, by category and by vendor.", href: "/solutions#finance", figure: "finance" },
-      { name: "Sales Analytics", text: "Revenue by product, customer and region, and what moved it.", href: "/solutions#sales", figure: "sales" },
-      { name: "Operational Analytics", text: "Fresh tables, checked rows and an alert when a figure slips.", href: "/solutions#operations", figure: "operations" },
+      { name: "SaaS Analytics", text: "Recurring revenue, burn and paying customers, month by month.", href: "/solutions/saas-analytics", figure: "saas" },
+      { name: "Finance Analytics", text: "Where the money goes, by category and by vendor.", href: "/solutions/finance-analytics", figure: "finance" },
+      { name: "Sales Analytics", text: "Revenue by product, customer and region, and what moved it.", href: "/solutions/sales-analytics", figure: "sales" },
+      { name: "Operational Analytics", text: "Fresh tables, checked rows and an alert when a figure slips.", href: "/solutions/operational-analytics", figure: "operations" },
     ],
   },
   {
-    label: "Ecosystem",
-    groups: [
-      {
-        name: "Plugin Store",
-        text: "Python packages and extensions that add to what Vyuham can do.",
-        href: "/plugin-store",
-        note: "Coming soon",
-        items: [
-          { name: "Data Analytics Libraries", href: "/plugin-store#data-analytics" },
-          { name: "Data Engineering Libraries", href: "/plugin-store#data-engineering" },
-          { name: "Machine Learning Libraries", href: "/plugin-store#machine-learning" },
-          { name: "AI Agent Libraries", href: "/plugin-store#ai-agents" },
-          { name: "Package Versions", href: "/plugin-store#versions" },
-          { name: "Extension Management", href: "/plugin-store#extensions" },
-        ],
-        all: { name: "Explore Python Packages", href: "/plugin-store#packages" },
-      },
-      {
-        name: "Integrations",
-        text: "The databases, files and tools your data already lives in.",
-        href: "/integrations",
-        items: [
-          { name: "Database Integrations", href: "/integrations?category=database#all" },
-          { name: "Data Warehouses", href: "/integrations?category=warehouse#all" },
-          { name: "Cloud Storage", href: "/integrations?category=storage#all" },
-          { name: "Data Engineering Tools", href: "/integrations?category=engine#all" },
-          { name: "AI Model Providers", href: "/integrations#ai-providers" },
-          { name: "Developer Tools", href: "/integrations#developer-tools" },
-        ],
-        all: { name: "View All Integrations", href: "/integrations#all" },
-      },
+    label: "Integrations",
+    pages: ["/integrations"],
+    items: [
+      { name: "Databases", text: "PostgreSQL, MySQL, MariaDB, SQL Server and Azure SQL.", href: "/integrations?category=database#all", figure: "databases" },
+      { name: "Data Warehouses", text: "Amazon Redshift, in beta.", href: "/integrations?category=warehouse#all", figure: "warehouses" },
+      { name: "Cloud Storage", text: "Google Sheets and files shared by link.", href: "/integrations?category=storage#all", figure: "storage" },
+      { name: "AI Model Providers", text: "Claude, made by Anthropic.", href: "/integrations?category=ai#all", figure: "models", feature: "ai-help" },
+      { name: "Developer Tools", text: "Alert webhooks and refresh hooks.", href: "/integrations?category=developer#all", figure: "developers" },
     ],
+    all: { name: "View all integrations", href: "/integrations" },
   },
   {
     label: "Developers",
-    intro: { figure: "developers", text: "Connect your databases, schedule the work and build on top." },
+    pages: ["/developers", "/docs"],
     items: [
-      { name: "Documentation", text: "Guides from first upload to Gold tables and roles.", href: "/docs" },
-      { name: "API Reference", text: "Reach your workspace from your own code." },
-      { name: "Python SDK", text: "Vyuham from a script or a notebook." },
-      { name: "JavaScript SDK", text: "Vyuham from a web app or a server." },
-      { name: "CLI", text: "Vyuham from the command line." },
-      { name: "Webhooks", text: "Send an alert to any URL you choose.", href: "/docs/dashboards-and-alerts#set-an-alert" },
-      { name: "Deployment", text: "Our cloud today, your own server coming soon.", href: "/downloads#server" },
+      { name: "Documentation", text: "Guides from first upload to Gold tables and roles.", href: "/docs", figure: "guide" },
+      { name: "API Reference", text: "Refresh your datasets with one call from your own jobs.", href: "/docs/api-reference", figure: "api" },
+      { name: "Webhooks", text: "Send an alert to any URL you choose.", href: "/docs/webhooks", figure: "webhooks" },
+      { name: "Changelog", text: "What changed in each release.", href: "/changelog", figure: "changelog" },
     ],
+    all: { name: "All developer resources", href: "/developers" },
   },
-  {
-    label: "Pricing",
-    items: [
-      { name: "Pricing Overview", text: "Free during the beta, with the prices planned after it.", href: "/pricing" },
-      { name: "Plan Comparison", text: "Every feature and limit, plan by plan.", href: "/pricing#compare" },
-      { name: "Enterprise", text: "For larger teams with their own terms.", href: "/pricing#plan-enterprise" },
-    ],
-  },
+  { label: "Pricing", href: "/pricing" },
 ];
 
 /** The footer's columns: everything in the bar that has a page, and the company and resource pages that are only here. */
-export const FOOTER: { title: string; links: [label: string, href: string][] }[] = [
+export type FooterLink = [label: string, href: string, feature?: FeatureId];
+export const FOOTER: { title: string; links: FooterLink[] }[] = [
   {
     title: "Platform",
     links: [
       ["Data Analytics", area("analytics").href],
       ["Data Engineering", area("data-engineering").href],
-      ["Machine Learning", "/#machine-learning"],
+      ["AI & Machine Learning", "/platform#ai-ml", "machine-learning"],
       ["Overview", "/platform"],
       ["Security & Governance", "/docs/governance-and-roles"],
       ["Architecture", "/platform#architecture"],
-      ["Plugin Store", "/plugin-store"],
+      ["Plugin Store", "/plugin-store", "plugin-store"],
       ["Integrations", "/integrations"],
       ["Pricing", "/pricing"],
     ],
@@ -105,17 +79,20 @@ export const FOOTER: { title: string; links: [label: string, href: string][] }[]
   {
     title: "Solutions",
     links: [
-      ["SaaS Analytics", "/solutions#saas"],
-      ["Finance Analytics", "/solutions#finance"],
-      ["Sales Analytics", "/solutions#sales"],
-      ["Operational Analytics", "/solutions#operations"],
+      ["SaaS Analytics", "/solutions/saas-analytics"],
+      ["Finance Analytics", "/solutions/finance-analytics"],
+      ["Sales Analytics", "/solutions/sales-analytics"],
+      ["Operational Analytics", "/solutions/operational-analytics"],
     ],
   },
   {
     title: "Developers",
     links: [
+      ["Developer Overview", "/developers"],
       ["Documentation", "/docs"],
-      ["Deployment", "/downloads#server"],
+      ["API Reference", "/docs/api-reference"],
+      ["Webhooks", "/docs/webhooks"],
+      ["Deployment", "/downloads#server", "self-hosting"],
       ["Changelog", "/changelog"],
       ["System Status", "/status"],
     ],
@@ -144,8 +121,8 @@ export const FOOTER: { title: string; links: [label: string, href: string][] }[]
 /** The menu a page belongs to: the longest link that starts its address, so a governance guide is Platform, not Developers. */
 export function menuFor(pathname: string) {
   let best = { length: 1, label: "" };
-  for (const { label, items = [], groups = [], pages = [] } of MENUS)
-    for (const href of [...pages, ...items.map((i) => i.href), ...groups.map((g) => g.href)]) {
+  for (const { label, href: own, items = [], pages = [] } of MENUS)
+    for (const href of [own, ...pages, ...items.map((i) => i.href)]) {
       const page = href?.split(/[?#]/)[0] ?? "";
       if (page.length > best.length && (pathname === page || pathname.startsWith(`${page}/`))) best = { length: page.length, label };
     }

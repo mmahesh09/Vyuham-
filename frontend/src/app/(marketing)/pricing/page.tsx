@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { PricingSection } from "@/components/ui/pricing-section";
 import { getExchangeRate } from "@/features/billing/exchange-rate";
 import { PLAN_CONFIG, PLANS } from "@/features/billing/plans";
@@ -107,7 +108,7 @@ export default async function PricingPage() {
                       <tr key={row.label}>
                         <th scope="row" className="s-compare__pin">
                           {row.label}
-                          {"soon" in row && <span className="p-soon">Coming soon</span>}
+                          {"soon" in row && <StatusBadge status="coming_soon" className="p-soon" />}
                         </th>
                         {row.values.map((value) => ("soon" in row && SOON[value]) || value).map((v, i) => (
                           <td key={PLANS[i].id} data-pro={PLANS[i].highlight || undefined} data-no={v === "Not included" || undefined} className={TONE[v] ?? "text-text"}>
@@ -134,7 +135,7 @@ export default async function PricingPage() {
           <div className="s-container s-grid">
             <div className="col-span-12 lg:col-span-5 s-stack-lg">
               <h2 id="credits" className="s-h2">
-                AI credits, coming soon
+                AI credits <StatusBadge feature="ai-help" className="ml-1 align-middle" />
               </h2>
               <p className="s-lead">
                 AI help isn&apos;t switched on yet, so nothing uses credits today. When it opens, each task will cost a set number

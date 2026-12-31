@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+import type { FeatureId } from "@/content/features";
 
 const TITLE =
   "Downloads: Vyuham for Windows and for your own server, coming soon";
@@ -21,15 +23,13 @@ export const metadata: Metadata = {
   },
 };
 
-/** Both downloads are not out yet. When one ships, put its download button back where its "Coming soon" note is. */
-function ComingSoon() {
+/** Both downloads are not out yet. When one ships, put its download button back where its status is. */
+function ComingSoon({ feature }: { feature: FeatureId }) {
   return (
-    <p className="s-small">
-      <strong className="font-medium text-[var(--color-ink)]">
-        Coming soon.
-      </strong>{" "}
-      Until then, use Vyuham in your browser.
-    </p>
+    <div className="s-stack-sm">
+      <StatusBadge feature={feature} />
+      <p className="s-small">Until then, use Vyuham in your browser.</p>
+    </div>
   );
 }
 
@@ -70,7 +70,7 @@ export default function DownloadsPage() {
               <h2 id="win-title" className="s-h2">
                 Vyuham for Windows
               </h2>
-              <ComingSoon />
+              <ComingSoon feature="windows-app" />
             </div>
             <div className="col-span-12 lg:col-start-7 lg:col-span-6 s-stack-md">
               <p className="s-lead">
@@ -108,7 +108,7 @@ export default function DownloadsPage() {
               <h2 id="srv-title" className="s-h2">
                 On your own server
               </h2>
-              <ComingSoon />
+              <ComingSoon feature="self-hosting" />
             </div>
             <div className="col-span-12 lg:col-start-7 lg:col-span-6 s-stack-md">
               <p className="s-lead">

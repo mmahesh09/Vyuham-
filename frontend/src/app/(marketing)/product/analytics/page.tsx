@@ -30,7 +30,7 @@ const CONTENT: ProductPageContent = {
   },
   figure: {
     heading: "Everyone asks. Not everyone sees everything.",
-    text: "Owners always see full values. Masking policies set what other roles and shared links see of columns such as emails and phone numbers, and they hold in answers, dashboards, exports and AI requests alike, because they are applied inside the query engine.",
+    text: "Owners always see full values. Masking policies set what other roles and shared links see of columns such as emails and phone numbers, and they hold in answers, dashboards, exports and share links alike, because they are applied inside the query engine.",
   },
   featuresTitle: "What analysts and managers get",
   features: [
@@ -47,7 +47,7 @@ const CONTENT: ProductPageContent = {
     "Forecasts continue the chart's own history. They can't know about a sale, a price change or anything else the data doesn't show.",
     "Google Sheets import works for sheets shared by link and refreshes hourly or daily. Private sheets and live sync aren't supported yet.",
   ],
-  roadmap: ["Notebooks for analysis that goes past a chart"],
+  roadmap: ["ai-help", "notebooks", "machine-learning"],
   faq: [
     {
       q: "Can the AI make up a number?",

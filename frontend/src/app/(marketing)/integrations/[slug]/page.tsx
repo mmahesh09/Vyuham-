@@ -7,6 +7,7 @@ import { BETA_ROW_LIMIT, INTEGRATIONS, SHARED_FACTS, integrationBySlug } from "@
 import { JsonLd, breadcrumbs, faqPage } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 export const dynamicParams = false;
 
@@ -56,6 +57,7 @@ export default async function IntegrationPage({ params }: { params: Promise<{ sl
               </Link>{" "}
               / {db.name}
             </nav>
+            <StatusBadge status={db.status === "beta" ? "beta" : "available"} />
             <h1 id="db-title" className="s-h1 s-h1--s">
               {db.headline}
             </h1>

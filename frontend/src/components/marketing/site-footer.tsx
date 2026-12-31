@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { LogoMark } from "@/components/layout/logo";
 import { TrackedLink } from "@/components/marketing/tracked-link";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { FOOTER } from "@/content/navigation";
 import { LINKEDIN_URL, SITE_NAME } from "@/lib/site";
 
@@ -39,7 +40,7 @@ export function FooterCta({
       </div>
       <div className="s-actions">
         <TrackedLink place={place} href="/signup" className="s-btn s-btn--primary">
-          Start for free
+          Get started free
         </TrackedLink>
         <TrackedLink place={place} href="/try" className="s-btn s-btn--ghost">
           Try it with sample data
@@ -68,9 +69,11 @@ export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close
               <div key={col.title}>
                 <h2>{col.title}</h2>
                 <ul>
-                  {col.links.map(([label, href]) => (
+                  {col.links.map(([label, href, feature]) => (
                     <li key={label}>
-                      <Link href={href}>{label}</Link>
+                      <Link href={href}>
+                        {label} {feature && <StatusBadge feature={feature} />}
+                      </Link>
                     </li>
                   ))}
                 </ul>

@@ -3,6 +3,8 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
+import { CodeBlock } from "@/features/blog/code-block";
+
 /**
  * How Markdown in a blog post renders: the same type scale and colour tokens as the privacy page,
  * so posts look right in both themes without a typography plugin.
@@ -75,9 +77,9 @@ export const mdxComponents = {
   ),
   // Shiki has already coloured the code; this is the frame. Inline-code styling is undone inside it.
   pre: (props: ComponentPropsWithoutRef<"pre">) => (
-    <pre
+    <CodeBlock
       {...props}
-      className={`${props.className ?? ""} my-1 overflow-x-auto rounded-[6px] border border-line p-4 font-mono text-[13.5px] leading-[1.65] [&_code]:border-0 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]`}
+      className={`${props.className ?? ""} overflow-x-auto rounded-[6px] border border-line p-4 pr-14 font-mono text-[13.5px] leading-[1.65] [&_code]:border-0 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]`}
     />
   ),
   table: (props: ComponentPropsWithoutRef<"table">) => (

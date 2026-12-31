@@ -59,7 +59,7 @@ function Start({ more }: { more: { href: string; label: string } }) {
   return (
     <div className="dot-scene__act">
       <Link href="/signup" className="s-btn s-btn--primary">
-        Start for free
+        Get started free
       </Link>
       <Link href={more.href} className="s-btn s-btn--ghost">
         {more.label}

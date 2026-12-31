@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { CATEGORIES, CONNECTORS, INTEGRATIONS } from "@/components/marketing/integrations";
-import { IntegrationsBrowser, type IntegrationCard } from "@/components/marketing/integrations-browser";
+import { INTEGRATIONS } from "@/components/marketing/integrations";
+import { IntegrationsBrowser } from "@/components/marketing/integrations-browser";
 import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
-import { byStatus } from "@/features/connectors/status";
+import { DIRECTORY, DIRECTORY_CATEGORIES } from "@/content/integrations-directory";
 import { SITE_URL } from "@/lib/site";
 
 const TITLE = "Integrations: PostgreSQL, MySQL, SQL Server, Redshift, Excel and CSV";
 const DESCRIPTION =
-  "Connect PostgreSQL, MySQL and MariaDB, SQL Server and Azure SQL, or Amazon Redshift to Vyuham read-only, or bring Excel, CSV and Google Sheets. Search every connector and request the next one.";
+  "Connect PostgreSQL, MySQL and MariaDB, SQL Server and Azure SQL, or Amazon Redshift to Vyuham read-only, or bring Excel, CSV and Google Sheets. See what works today and what is coming next.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -20,8 +20,6 @@ export const metadata: Metadata = {
   openGraph: { type: "website", url: "/integrations", title: TITLE, description: DESCRIPTION },
 };
 
-/** Only what a card shows, so the page doesn't send the whole catalog twice. */
-const CARDS: IntegrationCard[] = byStatus(CONNECTORS).map(({ id, name, category, status, description }) => ({ id, name, category, status, description }));
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const HOSTS = "Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway, Vultr or your own server";
 
@@ -69,12 +67,11 @@ export default function IntegrationsPage() {
             <h2 id="all-title" className="visually-hidden">
               All integrations
             </h2>
-            <IntegrationsBrowser categories={CATEGORIES} connectors={CARDS} />
-            <p className="s-small mt-[var(--space-xl)]">
-              “On request” means it isn&apos;t built and has no date. The most requested get built first. Already have an
-              account? Ask in your{" "}
-              <Link href="/connections/store" className="s-link">
-                connector store
+            <IntegrationsBrowser categories={DIRECTORY_CATEGORIES} entries={DIRECTORY} />
+            <p className="s-body mt-[var(--space-xl)]">
+              Need something that isn&apos;t here?{" "}
+              <Link href="/support-center#contact" className="s-link">
+                Request an integration
               </Link>
             </p>
           </div>
@@ -113,37 +110,6 @@ export default function IntegrationsPage() {
                 not partners.
               </p>
             </div>
-          </div>
-        </section>
-
-        <section aria-labelledby="around-title" className="s-section s-rule">
-          <div className="s-container s-grid">
-            <h2 id="around-title" className="s-h2 col-span-12 lg:col-span-5">
-              Models and tools around your data
-            </h2>
-            <ul className="s-rows col-span-12 lg:col-start-7 lg:col-span-6">
-              <li id="ai-providers" className="s-anchor">
-                <p className="s-rows__t">AI model providers</p>
-                <p className="s-rows__d">
-                  Vyuham works with Claude, made by Anthropic. AI is off on the hosted service today. Read{" "}
-                  <Link href="/docs/ai-data-flow" className="s-link">
-                    what each feature will send
-                  </Link>{" "}
-                  before it opens.
-                </p>
-              </li>
-              <li id="developer-tools" className="s-anchor">
-                <p className="s-rows__t">Developer tools</p>
-                <p className="s-rows__d">
-                  Running Airflow, Airbyte or cron already? They can call one secret URL to refresh your datasets when
-                  your own jobs finish. Alerts can{" "}
-                  <Link href="/docs/dashboards-and-alerts#set-an-alert" className="s-link">
-                    call a webhook
-                  </Link>{" "}
-                  of yours.
-                </p>
-              </li>
-            </ul>
           </div>
         </section>
       </main>

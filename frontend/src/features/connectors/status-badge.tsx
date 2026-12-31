@@ -1,13 +1,14 @@
 import { Badge } from "@/components/reui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 import { STATUS_LABEL, type ConnectorStatus } from "./status";
 
-const VARIANT = { available: "success-light", beta: "warning-light", coming_soon: "outline", on_request: "outline" } as const;
-
+/** A connector's status. "On request" is the connector store's own; the rest look the same as everywhere else. */
 export function ConnectorStatusBadge({ status }: { status: ConnectorStatus }) {
+  if (status !== "on_request") return <StatusBadge status={status} />;
   return (
-    <Badge variant={VARIANT[status]} className="shrink-0 whitespace-nowrap">
-      {STATUS_LABEL[status]}
+    <Badge variant="outline" className="h-[22px] rounded-md px-2 text-xs leading-none">
+      {STATUS_LABEL.on_request}
     </Badge>
   );
 }

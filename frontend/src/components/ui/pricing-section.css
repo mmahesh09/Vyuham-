@@ -66,7 +66,7 @@
   .p-table .s-compare thead th[data-pro] { background: var(--surface); }
 }
 @media (max-width: 60rem) { .p-table { overflow-x: auto; } }
-.p-soon { display: block; margin-top: 2px; font-size: 0.875rem; color: var(--color-highlight); }
+.p-soon { display: flex; margin-top: 6px; }
 /* A group heading spans every column, so its text is what stays put when the table scrolls sideways */
 .p-table .s-compare__group span { position: sticky; left: 0; display: inline-block; }
 

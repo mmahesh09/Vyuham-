@@ -46,14 +46,21 @@
 .d-home .d-news:focus-visible { outline-color: #1a0c03; outline-offset: -4px; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { .d-news:hover svg { translate: 3px 0; } }
 
-/* ---------- Hero: the words centred over the animated ASCII sky (dark) or the database rings (light) ---------- */
-.d-hero { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-height: clamp(720px, 100svh - 40px, 960px); margin-top: -75px; padding-block: clamp(140px, 19vh, 190px) 40px; background: var(--color-paper); text-align: center; }
+/* ---------- Hero: the words centred over the animated ASCII sky (dark) or the database rings (light), then the app rising through it ---------- */
+.d-hero { --d-sky-h: clamp(860px, 100svh + 160px, 1160px); position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; margin-top: -75px; padding-block: clamp(124px, 16.5vh, 176px) 40px; background: var(--color-paper); text-align: center; }
 .d-hero__in { position: relative; z-index: 2; width: min(var(--d-max), 100% - 2 * var(--d-side)); }
 .d-home .d-hero .d-h1 { font-size: clamp(3rem, 5.6vw, 5.25rem); font-weight: 500; line-height: 1.06; letter-spacing: -0.04em; }
-.d-home .d-hero .d-lead { max-width: 35em; margin: 22px auto 0; font-size: clamp(1.0625rem, 1.3vw, 1.1875rem); line-height: 1.5; }
+.d-home .d-hero .d-lead { max-width: 35em; margin: 22px auto 0; font-size: clamp(1.0625rem, 1.3vw, 1.1875rem); line-height: 1.5; text-wrap: balance; }
 .d-home .d-hero .d-act { justify-content: center; margin-top: 30px; }
+.d-home .d-hero__sub { margin: 20px 0 0; font-family: var(--font-display); font-size: clamp(1.25rem, 1.9vw, 1.625rem); font-weight: 500; line-height: 1.3; letter-spacing: -0.02em; color: var(--color-ink); }
+.d-home .d-hero__sub + .d-lead { margin-top: 12px; }
+.d-hero__shot { position: relative; z-index: 2; width: min(1080px, 100% - 2 * var(--d-side)); margin: clamp(44px, 6.5vh, 72px) 0 clamp(48px, 5vw, 72px); }
+.d-hero__shot > div { overflow: hidden; border: 1px solid #ffffff24; border-radius: 14px; background: #0f0f11; box-shadow: 0 30px 80px #00000080; }
+:root.light .d-hero__shot > div { border-color: var(--color-rule-2); box-shadow: 0 24px 60px #0000002e; }
+.d-hero__shot img { display: block; width: 100%; height: auto; }
+.d-hero__shot figcaption { margin-top: 14px; font-size: 0.875rem; color: var(--color-ink-2); }
 /* The shade keeps the words and the logo row readable and melts the foot of the picture into the page */
-.d-sky { position: absolute; inset: 0; overflow: hidden; }
+.d-sky { position: absolute; inset: 0 0 auto; height: var(--d-sky-h); overflow: hidden; }
 .d-sky img { object-fit: cover; object-position: 100% 100%; }
 .d-sky::after { content: ""; position: absolute; inset: -1px; background: linear-gradient(#0a0a0bd9, #0a0a0b8c 42%, #0000 62%, #0000 70%, var(--color-paper) 92%); }
 :root.light .d-sky { display: none; }
@@ -64,16 +71,19 @@
 :root:not(.light) .d-orbit { display: none; }
 :root:not(.light) .d-hero .d-lead { color: #d8d8dc; }
 /* Stops everything that moves in the hero: the sky, the rings and the logo row (hero-sky.tsx) */
-.d-pause { position: absolute; z-index: 3; right: max(var(--d-side), (100% - var(--d-max)) / 2); bottom: 104px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--d-line); border-radius: 12px; background: var(--d-panel); color: var(--color-ink-2); cursor: pointer; transition: color 0.2s ease; }
+.d-pause { position: absolute; z-index: 3; right: max(var(--d-side), (100% - var(--d-max)) / 2); top: clamp(560px, 100svh - 150px, 860px); display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--d-line); border-radius: 12px; background: var(--d-panel); color: var(--color-ink-2); cursor: pointer; transition: color 0.2s ease; }
 .d-pause:hover { color: var(--color-ink); }
 .d-pause svg { width: 16px; height: 16px; }
 .d-hero:has(.d-pause[data-paused]) :is(.d-arc, .d-orb, .logo-cloud-track) { animation-play-state: paused !important; }
+/* With no room beside the screenshot, the button sits below it, level with the caption */
+@media (max-width: 82rem) { .d-pause { top: auto; bottom: calc(68px + clamp(48px, 5vw, 72px)); } }
+@media (max-width: 40rem) { .d-pause { bottom: 124px; } .d-hero__shot figcaption { padding-right: 56px; font-size: 0.8125rem; text-align: left; } }
 @media (prefers-reduced-motion: reduce) { .d-pause { display: none; } }
 
 .d-logos { position: relative; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 28px; width: min(var(--d-max), 100% - 2 * var(--d-side)); text-align: left; }
 .d-home .d-logos__title { max-width: 13em; margin: 0; padding-right: 28px; border-right: 1px solid var(--color-rule-2); font-family: var(--font-text), sans-serif; font-size: 0.875rem; font-weight: 400; line-height: 1.4; letter-spacing: 0; color: var(--color-ink-2); }
 
-.d-orbit { position: absolute; inset: 0; overflow: hidden; mask-image: linear-gradient(#0000 46%, #000 62%, #000 74%, #0000 90%); }
+.d-orbit { position: absolute; inset: 0 0 auto; height: var(--d-sky-h); overflow: hidden; mask-image: linear-gradient(#0000 46%, #000 62%, #000 74%, #0000 90%); }
 .d-orbit > svg { position: absolute; left: 50%; top: 260px; width: 1600px; height: 1600px; translate: -50% -50%; fill: none; stroke: var(--color-rule-2); stroke-width: 1.5; }
 .d-orbit .d-arc { stroke: #f76b15; stroke-linecap: round; stroke-dasharray: 7 93; transform: rotate(-20deg); animation: d-turn 38s linear infinite; }
 .d-orbit .d-arc--b { stroke-dasharray: 5 95; animation-duration: 56s; animation-direction: reverse; }
@@ -81,9 +91,10 @@
 .d-orb svg { width: 25px; height: 25px; }
 @keyframes d-turn { to { transform: rotate(340deg); } }
 @media (prefers-reduced-motion: no-preference) {
-  .d-hero :is(.d-h1, .d-lead, .d-act) { animation: d-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .d-hero :is(.d-h1, .d-hero__sub, .d-lead, .d-act, .d-hero__shot) { animation: d-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
   .d-hero .d-lead { animation-delay: 60ms; }
   .d-hero .d-act { animation-delay: 120ms; }
+  .d-hero .d-hero__shot { animation-delay: 180ms; }
 }
 @keyframes d-rise { from { translate: 0 18px; } }
 @media (prefers-reduced-motion: reduce) {
@@ -129,8 +140,6 @@
 .d-rules .d-figure { transition: opacity 0.3s ease; }
 @media (hover: hover) { .d-rules:has(li:hover) li:not(:hover) .d-figure { opacity: 0.5; } }
 .d-figure { align-self: center; width: 100%; max-width: 460px; aspect-ratio: 1; margin-block: 0 16px; }
-.d-status { display: inline-block; margin: 0 0 12px; padding: 3px 9px; border: 1px solid var(--d-hot); border-radius: 6px; font-family: var(--font-text), sans-serif; font-size: 0.8125rem; font-weight: 400; line-height: 1.4; letter-spacing: 0; color: var(--d-hot); }
-h3 .d-status { margin: 0 0 0 8px; }
 
 /* The heading stands on the field itself; the dots behind it are dimmed, never hidden, since each one is a row */
 .d-evidence { display: grid; }
@@ -224,11 +233,18 @@ h3 .d-status { margin: 0 0 0 8px; }
   .d-act { gap: 10px; margin-top: 24px; }
   .d-btn { padding-inline: 18px; }
   .d-news { justify-content: space-between; font-size: 0.8125rem; }
-  .d-hero { gap: 32px; min-height: 760px; padding-block: 124px 28px; }
+  .d-hero { --d-sky-h: 1000px; padding-block: 124px 28px; }
+  .d-home .d-hero__sub { margin-top: 14px; font-size: 1.125rem; }
+  .d-hero__shot { margin-top: 40px; }
+  /* A phone shows the part with the figures and the first chart, at a size that can be read */
+  .d-hero__shot > div { height: 380px; }
+  .d-hero__shot img { width: 960px; max-width: none; height: 600px; margin: -158px 0 0 -146px; }
   .d-home .d-hero .d-h1 { font-size: clamp(1.875rem, 8.6vw, 2.25rem); line-height: 1.1; letter-spacing: -0.035em; }
   .d-home .d-hero .d-lead { margin-top: 16px; font-size: 1rem; }
-  .d-home .d-hero .d-act { margin-top: 24px; }
-  .d-sky { top: auto; height: 520px; }
+  .d-home .d-hero .d-act { gap: 8px; margin-top: 24px; }
+  .d-hero .d-btn { padding-inline: 15px; }
+  /* The clouds start under the words, so nothing is read over a bright one */
+  .d-sky { top: 340px; height: 620px; }
   .d-sky::after { background: linear-gradient(var(--color-paper), #0a0a0bcc 18%, #0a0a0b40 36%, #0000 46%, #0000 66%, var(--color-paper) 90%); }
   .d-logos { grid-template-columns: minmax(0, 1fr); gap: 16px; text-align: center; }
   .d-home .d-logos__title { max-width: none; padding: 0; border: 0; }

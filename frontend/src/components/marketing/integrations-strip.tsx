@@ -1,8 +1,8 @@
 import Link from "next/link";
 
 import { INTEGRATIONS } from "@/components/marketing/integrations";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { ConnectorLogo } from "@/features/connectors/connector-logo";
-import { STATUS_LABEL } from "@/features/connectors/status";
 
 import "./integrations-strip.css";
 
@@ -24,7 +24,7 @@ export function IntegrationsStrip() {
                 <ConnectorLogo id={c.slug} name={c.name} />
                 <span>
                   {c.name}
-                  {c.status === "beta" && <small>{STATUS_LABEL.beta}</small>}
+                  {c.status === "beta" && <StatusBadge status="beta" className="ml-2" />}
                 </span>
               </Link>
             </li>

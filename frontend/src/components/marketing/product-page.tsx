@@ -7,6 +7,8 @@ import { Reveal } from "@/components/marketing/reveal";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { TrackedLink } from "@/components/marketing/tracked-link";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { FEATURES, type FeatureId } from "@/content/features";
 import { AREAS } from "@/content/platform";
 import { SITE_URL } from "@/lib/site";
 
@@ -20,10 +22,11 @@ export type ProductPageContent = {
   shot: { src: string; width: number; height: number; alt: string; caption: string };
   figure: { text: string; heading: string };
   featuresTitle: string;
-  features: [string, string][];
+  /** A third entry marks one that isn't available yet. */
+  features: [title: string, text: string, feature?: FeatureId][];
   limits: string[];
-  /** Planned, not built: shown under "On the roadmap" so it never reads as available. */
-  roadmap?: string[];
+  /** Shown under "On the roadmap" with its status, so it never reads as available. */
+  roadmap: FeatureId[];
   faq: { q: string; a: string }[];
   close: string;
 };
@@ -47,7 +50,7 @@ export function ProductPage({ c, description }: { c: ProductPageContent; descrip
               applicationCategory: "BusinessApplication",
               operatingSystem: "Web",
               description,
-              featureList: c.features.map(([title]) => title),
+              featureList: c.features.filter(([, , later]) => !later).map(([title]) => title),
               offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free during the beta" },
             },
             faqPage(c.faq),
@@ -59,7 +62,9 @@ export function ProductPage({ c, description }: { c: ProductPageContent; descrip
         <Reveal />
         <section aria-labelledby="p-title" className="s-hero">
           <div className="s-container s-stack-xl">
-            <p className="s-caption">{c.name}</p>
+            <p className="s-caption flex flex-wrap items-center gap-3">
+              {c.name} <StatusBadge status="available" />
+            </p>
             <h1 id="p-title" className="s-h1 s-h1--s">
               {c.headline}
             </h1>
@@ -68,7 +73,7 @@ export function ProductPage({ c, description }: { c: ProductPageContent; descrip
               <div className="col-span-12 lg:col-start-8 lg:col-span-5 s-stack-md">
                 <div className="s-actions">
                   <TrackedLink place={`product:${c.path}`} href="/signup" className="s-btn s-btn--primary">
-                    Start for free
+                    Get started free
                   </TrackedLink>
                   <TrackedLink place={`product:${c.path}`} href="/try" className="s-btn s-btn--ghost">
                     Try the sample data
@@ -103,9 +108,11 @@ export function ProductPage({ c, description }: { c: ProductPageContent; descrip
               {c.featuresTitle}
             </h2>
             <dl className="s-rows">
-              {c.features.map(([title, text]) => (
+              {c.features.map(([title, text, later]) => (
                 <div key={title}>
-                  <dt>{title}</dt>
+                  <dt>
+                    {title} {later && <StatusBadge feature={later} className="ml-1 align-middle" />}
+                  </dt>
                   <dd>{text}</dd>
                 </div>
               ))}
@@ -128,19 +135,20 @@ export function ProductPage({ c, description }: { c: ProductPageContent; descrip
           </div>
         </section>
 
-        {c.roadmap && c.roadmap.length > 0 && (
+        {c.roadmap.length > 0 && (
           <section aria-labelledby="roadmap-title" className="s-section s-rule">
             <div className="s-container s-grid">
               <div className="col-span-12 lg:col-span-5 s-stack-md">
                 <h2 id="roadmap-title" className="s-h2">
                   On the roadmap
                 </h2>
-                <p className="s-body">Planned and not available yet. We&apos;ll say so here when each one ships.</p>
+                <p className="s-body">Not available yet. We&apos;ll say so here when each one ships.</p>
               </div>
-              <ul className="s-list s-list--plain col-span-12 lg:col-start-7 lg:col-span-6">
-                {c.roadmap.map((r) => (
-                  <li key={r}>
-                    <p className="s-body">{r}</p>
+              <ul className="s-later col-span-12 lg:col-start-7 lg:col-span-6">
+                {c.roadmap.map((id) => (
+                  <li key={id}>
+                    <p>{FEATURES[id].name}</p>
+                    <StatusBadge feature={id} />
                   </li>
                 ))}
               </ul>

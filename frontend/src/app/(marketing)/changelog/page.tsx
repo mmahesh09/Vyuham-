@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { DeveloperNav } from "@/components/marketing/developer-nav";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { RELEASES } from "@/content/releases";
@@ -21,6 +22,7 @@ export default function ChangelogPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
+      <DeveloperNav current="/changelog" />
       <main className="flex-1">
         <section className="s-hero">
           <div className="s-container">

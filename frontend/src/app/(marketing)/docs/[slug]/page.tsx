@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { DeveloperNav } from "@/components/marketing/developer-nav";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { PostContents } from "@/features/blog/post-contents";
@@ -73,6 +74,7 @@ export default async function DocPage({ params }: Params) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <SiteHeader />
+      <DeveloperNav current={`/docs/${doc.slug}`} />
       <main className="s-container s-grid s-pad-bottom pt-[var(--space-2xl)]">
         <aside className="hidden lg:col-span-3 lg:block">
           <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pb-8">

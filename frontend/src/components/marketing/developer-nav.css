@@ -1,0 +1,25 @@
+/* The row of developer pages (developer-nav.tsx), and the cards and example on /developers. */
+.dv-nav { margin-top: 24px; border-bottom: 1px solid var(--color-rule); }
+.dv-nav ul { display: flex; gap: 28px; margin-block: 0; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.dv-nav ul::-webkit-scrollbar { display: none; }
+.dv-nav a { position: relative; display: flex; align-items: center; min-height: 48px; font-size: 0.9375rem; white-space: nowrap; color: var(--color-ink-2); text-decoration: none; transition: color 0.2s ease; }
+.dv-nav a:hover, .dv-nav a[aria-current] { color: var(--color-ink); }
+.dv-nav a[aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: #f76b15; }
+.dv-nav a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; border-radius: 6px; }
+
+.dv-hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: 40px clamp(32px, 6vw, 96px); padding-block: 72px 88px; }
+.dv-example { min-width: 0; }
+.dv-example > p { margin: 0 0 12px; font-size: 0.9375rem; line-height: 1.5; color: var(--color-ink-2); }
+.dv-cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.dv-cards li { grid-column: span 2; }
+.dv-cards li:nth-child(-n + 2) { grid-column: span 3; }
+.dv-cards a { display: flex; flex-direction: column; height: 100%; padding: 24px; border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); text-decoration: none; transition: border-color 0.2s ease; }
+.dv-cards a:hover { border-color: var(--color-rule-2); }
+.dv-cards a:hover [data-lit] { stroke: var(--color-ink); }
+.dv-cards a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.dv-cards .n-figure { width: 120px; margin: 0 0 28px; }
+.dv-cards h3 { margin: 0; font-family: var(--font-display); font-size: var(--text-title); font-weight: 500; line-height: 1.25; letter-spacing: -0.02em; }
+.dv-cards p { margin: 6px 0 0; font-size: 0.9375rem; line-height: 1.5; color: var(--color-ink-2); text-wrap: pretty; }
+@media (max-width: 60rem) { .dv-hero { grid-template-columns: minmax(0, 1fr); padding-block: 56px 64px; } .dv-cards li, .dv-cards li:nth-child(-n + 2) { grid-column: span 3; } }
+@media (max-width: 40rem) { .dv-nav ul { gap: 22px; } .dv-cards li, .dv-cards li:nth-child(-n + 2) { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: reduce) { .dv-nav a, .dv-cards a { transition: none; } }

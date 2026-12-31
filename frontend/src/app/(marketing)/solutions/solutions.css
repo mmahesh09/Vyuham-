@@ -1,4 +1,4 @@
-/* The Solutions page: four ruled rows, each a drawing from the menu, what the team gets, and the charts by name. */
+/* The Solutions overview: four ruled rows, each a drawing from the menu, what the team gets, and the charts by name. */
 .v-page { --container: calc(var(--d-max) + 2 * var(--d-side)); --gutter: var(--d-side); }
 .v-hero { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: 32px clamp(40px, 6vw, 96px); padding-block: clamp(56px, 7vw, 112px) clamp(48px, 5vw, 80px); }
 .d-home .v-hero .d-h1 { max-width: 11em; font-size: clamp(2.5rem, 4.7vw, 4.25rem); font-weight: 500; line-height: 1.06; letter-spacing: -0.04em; }
@@ -12,3 +12,58 @@
 .v-row:target .n-figure [data-lit] { stroke: var(--color-ink); }
 @media (max-width: 64rem) { .v-row { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); } .v-row > :last-child { grid-column: 2; } }
 @media (max-width: 40rem) { .v-hero, .v-row { grid-template-columns: minmax(0, 1fr); } .v-row > :last-child { grid-column: auto; } .v-row .n-figure { max-width: 260px; } }
+.v-row h2 a { color: inherit; text-decoration: none; }
+.v-go { gap: 8px; margin-top: 24px; }
+.v-go svg { width: 16px; height: 16px; }
+
+/* ---------- One solution (solutions/[slug]) ---------- */
+.v-hero--one { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); align-items: center; }
+.v-hero--one .d-lead { margin-top: 22px; }
+.v-hero--one .n-figure { margin: 0; }
+.v-crumb { margin: 0 0 20px; font-size: 0.9375rem; color: var(--color-ink-2); }
+.v-crumb a { color: inherit; text-underline-offset: 0.2em; text-decoration-color: var(--color-rule-2); }
+.v-crumb a:hover { color: var(--color-ink); }
+.v-part { padding-block: clamp(56px, 6vw, 96px); border-top: 1px solid var(--color-rule); scroll-margin-top: 60px; }
+.v-problem, .v-head, .v-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px clamp(40px, 6vw, 96px); }
+.v-head { align-items: end; margin-bottom: clamp(32px, 3.4vw, 48px); }
+.v-two .d-lead { margin-top: 18px; }
+.v-shot { margin: clamp(40px, 5vw, 72px) 0 0; }
+.v-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--color-rule-2); border-radius: 14px; }
+.v-shot figcaption { margin-top: 14px; font-size: 0.9375rem; color: var(--color-ink-2); }
+
+.v-fields { width: 100%; border-collapse: collapse; font-size: 1rem; line-height: 1.45; }
+.v-fields :is(th, td) { padding: 14px 20px 14px 0; border-bottom: 1px solid var(--color-rule); text-align: left; vertical-align: top; color: var(--color-ink-2); }
+.v-fields thead th { padding-top: 0; font-size: 0.9375rem; font-weight: 400; }
+.v-fields tbody th { font-weight: 500; color: var(--color-ink); }
+.v-fields :is(th, td):last-child { padding-right: 0; }
+
+.v-asks { display: grid; gap: 10px; align-content: start; justify-items: start; margin: 0; padding: 0; list-style: none; }
+.v-asks li { max-width: 100%; padding: 14px 20px; border: 1px solid var(--color-rule-2); border-radius: 16px 16px 16px 4px; background: var(--color-paper-2); font-size: 1.0625rem; line-height: 1.4; color: var(--color-ink); }
+
+.v-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px clamp(20px, 2.4vw, 36px); margin: clamp(32px, 3.6vw, 52px) 0 0; }
+.v-kpis dt { padding-bottom: 12px; border-bottom: 2px solid #f76b15; font-family: var(--font-display); font-size: 1.125rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.015em; color: var(--color-ink); }
+.v-kpis dd { margin: 12px 0 0; font-size: 0.9375rem; line-height: 1.5; color: var(--color-ink-2); }
+
+.v-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px clamp(24px, 3vw, 48px); margin: clamp(32px, 3.6vw, 52px) 0 0; padding: 0; list-style: none; counter-reset: step; }
+.v-steps li { counter-increment: step; }
+.v-steps li::before { content: counter(step); display: block; margin-bottom: 16px; font-family: var(--font-display); font-size: 0.9375rem; color: var(--d-hot); }
+.d-home .v-steps h3 { margin: 0; font-family: var(--font-display); font-size: 1.1875rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.02em; color: var(--color-ink); }
+.v-steps p { margin: 8px 0 0; font-size: 1rem; line-height: 1.55; color: var(--color-ink-2); text-wrap: pretty; }
+.v-limit { max-width: 62ch; margin: clamp(36px, 4vw, 56px) 0 0; font-size: 1rem; line-height: 1.6; color: var(--color-ink-2); }
+.v-limit b { font-weight: 500; color: var(--color-ink); }
+
+.v-others h2 { margin: 0 0 20px; font-family: var(--font-text), sans-serif; font-size: 0.9375rem; font-weight: 400; color: var(--color-ink-2); }
+.v-others ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.v-others a { display: flex; align-items: center; gap: 20px; min-height: 88px; padding: 16px 20px; border: 1px solid var(--color-rule); border-radius: 14px; background: var(--color-paper-2); font-weight: 500; color: var(--color-ink); text-decoration: none; transition: border-color 0.2s ease; }
+.v-others a:hover { border-color: var(--color-rule-2); }
+.v-others .n-figure { flex: none; width: 84px; margin: 0; }
+
+@media (max-width: 68rem) { .v-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .v-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 60rem) { .v-problem, .v-head, .v-two { grid-template-columns: minmax(0, 1fr); } .v-others ul { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 40rem) {
+  .v-hero--one { grid-template-columns: minmax(0, 1fr); }
+  .v-hero--one .n-figure { max-width: 220px; }
+  .v-kpis { grid-template-columns: 1fr 1fr; }
+  .v-steps { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+}
+@media (prefers-reduced-motion: reduce) { .v-others a { transition: none; } }

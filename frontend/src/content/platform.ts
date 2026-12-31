@@ -1,3 +1,5 @@
+import type { FeatureId } from "@/content/features";
+
 /**
  * The platform story in one place: the tagline and the two areas, with what works today and what is planned.
  * The nav, footer, /platform, the homepage, the product pages and llms.txt all read from here, so the names
@@ -8,7 +10,7 @@
 export const CATEGORY = "The unified enterprise data and AI operating platform";
 export const TAGLINE = "One platform. Your data. Your infrastructure. Your intelligence.";
 export const SUMMARY =
-  "Vyuham brings data engineering and analytics into one workspace. Connect your own databases, run it in our cloud or on your own server, and keep control of your data.";
+  "Vyuham brings data engineering and analytics into one workspace. Connect your own databases read-only, run it in our cloud, and keep control of your data.";
 
 export type AreaSlug = "data-engineering" | "analytics";
 
@@ -21,7 +23,8 @@ export type Area = {
   /** One line for menus and cards. */
   summary: string;
   now: string[];
-  roadmap: string[];
+  /** Not available yet. Each one's name and status come from src/content/features.ts. */
+  roadmap: FeatureId[];
 };
 
 export const AREAS: Area[] = [
@@ -39,7 +42,7 @@ export const AREAS: Area[] = [
       "Quality gates that stop bad rows",
       "SQL Workbench, dynamic tables, versions and lineage",
     ],
-    roadmap: ["Iceberg lakehouse tables", "A Kafka source", "Pipelines that run on your own Spark or Trino"],
+    roadmap: ["ai-pipelines", "own-compute", "kafka", "iceberg"],
   },
   {
     slug: "analytics",
@@ -55,8 +58,19 @@ export const AREAS: Area[] = [
       "Read-only share links",
       "Scheduled PDF, Excel and CSV reports",
     ],
-    roadmap: ["Notebooks"],
+    roadmap: ["ai-help", "notebooks"],
   },
+];
+
+/** AI and machine learning: nothing here is on the live site yet, so it has no page of its own (/platform#ai-ml). */
+export const AI_ML: { feature: FeatureId; text: string }[] = [
+  { feature: "ai-help", text: "Claude writes, explains and fixes SQL, and reads questions that fixed rules can't. Every column it names is checked against your tables." },
+  { feature: "ai-pipelines", text: "Describe the table you need and get a pipeline built from your real tables. Nothing runs until a person approves it." },
+  { feature: "machine-learning", text: "Pick a column to predict. Vyuham trains several models and scores each one on rows it never saw." },
+  { feature: "notebooks", text: "Python on your datasets, in the browser, next to the pipelines that built them." },
+  { feature: "own-mlflow", text: "Keep runs and model versions in the MLflow you already have." },
+  { feature: "document-search", text: "Ask about contracts, notes and PDFs as well as tables." },
+  { feature: "agents", text: "Longer analyses, worked through step by step." },
 ];
 
 export const area = (slug: AreaSlug) => AREAS.find((a) => a.slug === slug)!;

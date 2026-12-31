@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 import "./plugin-store.css";
 
@@ -95,6 +96,7 @@ export default function PluginStorePage() {
         <section aria-labelledby="ps-title" className="s-hero">
           <div className="s-container">
             <div className="s-stack-lg s-measure">
+              <StatusBadge feature="plugin-store" />
               <h1 id="ps-title" className="s-h1 s-h1--s">
                 The Python you already use, next to your data.
               </h1>

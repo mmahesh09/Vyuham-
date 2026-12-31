@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { DeveloperNav } from "@/components/marketing/developer-nav";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { getAllDocs, groupDocs } from "@/lib/docs";
@@ -35,6 +36,7 @@ export default async function DocsIndex() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <SiteHeader />
+      <DeveloperNav current="/docs" />
       <main>
         <header className="s-hero">
           <div className="s-container s-grid items-end">

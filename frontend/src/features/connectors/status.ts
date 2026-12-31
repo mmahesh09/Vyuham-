@@ -4,7 +4,7 @@ export type ConnectorStatus = "available" | "beta" | "coming_soon" | "on_request
 export const STATUS_LABEL: Record<ConnectorStatus, string> = {
   available: "Available",
   beta: "Beta",
-  coming_soon: "Coming soon",
+  coming_soon: "Coming Soon",
   on_request: "On request",
 };
 const ORDER = Object.keys(STATUS_LABEL) as ConnectorStatus[];

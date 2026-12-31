@@ -7,7 +7,7 @@
 .f-links { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(5, auto); justify-content: space-between; gap: 40px clamp(32px, 5vw, 80px); padding-bottom: clamp(64px, 8vw, 112px); }
 .f-name { display: inline-flex; align-items: center; align-self: start; gap: 12px; font-family: var(--font-display-face), sans-serif; font-size: clamp(1.75rem, 2.4vw, 2.25rem); font-weight: 500; line-height: 1; letter-spacing: -0.035em; }
 .f-links h2 { margin-bottom: 10px; font-family: inherit; font-size: 0.9375rem; font-weight: 500; line-height: 1.4; letter-spacing: 0; }
-.f-links li a { display: inline-flex; align-items: center; min-height: 40px; font-size: 0.9375rem; color: var(--muted); transition: color 0.2s ease; }
+.f-links li a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 40px; font-size: 0.9375rem; color: var(--muted); transition: color 0.2s ease; }
 .f-panel :is(.f-links li a, .f-legal a):hover { color: var(--text); }
 .f-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; border-top: 1px solid var(--line); padding-block: 24px 96px; font-size: 0.9375rem; color: var(--muted); }
 .f-legal ul { display: flex; gap: 24px; }

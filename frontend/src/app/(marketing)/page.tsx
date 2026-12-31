@@ -50,9 +50,8 @@ const FEATURES = [
   "SQL Workbench, dynamic tables, dataset versions and lineage",
   "Plain-English questions, checked against your tables",
   "Dashboards with forecasts and a Why panel, and a metrics catalog",
-  "AI SQL help and an AI Data Engineer that drafts pipelines for approval",
   "Schedules, run-after triggers, alerts, digests and refresh hooks",
-  "Self-hosting with Docker Compose, OpenTelemetry monitoring, run history and workload reports",
+  "Run history and workload reports",
   "Roles, column masking, a sensitive-data scan and an audit log",
 ];
 
@@ -69,7 +68,7 @@ const FAQ: { q: string; text: string; more?: { href: string; label: string } }[]
   },
   {
     q: "What does “your infrastructure” signify today?",
-    text: "You connect the databases you already operate, read-only, and Vyuham never writes to them. You may use Vyuham in our cloud or run the entire platform on your own server with Docker Compose, where AI and outgoing email remain off until an administrator enables them. Running Vyuham’s workloads on your own Spark or Trino is on the roadmap.",
+    text: "You connect the databases you already operate, read-only, and Vyuham never writes to them. Vyuham itself runs in our cloud. A release for your own server is coming soon, as are pipelines that run on your own Spark or Trino.",
   },
   {
     q: "Which capabilities exist, and which are forthcoming?",

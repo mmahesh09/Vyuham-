@@ -1,11 +1,13 @@
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
 import { Actions } from "@/components/marketing/light-home";
 import { NavFigure } from "@/components/marketing/nav-figure";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
-import type { NavFigureKind } from "@/content/navigation";
+import { SOLUTIONS, solutionHref } from "@/content/solutions";
 
 import "@/components/marketing/light-home.css";
 import "./solutions.css";
@@ -19,42 +21,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/solutions" },
   openGraph: { type: "website", url: "/solutions", title: TITLE, description: DESCRIPTION },
 };
-
-/** `shows` lists the charts of the real templates (backend/app/templates.py). Operations has no template, and says so. */
-const SOLUTIONS: { id: NavFigureKind; name: string; text: string; listed: string; shows: string[]; ask: string }[] = [
-  {
-    id: "saas",
-    name: "SaaS Analytics",
-    text: "Map your billing export to the Startup metrics template once. Recurring revenue, burn and paying customers then stay on one page, and a forecast can continue the line.",
-    listed: "In the Startup metrics template",
-    shows: ["MRR growth", "Burn per month", "Customers per month", "Revenue by plan"],
-    ask: "Revenue by plan last quarter",
-  },
-  {
-    id: "finance",
-    name: "Finance Analytics",
-    text: "See spending by category and vendor, agree each definition in the metrics catalog, and send the month’s figures as PDF, Excel or CSV on a schedule.",
-    listed: "In the Expenses template",
-    shows: ["Spend by category", "Spend over time", "Top vendors", "Category share"],
-    ask: "Top 10 vendors by amount",
-  },
-  {
-    id: "sales",
-    name: "Sales Analytics",
-    text: "Follow revenue by product, customer and region. When a month moves, open Why on the chart to see which part of the business moved it.",
-    listed: "In the Sales template",
-    shows: ["Revenue over time", "Revenue by product", "Top customers", "Revenue by region"],
-    ask: "Revenue by region this year",
-  },
-  {
-    id: "operations",
-    name: "Operational Analytics",
-    text: "Operations rarely fit a template, so this starts from your own tables. Refresh them on a schedule, hold back rows that fail a check, and hear about it when a figure leaves its usual range.",
-    listed: "Built on your own tables",
-    shows: ["Scheduled refreshes", "Quality checks on every run", "Unusual points flagged", "Alerts by email or webhook"],
-    ask: "Orders by status this week",
-  },
-];
 
 export default function SolutionsPage() {
   return (
@@ -74,14 +40,17 @@ export default function SolutionsPage() {
             <Actions place="solutions" more={{ href: "/try", label: "Try with sample data" }} />
           </div>
         </section>
-        {SOLUTIONS.map(({ id, name, text, listed, shows, ask }) => (
+        {SOLUTIONS.map(({ id, slug, name, summary, listed, shows, questions }) => (
           <section key={id} id={id} aria-labelledby={`${id}-title`} className="d-in v-row">
             <NavFigure kind={id} />
             <div>
               <h2 id={`${id}-title`} className="d-h2">
-                {name}
+                <Link href={solutionHref({ slug })}>{name}</Link>
               </h2>
-              <p className="d-lead">{text}</p>
+              <p className="d-lead">{summary}</p>
+              <Link href={solutionHref({ slug })} className="d-btn d-btn--s v-go" aria-label={`See ${name}`}>
+                See an example <ArrowRight aria-hidden />
+              </Link>
             </div>
             <div>
               <h3>{listed}</h3>
@@ -91,7 +60,7 @@ export default function SolutionsPage() {
                 ))}
               </ul>
               <h3>A question to ask</h3>
-              <p>“{ask}”</p>
+              <p>“{questions[0]}”</p>
             </div>
           </section>
         ))}

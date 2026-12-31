@@ -1,11 +1,13 @@
 import Link from "next/link";
 
+import { StatusBadge } from "@/components/ui/status-badge";
+import { FEATURES } from "@/content/features";
 import { AREAS } from "@/content/platform";
 import { GridBackground } from "@/components/marketing/grid-background";
 import { Key, SectionHead } from "@/components/marketing/section-head";
 
 /**
- * The two areas of the platform, each with what works today and, quietly, what is planned.
+ * The two areas of the platform, each with what works today and, apart from it, what is still to come.
  * Content comes from src/content/platform.ts so it matches the nav, the area pages and /platform.
  */
 export function PlatformSection() {
@@ -16,7 +18,7 @@ export function PlatformSection() {
         <SectionHead
           id="platform-title"
           label="The platform"
-          body="Both work on the same data, the same roles and the same audit log, so a table built by an engineer is the table an analyst asks about and the AI reads."
+          body="Both work on the same data, the same roles and the same audit log, so the table an engineer builds is the table an analyst asks about."
         >
           Engineering and analytics. <Key>One workspace.</Key>
         </SectionHead>
@@ -26,7 +28,8 @@ export function PlatformSection() {
               <h3 className="s-areagrid__name">
                 <Link href={a.href} className="s-areagrid__link">
                   {a.name}
-                </Link>
+                </Link>{" "}
+                <StatusBadge feature={a.slug} />
               </h3>
               <p className="s-areagrid__summary">{a.summary}</p>
               <ul className="s-areagrid__now" aria-label={`${a.name}: available now`}>
@@ -35,9 +38,14 @@ export function PlatformSection() {
                 ))}
               </ul>
               {a.roadmap.length > 0 && (
-                <p className="s-areagrid__later">
-                  <span>On the roadmap:</span> {a.roadmap.join(" · ")}
-                </p>
+                <ul className="s-later s-areagrid__later" aria-label={`${a.name}: not available yet`}>
+                  {a.roadmap.map((id) => (
+                    <li key={id}>
+                      <p>{FEATURES[id].name}</p>
+                      <StatusBadge feature={id} />
+                    </li>
+                  ))}
+                </ul>
               )}
             </li>
           ))}

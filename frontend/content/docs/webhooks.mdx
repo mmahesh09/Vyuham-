@@ -1,0 +1,83 @@
+---
+title: Webhooks
+seoTitle: "Vyuham webhooks: send alerts to Slack, Teams or your own URL"
+description: Send Vyuham alerts and scheduled digests to Slack, Teams or an address of your own. The payload, the rules for the address and how to test it.
+section: Developers
+order: 21
+updated: 2026-12-31
+---
+
+An alert can call a URL of yours the moment a number crosses its line. Scheduled digests can use the same channel.
+
+## Add a webhook to an alert
+
+1. Open **Alerts** and create an alert, or edit one.
+2. Under where to send it, paste the webhook URL.
+3. Save it, then send a test from the alert. A test sends the message even if the rule isn't met.
+
+You need a verified email address to add a webhook. Viewers can't see the URL, because anyone who has it can post to it.
+
+## What Vyuham sends
+
+A `POST` request with a JSON body:
+
+```json
+{
+  "text": "*Alert · Weekly revenue*\nTotal revenue over the last 7 days is 46.2k. Rule: is below 50k.",
+  "title": "Alert · Weekly revenue",
+  "body": "Total revenue over the last 7 days is 46.2k. Rule: is below 50k.",
+  "link": "/alerts",
+  "kind": "alert"
+}
+```
+
+| Field | What it holds |
+| --- | --- |
+| `text` | The title and the message together. Slack and Teams incoming webhooks read this one |
+| `title` | The alert's name. A test starts with "Test:" when the rule isn't met |
+| `body` | The value, the time window and the rule |
+| `link` | The page in Vyuham, as a path without the domain |
+| `kind` | `alert` for alerts, `digest` for scheduled digests |
+
+New fields may be added, so ignore any you don't know.
+
+## Rules for the address
+
+- It must start with `https://`.
+- It must be on the public internet. Private and internal addresses are refused.
+- It can't contain a username or password.
+- Redirects aren't followed, so use the final address.
+- Vyuham waits up to 5 seconds for an answer. Reply first, then do the slow work.
+
+## When a call fails
+
+Vyuham doesn't send the message again. The alert's history shows what happened: the status your server returned, or why the call was blocked. Keep email or in-app delivery on as well for alerts you can't miss.
+
+An alert sends once when its rule is first met. It stays quiet until the number recovers and crosses the line again.
+
+## Receive one yourself
+
+A small receiver in Python, with nothing to install:
+
+```python
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+class Receiver(BaseHTTPRequestHandler):
+    def do_POST(self):
+        size = int(self.headers["Content-Length"])
+        alert = json.loads(self.rfile.read(size))
+        self.send_response(204)
+        self.end_headers()
+        print(alert["title"], alert["body"])
+
+
+HTTPServer(("", 8080), Receiver).serve_forever()
+```
+
+Put it behind an address with HTTPS before you give it to Vyuham.
+
+<Callout tone="warning" title="Calls aren't signed">
+Vyuham doesn't sign its webhooks yet. Put a long random value in your URL's path and refuse calls without it.
+</Callout>

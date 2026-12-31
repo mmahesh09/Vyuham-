@@ -11,8 +11,10 @@ import { RowField } from "@/components/marketing/row-field";
 import { ServiceFigure } from "@/components/marketing/service-figure";
 import { StageField, type Field } from "@/components/marketing/stage-field";
 import { WhyExplorer } from "@/components/marketing/why-explorer";
+import { StatusBadge } from "@/components/ui/status-badge";
 import LogoCloud from "@/components/ui/logo-cloud-3";
 import { OrbitingCircles } from "@/components/ui/orbiting-circles";
+import type { FeatureId } from "@/content/features";
 import { formatDate, type PostMeta } from "@/lib/blog";
 
 import "./light-home.css";
@@ -25,7 +27,7 @@ import "./light-home.css";
 export function Actions({ place, more }: { place: string; more: { href: string; label: string } }) {
   return (
     <div className="d-act">
-      <SlideTextButton place={place} href="/signup" text="Start for free" animateIn={false} className="d-btn d-btn--ink tracking-normal md:min-w-0" />
+      <SlideTextButton place={place} href="/signup" text="Get started free" animateIn={false} className="d-btn d-btn--ink tracking-normal md:min-w-0" />
       <SlideTextButton place={place} href={more.href} text={more.label} animateIn={false} className="d-btn tracking-normal md:min-w-0" />
     </div>
   );
@@ -77,15 +79,29 @@ export function LightHero() {
 
       <div className="d-hero__in">
         <h1 id="hero-title" className="d-h1">
-          Ask your data a question. <br />
-          <span className="d-hot">Check the answer&nbsp;yourself.</span>
+          All your data. <br />
+          <span className="d-hot">One powerful workspace.</span>
         </h1>
+        <p className="d-hero__sub">Connect. Transform. Analyse. Understand.</p>
         <p className="d-lead">
-          <span translate="no">Vyuham</span> connects to your database read-only, or takes a spreadsheet, and answers with a chart and the rows it
-          used. Pipelines, SQL and dashboards live in the same workspace.
+          Bring your databases, data pipelines and analytics together in one platform. <span translate="no">Vyuham</span> helps teams turn raw data
+          into reliable insights with transparency and control.
         </p>
-        <Actions place="hero" more={{ href: "/try", label: "Try sample data" }} />
+        <Actions place="hero" more={{ href: "/platform", label: "Explore the platform" }} />
       </div>
+      <figure className="d-hero__shot">
+        <div>
+          <Image
+            src="/product/dashboard.webp"
+            alt="The Sales dashboard in Vyuham: revenue, orders, average order and customers, with charts of revenue over time and by product."
+            width={2400}
+            height={1500}
+            sizes="(max-width: 40rem) 960px, (min-width: 1160px) 1080px, 94vw"
+            priority
+          />
+        </div>
+        <figcaption>The Sales dashboard in Vyuham, on sample data</figcaption>
+      </figure>
       <LogoCloud />
     </section>
   );
@@ -93,7 +109,7 @@ export function LightHero() {
 
 /* ---------- The three services beside a rail that follows the scroll ---------- */
 
-const SERVICES: { id: string; title: string; status?: string; lead: string; points: { title: string; text: string }[]; more: { href: string; label: string }; visual: React.ReactNode; field: Field }[] = [
+const SERVICES: { id: string; title: string; feature?: FeatureId; lead: string; points: { title: string; text: string; feature?: FeatureId }[]; more: { href: string; label: string }; visual: React.ReactNode; field: Field }[] = [
   {
     id: "data-analytics",
     title: "Data analytics that explains itself",
@@ -114,7 +130,7 @@ const SERVICES: { id: string; title: string; status?: string; lead: string; poin
     points: [
       { title: "Refined in stages", text: "Deduplicate, filter, join and aggregate, progressing from Bronze to Gold." },
       { title: "Defects, intercepted", text: "Should a check halt the run, dashboards retain the last sound data." },
-      { title: "Drafted by AI, ratified by you", text: "Describe the table you require. Nothing is saved until you approve the pipeline." },
+      { title: "Drafted by AI, ratified by you", text: "Describe the table you require. Nothing is saved until you approve the pipeline.", feature: "ai-pipelines" },
     ],
     more: { href: "/product/data-engineering", label: "Explore data engineering" },
     visual: <EngineeringVisual />,
@@ -123,14 +139,14 @@ const SERVICES: { id: string; title: string; status?: string; lead: string; poin
   {
     id: "machine-learning",
     title: "Machine learning, held to account",
-    status: "Rolling out",
+    feature: "machine-learning",
     lead: "Nominate a column to predict. Vyuham trains several models and appraises each on rows it has never encountered.",
     points: [
       { title: "Measured against a guess", text: "Accuracy is stated in plain words, beside what mere guessing would achieve." },
       { title: "Influences, revealed", text: "See which columns weighed most heavily upon the prediction." },
       { title: "Predictions with provenance", text: "Preserve the results as a dataset, its lineage traced to the source." },
     ],
-    more: { href: "/pricing", label: "See which plans include it" },
+    more: { href: "/platform#ai-ml", label: "See what is coming" },
     visual: <LearningVisual />,
     field: "nodes",
   },
@@ -145,16 +161,18 @@ export function FeaturesSection() {
       <div className="d-tour">
         <FeatureRail />
         <div className="d-tour__panels">
-          {SERVICES.map(({ id, title, status, lead, points, more, visual, field }) => (
+          {SERVICES.map(({ id, title, feature, lead, points, more, visual, field }) => (
             <article key={id} id={id} aria-labelledby={`${id}-title`} className="d-feature">
               <div className="d-feature__text">
-                {status && <p className="d-status">{status}</p>}
+                {feature && <StatusBadge feature={feature} className="mb-3" />}
                 <h3 id={`${id}-title`}>{title}</h3>
                 <p className="d-lead">{brand(lead)}</p>
                 <ul className="d-points">
                   {points.map((p) => (
                     <li key={p.title}>
-                      <h4>{p.title}</h4>
+                      <h4>
+                        {p.title} {p.feature && <StatusBadge feature={p.feature} className="ml-1 align-middle" />}
+                      </h4>
                       <p>{p.text}</p>
                     </li>
                   ))}
@@ -191,7 +209,7 @@ const PRINCIPLES = [
   {
     figure: <ServiceFigure kind="learning" label="A small network of nodes with a signal crossing it, drawn in orange dots." />,
     title: "Machine learning",
-    status: "Rolling out",
+    feature: "machine-learning" as const,
     text: "No model is commended on familiar evidence. Each must prove itself on rows withheld from its training.",
   },
 ];
@@ -204,14 +222,14 @@ export function PrinciplesSection() {
           Three disciplines, one standard of proof
         </h2>
         <ol className="d-rules">
-          {PRINCIPLES.map(({ figure, title, status, text }, i) => (
+          {PRINCIPLES.map(({ figure, title, feature, text }, i) => (
             <li key={title}>
               <span className="d-rules__n" aria-hidden>
                 {i + 1}
               </span>
               {figure}
               <h3>
-                {title} {status && <span className="d-status">{status}</span>}
+                {title} {feature && <StatusBadge feature={feature} className="ml-1 align-middle" />}
               </h3>
               <p>{brand(text)}</p>
             </li>

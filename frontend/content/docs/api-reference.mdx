@@ -1,0 +1,91 @@
+---
+title: API reference
+seoTitle: "Vyuham API reference: refresh datasets from your own jobs"
+description: The one public endpoint in Vyuham today. Call it at the end of your own job, and the datasets you picked refresh from the database behind them.
+section: Developers
+order: 20
+updated: 2026-12-31
+---
+
+Vyuham has one public endpoint today: the **refresh hook**. Your own job calls it when new data has landed, and Vyuham refreshes the datasets you picked.
+
+<Callout title="A wider API is planned">
+Reading data, asking questions and managing dashboards from your own code isn't possible yet. The calls the web app makes are private and can change without notice, so don't build on them. See [what's planned](/developers#roadmap).
+</Callout>
+
+## Create a hook
+
+1. Open **Connections** and create a refresh hook. You need permission to manage data sources.
+2. Pick the datasets it refreshes. They must come from a connected database.
+3. Copy the URL. It is shown once.
+
+A workspace can have 20 active hooks, and each hook covers up to 50 datasets.
+
+## Refresh datasets
+
+```http
+POST /api/hooks/refresh/<token>
+```
+
+The token in the address is the only credential, so there is no header to add. Keep the whole URL in a secret store, never in your code.
+
+```bash
+curl -fsS --retry 3 -X POST "$VYUHAM_HOOK"
+```
+
+The same call from Python, using only the standard library:
+
+```python
+import os
+import urllib.request
+
+request = urllib.request.Request(os.environ["VYUHAM_HOOK"], method="POST")
+with urllib.request.urlopen(request, timeout=30) as response:
+    print(response.status)  # 202
+```
+
+And from JavaScript, in Node.js 18 or later:
+
+```javascript
+const response = await fetch(process.env.VYUHAM_HOOK, { method: "POST" });
+console.log(response.status); // 202
+```
+
+### Refresh only some of them
+
+Send the IDs of the datasets you want. The ID is the last part of a dataset's address in Vyuham. IDs that aren't on the hook are ignored.
+
+```bash
+curl -fsS -X POST "$VYUHAM_HOOK" \
+  -H "Content-Type: application/json" \
+  -d '{"dataset_ids": ["YOUR_DATASET_ID"]}'
+```
+
+| Field | Type | What it does |
+| --- | --- | --- |
+| `dataset_ids` | List of text, optional | Refreshes only these datasets. Leave it out to refresh every dataset on the hook |
+
+Any other body is ignored, so tools that send their own payload work without changes.
+
+## The answer
+
+The endpoint always replies `202 Accepted` with the same body:
+
+```json
+{ "accepted": true }
+```
+
+It says the same for a wrong or revoked token, so nobody can use it to guess a working one. It also means the call was received, not that the refresh has finished. After your first run, check the hook's last call in **Connections**.
+
+| Status | Meaning |
+| --- | --- |
+| `202` | The call was received |
+| `429` | Too many calls. The limit is 30 a minute from one address |
+
+A dataset that is already refreshing isn't started a second time.
+
+## Revoke a hook
+
+Revoke it in **Connections** and it stops working at once. If a URL leaks, revoke that hook and create a new one.
+
+For a complete Airflow DAG, see [Refresh from your own scheduler](/docs/connect-data#refresh-from-your-own-scheduler). To have Vyuham call you instead, read [Webhooks](/docs/webhooks).

@@ -5,98 +5,41 @@ import type { BaseUIEvent } from "@base-ui/react/types";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 
 import { Logo } from "@/components/layout/logo";
 import { NavFigure } from "@/components/marketing/nav-figure";
 import { ThemeSwitch } from "@/components/marketing/theme-switch";
 import { TrackedLink } from "@/components/marketing/tracked-link";
-import { MENUS, menuFor, type NavGroup, type NavItem, type NavMenu } from "@/content/navigation";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { MENUS, menuFor, type NavMenu } from "@/content/navigation";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 import "./site-nav.css";
 
-/** A page in a menu. One without an address isn't built yet, so it is named and marked but can't be followed. */
-function MenuCard({ item: { name, text, href, note, figure } }: { item: NavItem }) {
-  const body = (
-    <>
-      {figure && <NavFigure kind={figure} />}
-      <span className="n-name">
-        {name} {note && <small>{note}</small>}
-        {!href && <small className="n-soon">Coming soon</small>}
-      </span>
-      <span className="n-text">{text}</span>
-    </>
-  );
-  if (!href) return <span className="n-card">{body}</span>;
+/** What a menu opens to: its pages side by side, then one link to all of them. */
+function MenuPanel({ menu: { items = [], all } }: { menu: NavMenu }) {
   return (
-    <NavigationMenu.Link closeOnClick render={<Link href={href} />} className="n-card">
-      {body}
-    </NavigationMenu.Link>
-  );
-}
-
-/** Half of the Ecosystem menu: the destination by name, six ways into it, and all of it. */
-function GroupPanel({ group: { name, text, href, note, items, all } }: { group: NavGroup }) {
-  const link = (to: string, className: string, body: ReactNode) => (
-    <NavigationMenu.Link closeOnClick render={<Link href={to} />} className={className}>
-      {body}
-    </NavigationMenu.Link>
-  );
-  return (
-    <section aria-label={name} className="n-group">
-      {link(
-        href,
-        "n-group__head",
-        <>
-          <span className="n-group__name">
-            {name} {note && <small>{note}</small>}
-          </span>
-          <span className="n-text">{text}</span>
-        </>,
-      )}
-      <ul>
-        {items.map((item) => (
-          <li key={item.name}>{link(item.href!, "n-line", item.name)}</li>
-        ))}
-      </ul>
-      {link(
-        all.href,
-        "n-all",
-        <>
-          {all.name} <ArrowRight aria-hidden />
-        </>,
-      )}
-    </section>
-  );
-}
-
-/** What a menu opens to: two destinations side by side, a row of cards, or one drawing beside a list. */
-function MenuPanel({ menu: { items = [], groups, intro } }: { menu: NavMenu }) {
-  if (groups)
-    return (
-      <div className="n-panel" data-kind="groups">
-        {groups.map((group) => (
-          <GroupPanel key={group.name} group={group} />
-        ))}
-      </div>
-    );
-  return (
-    <div className="n-panel" data-kind={intro ? "list" : "cards"}>
-      {intro && (
-        <div className="n-intro">
-          <NavFigure kind={intro.figure} />
-          <p>{intro.text}</p>
-        </div>
-      )}
-      <ul style={intro ? undefined : { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-        {items.map((item) => (
-          <li key={item.name}>
-            <MenuCard item={item} />
+    <div className="n-panel">
+      <ul style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map(({ name, text, href, figure, feature }) => (
+          <li key={name}>
+            <NavigationMenu.Link closeOnClick render={<Link href={href} />} className="n-card">
+              <NavFigure kind={figure} />
+              <span className="n-name">
+                {name} {feature && <StatusBadge feature={feature} />}
+              </span>
+              <span className="n-text">{text}</span>
+            </NavigationMenu.Link>
           </li>
         ))}
       </ul>
+      {all && (
+        <NavigationMenu.Link closeOnClick render={<Link href={all.href} />} className="n-all">
+          {all.name} <ArrowRight aria-hidden />
+        </NavigationMenu.Link>
+      )}
     </div>
   );
 }
@@ -164,7 +107,13 @@ function DesktopNav({ pathname, bar }: { pathname: string; bar: RefObject<HTMLEl
   return (
     <NavigationMenu.Root ref={hover.root} value={hover.open} onValueChange={hover.change} aria-label="Main" className="s-nav__links max-[64rem]:hidden">
       <NavigationMenu.List className="flex items-center">
-        {MENUS.map((menu) => (
+        {MENUS.map((menu) => menu.href ? (
+          <NavigationMenu.Item key={menu.label}>
+            <NavigationMenu.Link render={<Link href={menu.href} />} active={pathname === menu.href} className="s-nav__link" data-here={menu.label === here || undefined}>
+              {menu.label}
+            </NavigationMenu.Link>
+          </NavigationMenu.Item>
+        ) : (
           <NavigationMenu.Item key={menu.label} value={menu.label}>
             <NavigationMenu.Trigger {...hover.trigger(menu.label)} className="s-nav__link gap-1" data-here={menu.label === here || undefined}>
               {menu.label}
@@ -189,49 +138,38 @@ function DesktopNav({ pathname, bar }: { pathname: string; bar: RefObject<HTMLEl
   );
 }
 
-function MobileLinks({ items, pathname }: { items: NavItem[]; pathname: string }) {
-  return (
-    <ul>
-      {items.map(({ href, name, note, text }) => {
-        const body = (
-          <>
-            <b>{name}</b> {note && <small>{note}</small>}
-            {!href && <small className="n-soon">Coming soon</small>}
-            {text && <span className="n-text">{text}</span>}
-          </>
-        );
-        return (
-          <li key={name}>
-            {href ? (
-              <Link href={href} aria-current={pathname === href ? "page" : undefined}>
-                {body}
-              </Link>
-            ) : (
-              <span>{body}</span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** One menu on phones and tablets: a large row that opens to its pages. Opening one closes the last. */
-function MobileGroup({ menu: { label, items, groups }, open, pathname }: { menu: NavMenu; open: boolean; pathname: string }) {
+/** One entry on phones and tablets: a large row that opens to its pages, or leads straight to its own. Opening one closes the last. */
+function MobileGroup({ menu: { label, href: own, items = [], all }, open, pathname }: { menu: NavMenu; open: boolean; pathname: string }) {
+  if (own)
+    return (
+      <Link href={own} className="n-row" aria-current={pathname === own ? "page" : undefined}>
+        {label}
+      </Link>
+    );
   return (
     <details name="site-menu" open={open}>
       <summary className="n-row" data-here={open || undefined}>
         {label} <ChevronDown aria-hidden />
       </summary>
-      {items && <MobileLinks items={items} pathname={pathname} />}
-      {groups?.map((group) => (
-        <section key={group.name} aria-label={group.name}>
-          <h3>
-            {group.name} {group.note && <small>{group.note}</small>}
-          </h3>
-          <MobileLinks items={[group.all, ...group.items]} pathname={pathname} />
-        </section>
-      ))}
+      <ul>
+        {items.map(({ href, name, text, feature }) => (
+          <li key={name}>
+            <Link href={href} aria-current={pathname === href ? "page" : undefined}>
+              <span className="n-name">
+                {name} {feature && <StatusBadge feature={feature} />}
+              </span>
+              <span className="n-text">{text}</span>
+            </Link>
+          </li>
+        ))}
+        {all && (
+          <li>
+            <Link href={all.href} aria-current={pathname === all.href ? "page" : undefined} className="n-all">
+              {all.name} <ArrowRight aria-hidden />
+            </Link>
+          </li>
+        )}
+      </ul>
     </details>
   );
 }
@@ -278,7 +216,7 @@ function MobileNav({ pathname }: { pathname: string }) {
             Log in
           </Link>
           <TrackedLink place="nav-menu" href="/signup" className="s-btn s-btn--primary">
-            Start for free
+            Get started free
           </TrackedLink>
         </div>
       </SheetContent>
@@ -309,8 +247,8 @@ function useOverDaylight(pathname: string) {
 }
 
 /**
- * The marketing navbar: a floating pill, the same on every page. The logo on the left, the five menus of
- * src/content/navigation.ts in the middle, log in and an orange free-account button on the right. An orange dot marks the
+ * The marketing navbar: a floating pill, the same on every page. The logo on the left, the four menus and
+ * the pricing link of src/content/navigation.ts in the middle, log in and an orange free-account button on the right. An orange dot marks the
  * page you are on. `bar` stays 12px from the top of the window; `overlay` is the same bar without the stickiness, for
  * pages that place it over their own first section. Below 64rem the links move into a full-screen menu.
  */
@@ -333,7 +271,7 @@ export function SiteNav({ variant = "bar" }: { variant?: "overlay" | "bar" }) {
               Log in
             </Link>
             <TrackedLink place="nav" href="/signup" className="s-btn s-btn--primary s-nav__cta">
-              Start for free
+              Get started free
             </TrackedLink>
             <MobileNav pathname={pathname} />
           </div>

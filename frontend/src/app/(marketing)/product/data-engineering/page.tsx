@@ -42,7 +42,7 @@ const CONTENT: ProductPageContent = {
     ["Versions and lineage", "Every time a dataset is rewritten, the old copy is kept as a version you can preview and restore, and a restore can be undone. The lineage graph shows where each dataset comes from and which dashboards read it."],
     ["SQL Workbench and dynamic tables", "Write a query, then save it as a dynamic table. Vyuham finds what it depends on and refreshes the upstream tables first, keeping a history of every refresh."],
     ["SQL performance advisor", "Findings from the query and its plan, with the rewrite run next to yours and both times shown. Join hints spot columns that match across tables."],
-    ["AI Data Engineer", "It drafts a pipeline from your real tables and checks it against them first. Nothing runs until a person approves it."],
+    ["AI Data Engineer", "It will draft a pipeline from your real tables and check it against them first. Nothing will run until a person approves it.", "ai-pipelines"],
     ["Refresh hooks and workload", "Airflow, Airbyte or cron can call one secret URL to refresh your datasets. Workload reports price compute, rows, storage and AI use at the rates you enter."],
   ],
   limits: [
@@ -52,12 +52,7 @@ const CONTENT: ProductPageContent = {
     "Workload and cost reports measure Vyuham's own work at rates you enter. They aren't connected to a cloud bill.",
     "Google Sheets import needs a sheet shared by link.",
   ],
-  roadmap: [
-    "Apache Iceberg tables, with your own catalog",
-    "Pipelines that run on your own Spark or Trino",
-    "Kafka as a streaming source",
-    "Notebooks",
-  ],
+  roadmap: ["ai-pipelines", "own-compute", "kafka", "notebooks", "iceberg"],
   faq: [
     {
       q: "What do Bronze, Silver and Gold mean?",

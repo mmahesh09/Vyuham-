@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 
 import { INTEGRATIONS } from "@/components/marketing/integrations";
 import { AREAS } from "@/content/platform";
+import { SOLUTIONS, solutionHref } from "@/content/solutions";
 import { getAllPosts } from "@/lib/blog";
 import { getAllDocs } from "@/lib/docs";
 import { SITE_URL } from "@/lib/site";
@@ -31,6 +32,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/platform`, lastModified, changeFrequency: "monthly", priority: 0.9 },
     ...AREAS.map((a) => ({ url: `${SITE_URL}${a.href}`, lastModified, changeFrequency: "monthly" as const, priority: 0.9 })),
     { url: `${SITE_URL}/solutions`, lastModified, changeFrequency: "monthly", priority: 0.8 },
+    ...SOLUTIONS.map((s) => ({ url: `${SITE_URL}${solutionHref(s)}`, lastModified, changeFrequency: "monthly" as const, priority: 0.8 })),
+    { url: `${SITE_URL}/developers`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/changelog`, lastModified, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/downloads`, lastModified, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/integrations`, lastModified, changeFrequency: "monthly", priority: 0.8 },
