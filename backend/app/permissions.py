@@ -53,11 +53,12 @@ class Perm(str, Enum):
     HUB_VIEW = "hub.view"  # browse the Hub and ask for plugins
     HUB_MANAGE = "hub.manage"  # install, configure and remove plugins; approve what they may do
     HUB_PYTHON = "hub.python"  # Python environments
+    JOBS_VIEW = "jobs.view"  # the Data Engineering overview and job history. The web app shows both pages when granted
 
 
 _ENGINEER = {
     Perm.DATA_WRITE, Perm.CONTENT_WRITE, Perm.CONTENT_VIEW, Perm.GOVERNANCE_VIEW, Perm.USAGE_VIEW,
-    Perm.ML_WRITE, Perm.GENAI_WRITE, Perm.EVALS_WRITE, Perm.NOTEBOOKS_VIEW, Perm.HUB_VIEW, Perm.HUB_PYTHON,
+    Perm.ML_WRITE, Perm.GENAI_WRITE, Perm.EVALS_WRITE, Perm.NOTEBOOKS_VIEW, Perm.HUB_VIEW, Perm.HUB_PYTHON, Perm.JOBS_VIEW,
 }
 _ADMIN = _ENGINEER | {
     Perm.ORG_SETTINGS, Perm.MEMBERS_MANAGE, Perm.MEMBERS_INVITE, Perm.WORKSPACE_CREATE, Perm.WORKSPACE_SETTINGS,
@@ -69,7 +70,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     "owner": frozenset(_ADMIN | {Perm.ORG_DELETE, Perm.ORG_TRANSFER, Perm.BILLING_MANAGE, Perm.WORKSPACE_DELETE}),
     "admin": frozenset(_ADMIN),
     "data_engineer": frozenset(_ENGINEER),
-    "viewer": frozenset({Perm.CONTENT_VIEW, Perm.NOTEBOOKS_VIEW, Perm.HUB_VIEW}),
+    "viewer": frozenset({Perm.CONTENT_VIEW, Perm.NOTEBOOKS_VIEW, Perm.HUB_VIEW, Perm.JOBS_VIEW}),
 }
 
 # Roles that can change data and content (the old CAN_UPLOAD).

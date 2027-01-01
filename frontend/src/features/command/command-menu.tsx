@@ -13,7 +13,7 @@ import { useUiStore } from "@/stores/ui-store";
 
 /** Every page this person's sidebar shows (one list, so the two never disagree), plus the profile. Decks is a separate app. */
 const pagesFor = (permissions: string[] | undefined): { label: string; href: string; icon: LucideIcon }[] => [
-  ...visibleGroups(permissions).flatMap((g) => g.items.filter((i) => !i.external)),
+  ...visibleGroups(permissions).flatMap((g) => g.items.filter((i) => !i.external).map((i) => (i.href === "/data-engineering" ? { ...i, label: "Data Engineering overview" } : i))),
   { label: "Profile", href: "/profile", icon: UserRound },
 ];
 

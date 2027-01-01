@@ -15,6 +15,7 @@ import { useUiStore } from "@/stores/ui-store";
 
 const SECTIONS: Record<string, string> = {
   ...Object.fromEntries(NAV_GROUPS.flatMap((g) => g.items.map((i) => [i.href, i.label]))),
+  "/data-engineering": "Data Engineering", // the sidebar says "Overview" under that heading
   "/profile": "Profile",
   "/start": "Get started",
 };

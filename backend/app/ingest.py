@@ -18,9 +18,13 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from decimal import Decimal
 from pathlib import Path
-from collections.abc import Container
+from collections.abc import Callable, Container
+from typing import TYPE_CHECKING
 
 import pandas as pd
+
+if TYPE_CHECKING:
+    import pyarrow as pa
 
 SAMPLE = 500
 CANDIDATE_DELIMITERS = ",;\t|"
@@ -84,7 +88,7 @@ class UploadOptions:
 
 def _cell_text(v: object) -> str:
     """Excel cells arrive as numbers/dates/bools; turn everything into the text a user would see."""
-    if v is None:
+    if v is None or v is pd.NA:
         return ""
     if isinstance(v, float):
         if math.isnan(v):
@@ -417,13 +421,28 @@ def _merge_case_variants(col: pd.Series) -> tuple[pd.Series, str | None]:
     return col.replace(mapping), note
 
 
+def _has_codes(values: pd.Series) -> bool:
+    """Whether any value is a code like "00123". Only text starting with a zero or a space can be one, so the
+    pattern runs on that part alone."""
+    first = values.str.slice(0, 1)
+    starts = [c for c in first.unique() if c == "0" or c.isspace()]
+    return bool(starts) and bool(values[first.isin(starts)].str.fullmatch(CODE_RE).any())
+
+
+def _texts(col: pd.Series) -> pd.Series:
+    """`_cell_text` for a whole column. Text only needs stripping, which skips a Python call per cell."""
+    if isinstance(col.dtype, pd.StringDtype):
+        return col.map(str.strip, na_action="ignore").fillna("")
+    return col.map(_cell_text)
+
+
 def _profile_text_column(name: str, col: pd.Series, rows: int, retype: bool = True) -> tuple[pd.Series, ColumnProfile]:
     """Type one column of text (as a user would see it) and describe it, saying what was cleaned."""
     col = col.astype(str)
     stripped = col.str.strip()
     non_empty = col[stripped != ""]
     sample = non_empty.iloc[:SAMPLE].tolist()
-    codes = bool(non_empty.str.fullmatch(CODE_RE).any())  # the whole column, not only the sample
+    codes = _has_codes(non_empty)  # the whole column, not only the sample
     kind, fmt = _infer(sample, len(non_empty), retype, codes)
     notes: list[str] = []
 
@@ -554,54 +573,80 @@ def profile_frame(df: pd.DataFrame, max_rows: int = 1_000_000, retype_text: bool
     the same as in an uploaded file. `retype_text=False` keeps text columns as text (category or text),
     for sources whose column types are already right (Parquet); `keep_text` does that for the named columns.
     """
-    if len(df) > max_rows:
-        raise IngestError(f"This table has more than {max_rows:,} rows. The beta limit is {max_rows:,}; add a filter with a query.")
-    if df.columns.empty:
-        raise IngestError("This table has no columns.")
+    _check_size(len(df), df.columns, max_rows)
     names = clean_headers([str(c) for c in df.columns])
     df = df.set_axis(names, axis=1)
-    rows = len(df)
-
     typed: dict[str, pd.Series] = {}
     profiles: list[ColumnProfile] = []
     for name in names:
-        col = df[name]
-        kind = _native_kind(col)
-        if kind is None:
-            typed[name], p = _profile_text_column(name, col.map(_cell_text), rows, retype_text and name not in keep_text)
-            profiles.append(p)
-            continue
-        if kind == "number":
-            nums = pd.to_numeric(col.map(lambda v: float(v) if isinstance(v, Decimal) else v), errors="coerce")
-            nums = nums.where(~nums.isin([float("inf"), float("-inf")]))  # Infinity can't be charted or sent as JSON
-            whole = nums.dropna()
-            if len(whole) and (whole % 1 == 0).all() and whole.abs().max() < 2**53:
-                nums = nums.astype("Int64")
-            else:
-                nums = nums.astype("float64")
-            typed[name] = nums
-        else:
-            stamps = pd.to_datetime(col, errors="coerce", utc=True)
-            typed[name] = stamps.dt.tz_convert(None)  # stored as UTC wall time, like uploads (naive)
-        present = col.dropna()
-        profiles.append(
-            ColumnProfile(
-                name=name,
-                type=kind,
-                empty_ratio=round(1 - len(present) / rows, 4) if rows else 1.0,
-                examples=list(dict.fromkeys(_cell_text(v) for v in present.iloc[:SAMPLE]))[:3],
-            )
-        )
+        typed[name], p = profile_column(name, df[name], retype_text and name not in keep_text)
+        profiles.append(p)
     return IngestResult(frame=pd.DataFrame(typed), columns=profiles, sheets=[], sheet=None)
 
 
-def write_parquet(frame: pd.DataFrame, path: Path, metadata: dict[str, str] | None = None) -> int:
+def profile_column(name: str, col: pd.Series, retype_text: bool = True) -> tuple[pd.Series, ColumnProfile]:
+    """One column of `profile_frame`. No column's type depends on another, so a large table can go through one by one."""
+    rows = len(col)
+    kind = _native_kind(col)
+    if kind is None:
+        return _profile_text_column(name, _texts(col), rows, retype_text)
+    if kind == "number":
+        plain = col if pd.api.types.is_numeric_dtype(col) else col.map(lambda v: float(v) if isinstance(v, Decimal) else v)
+        nums = pd.to_numeric(plain, errors="coerce")
+        nums = nums.where(~nums.isin([float("inf"), float("-inf")]))  # Infinity can't be charted or sent as JSON
+        whole = nums.dropna()
+        if len(whole) and (whole % 1 == 0).all() and whole.abs().max() < 2**53:
+            out = nums.astype("Int64")
+        else:
+            out = nums.astype("float64")
+    else:
+        stamps = pd.to_datetime(col, errors="coerce", utc=True)
+        out = stamps.dt.tz_convert(None)  # stored as UTC wall time, like uploads (naive)
+    present = col.dropna()
+    return out, ColumnProfile(
+        name=name,
+        type=kind,
+        empty_ratio=round(1 - len(present) / rows, 4) if rows else 1.0,
+        examples=list(dict.fromkeys(_cell_text(v) for v in present.iloc[:SAMPLE]))[:3],
+    )
+
+
+def typed_table(names: list[str], column: Callable[[str], pd.Series], rows: int, max_rows: int) -> tuple[pa.Table, list[ColumnProfile]]:
+    """`profile_frame` for a table too big to hold twice: `column(name)` returns one column at a time, and only its
+    compact typed form is kept. Writing the result gives the same file as writing that frame."""
+    import pyarrow as pa
+
+    _check_size(rows, names, max_rows)
+    fields, arrays, profiles = [], [], []
+    pandas_types = {}
+    for source, name in zip(names, clean_headers(names)):
+        values, profile = profile_column(name, column(source))
+        pandas_types[name] = values.iloc[:0]
+        fields.append(name)
+        arrays.append(pa.array(values, from_pandas=True))
+        profiles.append(profile)
+    empty = pa.Table.from_pandas(pd.DataFrame(pandas_types), preserve_index=False)
+    return pa.Table.from_arrays(arrays, names=fields).cast(empty.schema), profiles
+
+
+def _check_size(rows: int, columns: list, max_rows: int) -> None:
+    if rows > max_rows:
+        raise IngestError(f"This table has more than {max_rows:,} rows. The beta limit is {max_rows:,}; add a filter with a query.")
+    if not len(columns):
+        raise IngestError("This table has no columns.")
+
+
+def write_parquet(frame: pd.DataFrame | pa.Table, path: Path, metadata: dict[str, str] | None = None) -> int:
     """Write atomically (temp file, then rename). Returns the file size in bytes.
     `metadata` is stored in the file's key-value metadata (the sync checkpoint, app/incremental.py)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(f".{uuid.uuid4().hex}.tmp")  # unique: two syncs of one dataset can overlap
     try:
-        if metadata:
+        if not isinstance(frame, pd.DataFrame):
+            import pyarrow.parquet as pq
+
+            pq.write_table(frame, tmp)
+        elif metadata:
             import pyarrow as pa
             import pyarrow.parquet as pq
 

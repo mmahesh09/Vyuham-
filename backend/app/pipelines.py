@@ -53,7 +53,7 @@ from app.config import get_settings
 from app import files
 from app import pipeline_steps as ps
 from app.incremental import MAX_LOOKBACK_MINUTES
-from app.models import Dataset, Pipeline, PipelineRun, PipelineVersion
+from app.models import Dataset, Pipeline, PipelineRun, PipelineVersion, WorkspaceMember
 from app.pipeline_history import diff, fingerprint, is_empty, summarize
 from app.query import FILE_LIKE, QueryError, connect, duckdb_message, quote, table_names, validate_select, view_name, workspace_dir
 
@@ -1087,18 +1087,29 @@ def notify_success(db: Session, p: Pipeline, run: PipelineRun) -> None:
 
 
 def notify_failure(db: Session, p: Pipeline, run: PipelineRun) -> None:
-    """In-app notice for the workspace and an email to the pipeline's creator. Never breaks the run."""
+    """In-app notice for the workspace and an email to the pipeline's creator, if they are still a member.
+
+    Each person's access decides how much of the error they see: in the app when they read it (routers/alerts.py), in an
+    email when it is sent. Never breaks the run."""
     if not p.notify_on_failure:
         return
     from app.auth_tables import user_table
+    from app.governance import error_for, member_access
     from app.notify import deliver
 
     try:
-        email = db.scalar(select(user_table.c.email).where(user_table.c.id == p.created_by)) if p.created_by else None
+        creator = db.scalar(select(WorkspaceMember).where(WorkspaceMember.workspace_id == p.workspace_id, WorkspaceMember.user_id == p.created_by))
         how = {"schedule": "scheduled run", "retry": "retry"}.get(run.trigger, "run")
-        deliver(db, p.workspace_id, {"inapp": True, "emails": [email] if email else []},
-                f"Pipeline “{p.name}” failed", f"The {how} failed: {run.error or 'see the run for details.'}"[:500],
-                f"/pipelines/{p.id}", "pipeline")
+        title, link = f"Pipeline “{p.name}” failed", f"/pipelines/{p.id}"
+
+        def body(restricted: bool) -> str:
+            return f"The {how} failed: {error_for(run.error, restricted) or 'see the run for details.'}"[:500]
+
+        deliver(db, p.workspace_id, {"inapp": True}, title, body(False), link, "pipeline")
+        if creator is not None:
+            email = db.scalar(select(user_table.c.email).where(user_table.c.id == creator.user_id))
+            restricted = run.created_by != creator.user_id and bool(member_access(db, creator))
+            deliver(db, p.workspace_id, {"inapp": False, "emails": [email]}, title, body(restricted), link, "pipeline")
         db.commit()
     except Exception:
         db.rollback()
@@ -1226,7 +1237,11 @@ def _locked_write(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
         with _write_lock(db, f"{run.workspace_id}:{(c.get('target_name') or '').strip()}"):
             target = _find_target(db, run, c)
             if target is None:
-                return _write_target(db, run, p, node, src, con, datasets, None)
+                try:
+                    return _write_target(db, run, p, node, src, con, datasets, None)
+                except Exception:
+                    db.rollback()  # or the new dataset would stay in the list, empty
+                    raise
         # Another run created it while this one waited: write to that table instead of making a second.
     with _write_lock(db, target.id):
         target = db.get(Dataset, target.id, populate_existing=True)
@@ -1237,19 +1252,30 @@ def _locked_write(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
 
 def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: str, con: duckdb.DuckDBPyConnection,
                   datasets: list[Dataset], target: Dataset | None) -> tuple[Dataset, int, str]:
-    """The write itself, under the target's lock. No target means create it."""
+    """The write itself, under the target's lock. No target means create it.
+
+    The rows are decided from the key, watermark or window columns alone. Then the result is built one column at a
+    time, so a large table is never in memory as Python objects all at once.
+    """
     from fastapi import HTTPException
 
     from app.column_rules import carry_rules
-    from app.ingest import profile_frame, write_parquet
+    from app.ingest import typed_table, write_parquet
     from app.materialize import quota_message, record_lineage
     from app.routers.datasets import _unique_name, check_quota, parquet_path
 
     c = config(node)
     mode = c.get("mode", "replace")
-    frame = con.execute(f"SELECT * FROM {quote(src)}").df()  # nosec B608
-    if len(set(frame.columns)) != len(frame.columns):
+    columns = [d[0] for d in con.execute(f"SELECT * FROM {quote(src)} LIMIT 0").description]  # nosec B608
+    if len(set(columns)) != len(columns):
         raise PipelineError("Two columns have the same name. Rename one with AS.")
+
+    def new(names: list[str]) -> pd.DataFrame:  # a step's output is a table, so its rows always come in the same order
+        names = [n for n in names if n in columns]
+        if not names:
+            return pd.DataFrame()
+        return con.execute(f"SELECT {', '.join(quote(n) for n in names)} FROM {quote(src)}").df()  # nosec B608
+
     created = False
     if target is None:
         try:
@@ -1267,72 +1293,86 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
         raise PipelineError(f'This would replace the dataset “{target.name}”, which this pipeline didn\'t create. Start the run with “Confirm overwrite” to allow it.')
     path = files.local(parquet_path(run.workspace_id, target.id), fresh=True)  # the write builds on exactly this file
     if mode == "merge":
-        keys, updated = check_merge_keys(frame, merge_keys(c)), 0
+        keys, updated = merge_keys(c), 0
+        check_merge_keys(new(keys), keys)
     lookback = int(c.get("lookback_minutes") or 0) if mode == "incremental" else 0
     if lookback:
         keys = merge_keys(c)
-        if c["watermark"] in frame.columns and pd.api.types.is_numeric_dtype(frame[c["watermark"]]):
+        if c["watermark"] in columns and pd.api.types.is_numeric_dtype(new([c["watermark"]])[c["watermark"]]):
             raise PipelineError(LOOKBACK_NEEDS_DATE.format(c["watermark"]))
     notes = ""
-    added = len(frame)
+    added = int(con.execute(f"SELECT COUNT(*) FROM {quote(src)}").fetchone()[0])  # nosec B608
     partition = (run.options or {}).get("partition")
-    if partition and path.exists() and not created:
+    had: list[str] | None = None  # the target's columns, when its rows are kept
+    take = keep = None  # which new rows go in and which of the target's stay (None = all)
+    if path.exists() and not created and (partition or mode in ("merge", "append", "incremental")):
+        had = pq.read_schema(path).names
+
+    def old(names: list[str]) -> pd.DataFrame:
+        return pd.read_parquet(path, columns=names)
+
+    def both(names: list[str]) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """These columns of the target and of the new rows being taken, with matching types."""
+        rows = new(names)
+        return same_types(old(names), rows if take is None else rows[take])
+
+    if partition and had is not None:
         # A backfill window replaces exactly its own rows in the target and leaves every other row alone.
         col = partition["column"]
-        existing = pd.read_parquet(path)
-        if col not in frame.columns or col not in existing.columns:
+        if col not in columns or col not in had:
             raise PipelineError(f'The backfill column "{col}" must be in both the rows written and the target table.')
-        if set(existing.columns) != set(frame.columns):
+        if set(had) != set(columns):
             raise PipelineError("The new rows have different columns from the target. Run the whole pipeline once to change its shape.")
         def in_window(values: pd.Series) -> pd.Series:
             when = pd.to_datetime(values, errors="coerce")
             return (when >= pd.Timestamp(partition["from"])) & (when < pd.Timestamp(partition["to"]))
 
         # A source without the column isn't filtered: its rows from outside the window are in the target already.
-        frame = frame[in_window(frame[col])]
-        added = len(frame)
-        existing, frame = same_types(existing, frame)
-        inside = in_window(existing[col])
+        take = in_window(new([col])[col])
+        added = int(take.sum())
+        inside = in_window(both([col])[0][col])
         replaced = int(inside.sum())
-        frame = pd.concat([existing.loc[~inside, list(existing.columns)], frame[list(existing.columns)]], ignore_index=True)
+        keep = ~inside
         mode = "partition"
-    elif mode == "merge" and path.exists() and not created:
-        existing = pd.read_parquet(path)
-        if set(existing.columns) != set(frame.columns):
+    elif mode == "merge" and had is not None:
+        if set(had) != set(columns):
             raise PipelineError("The new rows have different columns from the target. Use replace mode once to change its shape.")
-        missing = [k for k in keys if k not in existing.columns]
+        missing = [k for k in keys if k not in had]
         if missing:
             raise PipelineError(f'The target “{target.name}” has no {", ".join(missing)} column to match on.')
-        existing, frame = same_types(existing, frame)
-        matched = pd.MultiIndex.from_frame(existing[keys]).isin(pd.MultiIndex.from_frame(frame[keys]))
+        matched = _has_key(*both(keys), keys)
         updated = int(matched.sum())
-        frame = pd.concat([existing.loc[~matched, list(existing.columns)], frame[list(existing.columns)]], ignore_index=True)
-    elif mode in ("append", "incremental") and path.exists() and not created:
-        existing = pd.read_parquet(path)
+        keep = ~matched
+    elif had is not None:
         if mode == "incremental":
             wm = c["watermark"]
-            if wm not in frame.columns:
+            if wm not in columns:
                 raise PipelineError(f'The watermark column "{wm}" isn\'t in the rows being written.')
-            if wm in existing.columns and len(existing):
-                keep, notes = past_watermark(frame[wm], existing[wm].dropna(), wm, lookback)
-                frame = frame[keep]
-            added = len(frame)
-        common = [col for col in existing.columns if col in frame.columns]
-        if set(existing.columns) != set(frame.columns):
+            if wm in had and target_rows(path):
+                take, notes = past_watermark(new([wm])[wm], old([wm])[wm].dropna(), wm, lookback)
+                added = int(take.sum())
+        if set(had) != set(columns):
             raise PipelineError("The new rows have different columns from the target. Use replace mode once to change its shape.")
-        existing, frame = same_types(existing, frame)
         if lookback:
+            existing, frame = both([k for k in keys if k in columns])
             check_merge_keys(frame, keys)
-            matched = pd.MultiIndex.from_frame(existing[keys]).isin(pd.MultiIndex.from_frame(frame[keys]))
-            existing = existing.loc[~matched]
+            matched = _has_key(existing, frame, keys)
+            keep = ~matched
             notes = f" {int(matched.sum())} of them replaced a row." + notes
-        frame = pd.concat([existing[common], frame[common]], ignore_index=True)
-    result = profile_frame(frame, get_settings().report_max_rows)
+
+    def column(name: str) -> pd.Series:
+        if had is None:
+            return new([name])[name]
+        existing, frame = both([name])
+        return pd.concat([existing if keep is None else existing[keep], frame], ignore_index=True)[name]
+
+    total = added if had is None else added + (target_rows(path) if keep is None else int(keep.sum()))
+    table, profiles = typed_table(columns if had is None else had, column, total, get_settings().report_max_rows)
     made_from = _column_sources(con, run.graph or p.graph, node["id"], datasets)  # before the write: it can be interrupted
-    target.file_size = write_parquet(result.frame, path)
+    target.file_size = write_parquet(table, path)
     before = target.columns
-    target.columns = [col.as_dict() for col in result.columns]
-    target.row_count = len(result.frame)
+    target.columns = [profile.as_dict() for profile in profiles]
+    target.row_count = table.num_rows
     target.layer = c.get("layer") or target.layer
     target.last_synced_at = target.sync_started_at = target.sync_finished_at = _now()
     target.sync_error = None
@@ -1355,6 +1395,15 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
     verb = {"replace": "Replaced", "append": "Appended", "incremental": "Incrementally appended"}.get(mode, "Wrote")
     full = " (full refresh)" if mode == "replace" else ""
     return target, added, f"{verb} {added} rows into “{target.name}”{full}; it now has {target.row_count} rows.{notes}"
+
+
+def target_rows(path: Path) -> int:
+    return pq.read_metadata(path).num_rows
+
+
+def _has_key(existing: pd.DataFrame, frame: pd.DataFrame, keys: list[str]) -> pd.Series:
+    """Which of the target's rows share a key with a new one."""
+    return pd.Series(pd.MultiIndex.from_frame(existing[keys]).isin(pd.MultiIndex.from_frame(frame[keys])), index=existing.index)
 
 
 LOOKBACK_NEEDS_DATE = 'Looking back for late rows needs a date or time watermark, and "{}" isn\'t one.'

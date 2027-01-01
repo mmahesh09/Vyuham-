@@ -5,6 +5,7 @@ import {
   BellRing,
   Blocks,
   Cable,
+  ChartNoAxesColumn,
   ChevronRight,
   Code2,
   Compass,
@@ -17,6 +18,7 @@ import {
   LayoutGrid,
   LayoutTemplate,
   LifeBuoy,
+  ListChecks,
   LogOut,
   Moon,
   MoreHorizontal,
@@ -82,12 +84,15 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Data Engineering",
     items: [
+      // Shown once the API has the job history, like the Hub above.
+      { href: "/data-engineering", label: "Overview", icon: ChartNoAxesColumn, perm: "jobs.view" },
       { href: "/data", label: "Datasets", icon: Database },
       { href: "/connections", label: "Connections", icon: Cable },
       { href: "/pipelines", label: "Pipelines", icon: Workflow },
       { href: "/dynamic-tables", label: "Dynamic tables", icon: RefreshCcwDot },
       { href: "/sql", label: "SQL Workbench", icon: Code2, perm: "data.write" },
       { href: "/lineage", label: "Lineage", icon: Network },
+      { href: "/jobs", label: "Jobs", icon: ListChecks, perm: "jobs.view" },
     ],
   },
   {

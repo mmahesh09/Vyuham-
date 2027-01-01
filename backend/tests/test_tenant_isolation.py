@@ -101,6 +101,8 @@ def _ids(path: str, ids: dict) -> dict[str, str]:
     }
     if path.startswith("/pipelines/"):
         p |= {"pid": ids["pipeline"], "rid": ids["pipeline_run"]}
+    elif path.startswith("/engineering/jobs/"):  # the other kinds: test_engineering.py
+        p |= {"kind": "pipeline", "job_id": ids["pipeline_run"]}
     elif path.startswith("/datasets/") and "/quality/runs/" in path:
         p["run_id"] = ids["quality_run"]
     elif path.startswith("/sql/projects/"):
