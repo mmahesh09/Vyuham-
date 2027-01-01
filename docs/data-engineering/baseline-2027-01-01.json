@@ -1,0 +1,187 @@
+{
+  "rows": 100000,
+  "runs": 3,
+  "cpus": 12,
+  "cases": {
+    "replace": {
+      "seconds": 1.66,
+      "seconds_range": [
+        1.66,
+        1.82
+      ],
+      "peak_mb": 1146,
+      "added_mb": 47,
+      "rows_after": 100000,
+      "checksum": "920694600005081931639989",
+      "columns": [
+        [
+          "order_id",
+          "BIGINT"
+        ],
+        [
+          "ordered_at",
+          "TIMESTAMP"
+        ],
+        [
+          "customer",
+          "VARCHAR"
+        ],
+        [
+          "region",
+          "VARCHAR"
+        ],
+        [
+          "note",
+          "VARCHAR"
+        ],
+        [
+          "amount",
+          "DOUBLE"
+        ],
+        [
+          "discount",
+          "DOUBLE"
+        ],
+        [
+          "units",
+          "BIGINT"
+        ]
+      ]
+    },
+    "append": {
+      "seconds": 2.09,
+      "seconds_range": [
+        2.02,
+        2.12
+      ],
+      "peak_mb": 1196,
+      "added_mb": 85,
+      "rows_after": 110000,
+      "checksum": "1012117826104534023635604",
+      "columns": [
+        [
+          "order_id",
+          "BIGINT"
+        ],
+        [
+          "ordered_at",
+          "TIMESTAMP"
+        ],
+        [
+          "customer",
+          "VARCHAR"
+        ],
+        [
+          "region",
+          "VARCHAR"
+        ],
+        [
+          "note",
+          "VARCHAR"
+        ],
+        [
+          "amount",
+          "DOUBLE"
+        ],
+        [
+          "discount",
+          "DOUBLE"
+        ],
+        [
+          "units",
+          "BIGINT"
+        ]
+      ]
+    },
+    "incremental": {
+      "seconds": 1.47,
+      "seconds_range": [
+        1.45,
+        1.67
+      ],
+      "peak_mb": 1196,
+      "added_mb": 75,
+      "rows_after": 110000,
+      "checksum": "1012117826104534023635604",
+      "columns": [
+        [
+          "order_id",
+          "BIGINT"
+        ],
+        [
+          "ordered_at",
+          "TIMESTAMP"
+        ],
+        [
+          "customer",
+          "VARCHAR"
+        ],
+        [
+          "region",
+          "VARCHAR"
+        ],
+        [
+          "note",
+          "VARCHAR"
+        ],
+        [
+          "amount",
+          "DOUBLE"
+        ],
+        [
+          "discount",
+          "DOUBLE"
+        ],
+        [
+          "units",
+          "BIGINT"
+        ]
+      ]
+    },
+    "merge": {
+      "seconds": 1.75,
+      "seconds_range": [
+        1.66,
+        1.77
+      ],
+      "peak_mb": 1195,
+      "added_mb": 88,
+      "rows_after": 105000,
+      "checksum": "965746936946286462958612",
+      "columns": [
+        [
+          "order_id",
+          "BIGINT"
+        ],
+        [
+          "ordered_at",
+          "TIMESTAMP"
+        ],
+        [
+          "customer",
+          "VARCHAR"
+        ],
+        [
+          "region",
+          "VARCHAR"
+        ],
+        [
+          "note",
+          "VARCHAR"
+        ],
+        [
+          "amount",
+          "DOUBLE"
+        ],
+        [
+          "discount",
+          "DOUBLE"
+        ],
+        [
+          "units",
+          "BIGINT"
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Engineering Studio: phase 1 mockup</title>
+<style>
+:root{--bg:#0a0a0b;--surface:#111113;--surface-2:#18181b;--line:#232327;--line-strong:#2f2f35;--primary:#f76b15;--on-primary:#1a0c03;--highlight:#fb8a3c;--text:#ededef;--muted:#a1a1aa;--faint:#8b8b94;--ok:#10b981;--ok-text:#6ee7b7;--bad:#f0597a;--bad-text:#fda4af;--warn:#eab308;--warn-text:#fde047;color-scheme:dark}
+:root.light{--bg:#f5f5f3;--surface:#fbfbf9;--surface-2:#ebebe8;--line:#dededa;--line-strong:#cbcbc6;--primary:#c2410c;--on-primary:#fff;--highlight:#b4400a;--text:#18181b;--muted:#52525b;--faint:#5f5f66;--ok:#059669;--ok-text:#065f46;--bad:#c8323c;--bad-text:#9f1239;--warn:#b7791f;--warn-text:#713f12;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Geist,"Inter",system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+h1,h2,p{margin:0;font-weight:500}
+:focus-visible{outline:2px solid var(--highlight);outline-offset:2px}
+.note{padding:8px 20px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.app{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:100vh}
+nav{border-right:1px solid var(--line);padding:16px 10px}
+nav p{font-size:12px;color:var(--faint);padding:0 10px 6px}
+nav button{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:13.5px;text-align:left;cursor:pointer}
+nav button:hover{color:var(--text)}
+nav button[aria-current]{background:var(--surface-2);color:var(--text)}
+nav button:disabled{cursor:default}
+nav .new{margin-left:auto;font-size:11px;color:var(--highlight)}
+main{padding:24px 28px 48px;min-width:0;max-width:1400px}
+.head{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;margin-bottom:20px}
+.head h1{font-size:20px;line-height:1.3}
+.head p{color:var(--muted);font-size:13.5px}
+.btn{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);background:none;font-size:13px;cursor:pointer}
+.btn:hover{background:var(--surface-2)}
+.btn.main{background:var(--primary);color:var(--on-primary);border-color:transparent}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--surface)}
+.seg button{border:0;background:none;padding:3px 10px;border-radius:6px;font-size:12.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--surface-2);color:var(--text)}
+.grid{display:grid;gap:16px}
+.kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+.two{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0}
+.pad{padding:18px}
+.kpi .l{color:var(--muted);font-size:13px}
+.kpi .v{font-size:26px;line-height:1.15;margin-top:10px;font-variant-numeric:tabular-nums}
+.kpi .h{color:var(--faint);font-size:12.5px;margin-top:4px}
+.bad{color:var(--bad-text)!important}.warn{color:var(--warn-text)!important}
+.title{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;min-height:28px}
+.title a{color:var(--faint);font-size:12.5px}.title a:hover{color:var(--text)}
+.legend{display:flex;gap:14px;color:var(--muted);font-size:12.5px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+svg.chart{display:block;width:100%;height:190px;margin-top:10px}
+svg text{fill:var(--faint);font-size:11px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-weight:500;text-align:left;color:var(--faint);font-size:12px;padding:8px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--surface-2)}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.sub{color:var(--faint);font-size:12.5px;white-space:normal}
+.st{display:inline-flex;align-items:center;gap:7px}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.st.ok::before{background:var(--ok)}.st.fail::before{background:var(--bad)}.st.run::before{background:var(--primary)}.st.wait::before{background:var(--warn)}
+.rows>div{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:10px 18px;border-top:1px solid var(--line);font-size:13px}
+.rows>div:first-child{border-top:0}
+.bar{width:90px;height:5px;border-radius:3px;background:var(--surface-2);overflow:hidden;flex:none}
+.bar i{display:block;height:100%;background:var(--text)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.filters input,.filters select{height:32px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);padding:0 10px;font-size:13px}
+.filters input{min-width:220px}
+.jobs{grid-template-columns:minmax(0,1fr) 380px;align-items:start}
+.err{border:1px solid color-mix(in srgb,var(--bad) 45%,transparent);border-radius:10px;padding:10px 12px;font-size:13px;margin:12px 0}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:1fr auto auto;gap:14px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:13px;margin:0 0 14px}
+.facts dt{color:var(--faint)}.facts dd{margin:0}
+pre{background:var(--surface-2);border-radius:8px;padding:10px;font:12px/1.6 "Geist Mono",ui-monospace,monospace;overflow:auto;white-space:pre-wrap;margin:10px 0 14px}
+.empty{padding:36px 18px;text-align:center;color:var(--faint);font-size:13px}
+[hidden]{display:none!important}
+.sec{margin-top:16px}
+@media(max-width:1200px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.jobs,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.app{display:block}nav{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}nav p,nav button:disabled{display:none}nav button{width:auto;white-space:nowrap}nav .new{display:none}main{padding:18px 14px 40px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pad{padding:14px}.hide{display:none}.filters input{flex:1 1 100%}}
+</style>
+</head>
+<body>
+<div class="note"><span>Mockup for approval. All names and numbers are examples; the real pages read your workspace's own run records.</span><button class="btn" id="theme">Light mode</button></div>
+<div class="app">
+<nav aria-label="Data Engineering">
+  <p>Data Engineering</p>
+  <button data-go="overview" aria-current="page">Overview <span class="new">new</span></button>
+  <button disabled>Datasets</button><button disabled>Connections</button><button disabled>Pipelines</button>
+  <button disabled>Dynamic tables</button><button disabled>SQL Workbench</button><button disabled>Lineage</button>
+  <button data-go="jobs">Jobs <span class="new">new</span></button>
+</nav>
+
+<main id="overview">
+  <div class="head">
+    <div><h1>Data Engineering</h1><p>Connections, ingestion and pipelines in this workspace.</p></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <span class="seg" role="group" aria-label="Period"><button aria-pressed="false">24 hours</button><button aria-pressed="true">7 days</button><button aria-pressed="false">30 days</button></span>
+      <button class="btn">Connect a source</button><button class="btn main">New pipeline</button>
+    </div>
+  </div>
+
+  <div class="grid kpis">
+    <div class="card pad kpi"><p class="l">Connections</p><p class="v">8</p><p class="h bad">1 not reachable</p></div>
+    <div class="card pad kpi"><p class="l">Active pipelines</p><p class="v">12</p><p class="h">2 running now, 3 drafts</p></div>
+    <div class="card pad kpi"><p class="l">Jobs completed</p><p class="v">341</p><p class="h bad">9 failed</p></div>
+    <div class="card pad kpi"><p class="l">Rows processed</p><p class="v">18.4M</p><p class="h">2.1 GB read by pipelines</p></div>
+    <div class="card pad kpi"><p class="l">Quality score</p><p class="v">94</p><p class="h">Average of 21 checked datasets</p></div>
+    <div class="card pad kpi"><p class="l">Typical run time</p><p class="v">42 s</p><p class="h">Slowest: 6 min 10 s</p></div>
+  </div>
+
+  <div class="grid two sec">
+    <div class="card pad"><div class="title"><h2 style="font-size:14px">Jobs per day</h2><span class="legend"><span><i style="background:var(--muted)"></i>Completed</span><span><i style="background:var(--bad)"></i>Failed</span></span></div><svg class="chart" id="c1" role="img" aria-label="Jobs per day over seven days, completed and failed"></svg></div>
+    <div class="card pad"><div class="title"><h2 style="font-size:14px">Pipeline run time</h2><span class="legend"><span><i style="background:var(--primary)"></i>Typical</span><span><i style="background:var(--faint)"></i>Slowest</span></span></div><svg class="chart" id="c2" role="img" aria-label="Typical and slowest pipeline run time per day"></svg></div>
+  </div>
+
+  <div class="grid two sec">
+    <div class="card"><div class="title" style="padding:12px 18px"><h2 style="font-size:14px">Recent failures</h2><a href="#jobs" data-go="jobs">All jobs</a></div>
+      <div class="rows" style="border-top:1px solid var(--line)">
+        <div><span><span class="st fail">Orders to revenue</span><br><span class="sub">Step “Join customers”: the column customer_id no longer exists in Customers.</span></span><span class="sub" style="white-space:nowrap">12 min ago</span></div>
+        <div><span><span class="st fail">Sync: public.payments</span><br><span class="sub">The database took too long to answer. Tried 3 times.</span></span><span class="sub" style="white-space:nowrap">2 h ago</span></div>
+        <div><span><span class="st fail">Check: Inventory</span><br><span class="sub">14 rows have a stock count below zero.</span></span><span class="sub" style="white-space:nowrap">Yesterday</span></div>
+      </div></div>
+    <div class="card"><div class="title" style="padding:12px 18px"><h2 style="font-size:14px">Source health</h2><a href="#">Connections</a></div>
+      <div class="rows" style="border-top:1px solid var(--line)">
+        <div><span class="st fail">Warehouse replica</span><span class="sub">Not reachable since 01:20</span></div>
+        <div><span class="st ok">Shop database</span><span class="sub">Checked 4 min ago</span></div>
+        <div><span class="st ok">Billing (MySQL)</span><span class="sub">Checked 4 min ago</span></div>
+        <div><span class="st wait">Old CRM</span><span class="sub">Not checked for 3 days</span></div>
+      </div></div>
+  </div>
+
+  <div class="grid two sec">
+    <div class="card"><div class="title" style="padding:12px 18px"><h2 style="font-size:14px">Recent ingestion</h2><a href="#jobs" data-go="jobs">All jobs</a></div>
+      <div class="scroll" style="border-top:1px solid var(--line)"><table><thead><tr><th>Dataset</th><th>Status</th><th class="n">Read</th><th class="n hide">Written</th><th class="n hide">Rejected</th><th class="n">Time</th></tr></thead><tbody>
+        <tr><td>Orders</td><td><span class="st ok">Completed</span></td><td class="n">48,210</td><td class="n hide">48,206</td><td class="n hide warn">4</td><td class="n">18 s</td></tr>
+        <tr><td>Customers</td><td><span class="st run">Running</span></td><td class="n">120,000</td><td class="n hide">–</td><td class="n hide">–</td><td class="n">31 s</td></tr>
+        <tr><td>Payments</td><td><span class="st fail">Failed</span></td><td class="n">0</td><td class="n hide">0</td><td class="n hide">0</td><td class="n">1 min 34 s</td></tr>
+        <tr><td>Web visits</td><td><span class="st ok">Completed</span></td><td class="n">902,114</td><td class="n hide">902,114</td><td class="n hide">0</td><td class="n">2 min 5 s</td></tr>
+      </tbody></table></div></div>
+    <div class="card"><div class="title" style="padding:12px 18px"><h2 style="font-size:14px">Lowest quality scores</h2><a href="#">Datasets</a></div>
+      <div class="rows" style="border-top:1px solid var(--line)">
+        <div><span>Inventory</span><span style="display:flex;gap:12px;align-items:center"><span class="bar"><i style="width:61%"></i></span><span class="n bad">61</span></span></div>
+        <div><span>Leads</span><span style="display:flex;gap:12px;align-items:center"><span class="bar"><i style="width:78%"></i></span><span class="n">78</span></span></div>
+        <div><span>Orders</span><span style="display:flex;gap:12px;align-items:center"><span class="bar"><i style="width:92%"></i></span><span class="n">92</span></span></div>
+        <div><span class="sub">6 datasets have no checks yet</span><a href="#" style="color:var(--highlight);font-size:13px">Add checks</a></div>
+      </div></div>
+  </div>
+</main>
+
+<main id="jobs" hidden>
+  <div class="head"><div><h1>Jobs</h1><p>Every sync, pipeline run, table refresh and quality check, newest first.</p></div></div>
+  <div class="filters">
+    <input id="q" type="search" placeholder="Search by name" aria-label="Search by name">
+    <select id="type" aria-label="Type"><option value="">All types</option><option>Pipeline</option><option>Sync</option><option>Table refresh</option><option>Quality check</option></select>
+    <select id="status" aria-label="Status"><option value="">All statuses</option><option>Running</option><option>Waiting</option><option>Queued</option><option>Completed</option><option>Failed</option><option>Cancelled</option></select>
+    <select aria-label="Period"><option>Last 7 days</option><option>Last 24 hours</option><option>Last 30 days</option></select>
+  </div>
+  <div class="grid jobs">
+    <div class="card scroll"><table><thead><tr><th>Job</th><th class="hide">Type</th><th>Status</th><th class="hide">Started by</th><th class="hide">Started</th><th class="n">Time</th><th class="n hide">Rows written</th></tr></thead><tbody id="list"></tbody></table><p class="empty" id="none" hidden>No jobs match these filters.</p></div>
+    <aside class="card pad" id="detail" aria-live="polite"></aside>
+  </div>
+</main>
+</div>
+<script>
+const J=[
+ ["Customers","Sync","Running","Schedule","Just now","31 s","–"],
+ ["Weekly report tables","Pipeline","Waiting","Retry 1 of 3","Starts in 4 min","–","–"],
+ ["Orders to revenue","Pipeline","Failed","Schedule","12 min ago","48 s","0"],
+ ["Orders","Sync","Completed","Schedule","26 min ago","18 s","48,206"],
+ ["Daily revenue","Table refresh","Completed","Orders changed","26 min ago","6 s","365"],
+ ["Orders","Quality check","Completed","After the sync","26 min ago","2 s","–"],
+ ["Payments","Sync","Failed","Asha Rao","2 h ago","1 min 34 s","0"],
+ ["Stock backfill","Pipeline","Cancelled","Asha Rao","5 h ago","3 min 2 s","0"],
+ ["Inventory","Quality check","Failed","Schedule","Yesterday","3 s","–"]];
+const C={Running:"run",Waiting:"wait",Completed:"ok",Failed:"fail"},$=s=>document.querySelector(s);let sel=2;
+function detail(i){const[n,t,s,by,at,d,r]=J[i];const act={Failed:'<button class="btn main">Run again from the failed step</button>',Running:'<button class="btn">Cancel</button>',Waiting:'<button class="btn">Cancel the retry</button>'}[s]||'';
+ $("#detail").innerHTML=`<div class="title"><h2 style="font-size:15px">${n}</h2><span class="st ${C[s]||""}">${s}</span></div>
+ ${i==2?'<div class="err">The column customer_id no longer exists in Customers. It was removed in today’s 02:10 sync.</div>':'<div style="height:12px"></div>'}
+ <dl class="facts"><dt>Type</dt><dd>${t}</dd><dt>Started by</dt><dd>${by}</dd><dt>Started</dt><dd>${at}</dd><dt>Time</dt><dd>${d}</dd><dt>Rows written</dt><dd>${r}</dd></dl>
+ ${i==2?`<ul class="steps"><li><span class="st ok">Read orders</span><span class="n">48,206 rows</span><span class="n">4 s</span></li><li><span class="st ok">Read customers</span><span class="n">120,411 rows</span><span class="n">9 s</span></li><li><span class="st fail">Join customers</span><span></span><span class="n">1 s</span></li><li><span class="st">Write revenue</span><span class="sub">Not started</span><span></span></li></ul><pre>02:14:07  Read 48,206 rows from Orders
+02:14:16  Read 120,411 rows from Customers
+02:14:17  Join customers: column customer_id not found</pre>`:''}
+ <div style="display:flex;gap:8px;flex-wrap:wrap">${act}<button class="btn">Open ${t=="Pipeline"?"pipeline":"dataset"}</button></div>`}
+function list(){const q=$("#q").value.toLowerCase(),t=$("#type").value,s=$("#status").value;const h=J.map((j,i)=>[j,i]).filter(([j])=>j[0].toLowerCase().includes(q)&&(!t||j[1]==t)&&(!s||j[2]==s));
+ $("#list").innerHTML=h.map(([j,i])=>`<tr class="click" tabindex="0" data-i="${i}" ${i==sel?'style="background:var(--surface-2)"':''}><td>${j[0]}</td><td class="hide" style="color:var(--muted)">${j[1]}</td><td><span class="st ${C[j[2]]||""}">${j[2]}</span></td><td class="hide" style="color:var(--muted)">${j[3]}</td><td class="hide" style="color:var(--muted)">${j[4]}</td><td class="n">${j[5]}</td><td class="n hide">${j[6]}</td></tr>`).join("");$("#none").hidden=h.length>0}
+const pick=e=>{const r=e.target.closest("tr[data-i]");if(r){sel=+r.dataset.i;list();detail(sel)}};
+$("#list").onclick=pick;$("#list").onkeydown=e=>{if(e.key=="Enter")pick(e)};["#q","#type","#status"].forEach(s=>$(s).oninput=list);
+function go(p){for(const m of["overview","jobs"])$("#"+m).hidden=m!=p;document.querySelectorAll("nav [data-go]").forEach(b=>b.dataset.go==p?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));draw()}
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=e=>{e.preventDefault();go(b.dataset.go)});
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x==b)));
+$("#theme").onclick=e=>{const l=document.documentElement.classList.toggle("light");e.target.textContent=l?"Dark mode":"Light mode"};
+const D=["Sat","Sun","Mon","Tue","Wed","Thu","Fri"];
+function draw(){const W=el=>el.clientWidth||600,H=190,b=H-22,l=30;
+ let el=$("#c1"),w=W(el),ok=[44,38,52,51,55,49,52],f=[0,0,3,1,0,2,3],s=(w-l)/7,y=v=>b-v/60*(b-8),o="";
+ for(const g of[0,30,60])o+=`<line x1="${l}" x2="${w}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)"/><text x="${l-8}" y="${y(g)+4}" text-anchor="end">${g}</text>`;
+ ok.forEach((v,i)=>{const bw=Math.min(34,s*.5),x=l+s*i+(s-bw)/2;o+=`<rect x="${x}" y="${y(v)}" width="${bw}" height="${b-y(v)}" fill="var(--muted)"/>`;if(f[i])o+=`<rect x="${x}" y="${y(v+f[i])-2}" width="${bw}" height="${y(v)-y(v+f[i])}" fill="var(--bad)"/>`;o+=`<text x="${x+bw/2}" y="${H-5}" text-anchor="middle">${D[i]}</text>`});el.innerHTML=o;
+ el=$("#c2");w=W(el);const a=[38,40,41,39,44,42,42],m=[120,140,260,180,170,370,210];s=(w-l-14)/6;const y2=v=>b-v/400*(b-8);o="";
+ for(const[g,t]of[[0,"0"],[180,"3m"],[360,"6m"]])o+=`<line x1="${l}" x2="${w}" y1="${y2(g)}" y2="${y2(g)}" stroke="var(--line)"/><text x="${l-8}" y="${y2(g)+4}" text-anchor="end">${t}</text>`;
+ const line=(d,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2" points="${d.map((v,i)=>`${l+8+s*i},${y2(v)}`).join(" ")}"/>`;o+=line(m,"var(--faint)")+line(a,"var(--primary)");D.forEach((d,i)=>o+=`<text x="${l+8+s*i}" y="${H-5}" text-anchor="middle">${d}</text>`);el.innerHTML=o}
+addEventListener("resize",draw);list();detail(sel);go(location.hash=="#jobs"?"jobs":"overview");
+</script>
+</body>
+</html>
