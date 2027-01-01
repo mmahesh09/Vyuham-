@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 
 import { ProductPage, type ProductPageContent } from "@/components/marketing/product-page";
+import { openGraph } from "@/lib/site";
 
 const PATH = "/product/data-engineering";
-const TITLE = "Data engineering platform: sync, Bronze to Gold pipelines and quality gates";
+const TITLE = "Data engineering platform: pipelines and quality gates";
 const DESCRIPTION =
-  "Data Engineering in Vyuham: sync your databases incrementally, build Bronze to Gold pipelines on a canvas, stop bad rows with quality gates, and keep SQL tables fresh on a schedule.";
+  "Sync your databases, build Bronze to Gold pipelines on a canvas, stop bad rows with quality gates, and keep SQL tables fresh on a schedule.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: PATH },
-  openGraph: { type: "website", url: PATH, title: TITLE, description: DESCRIPTION },
+  openGraph: openGraph(PATH, TITLE, DESCRIPTION),
 };
 
 /* Every statement here matches the product: the pipeline editor, the connectors and the About page's limits. */

@@ -25,7 +25,7 @@ type Beat = "analyse" | "error" | null;
  * With `figure`, a particle figure beside the box shows what is happening: listening while you type, thinking while the
  * question runs, then a moment of drawing (or the error) before it rests.
  */
-export function AskBox({ figure = false }: { figure?: boolean } = {}) {
+export function AskBox({ figure = false, onAnswered }: { figure?: boolean; onAnswered?: (question: string) => void } = {}) {
   const params = useSearchParams();
   const [q, setQ] = useState(params.get("q") ?? "");
   const ask = useAsk();
@@ -46,7 +46,10 @@ export function AskBox({ figure = false }: { figure?: boolean } = {}) {
     setBeat(null);
     ask.mutate(question, {
       onSuccess: (a) => {
-        if (a.answered) rememberQuestion(question);
+        if (a.answered) {
+          rememberQuestion(question);
+          onAnswered?.(question);
+        }
         flash("analyse", 1800);
       },
       onError: () => flash("error", 2200),

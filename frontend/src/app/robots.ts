@@ -14,6 +14,7 @@ export default function robots(): MetadataRoute.Robots {
         "/api/", "/home", "/dashboards", "/data", "/templates", "/alerts", "/lab", "/metrics", "/profile",
         "/reports", "/sql", "/team", "/support/", "/s/", "/print/", "/invite/", "/internal/",
         "/pipelines", "/dynamic-tables", "/governance", "/usage", "/ask", "/ai-activity",
+        "/hub", "/ml-studio", "/connections", "/lineage", "/billing", "/settings", "/whats-new", "/start", "/onboarding",
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,

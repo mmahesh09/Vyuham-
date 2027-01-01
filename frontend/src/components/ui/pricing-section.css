@@ -65,7 +65,12 @@
   .p-table .s-compare thead th { position: sticky; z-index: calc(var(--z-raised) + 1); top: 82px; background: var(--color-paper); }
   .p-table .s-compare thead th[data-pro] { background: var(--surface); }
 }
-@media (max-width: 60rem) { .p-table { overflow-x: auto; } }
+.p-scroll-hint { display: none; }
+@media (max-width: 60rem) {
+  /* relative: the words for screen readers are positioned, and would otherwise widen the page past the scroll box */
+  .p-table { position: relative; overflow-x: auto; }
+  .p-scroll-hint { display: block; margin: 0 0 12px; font-size: 0.875rem; color: var(--color-muted); }
+}
 .p-soon { display: flex; margin-top: 6px; }
 /* A group heading spans every column, so its text is what stays put when the table scrolls sideways */
 .p-table .s-compare__group span { position: sticky; left: 0; display: inline-block; }

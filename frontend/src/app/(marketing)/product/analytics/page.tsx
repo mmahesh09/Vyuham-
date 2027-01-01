@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 
 import { ProductPage, type ProductPageContent } from "@/components/marketing/product-page";
+import { openGraph } from "@/lib/site";
 
 const PATH = "/product/analytics";
-const TITLE = "Unified analytics platform: plain-English questions, dashboards and BI";
+const TITLE = "Analytics platform: plain-English questions and dashboards";
 const DESCRIPTION =
-  "Analytics & BI in Vyuham: ask in plain English and get a chart checked against your tables, then build dashboards with forecasts and a Why panel, a metrics catalog, scheduled reports and share links.";
+  "Ask in plain English and get a chart checked against your tables, then build dashboards with forecasts, a Why panel, scheduled reports and share links.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: PATH },
-  openGraph: { type: "website", url: PATH, title: TITLE, description: DESCRIPTION },
+  openGraph: openGraph(PATH, TITLE, DESCRIPTION),
 };
 
 /* Every statement here matches the product and the homepage FAQ. */

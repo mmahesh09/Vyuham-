@@ -10,6 +10,19 @@ export const SITE_URL = (
 ).replace(/\/$/, "");
 export const SITE_NAME = "Vyuham";
 
+/**
+ * Open Graph tags for one page. A page that sets its own `openGraph` replaces the layout's, picture included, so every
+ * page goes through here to keep the shared picture (src/app/opengraph-image.tsx).
+ */
+export const openGraph = (url: string, title: string, description: string) => ({
+  type: "website" as const,
+  url,
+  title,
+  description,
+  siteName: SITE_NAME,
+  images: [{ url: "/opengraph-image", width: 1200, height: 630 }],
+});
+
 /** The blog feed, for `alternates.types`. A page that sets its own `alternates` replaces the layout's, so spread this in. */
 export const RSS_ALTERNATE = { "application/rss+xml": [{ url: "/blog/rss.xml", title: `${SITE_NAME} blog` }] };
 

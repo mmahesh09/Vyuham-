@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { api } from "@/lib/api/client";
 
-import type { ColumnType } from "./types";
+import { MAX_FILE_BYTES, type ColumnType } from "./types";
 
 /** Mirrors backend/app/schemas.py DatasetOut. */
 export type Dataset = {
@@ -138,6 +138,8 @@ export type InspectResult = {
 };
 
 function uploadBody(file: File, sheet?: string | null, options?: UploadOptions) {
+  // The server refuses it too, but only after the whole file has been sent.
+  if (file.size > MAX_FILE_BYTES) throw new Error("This file is over 10 MB, the beta limit.");
   const body = new FormData();
   body.append("file", file);
   if (sheet) body.append("sheet", sheet);

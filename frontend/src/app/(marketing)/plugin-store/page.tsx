@@ -4,6 +4,7 @@ import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { openGraph } from "@/lib/site";
 
 import "./plugin-store.css";
 
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/plugin-store" },
-  openGraph: { type: "website", url: "/plugin-store", title: TITLE, description: DESCRIPTION },
+  openGraph: openGraph("/plugin-store", TITLE, DESCRIPTION),
 };
 
 /** Places to start, by their names on PyPI. The store searches all of PyPI, so this list needn't be complete. */

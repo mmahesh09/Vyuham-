@@ -4,7 +4,7 @@ seoTitle: "Vyuham roles, column masking and account security"
 description: The four roles and what each can do, how masking policies hide sensitive columns everywhere, and the security settings for owners and admins.
 section: Admin
 order: 7
-updated: 2026-12-10
+updated: 2027-01-01
 ---
 
 Every person in a Vyuham organization has one role. The role decides what they can change; masking policies decide what they can see.
@@ -21,16 +21,16 @@ Roles from highest to lowest:
 | --- | --- |
 | Owner | Everything, including billing, deleting the organization and transferring ownership |
 | Admin | Members and invitations, workspaces and settings, data sources, masking and access rules, the activity log, and all content |
-| Analyst | Upload data, build pipelines, queries, charts, dashboards, reports and alerts; connect databases if the workspace allows it |
+| Data engineer | Upload data, build pipelines, queries, charts, dashboards, reports and alerts; connect databases if the workspace allows it |
 | Viewer | Read dashboards, reports and data shared with the workspace |
 
-Every request is checked against these roles on the server. The app hides buttons you can't use, but hiding is only a convenience; the server is what enforces it. A viewer who tries to change something sees a message asking an admin for analyst access.
+Every request is checked against these roles on the server. The app hides buttons you can't use, but hiding is only a convenience; the server is what enforces it. A viewer who tries to change something sees a message asking an admin for data engineer access.
 
 ## Masking sensitive columns
 
 Masking policies control what people see of columns such as emails, phone numbers or salaries. Admins set them in **Governance**, along with access grants and column classifications.
 
-Owners and admins always see full values. For analysts, viewers and share links, a masked column stays masked:
+Owners and admins always see full values. For data engineers, viewers and share links, a masked column stays masked:
 
 - in answers from the ask box,
 - on dashboards and in scheduled reports,

@@ -26,6 +26,7 @@ if (posthogToken) {
     mask_all_text: true,
     mask_all_element_attributes: true,
     advanced_disable_feature_flags: true, // none are used, and the request for them carries the full address
+    disable_surveys: true, // none are run, and the script for them is 50 KB on every page
     before_send: (event) =>
       event && {
         ...event,

@@ -7,17 +7,17 @@ import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { DIRECTORY, DIRECTORY_CATEGORIES } from "@/content/integrations-directory";
-import { SITE_URL } from "@/lib/site";
+import { openGraph, SITE_URL } from "@/lib/site";
 
-const TITLE = "Integrations: PostgreSQL, MySQL, SQL Server, Redshift, Excel and CSV";
+const TITLE = "Integrations: PostgreSQL, MySQL, SQL Server, Excel, CSV";
 const DESCRIPTION =
-  "Connect PostgreSQL, MySQL and MariaDB, SQL Server and Azure SQL, or Amazon Redshift to Vyuham read-only, or bring Excel, CSV and Google Sheets. See what works today and what is coming next.";
+  "Connect PostgreSQL, MySQL, SQL Server or Amazon Redshift, or bring Excel, CSV and Google Sheets. See what works today and what is coming next.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/integrations" },
-  openGraph: { type: "website", url: "/integrations", title: TITLE, description: DESCRIPTION },
+  openGraph: openGraph("/integrations", TITLE, DESCRIPTION),
 };
 
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];

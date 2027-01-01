@@ -38,19 +38,19 @@ export function VerifyEmailBanner() {
   };
 
   return (
-    <div role="status" className="mx-auto mb-6 flex w-full max-w-[1680px] flex-wrap items-center gap-3 rounded-lg border border-line-strong bg-surface px-4 py-2.5 text-sm text-muted">
-      <MailCheck className="size-4 shrink-0 text-highlight" aria-hidden />
-      <span className="flex-1">
-        Confirm your email (<strong className="text-text">{me.email}</strong>) to invite teammates and get alerts by email. We sent you a link.
+    <div role="status" className="mx-auto mb-6 flex w-full max-w-[1680px] items-start gap-3 rounded-lg border border-line-strong bg-surface px-4 py-2.5 text-sm text-muted">
+      <MailCheck className="mt-0.5 size-4 shrink-0 text-highlight" aria-hidden />
+      <span className="min-w-0 flex-1">
+        Confirm your email (<strong className="break-words text-text">{me.email}</strong>) to invite teammates and get alerts by email. We sent you a link.{" "}
+        {state === "sent" ? (
+          <span className="text-highlight">Sent. Check your inbox.</span>
+        ) : (
+          <button type="button" onClick={resend} disabled={state === "sending"} className="font-medium text-highlight underline-offset-4 hover:underline disabled:opacity-60">
+            {state === "sending" ? "Sending…" : state === "error" ? "Try again" : "Resend link"}
+          </button>
+        )}
       </span>
-      {state === "sent" ? (
-        <span className="text-highlight">Sent. Check your inbox.</span>
-      ) : (
-        <button type="button" onClick={resend} disabled={state === "sending"} className="font-medium text-highlight underline-offset-4 hover:underline disabled:opacity-60">
-          {state === "sending" ? "Sending…" : state === "error" ? "Try again" : "Resend link"}
-        </button>
-      )}
-      <button type="button" onClick={hide} aria-label="Hide for now" className="rounded p-1 text-faint hover:text-text">
+      <button type="button" onClick={hide} aria-label="Hide for now" className="-my-0.5 shrink-0 rounded p-1 text-faint hover:text-text">
         <X className="size-4" />
       </button>
     </div>

@@ -4,15 +4,20 @@ import Link from "next/link";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { LEGAL, PRIVACY_VERSION } from "@/lib/legal";
+import { openGraph } from "@/lib/site";
 
 // Bump PRIVACY_VERSION in src/lib/legal.ts when this page changes.
 const UPDATED = "29 December 2026";
 
+const TITLE = "Privacy Policy";
+const DESCRIPTION =
+  "How Vyuham collects, uses and protects personal data under India's Digital Personal Data Protection Act, 2023. We never collect card numbers and never sell or train AI on your data.";
+
 export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description:
-    "How Vyuham collects, uses and protects personal data under India's Digital Personal Data Protection Act, 2023. We never collect card numbers and never sell or train AI on your data.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/privacy" },
+  openGraph: openGraph("/privacy", TITLE, DESCRIPTION),
 };
 
 const SECTIONS = [

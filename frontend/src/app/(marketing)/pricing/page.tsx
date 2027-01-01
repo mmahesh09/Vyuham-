@@ -8,12 +8,17 @@ import { PricingSection } from "@/components/ui/pricing-section";
 import { getExchangeRate } from "@/features/billing/exchange-rate";
 import { PLAN_CONFIG, PLANS } from "@/features/billing/plans";
 import { BETA_LIMITS, PAID_NOTE, priceFootnote, PRICING_PLANS } from "@/features/billing/pricing-plans";
+import { openGraph } from "@/lib/site";
+
+const TITLE = "Pricing";
+const DESCRIPTION =
+  "Vyuham is free during the beta. See what you get today, the planned prices, and what each plan will include in people, storage and pipeline runs.";
 
 export const metadata: Metadata = {
-  title: "Pricing",
-  description:
-    "Vyuham is free during the beta. See what you get today, the planned prices, and what each plan will include in people, storage and pipeline runs.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/pricing" },
+  openGraph: openGraph("/pricing", TITLE, DESCRIPTION),
 };
 
 const TONE: Record<string, string> = {
@@ -83,7 +88,8 @@ export default async function PricingPage() {
               Compare plans
             </h2>
             {/* On small screens the table scrolls inside its own box, never the page, and the feature column stays pinned. */}
-            <div className="p-table">
+            <p className="p-scroll-hint">Scroll the table sideways to see every plan.</p>
+            <div className="p-table" tabIndex={0} role="region" aria-labelledby="compare">
               <table className="s-index s-compare">
                 <thead>
                   <tr>
@@ -146,7 +152,7 @@ export default async function PricingPage() {
                 yourself, won&apos;t use any.
               </p>
             </div>
-            <table className="s-index col-span-12 lg:col-start-7 lg:col-span-6 self-start">
+            <table className="s-index col-span-12 lg:col-start-6 lg:col-span-7 xl:col-start-7 xl:col-span-6 self-start">
               <thead>
                 <tr>
                   <th scope="col">Task</th>

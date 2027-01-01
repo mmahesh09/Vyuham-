@@ -4,13 +4,19 @@ import type { Metadata } from "next";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { publicGet, type ComponentState, type StatusIncident, type StatusSummary } from "@/lib/public-api";
+import { openGraph } from "@/lib/site";
 
 export const revalidate = 60;
 
+const TITLE = "System status";
+const DESCRIPTION =
+  "Live status of the Vyuham API, database, background jobs and file storage, with 90 days of uptime history.";
+
 export const metadata: Metadata = {
-  title: "System status",
-  description: "Live status of the Vyuham API, database, background jobs and file storage, with 90 days of uptime history.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/status" },
+  openGraph: openGraph("/status", TITLE, DESCRIPTION),
 };
 
 const DAYS = 90;

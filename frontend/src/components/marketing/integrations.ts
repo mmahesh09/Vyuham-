@@ -52,9 +52,9 @@ const COPY: Omit<Integration, "name" | "status" | "setup">[] = [
   {
     slug: "postgresql",
     port: 5432,
-    metaTitle: "PostgreSQL analytics: dashboards and pipelines from your Postgres database",
+    metaTitle: "PostgreSQL analytics: dashboards and pipelines",
     description:
-      "Connect PostgreSQL to Vyuham read-only. Sync only the rows that changed, ask questions in plain English, build dashboards and SQL pipelines. Works with Supabase, Neon and any hosted Postgres.",
+      "Connect PostgreSQL to Vyuham read-only. Sync only changed rows, ask in plain English and build dashboards and pipelines. Works with Supabase and Neon.",
     headline: "Analytics on your PostgreSQL database, without touching it.",
     lead: "Vyuham reads PostgreSQL in read-only transactions, syncs the tables you pick, and turns them into dashboards, answers and pipelines.",
     facts: [
@@ -85,7 +85,7 @@ const COPY: Omit<Integration, "name" | "status" | "setup">[] = [
   {
     slug: "mysql",
     port: 3306,
-    metaTitle: "MySQL and MariaDB analytics: dashboards and pipelines, read-only",
+    metaTitle: "MySQL and MariaDB analytics and dashboards",
     description:
       "Connect MySQL or MariaDB to Vyuham read-only. Sync only the changed rows, ask questions in plain English, build dashboards and SQL pipelines on the same data.",
     headline: "Dashboards and answers from MySQL and MariaDB.",
@@ -118,7 +118,7 @@ const COPY: Omit<Integration, "name" | "status" | "setup">[] = [
   {
     slug: "sql-server",
     port: 1433,
-    metaTitle: "SQL Server and Azure SQL analytics: dashboards and pipelines",
+    metaTitle: "SQL Server and Azure SQL analytics",
     description:
       "Connect Microsoft SQL Server or Azure SQL Database to Vyuham. Sync the tables you choose, ask questions in plain English, and build dashboards and SQL pipelines.",
     headline: "Analytics for SQL Server and Azure SQL Database.",
@@ -151,7 +151,7 @@ const COPY: Omit<Integration, "name" | "status" | "setup">[] = [
   {
     slug: "redshift",
     port: 5439,
-    metaTitle: "Amazon Redshift analytics: plain-English answers and dashboards",
+    metaTitle: "Amazon Redshift analytics and dashboards",
     description:
       "Connect Amazon Redshift to Vyuham read-only. Sync the tables you choose, ask questions in plain English, build dashboards and SQL pipelines on top.",
     headline: "Put plain-English answers on top of Redshift.",

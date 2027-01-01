@@ -54,9 +54,12 @@ void main() {
   fragColor = vec4(vec3(0.039, 0.039, 0.043) + light + (grain - 0.5) / 160.0, 1.0);
 }`;
 
-/** The library throws from an async effect, out of reach of error boundaries, so ask before mounting it. */
+/**
+ * The library throws from an async effect, out of reach of error boundaries, so ask before mounting it. False too when
+ * the browser would draw in software: that takes a whole processor core and makes the page stutter.
+ */
 export function hasWebGL2() {
-  const gl = document.createElement("canvas").getContext("webgl2");
+  const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
   gl?.getExtension("WEBGL_lose_context")?.loseContext();
   return gl !== null;
 }

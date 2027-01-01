@@ -4,6 +4,7 @@ import { DeveloperNav } from "@/components/marketing/developer-nav";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { RELEASES } from "@/content/releases";
+import { openGraph } from "@/lib/site";
 
 const TITLE = "Changelog: what changed in each Vyuham release";
 const DESCRIPTION = "Release notes for Vyuham, newest first: data engineering, analytics, governance and AI.";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/changelog" },
-  openGraph: { type: "website", url: "/changelog", title: TITLE, description: DESCRIPTION },
+  openGraph: openGraph("/changelog", TITLE, DESCRIPTION),
 };
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });

@@ -4,15 +4,20 @@ import Link from "next/link";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { ProductDemo } from "@/features/demo/product-demo";
+import { openGraph } from "@/lib/site";
 
 import "@/components/marketing/light-home.css";
 import "./try.css";
 
+const TITLE = "Interactive demo on sample data, no sign-up";
+const DESCRIPTION =
+  "Ask questions about a sample shop's 5,475 orders. Each answer is worked out in your browser and shows its chart, the rows it used, the SQL and the checks.";
+
 export const metadata: Metadata = {
-  title: "Interactive demo on sample data, no sign-up",
-  description:
-    "Ask questions about a sample shop's 5,475 orders. Each answer is worked out in your browser and shows its chart, the rows it used, the SQL and the checks.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/try" },
+  openGraph: openGraph("/try", TITLE, DESCRIPTION),
 };
 
 /** What the video shows, in order. Its source is docs/demo/product-video. */

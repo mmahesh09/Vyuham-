@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { ANNOUNCEMENT } from "@/content/announcement";
 import { getAllPosts } from "@/lib/blog";
-import { LINKEDIN_URL, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
+import { LINKEDIN_URL, openGraph, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { Announcement } from "@/components/marketing/announcement";
 import { GlyphField } from "@/components/marketing/glyph-field";
 import { HomeDemo } from "@/components/marketing/home-demo";
@@ -29,13 +29,7 @@ export const metadata: Metadata = {
   title: "Unified Enterprise Data & AI Platform",
   description: DESCRIPTION,
   alternates: { canonical: "/", types: RSS_ALTERNATE },
-  openGraph: {
-    type: "website",
-    url: "/",
-    siteName: SITE_NAME,
-    title: "Vyuham: one platform for your data, infrastructure and intelligence",
-    description: DESCRIPTION,
-  },
+  openGraph: openGraph("/", "Vyuham: one platform for your data, infrastructure and intelligence", DESCRIPTION),
   twitter: {
     card: "summary_large_image",
     title: "Vyuham: one platform for your data, infrastructure and intelligence",

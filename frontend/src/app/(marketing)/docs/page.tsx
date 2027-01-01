@@ -5,7 +5,7 @@ import { DeveloperNav } from "@/components/marketing/developer-nav";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { getAllDocs, groupDocs } from "@/lib/docs";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { openGraph, SITE_URL } from "@/lib/site";
 
 const TITLE = "Documentation: guides for the Vyuham data and AI platform";
 const DESCRIPTION =
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/docs" },
-  openGraph: { type: "website", url: "/docs", title: TITLE, description: DESCRIPTION, siteName: SITE_NAME },
+  openGraph: openGraph("/docs", TITLE, DESCRIPTION),
 };
 
 export default async function DocsIndex() {

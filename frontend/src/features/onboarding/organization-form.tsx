@@ -1,49 +1,20 @@
 "use client";
 
-import { ChevronRight, Database, FileSpreadsheet } from "lucide-react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
 import { useState } from "react";
 
 import { AuthHeading } from "@/features/auth/auth-heading";
-import { AuthField, FormError, SubmitButton, textLink } from "@/features/auth/fields";
+import { AuthField, FormError, SubmitButton } from "@/features/auth/fields";
 import { api, ApiError } from "@/lib/api/client";
 
-const WAYS_IN = [
-  { href: "/connections?connect=postgres", icon: Database, title: "Connect a database", text: "Paste a connection URL and pick tables. Vyuham only reads." },
-  { href: "/data", icon: FileSpreadsheet, title: "Upload a file", text: "Excel, CSV, JSON or Parquet, up to 10 MB." },
-];
-
-/** Setup in two steps: name the organization, then choose how the first data comes in. */
+/** Setup is one form: name the organization. /start then brings in the first data. */
 export function Setup({ firstName, company }: { firstName: string; company: string }) {
-  const [created, setCreated] = useState(false);
-  return created ? (
-    <>
-      <AuthHeading title="Bring in your data" subtitle="Your workspace is ready. Pick a way in; you can add the other later." />
-      <ul className="flex flex-col gap-3">
-        {WAYS_IN.map(({ href, icon: Icon, title, text }) => (
-          <li key={href}>
-            <Link href={href} className="group flex items-center gap-4 rounded-lg border border-line-strong bg-surface p-4 transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight">
-              <Icon className="size-5 shrink-0 text-highlight" aria-hidden />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-[15px] font-medium text-text">{title}</span>
-                <span className="text-[13px] leading-relaxed text-muted">{text}</span>
-              </span>
-              <ChevronRight className="ml-auto size-4 shrink-0 text-faint group-hover:text-text" aria-hidden />
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-6 text-center text-sm text-muted">
-        <Link href="/home" className={textLink}>
-          Look around first
-        </Link>
-      </p>
-    </>
-  ) : (
+  const router = useRouter();
+  return (
     <>
       <AuthHeading title="Set up your organization" subtitle={`Welcome, ${firstName}. Name your company and we'll create your first workspace.`} />
-      <OrganizationForm initialCompany={company} onCreated={() => setCreated(true)} />
+      <OrganizationForm initialCompany={company} onCreated={() => router.push("/start")} />
     </>
   );
 }

@@ -110,12 +110,15 @@ export function ConnectDatabaseDialog({
   onOpenChange,
   connectionId: savedId = null,
   kind = "postgres",
+  onSynced,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   connectionId?: string | null;
   /** The database already chosen, when opened from the store. */
   kind?: ConnectionKind;
+  /** Called once the picked tables have become datasets (their rows may still be copying). */
+  onSynced?: (datasets: Dataset[]) => void;
 }) {
   const [step, setStep] = useState(savedId ? 1 : 0);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -239,6 +242,7 @@ export function ConnectDatabaseDialog({
         }
         setResult(r);
         setStep(2);
+        onSynced?.(r.datasets);
       },
     });
   }

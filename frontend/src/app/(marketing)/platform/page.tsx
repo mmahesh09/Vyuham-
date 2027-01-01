@@ -10,9 +10,10 @@ import { TrackedLink } from "@/components/marketing/tracked-link";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { FEATURES, type FeatureId } from "@/content/features";
 import { AI_ML, CATEGORY, SUMMARY, TAGLINE } from "@/content/platform";
+import { openGraph } from "@/lib/site";
 
 const PATH = "/platform";
-const TITLE = "AI operating platform for enterprise data: the Vyuham platform";
+const TITLE = "AI operating platform for enterprise data";
 const DESCRIPTION =
   "How Vyuham works as one platform for data engineering and analytics, on your own data, with what is available now and what is planned.";
 
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: PATH },
-  openGraph: { type: "website", url: PATH, title: TITLE, description: DESCRIPTION },
+  openGraph: openGraph(PATH, TITLE, DESCRIPTION),
 };
 
 /** The philosophy, with what each line means in the product today. */

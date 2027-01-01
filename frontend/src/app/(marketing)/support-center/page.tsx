@@ -11,14 +11,19 @@ import { HelpSearch } from "@/features/help/help-search";
 import { HELP_TOPICS, inTopic, topicOf } from "@/features/help/topics";
 import { ContactSupport, RecentRequests } from "@/features/support/support-center-panels";
 import { publicGet, type HelpSummary, type StatusSummary } from "@/lib/public-api";
+import { openGraph } from "@/lib/site";
 
 export const revalidate = 60;
 
+const TITLE = "Support center: help articles, status and contact";
+const DESCRIPTION =
+  "Get help with Vyuham: search the help center, browse topics, check live system status or send a request to the team.";
+
 export const metadata: Metadata = {
-  title: "Support center: help articles, status and contact",
-  description:
-    "Get help with Vyuham: search the help center, browse topics, check live system status or send a request to the team.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/support-center" },
+  openGraph: openGraph("/support-center", TITLE, DESCRIPTION),
 };
 
 const PROMISES = [

@@ -10,6 +10,7 @@ import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { SolutionExample } from "@/components/marketing/solution-examples";
 import { SOLUTIONS, solutionBySlug, solutionHref } from "@/content/solutions";
+import { openGraph } from "@/lib/site";
 
 import "@/components/marketing/light-home.css";
 import "../solutions.css";
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: s.metaTitle,
     description: s.description,
     alternates: { canonical: url },
-    openGraph: { type: "website", url, title: s.metaTitle, description: s.description },
+    openGraph: openGraph(url, s.metaTitle, s.description),
   };
 }
 

@@ -3,11 +3,17 @@ import type { Metadata } from "next";
 import { AuthHeading } from "@/features/auth/auth-heading";
 import { LoginForm } from "@/features/auth/auth-form";
 import { enabledProviders } from "@/lib/auth";
+import { openGraph } from "@/lib/site";
+
+const TITLE = "Log in";
+const DESCRIPTION =
+  "Log in to Vyuham to ask questions about your spreadsheets and open your dashboards.";
 
 export const metadata: Metadata = {
-  title: "Log in",
-  description: "Log in to Vyuham to ask questions about your spreadsheets and open your dashboards.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/login" },
+  openGraph: openGraph("/login", TITLE, DESCRIPTION),
 };
 
 /** Better Auth sends social sign-in failures back here as ?error=<code>. */

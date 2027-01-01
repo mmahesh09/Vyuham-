@@ -4,13 +4,19 @@ import Link from "next/link";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { LEGAL } from "@/lib/legal";
+import { openGraph } from "@/lib/site";
 
 const UPDATED = "27 December 2026";
 
+const TITLE = "Terms of Service";
+const DESCRIPTION =
+  "The terms for using Vyuham, including your data, acceptable use, the free beta and how accounts can end.";
+
 export const metadata: Metadata = {
-  title: "Terms of Service",
-  description: "The terms for using Vyuham, including your data, acceptable use, the free beta and how accounts can end.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/terms" },
+  openGraph: openGraph("/terms", TITLE, DESCRIPTION),
 };
 
 const SECTIONS: { title: string; body: React.ReactNode[] }[] = [

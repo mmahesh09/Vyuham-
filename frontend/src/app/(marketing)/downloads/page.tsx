@@ -5,9 +5,10 @@ import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { FeatureId } from "@/content/features";
+import { openGraph } from "@/lib/site";
 
 const TITLE =
-  "Downloads: Vyuham for Windows and for your own server, coming soon";
+  "Downloads: Windows app and your own server, coming soon";
 const DESCRIPTION =
   "Vyuham for Windows, for using it offline with your data on your own PC, and a release for running the whole platform on your own server are coming soon.";
 
@@ -15,12 +16,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/downloads" },
-  openGraph: {
-    type: "website",
-    url: "/downloads",
-    title: TITLE,
-    description: DESCRIPTION,
-  },
+  openGraph: openGraph("/downloads", TITLE, DESCRIPTION),
 };
 
 /** Both downloads are not out yet. When one ships, put its download button back where its status is. */

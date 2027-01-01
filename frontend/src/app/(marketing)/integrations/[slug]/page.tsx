@@ -8,6 +8,7 @@ import { JsonLd, breadcrumbs, faqPage } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { openGraph } from "@/lib/site";
 
 export const dynamicParams = false;
 
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: db.metaTitle,
     description: db.description,
     alternates: { canonical: path },
-    openGraph: { type: "website", url: path, title: db.metaTitle, description: db.description },
+    openGraph: openGraph(path, db.metaTitle, db.description),
   };
 }
 

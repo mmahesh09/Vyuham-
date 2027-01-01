@@ -3,15 +3,19 @@ import Link from "next/link";
 
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
-import { COOKIE_NOTICE_KEY } from "@/lib/site";
+import { COOKIE_NOTICE_KEY, openGraph } from "@/lib/site";
 
 const UPDATED = "29 December 2026";
 
+const TITLE = "Cookie Policy";
+const DESCRIPTION =
+  "Vyuham sets one essential cookie to keep you signed in, plus short-lived ones while you sign in. No advertising cookies, and our analytics store nothing in your browser.";
+
 export const metadata: Metadata = {
-  title: "Cookie Policy",
-  description:
-    "Vyuham sets one essential cookie to keep you signed in, plus short-lived ones while you sign in. No advertising cookies, and our analytics store nothing in your browser.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/cookies" },
+  openGraph: openGraph("/cookies", TITLE, DESCRIPTION),
 };
 
 const SECTIONS = [

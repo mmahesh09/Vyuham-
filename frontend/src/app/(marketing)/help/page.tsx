@@ -6,11 +6,17 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { HelpSearch } from "@/features/help/help-search";
 import { findTopic, HELP_TOPICS, inTopic } from "@/features/help/topics";
 import { publicGet, type HelpSummary } from "@/lib/public-api";
+import { openGraph } from "@/lib/site";
+
+const TITLE = "Help center: uploading data, dashboards and pipelines";
+const DESCRIPTION =
+  "Answers to common questions about uploading data, dashboards, pipelines, dynamic tables, governance, sharing and your account.";
 
 export const metadata: Metadata = {
-  title: "Help center: uploading data, dashboards and pipelines",
-  description: "Answers to common questions about uploading data, dashboards, pipelines, dynamic tables, governance, sharing and your account.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/help" },
+  openGraph: openGraph("/help", TITLE, DESCRIPTION),
 };
 
 type Props = { searchParams: Promise<{ topic?: string }> };

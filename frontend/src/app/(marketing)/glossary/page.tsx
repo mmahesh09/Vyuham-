@@ -6,17 +6,19 @@ import { breadcrumbs, JsonLd } from "@/components/marketing/json-ld";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { TERMS } from "@/content/glossary";
-import { SITE_URL } from "@/lib/site";
+import { openGraph, SITE_URL } from "@/lib/site";
 
 import "@/components/marketing/light-home.css";
 import "./glossary.css";
 
+const TITLE = "Data glossary: engineering, analytics and machine learning";
 const DESCRIPTION = `${TERMS.length} data engineering, data analytics and machine learning terms explained in plain words, from A/B test to zero-shot learning.`;
 
 export const metadata: Metadata = {
-  title: "Data glossary: engineering, analytics and machine learning",
+  title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/glossary" },
+  openGraph: openGraph("/glossary", TITLE, DESCRIPTION),
 };
 
 const JSON_LD = {

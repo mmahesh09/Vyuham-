@@ -68,7 +68,7 @@ function GettingStarted() {
   if (!datasets || !dashboards || !members) return null;
 
   const steps = [
-    { done: datasets.length > 0, title: "Add data", hint: "Upload a file or connect a database", href: "/data", icon: FileSpreadsheet },
+    { done: datasets.length > 0, title: "Add data", hint: "Upload a file or connect a database", href: "/start", icon: FileSpreadsheet },
     { done: dashboards.length > 0, title: "Build a dashboard", hint: "Charts from your data", href: "/dashboards", icon: LayoutDashboard },
     { done: members.length > 1, title: "Invite your team", hint: "Share and assign data tasks", href: "/team", icon: Users, ownerOnly: true },
   ].filter((s) => !s.ownerOnly || me?.role === "owner");
@@ -469,7 +469,7 @@ function StartHere({ isOwner, teamInvited }: { isOwner: boolean; teamInvited: bo
         Start here
       </h2>
       <div className="grid gap-3 md:grid-cols-2">
-        <StartCard primary href="/data" icon={Upload} title="Add your data" hint="Upload an Excel or CSV file" />
+        <StartCard primary href="/start" icon={Upload} title="Get started in three steps" hint="Upload a file or use our sample data" />
         <StartCard href="/connections?connect=postgres" icon={Cable} title="Connect a database" hint="Paste a connection URL and pick tables" />
       </div>
       <ol start={2} className="flex flex-wrap gap-x-8 gap-y-1">

@@ -10,11 +10,13 @@ import { NAV_GROUPS, SidebarNav, WorkspaceBadge } from "@/components/layout/side
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { NotificationBell } from "@/features/alerts/notification-bell";
+import { FeedbackButton } from "@/features/support/feedback-dialog";
 import { useUiStore } from "@/stores/ui-store";
 
 const SECTIONS: Record<string, string> = {
   ...Object.fromEntries(NAV_GROUPS.flatMap((g) => g.items.map((i) => [i.href, i.label]))),
   "/profile": "Profile",
+  "/start": "Get started",
 };
 
 /** Section › page, from the URL plus the name the page reports (a dashboard's title). */
@@ -80,6 +82,7 @@ export function Topbar({ workspaceName, userName }: { workspaceName: string; use
         <kbd className="rounded border border-line-strong px-1.5 font-mono text-[11px] leading-4 text-faint max-sm:hidden">{mac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
       <div className="flex items-center gap-0.5">
+        <FeedbackButton />
         <NotificationBell />
       </div>
 

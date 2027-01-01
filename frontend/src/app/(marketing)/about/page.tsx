@@ -7,14 +7,19 @@ import { Actions } from "@/components/marketing/light-home";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { StageField } from "@/components/marketing/stage-field";
+import { openGraph } from "@/lib/site";
 
 import "./about.css";
 
+const TITLE = "About: who builds it and why";
+const DESCRIPTION =
+  "Vyuham is a unified enterprise data and AI platform: data engineering and analytics on the same data, in our cloud or on your own server. Who it is for and what the name means.";
+
 export const metadata: Metadata = {
-  title: "About: who builds it and why",
-  description:
-    "Vyuham is a unified enterprise data and AI platform: data engineering and analytics on the same data, in our cloud or on your own server. Who it is for, how it differs and what the name means.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/about" },
+  openGraph: openGraph("/about", TITLE, DESCRIPTION),
 };
 
 const ROLES = [

@@ -11,7 +11,7 @@ import { DocsNav } from "@/features/docs/docs-nav";
 import { formatDate } from "@/lib/blog";
 import { getAllDocs, getDoc } from "@/lib/docs";
 import { renderMdx, sectionsOf } from "@/lib/mdx";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { openGraph, SITE_NAME, SITE_URL } from "@/lib/site";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title,
     description: doc.description,
     alternates: { canonical: url },
-    openGraph: { type: "article", url, title, description: doc.description, siteName: SITE_NAME, modifiedTime: doc.updated },
+    openGraph: { ...openGraph(url, title, doc.description), type: "article", modifiedTime: doc.updated },
     twitter: { card: "summary_large_image", title, description: doc.description },
   };
 }

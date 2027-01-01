@@ -1,13 +1,15 @@
 ---
 title: Security overview
-seoTitle: "Vyuham security: access, encryption, isolation and limits"
-description: How Vyuham reads your database, what it stores, how workspaces are kept apart, and what it does not offer yet.
+seoTitle: "Security: access, encryption, isolation and limits"
+description: How Vyuham reads your database, encrypts, isolates, masks, records and deletes data, who can do what, and what it does not offer yet.
 section: Security
 order: 8
-updated: 2026-12-27
+updated: 2027-01-01
 ---
 
-This page describes what the product does today, including the gaps. Vyuham is in beta. If your review needs something that isn't answered here, ask through the [support center](/support-center).
+This page describes what the product does today, including the gaps. Each statement was checked against the code on 1 January 2027. Vyuham is in beta. If your review needs something that isn't answered here, ask through the [support center](/support-center).
+
+The [Privacy Policy](/privacy) covers personal data, and the [Terms of Service](/terms) cover the use of the service.
 
 ## How your data moves
 
@@ -41,27 +43,82 @@ These have no read-only transaction for Vyuham to use. Queries are still limited
 
 ## Keeping workspaces apart
 
-Each request is tied to one workspace, and the server checks the person's role before it answers. Below that, PostgreSQL row-level security limits the API's own database user to rows from that workspace, so a missed check in the code doesn't open another customer's records.
+Each request is tied to one workspace, and the server checks that you belong to it before it answers. There are two more layers below that:
 
-Roles and column masking are covered in [Roles, masking and security](/docs/governance-and-roles).
+- **In the database.** PostgreSQL row-level security limits the API's own database user to rows from that workspace, for datasets, dashboards, connections, pipelines and the other workspace content. In production the API refuses to start with a database user that could bypass it. Membership lists, invitations, the activity log and support requests are kept apart by the application's own checks instead.
+- **In the query engine.** Each query can open only the files of its own workspace. It can't read other folders or reach the network, and a query can't change those limits.
+
+## Roles and permissions
+
+There are four roles: owner, admin, data engineer and viewer. The server checks the role on every request; hiding a button in the app is only a convenience.
+
+- **Viewers** read what is shared with the workspace.
+- **Data engineers** also work with data, pipelines, SQL and dashboards. They can add a database only if the workspace allows it.
+- **Admins** also manage people, connections, masking rules and the activity log.
+- **Owners** can also transfer or delete the organization.
+
+The full list is in [Roles, masking and security](/docs/governance-and-roles).
+
+## Sensitive columns
+
+Vyuham can scan a workspace for columns that look like emails, phone numbers, names, card and bank numbers, or government IDs. The scan reads the column name and a sample of values, and a person can correct the result. It can miss a column, so review the list yourself.
+
+An admin can then mask a column: show part of it, replace it with a code, blank it out, or hide it. The mask is applied before results leave the query engine, so it also covers dashboards, exports, reports and share links. Owners and admins always see the full values. A column is not masked until someone sets a rule for it.
 
 ## Signing in
 
 - Email and password, Google or Apple where enabled, and passkeys.
-- Two-factor sign-in, which an organization can require of its owners and admins.
+- A new password needs at least 8 characters and is checked against known leaked passwords. Only the first five characters of its SHA-1 hash leave our server for that check.
+- Two-factor sign-in with an authenticator app, which an organization can require of its owners and admins.
+- You can sign in before you confirm your email address.
 - Sessions end after 7 days without use. You can sign out every device from your profile.
 - Repeated sign-in attempts are limited.
+- Your profile lists recent sign-ins, and Vyuham emails you when a new device signs in.
+- A password reset link works for one hour. Using it signs out every device.
 
 ## What is recorded
 
-The activity log keeps who changed what and when. It does not hold SQL text, data values, passwords or tokens. The separate SQL history in the workbench does keep the queries you run, so you can open them again.
+The activity log keeps who changed what and when, including data exports. Owners and admins can read it. It does not hold SQL text, data values, passwords or tokens. The separate SQL history in the workbench does keep the queries you run, so you can open them again.
+
+## How long data is kept
+
+| Data | Kept for |
+| --- | --- |
+| Uploaded files, synced copies and the tables built from them | Until you delete them |
+| Activity log and sign-in history | One year |
+| Background job and query records | 30 days |
+| Exported report files | 30 days |
+| SQL history in the workbench | Until you delete it, or as long as your workspace's retention rule allows |
+
+An admin can set shorter periods for the activity log, query history, run history and AI history in **Governance**, from 7 days up.
+
+<Callout tone="warning" title="Automatic clean-up on the hosted beta">
+The job that applies these periods is not running on the hosted service yet. Until it is, older records can stay longer than the table says. Things you delete yourself are removed straight away.
+</Callout>
+
+## Backup and recovery
+
+We don't offer a backup guarantee during the beta. We have not yet completed a test restore, so we don't publish a recovery time. Files you upload to the hosted service can be lost when the server restarts. Keep your original files, and treat your own database as the main copy.
+
+## Deleting your data
+
+- **A dataset or connection.** Delete it in the app at any time.
+- **A workspace, from your profile.** The owner can erase its datasets, dashboards, connections, history and files. This can't be undone.
+- **A workspace or organization, from organization settings.** It closes for everyone at once, but its data stays on our servers so that support can restore it. Ask us through the [support center](/support-center#contact) to erase it.
+- **Your account, from your profile.** This erases your profile, sign-in methods and sign-in history, and any organization that only you use. Work you shared with a team stays with the team, without your name. If you are the only owner of an organization with other members, transfer it first.
+
+You can also download your data from your profile before you leave.
+
+## Who at Vyuham can see your data
+
+Support staff see the requests you send and the files you attach to them. The app gives them no screen for opening your workspace. The people who run the servers could reach stored files, because Vyuham doesn't encrypt them with a key that only you hold.
 
 ## What Vyuham does not have yet
 
-- No SOC 2 report or ISO 27001 certificate.
+- No SOC 2 report or ISO 27001 certificate, and no independent audit of our compliance with GDPR or other privacy laws.
 - No connection to databases on a private network or behind a VPN.
 - No customer-managed encryption keys.
-- No guarantee of storage during the beta. Keep your original files.
+- No tested backup restore, and no guarantee of storage during the beta.
 - No release for your own server. It is [coming soon](/downloads), so if your data can't leave your servers, Vyuham isn't ready for you yet.
 
 AI features have their own page: [AI and your data](/docs/ai-data-flow).

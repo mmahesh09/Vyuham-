@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { PostCard } from "@/features/blog/post-card";
 import { getAllPosts } from "@/lib/blog";
-import { RSS_ALTERNATE, SITE_NAME, SITE_URL } from "@/lib/site";
+import { openGraph, RSS_ALTERNATE, SITE_NAME, SITE_URL } from "@/lib/site";
 
 import "@/components/marketing/light-home.css";
 import "./blog.css";
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   title: "Data Engineering and Analytics Blog",
   description,
   alternates: { canonical: "/blog", types: RSS_ALTERNATE },
-  openGraph: { type: "website", url: "/blog", title: `${SITE_NAME} blog`, description },
+  openGraph: openGraph("/blog", `${SITE_NAME} blog`, description),
 };
 
 export default async function BlogIndex() {

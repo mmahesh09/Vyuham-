@@ -12,6 +12,7 @@ import { mdxComponents } from "@/features/blog/mdx-components";
 import { Helpful } from "@/features/help/helpful";
 import { formatDate } from "@/lib/blog";
 import { publicGet, type HelpArticle } from "@/lib/public-api";
+import { openGraph } from "@/lib/site";
 
 type Params = { params: Promise<{ slug: string }> };
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -29,7 +30,8 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const a = await load((await params).slug);
   if (!a) return {};
-  return { title: a.title, description: a.summary || undefined, alternates: { canonical: `/help/${a.slug}` } };
+  const url = `/help/${a.slug}`;
+  return { title: a.title, description: a.summary || undefined, alternates: { canonical: url }, openGraph: openGraph(url, a.title, a.summary) };
 }
 
 export default async function HelpArticlePage({ params }: Params) {

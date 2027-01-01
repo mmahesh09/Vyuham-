@@ -8,6 +8,7 @@ import { NavFigure } from "@/components/marketing/nav-figure";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { SOLUTIONS, solutionHref } from "@/content/solutions";
+import { openGraph } from "@/lib/site";
 
 import "@/components/marketing/light-home.css";
 import "./solutions.css";
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/solutions" },
-  openGraph: { type: "website", url: "/solutions", title: TITLE, description: DESCRIPTION },
+  openGraph: openGraph("/solutions", TITLE, DESCRIPTION),
 };
 
 export default function SolutionsPage() {
