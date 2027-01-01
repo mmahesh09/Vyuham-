@@ -32,6 +32,7 @@ NOT_BY_ID = {
     "/hub/v1/plugins/{slug}": "a name from the Hub's catalogue, the same for everyone; requests are this workspace's own",
     "/hub/v1/python/packages/{name}": "a package name on PyPI, the same for everyone",
     "/support/admin/hub/": "Vyuham's staff only; tests/test_hub_publish.py checks everyone else gets 404",
+    "/support/admin/connectors/integrations/": "Vyuham's staff only, a name from the website's grid; tests/test_integrations.py",
     "/templates/{template_id}": "templates are the same for everyone; the dataset is in the body (below)",
 }
 OK = {200, 201, 202, 204}

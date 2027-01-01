@@ -7,7 +7,8 @@ import { FaqSection, type Faq } from "@/components/marketing/faq-section";
 import { JsonLd, breadcrumbs, faqPage } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
-import { DIRECTORY, DIRECTORY_CATEGORIES } from "@/content/integrations-directory";
+import { directory, DIRECTORY_CATEGORIES } from "@/content/integrations-directory";
+import { integrationStatuses } from "@/lib/integration-status";
 import { openGraph, SITE_URL } from "@/lib/site";
 
 const TITLE = "Integrations: PostgreSQL, MySQL, SQL Server, Excel";
@@ -32,7 +33,8 @@ const FAQ: Faq = [
   { q: "Are Snowflake, BigQuery and Databricks supported?", a: "Not yet; all three are coming soon. Until then, you can export a table as a file and upload it." },
 ];
 
-export default function IntegrationsPage() {
+export default async function IntegrationsPage() {
+  const entries = directory(await integrationStatuses());
   return (
     <div className="flex min-h-screen flex-col">
       <JsonLd
@@ -77,7 +79,7 @@ export default function IntegrationsPage() {
             <h2 id="all-title" className="visually-hidden">
               All integrations
             </h2>
-            <IntegrationsBrowser categories={DIRECTORY_CATEGORIES} entries={DIRECTORY} />
+            <IntegrationsBrowser categories={DIRECTORY_CATEGORIES} entries={entries} />
             <p className="s-body mt-[var(--space-xl)]">
               Need something that isn&apos;t here?{" "}
               <Link href="/support-center#contact" className="s-link">

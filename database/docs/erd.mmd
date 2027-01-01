@@ -365,6 +365,14 @@ erDiagram
         timestamp_with_time_zone created_at
         timestamp_with_time_zone resolved_at
     }
+    integration_status_changes {
+        integer id PK
+        varchar integration_id
+        varchar status
+        varchar note
+        varchar changed_by FK
+        timestamp_with_time_zone created_at
+    }
     invitations {
         varchar id PK
         varchar organization_id FK
@@ -1279,6 +1287,7 @@ erDiagram
     user ||--o{ dynamic_tables : "created_by"
     user ||--o{ feedback : "user_id"
     user ||--o{ governance_policies : "created_by"
+    user ||--o{ integration_status_changes : "changed_by"
     user ||--o{ invitations : "accepted_by"
     user ||--o{ invitations : "invited_by"
     user ||--o{ invitations : "revoked_by"

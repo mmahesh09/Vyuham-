@@ -35,11 +35,12 @@ test("every connector has a known status and category", () => {
   for (const c of CATALOG.connectors) assert.ok(c.status in STATUS_LABEL && categories.has(c.category), c.id);
 });
 
-test("every logo is a real file for a real connector", () => {
+test("every logo is a real file for a tool in the catalog or on the integration grid", () => {
   const source = readFileSync("src/features/connectors/connector-logo.tsx", "utf8");
   const listed = [...source.split("new Set([")[1].split("])")[0].matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort();
   const files = readdirSync("public/connectors").filter((f) => f.endsWith(".svg")).map((f) => f.slice(0, -4)).sort();
   assert.deepEqual(listed, files);
-  const ids = new Set(CATALOG.connectors.map((c) => c.id));
+  const grid = JSON.parse(readFileSync("src/config/integrations.generated.json", "utf8")) as { integrations: { integration_id: string; logo: string | null }[] };
+  const ids = new Set([...CATALOG.connectors.map((c) => c.id), ...grid.integrations.filter((i) => i.logo).map((i) => i.integration_id)]);
   assert.deepEqual(listed.filter((id) => !ids.has(id)), []);
 });

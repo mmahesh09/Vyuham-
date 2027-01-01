@@ -1,0 +1,76 @@
+/* Homepage: the integration status grid. Equal cells behind one dashed line, no shadows; the status colours only appear here. */
+.eco { padding-block: var(--d-gap); border-top: 1px solid var(--color-rule, var(--line)); --dash: color-mix(in srgb, var(--line-strong) 75%, var(--faint)); }
+.eco [data-status] { --st: var(--faint); }
+.eco [data-status="integrated"] { --st: #16a34a; }
+.eco [data-status="testing"] { --st: #eab308; }
+.eco [data-status="not_integrated"] { --st: #dc2626; }
+
+/* The shape says it as well as the colour: full, half, ring */
+.eco__dot { flex: none; width: 10px; height: 10px; border: 2px solid var(--st); border-radius: 50%; forced-color-adjust: none; }
+.eco [data-status="integrated"] .eco__dot { background: var(--st); }
+.eco [data-status="testing"] .eco__dot { background: linear-gradient(90deg, var(--st) 50%, #0000 50%); }
+.eco [data-status="unverified"] .eco__dot { border-style: dotted; }
+.eco__status { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+
+.eco__tools { display: grid; grid-template-columns: auto minmax(0, 1fr) 240px; gap: 12px; margin-bottom: 20px; }
+.eco__filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.eco__tools :is(button, input, select) { min-height: 44px; padding-inline: 14px; border: 1px solid var(--line-strong); border-radius: 10px; font: inherit; font-size: 0.9375rem; }
+.eco__tools button { display: inline-flex; align-items: center; gap: 8px; background: none; color: var(--muted); cursor: pointer; transition: background-color 0.2s, border-color 0.2s, color 0.2s; }
+.eco__tools button:hover { color: var(--text); }
+.eco__tools button[aria-pressed="true"] { border-color: var(--faint); background: var(--surface-2); color: var(--text); }
+.eco__tools :is(input, select) { width: 100%; background: var(--surface); color: var(--text); }
+.eco__tools input::placeholder { color: var(--faint); }
+.eco__tools :is(input, select):focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+
+.eco__grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 0; border: dashed var(--dash); border-width: 1px 0 0 1px; list-style: none; }
+.eco__grid > li { min-width: 0; border: dashed var(--dash); border-width: 0 1px 1px 0; }
+.eco__grid > .eco__fill { display: none; }
+.eco__cell { position: relative; display: block; width: 100%; height: 208px; padding: 0; overflow: hidden; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; transition: background-color 0.2s; }
+.eco__cell:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--surface-2) 75%, #0000); }
+.d-home .eco__cell:focus-visible { outline-offset: -3px; }
+.eco__mark { position: absolute; inset: 0; display: grid; place-items: center; transition: translate 0.25s var(--ease-out-expo); }
+.eco__logo { flex: none; width: 54px; height: 54px; background: var(--st); mask: var(--logo) center / contain no-repeat; forced-color-adjust: none; }
+.eco__word { max-width: calc(100% - 28px); font-family: var(--font-display); font-size: 1.375rem; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; text-align: center; color: var(--st); }
+.eco__caption { position: absolute; inset: auto 0 0; padding: 10px 14px 12px; font-size: 0.8125rem; line-height: 1.35; }
+.eco__caption b { display: block; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.eco__desc { display: none; margin-top: 4px; color: var(--muted); }
+@media (hover: hover) { .eco__cell:hover .eco__desc { display: block; } .eco__cell:hover .eco__mark { translate: 0 -38px; } }
+.eco__cell:focus-visible .eco__desc { display: block; }
+.eco__cell:focus-visible .eco__mark { translate: 0 -38px; }
+
+.eco__more { display: flex; justify-content: center; margin-top: 28px; }
+.eco .d-btn { border: 0; font-family: inherit; cursor: pointer; }
+.eco__none { display: grid; justify-items: center; gap: 12px; padding: 56px 20px; border: 1px dashed var(--dash); text-align: center; }
+.eco__none h3 { margin: 0; font-family: var(--font-display); font-size: 1.375rem; font-weight: 500; overflow-wrap: anywhere; }
+.eco__none p { margin: 0; color: var(--muted); }
+
+.eco__dialog { width: min(560px, calc(100% - 32px)); max-height: 86dvh; margin: auto; padding: 0; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); color: var(--text); }
+.eco__dialog::backdrop { background: #000a; }
+.eco__dialog > div { padding: 28px; }
+.eco__dialog header { display: flex; align-items: center; gap: 16px; }
+.eco__dialog header > div { min-width: 0; }
+.eco__dialog header form { margin-left: auto; }
+.eco__dialog header .eco__logo { width: 40px; height: 40px; }
+.eco__dialog h3 { margin: 0; font-family: var(--font-display); font-size: 1.625rem; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; }
+.eco__dialog p { margin: 18px 0 0; }
+.eco__dialog dl { display: grid; gap: 16px; margin: 22px 0; }
+.eco__dialog dt { font-size: 0.875rem; color: var(--faint); }
+.eco__dialog dd { margin: 2px 0 0; }
+.eco__dialog ul { margin: 0; padding-left: 18px; list-style: disc; }
+
+@media (min-width: 64.01rem) { .eco__grid > .eco__fill[data-at~="6"] { display: block; } }
+@media (max-width: 64rem) {
+  .eco__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .eco__tools { grid-template-columns: minmax(0, 1fr) 220px; }
+  .eco__filters { grid-column: 1 / -1; }
+}
+@media (min-width: 40.01rem) and (max-width: 64rem) { .eco__grid > .eco__fill[data-at~="4"] { display: block; } }
+@media (max-width: 40rem) {
+  .eco__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .eco__grid > .eco__fill[data-at~="2"] { display: block; }
+  .eco__tools { grid-template-columns: minmax(0, 1fr); }
+  .eco__cell { height: 172px; }
+  .eco__logo { width: 46px; height: 46px; }
+  .eco__word { font-size: 1.1875rem; }
+}
+@media (prefers-reduced-motion: reduce) { .eco__mark, .eco__cell, .eco__tools button { transition: none; } }

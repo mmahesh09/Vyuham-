@@ -1,0 +1,827 @@
+{
+  "categories": [
+    {
+      "id": "database",
+      "label": "Databases"
+    },
+    {
+      "id": "warehouse",
+      "label": "Data warehouses"
+    },
+    {
+      "id": "storage",
+      "label": "Cloud storage"
+    },
+    {
+      "id": "engineering",
+      "label": "Data engineering"
+    },
+    {
+      "id": "analytics",
+      "label": "Analytics"
+    },
+    {
+      "id": "ai",
+      "label": "AI and machine learning"
+    }
+  ],
+  "integrations": [
+    {
+      "integration_id": "postgresql",
+      "name": "PostgreSQL",
+      "category": "database",
+      "logo": "/connectors/postgresql.svg",
+      "description": "Read tables and views from any hosted or self-managed Postgres.",
+      "connector_type": "database_sync",
+      "documentation_url": "/integrations/postgresql",
+      "supported_features": [
+        "Read-only sync of the tables you choose",
+        "Copies only new and changed rows",
+        "Refreshes every hour or every day",
+        "Notices rows deleted at the source"
+      ],
+      "requirements": [
+        "A database that accepts connections from the internet",
+        "A user that can only read"
+      ],
+      "auth_methods": [
+        "Username and password",
+        "Client certificate"
+      ],
+      "operations": [
+        "Read"
+      ],
+      "note": "Tested against a real PostgreSQL server on every code change.",
+      "last_verified_at": "2027-01-01",
+      "status": "integrated"
+    },
+    {
+      "integration_id": "mysql",
+      "name": "MySQL",
+      "category": "database",
+      "logo": "/connectors/mysql.svg",
+      "description": "Read tables and views from a MySQL or MariaDB database.",
+      "connector_type": "database_sync",
+      "documentation_url": "/integrations/mysql",
+      "supported_features": [
+        "Read-only sync of the tables you choose",
+        "Copies only new and changed rows",
+        "Refreshes every hour or every day",
+        "Notices rows deleted at the source"
+      ],
+      "requirements": [
+        "A database that accepts connections from the internet",
+        "A user that can only read"
+      ],
+      "auth_methods": [
+        "Username and password"
+      ],
+      "operations": [
+        "Read"
+      ],
+      "note": "Tested against a real MySQL server on every code change.",
+      "last_verified_at": "2027-01-01",
+      "status": "integrated"
+    },
+    {
+      "integration_id": "sql-server",
+      "name": "SQL Server",
+      "category": "database",
+      "logo": null,
+      "description": "Read tables and views from SQL Server or Azure SQL Database.",
+      "connector_type": "database_sync",
+      "documentation_url": "/integrations/sql-server",
+      "supported_features": [
+        "Read-only sync of the tables you choose",
+        "Copies only new and changed rows",
+        "Refreshes every hour or every day",
+        "Notices rows deleted at the source"
+      ],
+      "requirements": [
+        "A database that accepts connections from the internet",
+        "A login that can only read"
+      ],
+      "auth_methods": [
+        "Username and password"
+      ],
+      "operations": [
+        "Read"
+      ],
+      "note": "Tested against a real SQL Server on every code change.",
+      "last_verified_at": "2027-01-01",
+      "status": "integrated"
+    },
+    {
+      "integration_id": "redshift",
+      "name": "Amazon Redshift",
+      "category": "warehouse",
+      "logo": null,
+      "description": "Read tables and views from a Redshift cluster or workgroup.",
+      "connector_type": "database_sync",
+      "documentation_url": "/integrations/redshift",
+      "supported_features": [
+        "Read-only sync of the tables you choose",
+        "Copies only new and changed rows",
+        "Refreshes every hour or every day",
+        "Notices rows deleted at the source"
+      ],
+      "requirements": [
+        "A cluster or workgroup that accepts connections from the internet",
+        "A user that can only read"
+      ],
+      "auth_methods": [
+        "Username and password"
+      ],
+      "operations": [
+        "Read"
+      ],
+      "note": "You can connect it today, in beta. It hasn't been tested on a real cluster.",
+      "last_verified_at": null,
+      "status": "testing"
+    },
+    {
+      "integration_id": "bigquery",
+      "name": "BigQuery",
+      "category": "warehouse",
+      "logo": "/connectors/bigquery.svg",
+      "description": "Bring in tables from a Google BigQuery project.",
+      "connector_type": "hub_plugin",
+      "documentation_url": "https://cloud.google.com/bigquery/docs",
+      "supported_features": [
+        "Browse datasets, tables and columns",
+        "Import a table as a dataset"
+      ],
+      "requirements": [
+        "A Google Cloud service account"
+      ],
+      "auth_methods": [
+        "Service account key"
+      ],
+      "operations": [
+        "Read"
+      ],
+      "note": "The connector is written. It isn't open to users yet.",
+      "last_verified_at": null,
+      "status": "testing"
+    },
+    {
+      "integration_id": "aws-s3",
+      "name": "Amazon S3",
+      "category": "storage",
+      "logo": null,
+      "description": "Bring in files from your own S3 buckets.",
+      "connector_type": "hub_plugin",
+      "documentation_url": "https://docs.aws.amazon.com/s3/",
+      "supported_features": [
+        "Browse buckets and look inside files",
+        "Import CSV, JSON, Excel or Parquet as a dataset"
+      ],
+      "requirements": [
+        "A bucket and an access key"
+      ],
+      "auth_methods": [
+        "Access key"
+      ],
+      "operations": [
+        "Read"
+      ],
+      "note": "The connector is written. It isn't open to users yet.",
+      "last_verified_at": null,
+      "status": "testing"
+    },
+    {
+      "integration_id": "kafka",
+      "name": "Apache Kafka",
+      "category": "engineering",
+      "logo": "/connectors/kafka.svg",
+      "description": "See topics, consumer lag and recent messages from your Kafka cluster.",
+      "connector_type": "hub_plugin",
+      "documentation_url": "https://kafka.apache.org/documentation/",
+      "supported_features": [
+        "List topics, partitions and consumer lag",
+        "Show the last few messages of a topic"
+      ],
+      "requirements": [
+        "Brokers that accept connections from the internet"
+      ],
+      "auth_methods": [
+        "Username and password (SASL)"
+      ],
+      "operations": [
+        "Read"
+      ],
+      "note": "Tested against a real Kafka server. It isn't open to users yet.",
+      "last_verified_at": null,
+      "status": "testing"
+    },
+    {
+      "integration_id": "airflow",
+      "name": "Apache Airflow",
+      "category": "engineering",
+      "logo": "/connectors/airflow.svg",
+      "description": "Refresh your data in Vyuham when a DAG finishes.",
+      "connector_type": "refresh_hook",
+      "documentation_url": "/docs/connect-data#example-airflow",
+      "supported_features": [
+        "Refreshes the datasets you chose, with one call"
+      ],
+      "requirements": [
+        "A refresh hook created in Vyuham"
+      ],
+      "auth_methods": [
+        "Secret hook address"
+      ],
+      "operations": [
+        "Refresh"
+      ],
+      "note": "Refresh hooks work today. A real Airflow calling one hasn't been tested.",
+      "last_verified_at": null,
+      "status": "testing"
+    },
+    {
+      "integration_id": "airbyte",
+      "name": "Airbyte",
+      "category": "engineering",
+      "logo": "/connectors/airbyte.svg",
+      "description": "Refresh your data in Vyuham when an Airbyte sync succeeds.",
+      "connector_type": "refresh_hook",
+      "documentation_url": "/docs/api-reference",
+      "supported_features": [
+        "Refreshes the datasets you chose, with one call"
+      ],
+      "requirements": [
+        "A refresh hook created in Vyuham"
+      ],
+      "auth_methods": [
+        "Secret hook address"
+      ],
+      "operations": [
+        "Refresh"
+      ],
+      "note": "Refresh hooks work today. A real Airbyte calling one hasn't been tested.",
+      "last_verified_at": null,
+      "status": "testing"
+    },
+    {
+      "integration_id": "mlflow",
+      "name": "MLflow",
+      "category": "ai",
+      "logo": "/connectors/mlflow.svg",
+      "description": "Log training runs to your own MLflow server.",
+      "connector_type": "model_tracking",
+      "documentation_url": "https://mlflow.org/docs/latest/",
+      "supported_features": [
+        "Records each training run, its settings and its scores"
+      ],
+      "requirements": [
+        "An MLflow server that accepts connections from the internet"
+      ],
+      "auth_methods": [
+        "Access token"
+      ],
+      "operations": [
+        "Write"
+      ],
+      "note": "The code is written. It hasn't been tested on a real MLflow server.",
+      "last_verified_at": null,
+      "status": "testing"
+    },
+    {
+      "integration_id": "anthropic",
+      "name": "Anthropic",
+      "category": "ai",
+      "logo": "/connectors/anthropic.svg",
+      "description": "Claude helps write SQL and drafts pipelines you approve.",
+      "connector_type": "ai_model",
+      "documentation_url": "/docs/ai-data-flow",
+      "supported_features": [
+        "Drafts and explains SQL",
+        "Drafts a pipeline for you to approve"
+      ],
+      "requirements": [
+        "AI help switched on by Vyuham"
+      ],
+      "auth_methods": [
+        "Managed by Vyuham"
+      ],
+      "operations": [
+        "Ask"
+      ],
+      "note": "The code is written. AI is switched off on the live service.",
+      "last_verified_at": null,
+      "status": "testing"
+    },
+    {
+      "integration_id": "oracle",
+      "name": "Oracle",
+      "category": "database",
+      "logo": null,
+      "description": "Tables and views from an Oracle database.",
+      "connector_type": null,
+      "documentation_url": "https://docs.oracle.com/en/database/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "mongodb",
+      "name": "MongoDB",
+      "category": "database",
+      "logo": "/connectors/mongodb.svg",
+      "description": "Collections from a MongoDB database.",
+      "connector_type": null,
+      "documentation_url": "https://www.mongodb.com/docs/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "redis",
+      "name": "Redis",
+      "category": "database",
+      "logo": "/connectors/redis.svg",
+      "description": "Keys and server health from Redis.",
+      "connector_type": null,
+      "documentation_url": "https://redis.io/docs/latest/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "cassandra",
+      "name": "Cassandra",
+      "category": "database",
+      "logo": "/connectors/cassandra.svg",
+      "description": "Keyspaces and tables from a Cassandra cluster.",
+      "connector_type": null,
+      "documentation_url": "https://cassandra.apache.org/doc/latest/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "elasticsearch",
+      "name": "Elasticsearch",
+      "category": "database",
+      "logo": "/connectors/elasticsearch.svg",
+      "description": "Indexes from an Elasticsearch cluster.",
+      "connector_type": null,
+      "documentation_url": "https://www.elastic.co/docs",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "cockroachdb",
+      "name": "CockroachDB",
+      "category": "database",
+      "logo": "/connectors/cockroachdb.svg",
+      "description": "Tables and views from a CockroachDB cluster.",
+      "connector_type": null,
+      "documentation_url": "https://www.cockroachlabs.com/docs/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "snowflake",
+      "name": "Snowflake",
+      "category": "warehouse",
+      "logo": "/connectors/snowflake.svg",
+      "description": "Tables and views from a Snowflake account.",
+      "connector_type": null,
+      "documentation_url": "https://docs.snowflake.com/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "databricks",
+      "name": "Databricks",
+      "category": "warehouse",
+      "logo": "/connectors/databricks.svg",
+      "description": "Tables from a Databricks workspace.",
+      "connector_type": null,
+      "documentation_url": "https://docs.databricks.com/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "clickhouse",
+      "name": "ClickHouse",
+      "category": "warehouse",
+      "logo": "/connectors/clickhouse.svg",
+      "description": "Tables from a ClickHouse server.",
+      "connector_type": null,
+      "documentation_url": "https://clickhouse.com/docs",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "duckdb",
+      "name": "DuckDB",
+      "category": "warehouse",
+      "logo": "/connectors/duckdb.svg",
+      "description": "Vyuham runs its own queries on DuckDB, but can't connect to your DuckDB files.",
+      "connector_type": null,
+      "documentation_url": "https://duckdb.org/docs/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "doris",
+      "name": "Apache Doris",
+      "category": "warehouse",
+      "logo": "/connectors/doris.svg",
+      "description": "Tables from an Apache Doris cluster.",
+      "connector_type": null,
+      "documentation_url": "https://doris.apache.org/docs/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "azure-data-lake",
+      "name": "Azure Data Lake",
+      "category": "storage",
+      "logo": null,
+      "description": "Files from Azure Data Lake Storage.",
+      "connector_type": null,
+      "documentation_url": "https://learn.microsoft.com/azure/storage/blobs/data-lake-storage-introduction",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "azure-blob-storage",
+      "name": "Azure Blob Storage",
+      "category": "storage",
+      "logo": null,
+      "description": "Files from Azure Blob Storage.",
+      "connector_type": null,
+      "documentation_url": "https://learn.microsoft.com/azure/storage/blobs/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "google-cloud-storage",
+      "name": "Google Cloud Storage",
+      "category": "storage",
+      "logo": "/connectors/google-cloud-storage.svg",
+      "description": "Files from Google Cloud Storage buckets.",
+      "connector_type": null,
+      "documentation_url": "https://cloud.google.com/storage/docs",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "minio",
+      "name": "MinIO",
+      "category": "storage",
+      "logo": "/connectors/minio.svg",
+      "description": "Files from a MinIO server.",
+      "connector_type": null,
+      "documentation_url": "https://docs.min.io/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "dbt",
+      "name": "dbt",
+      "category": "engineering",
+      "logo": null,
+      "description": "Models, tests and lineage from dbt.",
+      "connector_type": null,
+      "documentation_url": "https://docs.getdbt.com/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "dagster",
+      "name": "Dagster",
+      "category": "engineering",
+      "logo": null,
+      "description": "Jobs and run history from Dagster.",
+      "connector_type": null,
+      "documentation_url": "https://docs.dagster.io/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "spark",
+      "name": "Apache Spark",
+      "category": "engineering",
+      "logo": "/connectors/spark.svg",
+      "description": "Heavy pipeline steps on your own Spark cluster.",
+      "connector_type": null,
+      "documentation_url": "https://spark.apache.org/docs/latest/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "flink",
+      "name": "Apache Flink",
+      "category": "engineering",
+      "logo": "/connectors/flink.svg",
+      "description": "Jobs from a Flink cluster.",
+      "connector_type": null,
+      "documentation_url": "https://nightlies.apache.org/flink/flink-docs-stable/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "nifi",
+      "name": "Apache NiFi",
+      "category": "engineering",
+      "logo": "/connectors/nifi.svg",
+      "description": "Flows from Apache NiFi.",
+      "connector_type": null,
+      "documentation_url": "https://nifi.apache.org/documentation/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "meltano",
+      "name": "Meltano",
+      "category": "engineering",
+      "logo": null,
+      "description": "Extract and load jobs from Meltano.",
+      "connector_type": null,
+      "documentation_url": "https://docs.meltano.com/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "power-bi",
+      "name": "Power BI",
+      "category": "analytics",
+      "logo": null,
+      "description": "Vyuham datasets in Power BI reports.",
+      "connector_type": null,
+      "documentation_url": "https://learn.microsoft.com/power-bi/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "tableau",
+      "name": "Tableau",
+      "category": "analytics",
+      "logo": null,
+      "description": "Vyuham datasets in Tableau.",
+      "connector_type": null,
+      "documentation_url": "https://help.tableau.com/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "metabase",
+      "name": "Metabase",
+      "category": "analytics",
+      "logo": "/connectors/metabase.svg",
+      "description": "Vyuham datasets in Metabase.",
+      "connector_type": null,
+      "documentation_url": "https://www.metabase.com/docs/latest/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "superset",
+      "name": "Superset",
+      "category": "analytics",
+      "logo": "/connectors/superset.svg",
+      "description": "Vyuham datasets in Apache Superset.",
+      "connector_type": null,
+      "documentation_url": "https://superset.apache.org/docs/intro",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "looker",
+      "name": "Looker",
+      "category": "analytics",
+      "logo": "/connectors/looker.svg",
+      "description": "Vyuham datasets in Looker.",
+      "connector_type": null,
+      "documentation_url": "https://cloud.google.com/looker/docs",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "grafana",
+      "name": "Grafana",
+      "category": "analytics",
+      "logo": "/connectors/grafana.svg",
+      "description": "Vyuham data in Grafana panels.",
+      "connector_type": null,
+      "documentation_url": "https://grafana.com/docs/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "openai",
+      "name": "OpenAI",
+      "category": "ai",
+      "logo": null,
+      "description": "OpenAI models for AI features.",
+      "connector_type": null,
+      "documentation_url": "https://platform.openai.com/docs",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "huggingface",
+      "name": "Hugging Face",
+      "category": "ai",
+      "logo": "/connectors/huggingface.svg",
+      "description": "Models and datasets from Hugging Face.",
+      "connector_type": null,
+      "documentation_url": "https://huggingface.co/docs",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "pytorch",
+      "name": "PyTorch",
+      "category": "ai",
+      "logo": "/connectors/pytorch.svg",
+      "description": "Training PyTorch models on your data.",
+      "connector_type": null,
+      "documentation_url": "https://docs.pytorch.org/docs/stable/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "tensorflow",
+      "name": "TensorFlow",
+      "category": "ai",
+      "logo": "/connectors/tensorflow.svg",
+      "description": "Training TensorFlow models on your data.",
+      "connector_type": null,
+      "documentation_url": "https://www.tensorflow.org/api_docs",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    },
+    {
+      "integration_id": "ollama",
+      "name": "Ollama",
+      "category": "ai",
+      "logo": "/connectors/ollama.svg",
+      "description": "Models running on your own machine.",
+      "connector_type": null,
+      "documentation_url": "https://docs.ollama.com/",
+      "supported_features": [],
+      "requirements": [],
+      "auth_methods": [],
+      "operations": [],
+      "note": "There is no working connector for it.",
+      "last_verified_at": null,
+      "status": "not_integrated"
+    }
+  ]
+}

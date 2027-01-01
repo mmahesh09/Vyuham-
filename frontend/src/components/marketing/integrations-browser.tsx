@@ -53,8 +53,8 @@ export function IntegrationsBrowser({ categories, entries }: Props) {
   const follow = useCallback((id: string | null) => setCategory(categories.some((c) => c.id === id) ? id : null), [categories]);
 
   const found = entries.filter((e) => (!category || e.category === category) && matches(e, query));
-  const works = found.filter((e) => e.status === "available" || e.status === "beta");
-  const later = found.filter((e) => !works.includes(e));
+  const works = found.filter((e) => e.works);
+  const later = found.filter((e) => !e.works);
   const searching = query.trim() !== "";
   // A search leaves out the categories it finds nothing in; without one, an empty category says why it is empty
   const groups = categories
@@ -95,7 +95,7 @@ export function IntegrationsBrowser({ categories, entries }: Props) {
         </div>
       </div>
       <p role="status" className="visually-hidden">
-        {works.length} working, {later.length} coming soon
+        {works.length} working, {later.length} not available yet
       </p>
 
       {groups.map((c) => (

@@ -2,11 +2,14 @@ import { cn } from "@/lib/utils";
 
 /**
  * Connectors with a mark in public/connectors, from Simple Icons (see the LICENSE.txt there). Any other gets its first
- * letter: never draw a logo from memory or load one from another site.
+ * letter: never draw a logo from memory or load one from another site. Simple Icons took out Amazon, Microsoft, Oracle,
+ * Tableau, OpenAI and dbt because their owners don't allow it without permission, so don't add those from an old version.
  */
 export const WITH_LOGO = new Set([
-  "bigquery", "cassandra", "clickhouse", "cockroachdb", "databricks", "google-cloud-storage", "google-drive", "hubspot", "mongodb", "mysql",
-  "postgresql", "razorpay", "shopify", "singlestore", "snowflake", "spark", "stripe", "teradata", "trino", "zoho-crm",
+  "airbyte", "airflow", "anthropic", "bigquery", "cassandra", "clickhouse", "cockroachdb", "databricks", "doris", "duckdb", "elasticsearch", "flink",
+  "google-cloud-storage", "google-drive", "grafana", "hubspot", "huggingface", "kafka", "looker", "metabase", "minio", "mlflow", "mongodb", "mysql",
+  "nifi", "ollama", "postgresql", "pytorch", "razorpay", "redis", "shopify", "singlestore", "snowflake", "spark", "stripe", "superset", "tensorflow",
+  "teradata", "trino", "zoho-crm",
 ]);
 
 /** A connector's mark on a plain tile. Decorative: its name is always written beside it. */

@@ -4,12 +4,13 @@ import Link from "next/link";
 
 import { ANNOUNCEMENT } from "@/content/announcement";
 import { getAllPosts } from "@/lib/blog";
+import { integrationStatuses } from "@/lib/integration-status";
 import { openGraph, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { Announcement } from "@/components/marketing/announcement";
 import { GlyphField } from "@/components/marketing/glyph-field";
 import { HomeDemo } from "@/components/marketing/home-demo";
 import { ORGANIZATION } from "@/components/marketing/json-ld";
-import { IntegrationsStrip } from "@/components/marketing/integrations-strip";
+import { IntegrationGridSection } from "@/components/marketing/integration-grid-section";
 import {
   ClosingSection,
   WhySection,
@@ -116,7 +117,7 @@ const JSON_LD = {
 };
 
 export default async function LandingPage() {
-  const posts = await getAllPosts();
+  const [posts, statuses] = await Promise.all([getAllPosts(), integrationStatuses()]);
   const [post] = posts;
   const news = ANNOUNCEMENT ?? (post ? { text: `Read ${post.seoTitle ?? post.title}`, href: `/blog/${post.slug}` } : null);
   return (
@@ -169,7 +170,7 @@ export default async function LandingPage() {
           </section>
           <UpdatesSection posts={posts.slice(0, 3)} />
           <ClosingSection />
-          <IntegrationsStrip />
+          <IntegrationGridSection statuses={statuses} />
         </main>
         <SiteFooter showCta={false} />
       </div>

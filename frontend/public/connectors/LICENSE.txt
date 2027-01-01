@@ -1,2 +1,3 @@
 The marks in this folder come from Simple Icons 16.42.0 (https://simpleicons.org), released under CC0 1.0, except
-spark.svg and cassandra.svg, which Simple Icons lists under Apache-2.0. The names and marks belong to their owners.
+spark.svg, cassandra.svg, airflow.svg, doris.svg, flink.svg, kafka.svg, nifi.svg and superset.svg, which Simple Icons
+lists under Apache-2.0. The names and marks belong to their owners.

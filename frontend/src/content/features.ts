@@ -6,13 +6,15 @@
  * available    works on the live site today
  * beta         works, still being tested
  * coming_soon  code or a catalog entry exists, but it isn't on the live site
+ * testing      integrations only: the code is there, not yet tested with the real tool or not open yet
  * planned      not built
  */
-export type FeatureStatus = "available" | "beta" | "coming_soon" | "planned";
+export type FeatureStatus = "available" | "beta" | "testing" | "coming_soon" | "planned";
 
 export const FEATURE_STATUS_LABEL: Record<FeatureStatus, string> = {
   available: "Available",
   beta: "Beta",
+  testing: "Testing",
   coming_soon: "Coming Soon",
   planned: "Planned",
 };

@@ -1,18 +1,19 @@
-"""The connector store: what Vyuham can connect to, and each workspace's requests for what it can't yet."""
+"""The connector store: what Vyuham can connect to, and each workspace's requests for what it can't yet. Also the
+statuses behind the website's integration grid, which are public to read and set by staff."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.connectors import catalog
+from app.connectors import catalog, integrations
 from app.db import get_db
-from app.models import ConnectorRequest, WorkspaceMember
+from app.models import ConnectorRequest, IntegrationStatusChange, WorkspaceMember
 from app.schemas import UtcDatetime
-from app.security import current_membership, require_staff
+from app.security import AuthUser, current_membership, require_staff
 
 router = APIRouter(prefix="/connectors", tags=["connectors"])
 admin = APIRouter(prefix="/support/admin/connectors", tags=["connectors"], dependencies=[Depends(require_staff)])
@@ -33,6 +34,33 @@ class RequestCountOut(BaseModel):
     status: catalog.Status
     workspaces: int
     last_requested_at: UtcDatetime | None
+
+
+class IntegrationOut(BaseModel):
+    integration_id: str
+    name: str
+    category: str
+    status: integrations.Status  # what the website shows
+    evidence: integrations.Status  # what the code can prove
+    note: str | None  # staff's reason, while their status is the one shown
+    changed_at: UtcDatetime | None
+
+
+class IntegrationPatch(BaseModel):
+    status: integrations.Status | None  # null goes back to the evidence
+    note: str = Field(min_length=3, max_length=500)
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def _strip(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
+
+@router.get("/status", response_model=dict[str, integrations.Status])
+def integration_statuses(db: Session = Depends(get_db)):
+    """Public, no sign-in: the status of every integration on the website's grid, by id. Nothing else about it."""
+    changes = integrations.latest_changes(db)
+    return {i: integrations.effective(e, changes.get(i)) for i, e in integrations.ENTRIES.items()}
 
 
 @router.get("", response_model=StoreOut)
@@ -86,3 +114,35 @@ def request_counts(db: Session = Depends(get_db)):
         for e in catalog.ENTRIES.values() if not e.connectable or e.id in counts
     ]
     return sorted(rows, key=lambda r: (-r["workspaces"], r["name"]))
+
+
+def _integration(entry: integrations.Integration, change: IntegrationStatusChange | None) -> dict:
+    set_by_hand = change is not None and change.status is not None
+    return {
+        "integration_id": entry.integration_id, "name": entry.name, "category": entry.category,
+        "status": integrations.effective(entry, change), "evidence": integrations.evidence(entry),
+        "note": change.note if set_by_hand else None, "changed_at": change.created_at if set_by_hand else None,
+    }
+
+
+@admin.get("/integrations", response_model=list[IntegrationOut])
+def staff_integrations(db: Session = Depends(get_db)):
+    changes = integrations.latest_changes(db)
+    return [_integration(e, changes.get(i)) for i, e in integrations.ENTRIES.items()]
+
+
+@admin.put("/integrations/{integration_id}", response_model=IntegrationOut)
+def set_integration_status(integration_id: str, body: IntegrationPatch, user: AuthUser = Depends(require_staff), db: Session = Depends(get_db)):
+    """Set what the website shows, with a reason. `integrated` needs the evidence, whoever asks."""
+    entry = integrations.ENTRIES.get(integration_id)
+    if entry is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Integration not found")
+    proven = integrations.evidence(entry)
+    if body.status == "integrated" and proven != "integrated":
+        raise HTTPException(status.HTTP_409_CONFLICT, (
+            f"{entry.name} can't be shown as integrated yet. People must be able to connect it, and its test must pass on a real server."))
+    change = IntegrationStatusChange(integration_id=integration_id, status=None if body.status == proven else body.status,
+                                     note=body.note, changed_by=user.id)
+    db.add(change)
+    db.commit()
+    return _integration(entry, change)

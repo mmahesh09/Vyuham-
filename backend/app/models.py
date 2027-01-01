@@ -1555,6 +1555,20 @@ class ConnectorRequest(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class IntegrationStatusChange(Base):
+    """A status staff set on the website's integration grid (app/connectors/integrations.py). Rows are only added: the
+    newest one counts, and together they are the record of who changed what and why."""
+
+    __tablename__ = "integration_status_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    integration_id: Mapped[str] = mapped_column(String(40), index=True)
+    status: Mapped[str | None] = mapped_column(String(16))  # null = back to what the evidence says
+    note: Mapped[str] = mapped_column(String(500))  # why, for staff only
+    changed_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class PluginPublisher(Base):
     """Who a Hub plugin comes from: Vyuham itself, or an organization that submits manifests (app/hub)."""
 
