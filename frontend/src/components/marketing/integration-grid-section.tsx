@@ -1,20 +1,29 @@
 "use client";
 
+import { ChevronDown, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { LogoImage } from "@/features/connectors/connector-logo";
 import { BUILT_STATUSES, emptyCells, filterGrid, GRID_CATEGORIES, gridEntries, type GridIntegration, INTEGRATION_LABEL, type IntegrationStatus, type IntegrationStatuses } from "@/features/integrations/grid";
 
 import "./integration-grid-section.css";
 
 /** Two rows on a wide screen, before "Show all". */
 const FIRST = 12;
+/** Small logos in the "Show all" row, a taste of what it opens. */
+const PREVIEW = 9;
+/** Logos fill their square differently. These factors make them look the same size; 1 for the rest. */
+const OPTICAL: Record<string, number> = {
+  "aws-s3": 0.84, bigquery: 1.08, cassandra: 1.34, clickhouse: 0.82, databricks: 1.06, duckdb: 0.94, kafka: 1.06, looker: 1.1, meltano: 1.06,
+  metabase: 1.06, minio: 1.14, mongodb: 1.1, mysql: 1.1, oracle: 1.2, "power-bi": 0.94, redshift: 0.84, "sql-server": 1.06, superset: 1.24,
+};
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-/** The mark in its status colour, or the name where we have no logo we may use. */
-function Mark({ entry: { logo, name } }: { entry: GridIntegration }) {
-  return logo ? <span aria-hidden className="eco__logo" style={{ "--logo": `url(${logo})` } as CSSProperties} /> : <span aria-hidden className="eco__word">{name}</span>;
+/** The brand's own logo in its own colours; the status is the dot and label under it. */
+function Mark({ entry: { integration_id: id, logo, name } }: { entry: GridIntegration }) {
+  return logo ? <LogoImage id={id} src={logo} size={64} className="eco__logo" /> : <span aria-hidden className="eco__word">{name}</span>;
 }
 
 function Status({ status }: { status: IntegrationStatus }) {
@@ -122,15 +131,21 @@ export function IntegrationGridSection({ statuses }: { statuses: IntegrationStat
               </button>
             ))}
           </div>
-          <input ref={search} type="search" name="integration" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name" aria-label="Search integrations" />
-          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
-            <option value="">All categories</option>
-            {GRID_CATEGORIES.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+          <div className="eco__search">
+            <Search aria-hidden />
+            <input ref={search} type="search" name="integration" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name" aria-label="Search integrations" />
+          </div>
+          <div className="eco__pick">
+            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
+              <option value="">All categories</option>
+              {GRID_CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden />
+          </div>
         </div>
         <p role="status" className="visually-hidden">
           {filtering ? `${found.length} of ${entries.length} integrations` : ""}
@@ -138,15 +153,15 @@ export function IntegrationGridSection({ statuses }: { statuses: IntegrationStat
 
         {shown.length > 0 ? (
           <ul className="eco__grid">
-            {shown.map((e) => (
-              <li key={e.integration_id}>
+            {shown.map((e, i) => (
+              <li key={e.integration_id} style={{ "--col": i % 6, "--fit": OPTICAL[e.integration_id] ?? 1 } as CSSProperties}>
                 <button type="button" aria-haspopup="dialog" data-status={e.status} className="eco__cell" onClick={() => show(e)}>
+                  <Status status={e.status} />
                   <span className="eco__mark">
                     <Mark entry={e} />
                   </span>
                   <span className="eco__caption">
                     <b>{e.name}</b>
-                    <Status status={e.status} />
                     <span className="eco__desc">{e.description}</span>
                   </span>
                 </button>
@@ -168,11 +183,15 @@ export function IntegrationGridSection({ statuses }: { statuses: IntegrationStat
         )}
 
         {!filtering && (
-          <div className="eco__more">
-            <button type="button" className="d-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open ? "Show fewer" : `Show all ${entries.length}`}
-            </button>
-          </div>
+          <button type="button" className="eco__more" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {!open && (
+              <span aria-hidden className="eco__peek">
+                {found.slice(FIRST, FIRST + PREVIEW).map((e) => e.logo && <LogoImage key={e.integration_id} id={e.integration_id} src={e.logo} size={24} />)}
+              </span>
+            )}
+            <span>{open ? "Show fewer" : `Show all ${entries.length}`}</span>
+            <Plus aria-hidden />
+          </button>
         )}
       </div>
 

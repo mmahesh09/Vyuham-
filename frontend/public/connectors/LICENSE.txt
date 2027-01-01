@@ -1,3 +1,13 @@
-The marks in this folder come from Simple Icons 16.42.0 (https://simpleicons.org), released under CC0 1.0, except
-spark.svg, cassandra.svg, airflow.svg, doris.svg, flink.svg, kafka.svg, nifi.svg and superset.svg, which Simple Icons
-lists under Apache-2.0. The names and marks belong to their owners.
+These logos belong to their owners. They are here to show which tools Vyuham works with or plans to work with, and they
+don't mean that the owner is a partner of Vyuham or recommends it.
+
+Where the files come from:
+- Google's product icons (https://cloud.google.com/icons): bigquery, google-cloud-storage, looker
+- Microsoft's Azure icons (https://learn.microsoft.com/azure/architecture/icons): azure-blob-storage, azure-data-lake,
+  sql-server
+- The projects' own repositories: dagster (dagster-io/dagster), doris (apache/doris-website), meltano (meltano/meltano),
+  nifi (apache/nifi-site). Doris and Meltano are cropped to the symbol, without the word beside it.
+- Simple Icons 16.42.0 (https://simpleicons.org, CC0 1.0), in the brand colour it lists: hubspot, minio, mlflow,
+  razorpay, stripe, teradata
+- Devicon (https://devicon.dev, MIT): cassandra, clickhouse, cockroachdb, metabase, oracle, spark, trino
+- SVG Logos (https://github.com/gilbarbara/logos, CC0 1.0): all others
