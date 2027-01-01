@@ -20,7 +20,7 @@ from app.ratelimit import RateLimitMiddleware
 from app.request_id import RequestIdMiddleware
 from app.errors import setup_error_tracking
 from app.files import StorageError
-from app.routers import account, ai, ml, ml_jobs, enquiry, alerts, invitations, onboarding, organizations, pilots, ask, connections, connector_store, hub, hub_publish, hub_python, dashboards, data_platform, datasets, dynamic_tables, engineering, governance, health, hooks, kb, me, metrics, notebooks, pipelines, presence, profile, reports, sql_lab, status_page, support, syncs, team, templates, usage
+from app.routers import account, ai, ml, ml_jobs, enquiry, alerts, invitations, onboarding, organizations, pilots, ask, connections, connector_store, hub, hub_publish, hub_python, dashboards, data_platform, datasets, dynamic_tables, engineering, governance, health, hooks, kb, me, metrics, notebooks, pipelines, presence, profile, reports, showcase, sql_lab, status_page, support, syncs, team, templates, usage
 from app.scheduler import Scheduler
 from app.telemetry import configure_logging, count, current_trace_id, record_error, scrub, setup_telemetry
 
@@ -107,6 +107,8 @@ app.include_router(governance.router)
 app.include_router(pilots.public)
 app.include_router(enquiry.router)
 app.include_router(pilots.admin)
+app.include_router(showcase.public)
+app.include_router(showcase.admin)
 app.include_router(alerts.router)
 app.include_router(account.router)
 app.include_router(health.router)

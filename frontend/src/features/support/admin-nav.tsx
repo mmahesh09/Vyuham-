@@ -12,6 +12,7 @@ const TABS = [
   ["/support/admin/status", "Status & incidents"],
   ["/support/admin/connectors", "Connector requests"],
   ["/support/admin/integrations", "Integration statuses"],
+  ["/support/admin/companies", "Trusted companies"],
   ["/support/admin/hub", "Hub"],
 ] as const;
 

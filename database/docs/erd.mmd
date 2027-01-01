@@ -1109,6 +1109,22 @@ erDiagram
         text body
         timestamp_with_time_zone created_at
     }
+    trusted_companies {
+        varchar id PK
+        varchar name
+        varchar website_url
+        varchar description
+        varchar case_study_url
+        bytea logo
+        varchar logo_type
+        integer logo_version
+        integer position
+        boolean visible
+        varchar permission_by
+        date permission_on
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone updated_at
+    }
     twoFactor {
         varchar id PK
         text secret

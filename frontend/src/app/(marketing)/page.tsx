@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ANNOUNCEMENT } from "@/content/announcement";
 import { getAllPosts } from "@/lib/blog";
 import { integrationStatuses } from "@/lib/integration-status";
+import { publicGet } from "@/lib/public-api";
 import { openGraph, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { Announcement } from "@/components/marketing/announcement";
 import { GlyphField } from "@/components/marketing/glyph-field";
@@ -22,6 +23,8 @@ import {
 } from "@/components/marketing/light-home";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
+import { TrustedCompanies } from "@/components/marketing/trusted-companies";
+import type { PublicCompany } from "@/features/showcase/types";
 
 const SITE_NAME = "Vyuham";
 const DESCRIPTION =
@@ -117,7 +120,11 @@ const JSON_LD = {
 };
 
 export default async function LandingPage() {
-  const [posts, statuses] = await Promise.all([getAllPosts(), integrationStatuses()]);
+  const [posts, statuses, companies] = await Promise.all([
+    getAllPosts(),
+    integrationStatuses(),
+    publicGet<PublicCompany[]>("/showcase/companies", 3600),
+  ]);
   const [post] = posts;
   const news = ANNOUNCEMENT ?? (post ? { text: `Read ${post.seoTitle ?? post.title}`, href: `/blog/${post.slug}` } : null);
   return (
@@ -135,6 +142,7 @@ export default async function LandingPage() {
         <SiteNav />
         <main id="content">
           <LightHero />
+          <TrustedCompanies companies={companies ?? []} />
           <HomeDemo />
           <FeaturesSection />
           <PrinciplesSection />

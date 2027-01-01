@@ -8,7 +8,7 @@ reads them, so they have no ORM models here — see app/security.py.
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app import auth_tables  # noqa: F401  (Better Auth tables referenced below)
@@ -1567,6 +1567,28 @@ class IntegrationStatusChange(Base):
     note: Mapped[str] = mapped_column(String(500))  # why, for staff only
     changed_by: Mapped[str | None] = mapped_column(String(64), ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class TrustedCompany(Base):
+    """A company on the website's "Trusted by" section (app/routers/showcase.py). Shown only with its logo and a
+    recorded permission."""
+
+    __tablename__ = "trusted_companies"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String(120))
+    website_url: Mapped[str] = mapped_column(String(2100))
+    description: Mapped[str | None] = mapped_column(String(300))
+    case_study_url: Mapped[str | None] = mapped_column(String(2100))
+    logo: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)  # up to 200 KB; read only to serve it
+    logo_type: Mapped[str | None] = mapped_column(String(20))  # null = no logo yet
+    logo_version: Mapped[int] = mapped_column(Integer, default=0)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    visible: Mapped[bool] = mapped_column(Boolean, default=False)
+    permission_by: Mapped[str | None] = mapped_column(String(200))  # staff only
+    permission_on: Mapped[date | None] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 
 class PluginPublisher(Base):
