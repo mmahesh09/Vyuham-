@@ -1,7 +1,8 @@
 """Pilot requests from the website: a public form (no sign-in) and a staff list to work them.
 
 The form is rate limited per address (app/ratelimit.py) and has a honeypot field that real people
-never fill. Each request notifies the support staff by email (only logged when email isn't set up).
+never fill. Each request notifies the support staff by email (only logged when email isn't set up), up to
+`NOTIFY_DAILY` a day across all visitors: past that, requests are still saved for the staff list.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import ratelimit
 from app.config import get_settings
 from app.db import get_db
 from app.models import PilotRequest
@@ -29,6 +31,7 @@ admin = APIRouter(prefix="/support/admin/pilots", tags=["pilots"], dependencies=
 Database = Literal["postgres", "mysql", "other"]
 TeamSize = Literal["1-10", "11-50", "51-200", "200+"]
 Status = Literal["new", "contacted", "active", "declined"]
+NOTIFY_DAILY = "50/day"
 
 
 class PilotIn(BaseModel):
@@ -93,6 +96,14 @@ def _notify_staff(p: PilotRequest) -> None:
     staff = sorted(get_settings().staff_emails)
     if not staff:
         log.warning("pilot request %s arrived but SUPPORT_STAFF_EMAILS is empty", p.id)
+        return
+    try:
+        within_cap = ratelimit.hit(NOTIFY_DAILY, "pilot-notify", "site")
+    except Exception:  # a broken counter store doesn't lose the notice
+        log.warning("pilot notice cap check failed", exc_info=True)
+        within_cap = True
+    if not within_cap:
+        log.warning("pilot request %s saved without an email: over the daily limit of notices", p.id)
         return
     lines = [f"{p.name} ({p.email}) at {p.company}", f"Database: {p.database} · team: {p.team_size}", p.need]
     try:

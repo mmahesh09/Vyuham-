@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
+from app.audit import record_action
 from app.auth_tables import user_table
 from app.db import get_db
 from app.models import Dashboard, Dataset, LeaveRecord, Task, WorkspaceMember
@@ -177,6 +178,8 @@ def create_task(body: TaskIn, member: WorkspaceMember = Depends(current_membersh
     t = Task(workspace_id=member.workspace_id, created_by=member.user_id, position=(top or 0) - 1, **{k: v for k, v in data.items() if k != "status"})
     _set_status(t, body.status)
     db.add(t)
+    db.flush()
+    record_action(db, member, "task.create", "task", t.id, {"title": t.title})
     db.commit()
     db.refresh(t)
     return t
@@ -208,6 +211,7 @@ def update_task(task_id: str, body: TaskPatch, member: WorkspaceMember = Depends
 def delete_task(task_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     t = _task(db, member, task_id)
     _can_edit(member, None, {})
+    record_action(db, member, "task.delete", "task", t.id, {"title": t.title})
     db.delete(t)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

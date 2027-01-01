@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.governance import column_method, member_access
 from app.governance import connect_as
-from app.audit import log_query
+from app.audit import log_query, record_action
 from app.db import get_db, release_connection
 from app.models import Automation, Dataset, Project, SavedQuery, SavedQueryComment, SavedQueryStar, SqlHistory, WorkspaceMember
 from app.product_analytics import track
@@ -346,7 +346,6 @@ class ExportIn(RunIn):
 @router.post("/export")
 def export(body: ExportIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     """Run the query and return all its rows as CSV or Excel. Recorded in the audit log (who exported what, and when)."""
-    from app.audit import record_action
     from app.config import get_settings
     from app.reports import tabular
 
@@ -370,6 +369,7 @@ def export(body: ExportIn, member: WorkspaceMember = Depends(current_membership)
         finally:
             QUERY_SLOTS.release()
     except QueryError as e:
+        log_query(db, member.workspace_id, member.user_id, "sql", started, "error", sql=body.sql, datasets=datasets)
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     finally:
         con.close()
@@ -502,6 +502,8 @@ def save(body: SavedIn, member: WorkspaceMember = Depends(current_membership), d
         project_id=check_project(db, member, body.project_id), folder=_folder(body.folder),
     )
     db.add(q)
+    db.flush()
+    record_action(db, member, "query.create", "saved_query", q.id, {"name": q.name, "visibility": q.visibility})
     db.commit()
     db.refresh(q)
     return _saved_out(q, None)
@@ -535,7 +537,8 @@ def _saved(db: Session, member: WorkspaceMember, qid: str) -> SavedQuery:
 def update_saved(qid: str, body: SavedIn, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     _editor(member)
     q = _saved(db, member, qid)
-    if (body.sql, _params(body)) != (q.sql, q.params):
+    sql_changed = (body.sql, _params(body)) != (q.sql, q.params)
+    if sql_changed:
         schedule = _schedules(db, member.workspace_id).get(q.id)
         if schedule is not None:
             schedule.created_by = member.user_id  # never run someone's new SQL with the scheduler's wider access
@@ -544,6 +547,7 @@ def update_saved(qid: str, body: SavedIn, member: WorkspaceMember = Depends(curr
     q.tags = body.tags or None
     set_visibility(q, member, body.visibility)
     touched(q, member)
+    record_action(db, member, "query.update", "saved_query", q.id, {"name": q.name, "visibility": q.visibility, "sql_changed": sql_changed})
     db.commit()
     db.refresh(q)
     stars, counts = _meta(db, member)
@@ -714,6 +718,7 @@ def delete_saved(qid: str, member: WorkspaceMember = Depends(current_membership)
     schedule = _schedules(db, member.workspace_id).get(q.id)
     if schedule is not None:
         db.delete(schedule)
+    record_action(db, member, "query.delete", "saved_query", q.id, {"name": q.name})
     db.delete(q)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -754,6 +759,8 @@ def put_schedule(
     a.options = {"format": body.format, "only_if_rows": body.only_if_rows}
     a.created_by = member.user_id
     a.channels = stored
+    record_action(db, member, "query.schedule", "saved_query", q.id,
+                  {"name": q.name, "schedule": a.schedule, "enabled": a.enabled, "emails": len(stored.get("emails") or [])})
     db.commit()
     db.refresh(a)
     return _schedule_out(a)
@@ -765,6 +772,7 @@ def delete_schedule(qid: str, member: WorkspaceMember = Depends(current_membersh
     q = _saved(db, member, qid)
     a = _schedules(db, member.workspace_id).get(q.id)
     if a is not None:
+        record_action(db, member, "query.unschedule", "saved_query", q.id, {"name": q.name})
         db.delete(a)
         db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

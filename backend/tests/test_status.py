@@ -14,6 +14,7 @@ from tests.test_support import login
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
     monkeypatch.setattr(get_settings(), "support_staff_emails", "staff@acme.co")
+    monkeypatch.setattr(status_mod, "_STARTED", float("-inf"))  # a server that has been up for a while
     status_mod.invalidate()
     yield
     status_mod.invalidate()
@@ -43,6 +44,18 @@ def test_no_recent_checks_means_jobs_down(client):
     jobs = next(c for c in body["components"] if c["id"] == "jobs")
     assert body["checks_stale"] is True and jobs["state"] == "major_outage"
     assert next(c for c in body["components"] if c["id"] == "api")["state"] == "operational"
+
+
+def test_a_server_that_just_woke_up_is_not_an_outage(client, engine, monkeypatch):
+    """The free server sleeps, so its last check is hours old for the first minute after it wakes."""
+    with sessionmaker(bind=engine)() as db:
+        status_mod.run_checks(db, datetime.now(timezone.utc) - timedelta(hours=3))
+    monkeypatch.setattr(status_mod, "_STARTED", status_mod.time.monotonic())
+    body = client.get("/status").json()
+    assert body["overall"] == "operational" and body["checks_stale"] is True  # the page still says the checks are old
+    monkeypatch.setattr(status_mod, "_STARTED", float("-inf"))
+    status_mod.invalidate()
+    assert client.get("/status").json()["overall"] == "major_outage"  # awake for a while and still no check
 
 
 def test_a_query_engine_that_cannot_start_shows_as_down(client, engine, monkeypatch):

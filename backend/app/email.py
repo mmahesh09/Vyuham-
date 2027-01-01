@@ -49,8 +49,10 @@ def send(to: list[str] | str, subject: str, html_body: str, text_body: str) -> i
         return 0
     s = get_settings()
     if not s.resend_api_key:
+        # The body can hold a sign-in link, which works for whoever reads the log: only shown while developing.
+        shown = "(message left out of production logs)" if s.environment == "production" else text_body
         for r in recipients:
-            log.warning("[email:log-only] to=%s subject=%s\n%s", r, subject, text_body)
+            log.warning("[email:log-only] to=%s subject=%s\n%s", r, subject, shown)
         return len(recipients)
     sent = 0
     for r in recipients:  # one request per recipient, so people never see each other's addresses

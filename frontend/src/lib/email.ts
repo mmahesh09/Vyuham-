@@ -2,7 +2,8 @@ import "server-only";
 
 /**
  * Transactional email for Better Auth (password reset, email verification) through Resend.
- * Without RESEND_API_KEY the message is printed to the server console, so local dev needs no setup.
+ * Without RESEND_API_KEY the message is printed to the server console, so local dev needs no setup. On Vercel
+ * the text is left out: it holds sign-in links that would work for anyone who reads the log.
  * Same look as backend/app/email.py.
  */
 
@@ -28,7 +29,7 @@ export function renderEmail(title: string, paragraphs: string[], button?: { labe
 export async function sendEmail(to: string, subject: string, html: string, text: string) {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
-    console.info(`[email:log-only] to=${to} subject=${subject}\n${text}`);
+    console.info(`[email:log-only] to=${to} subject=${subject}\n${process.env.VERCEL ? "(message left out of hosted logs)" : text}`);
     return;
   }
   const res = await fetch("https://api.resend.com/emails", {

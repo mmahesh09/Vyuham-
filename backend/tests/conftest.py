@@ -68,7 +68,8 @@ def no_access_check(monkeypatch):
     """Tests swap `list_tables` for a fake; this would still look up the made-up host. See test_source_protection.py."""
     from app.connectors.introspect import Access
 
-    monkeypatch.setattr("app.routers.connections.check_access", lambda spec: Access())
+    for where in ("app.routers.connections", "app.connection_health"):
+        monkeypatch.setattr(f"{where}.check_access", lambda spec: Access())
 
 
 @pytest.fixture

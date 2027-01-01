@@ -72,6 +72,12 @@ class ScheduleIn(BaseModel):
         return self
 
 
+class RetryPolicy(BaseModel):
+    """Run a failed run again by itself, when the failure can clear up on its own."""
+    max_retries: int = Field(ge=1, le=5)
+    delay_minutes: int = Field(default=5, ge=1, le=60)
+
+
 class PipelineIn(ScheduleIn):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=4000)
@@ -79,6 +85,7 @@ class PipelineIn(ScheduleIn):
     enabled: bool = True
     notify_on_failure: bool = True
     notify_on_success: bool = False
+    retry_policy: RetryPolicy | None = None  # left out of an update = keep the setting; null = off
     project_id: str | None = None
     # Set when the graph came from the AI (a draft or a suggested fix): the pipeline then needs approval.
     ai_action_id: str | None = None
@@ -103,6 +110,7 @@ class PipelineOut(BaseModel):
     enabled: bool
     notify_on_failure: bool
     notify_on_success: bool = False
+    retry_policy: RetryPolicy | None = None
     project_id: str | None
     published_version_id: str | None = None
     published_version: int | None = None
@@ -151,6 +159,7 @@ class RunOut(BaseModel):
     attempt: int = 1
     error_category: str | None = None
     triggered_by_run_id: str | None = None
+    not_before: UtcDatetime | None = None  # an automatic retry, waiting until then
 
 
 def _datasets(db: Session, member: WorkspaceMember) -> list[Dataset]:
@@ -237,7 +246,11 @@ def schedule_preview(body: ScheduleIn, member: WorkspaceMember = Depends(current
 def list_pipelines(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     ds = _datasets(db, member)
     rows = db.scalars(select(Pipeline).where(Pipeline.workspace_id == member.workspace_id).order_by(Pipeline.updated_at.desc())).all()
-    return [_out(db, p, ds) for p in rows]
+    ids = [p.published_version_id for p in rows if p.published_version_id]
+    versions = db.scalars(select(PipelineVersion).where(PipelineVersion.id.in_(ids))).all() if ids else []
+    out = [_out(db, p, ds) for p in rows]
+    del versions  # the session only remembers them while something holds them, and `_out` finds them there
+    return out
 
 
 @router.post("", response_model=PipelineOut, status_code=status.HTTP_201_CREATED)
@@ -250,6 +263,7 @@ def create_pipeline(body: PipelineIn, member: WorkspaceMember = Depends(current_
                  schedule=body.schedule, hour=body.hour, weekday=body.weekday, timezone=body.timezone, enabled=body.enabled,
                  interval_minutes=body.interval_minutes, cron=body.cron,
                  notify_on_failure=body.notify_on_failure, notify_on_success=body.notify_on_success,
+                 retry_policy=body.retry_policy.model_dump() if body.retry_policy else None,
                  project_id=check_project(db, member, body.project_id), generated_by_ai=action is not None, created_by=member.user_id)
     db.add(p)
     db.flush()
@@ -276,10 +290,19 @@ def update_pipeline(pid: str, body: PipelineIn, member: WorkspaceMember = Depend
         plans.require_feature(db, member, "engineering.pipeline_scheduling")
     p = _pipeline(db, member, pid)
     action = _ai_action(db, member, body.ai_action_id)
-    p.name, p.description, p.graph = body.name.strip(), body.description, _clean_graph(body.graph)
+    graph = _clean_graph(body.graph)
+    changed = not history.same_graph(graph, p.graph)
+
+    def timing() -> dict:
+        return {k: getattr(p, k) for k in ("schedule", "hour", "weekday", "timezone", "interval_minutes", "cron", "enabled", "retry_policy")}
+
+    was = timing()
+    p.name, p.description, p.graph = body.name.strip(), body.description, graph
     p.schedule, p.hour, p.weekday, p.timezone, p.enabled = body.schedule, body.hour, body.weekday, body.timezone, body.enabled
     p.interval_minutes, p.cron = body.interval_minutes, body.cron
     p.notify_on_failure, p.notify_on_success = body.notify_on_failure, body.notify_on_success
+    if "retry_policy" in body.model_fields_set:
+        p.retry_policy = body.retry_policy.model_dump() if body.retry_policy else None
     p.project_id = check_project(db, member, body.project_id)
     if action is not None:  # an AI change needs a fresh approval
         p.generated_by_ai, p.approved_at, p.approved_by = True, None, None
@@ -288,6 +311,11 @@ def update_pipeline(pid: str, body: PipelineIn, member: WorkspaceMember = Depend
         v = engine.publish(db, p, member.user_id, body.version_note)
         if v is not None:
             record_action(db, member, "pipeline.publish", "pipeline", p.id, {"version": v.number})
+    if changed or timing() != was:
+        record_action(db, member, "pipeline.update", "pipeline", p.id,
+                      {"steps_changed": changed, **({"schedule": {"before": was, "after": timing()}} if timing() != was else {})})
+    if changed and p.published_version_id is None:
+        p.created_by = member.user_id  # its schedule runs this draft, with the access of whoever wrote it
     db.commit()
     db.refresh(p)
     return _out(db, p, _datasets(db, member))
@@ -666,7 +694,7 @@ def publish_draft(pid: str, body: PublishIn, member: WorkspaceMember = Depends(c
     problems = engine.validate_graph(p.graph, _datasets(db, member))
     if problems:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Fix the draft before publishing: " + " ".join(problems[:3]))
-    v = engine.publish(db, p, member.user_id, body.note)
+    v = engine.publish(db, p, member.user_id, body.note, take_over=True)
     if v is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Nothing changed since the published version.")
     record_action(db, member, "pipeline.publish", "pipeline", p.id, {"version": v.number})

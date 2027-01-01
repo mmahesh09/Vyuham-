@@ -114,7 +114,7 @@ def test_the_api_warns_about_a_user_that_can_write(client, engine, fake_db, monk
     assert conn["can_write"] is True and conn["on_replica"] is False
     assert 'GRANT CONNECT ON DATABASE "shop"' in conn["read_only_sql"] and "s3cret" not in conn["read_only_sql"]
     # Once they switch to a read-only user, a check clears it.
-    monkeypatch.setattr("app.routers.connections.check_access", lambda spec: Access(can_write=False, on_replica=True))
+    monkeypatch.setattr("app.connection_health.check_access", lambda spec: Access(can_write=False, on_replica=True))
     checked = client.post(f"/connections/{conn['id']}/check").json()
     assert checked["can_write"] is False and checked["on_replica"] is True and checked["read_only_sql"] is None
 

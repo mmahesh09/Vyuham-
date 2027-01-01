@@ -161,7 +161,9 @@ def _record_failure(
         ds.sync_error, ds.sync_finished_at = message[:500], at
     conn = db.get(Connection, connection_id, populate_existing=True) if connection_id else None
     if conn is not None and connection_failed:
-        conn.status, conn.last_error, conn.last_checked_at = "error", message[:500], at
+        from app.connection_health import mark_failing
+
+        mark_failing(db, conn, message, at)
     db.commit()
 
 

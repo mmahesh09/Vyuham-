@@ -12,7 +12,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { useDatasets } from "@/features/datasets/api";
 import {
   checkGraph, errorText, previewStep, useOptimize, usePipeline, usePipelineAction, useSavePipeline, useStepTypes,
-  type PGraph, type PNode, type Pipeline, type PipelineRun, type Preview, type StepConfig,
+  type PGraph, type PNode, type Pipeline, type PipelineRun, type Preview, type RetryPolicy, type StepConfig,
 } from "@/features/platform/api";
 import { Chip, ErrorLine, SectionTitle } from "@/features/platform/ui";
 
@@ -21,7 +21,7 @@ import { PipelineCanvas } from "./pipeline-canvas";
 import { RunAfterField } from "./run-after-field";
 import { RunsPanel } from "./runs-panel";
 import { DAYS, localZone } from "./schedule";
-import { EveryField, SchedulePreviewLine } from "./schedule-fields";
+import { EveryField, RetryField, SchedulePreviewLine } from "./schedule-fields";
 import { StepInspector } from "./step-forms";
 import { useHistory } from "./use-history";
 import { VersionsPanel } from "./versions-panel";
@@ -36,7 +36,7 @@ type Settings = {
   name: string; schedule: Pipeline["schedule"]; hour: number; weekday: number; timezone: string; enabled: boolean;
   /** For "interval" and "cron"; kept while switching kinds so nothing typed is lost. */
   intervalMinutes: number; cron: string;
-  notify: boolean; notifySuccess: boolean;
+  notify: boolean; notifySuccess: boolean; retry: RetryPolicy | null;
 };
 const DEFAULT_CRON = "0 9 * * 1-5";
 
@@ -64,7 +64,7 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
   const graph = history.value;
   const [settings, setSettings] = useState<Settings>({
     name: draft?.name ?? "", schedule: draft?.schedule ?? "manual", hour: draft?.hour ?? 6, weekday: 0, timezone: "UTC", enabled: true,
-    intervalMinutes: 60, cron: DEFAULT_CRON, notify: true, notifySuccess: false,
+    intervalMinutes: 60, cron: DEFAULT_CRON, notify: true, notifySuccess: false, retry: null,
   });
   const [savedKey, setSavedKey] = useState<string | null>(null);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -85,7 +85,7 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
     history.reset(g);
     const s: Settings = p
       ? { name: p.name, schedule: p.schedule, hour: p.hour, weekday: p.weekday, timezone: p.timezone, enabled: p.enabled, intervalMinutes: p.interval_minutes ?? 60,
-          cron: p.cron ?? DEFAULT_CRON, notify: p.notify_on_failure, notifySuccess: p.notify_on_success }
+          cron: p.cron ?? DEFAULT_CRON, notify: p.notify_on_failure, notifySuccess: p.notify_on_success, retry: p.retry_policy ?? null }
       : { ...settings, timezone: localZone() }; // a new pipeline runs on the creator's clock
     setSettings(s);
     setSavedKey(p ? keyOf(g, s) : null);
@@ -111,7 +111,7 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
   const body = (publish: boolean) => ({
     name: settings.name.trim() || "Untitled pipeline", graph: normalize(graph), schedule: settings.schedule, hour: settings.hour, weekday: settings.weekday,
     timezone: settings.timezone, interval_minutes: settings.schedule === "interval" ? settings.intervalMinutes : null,
-    cron: settings.schedule === "cron" ? settings.cron : null, enabled: settings.enabled, notify_on_failure: settings.notify, notify_on_success: settings.notifySuccess, ai_action_id: aiActionId, publish,
+    cron: settings.schedule === "cron" ? settings.cron : null, enabled: settings.enabled, notify_on_failure: settings.notify, notify_on_success: settings.notifySuccess, retry_policy: settings.retry, ai_action_id: aiActionId, publish,
   });
   const doSave = (publish: boolean) =>
     save.mutate(body(publish), {
@@ -188,6 +188,7 @@ export function PipelineEditor({ pipelineId, draft }: Props) {
           </label>
         )}
         {settings.schedule !== "manual" && <SchedulePreviewLine settings={settings} />}
+        <RetryField value={settings.retry} onChange={(v) => set("retry", v)} />
         <div className="flex flex-col gap-1 self-center text-[12px] text-muted">
           {settings.schedule !== "manual" && (
             <label className="flex items-center gap-2" title="Off keeps the schedule's settings but starts no runs. You can still run it yourself.">

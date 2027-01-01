@@ -250,7 +250,7 @@ class _TraceIdFilter(logging.Filter):
         return True
 
 
-_LINK_TOKEN = re.compile(r"(/(?:public/dashboards|print/dashboards|report-files|invites)/)[^/?\s\"]+|([?&]secret=)[^&\s\"]+")
+_LINK_TOKEN = re.compile(r"(/(?:public/dashboards|print/dashboards|report-files|invites|invitations/lookup|hooks/refresh|ml/jobs)/)[^/?\s\"]+|([?&]secret=)[^&\s\"]+")
 
 
 def redact_link_tokens(text: str) -> str:

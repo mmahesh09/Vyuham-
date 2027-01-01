@@ -90,7 +90,7 @@ RULES: list[tuple[str, str, str]] = [
     ("GET", "/status", "60/minute"),  # public status page
 ]
 DEFAULT = "300/minute"
-ANONYMOUS_ROUTES = ("/enquiry", "/invitations/lookup/", "/public/", "/report-files/", "/print/", "/support/errors/", "/support/webhooks/", "/hooks/", "/kb/", "/status")
+ANONYMOUS_ROUTES = ("/enquiry", "/pilot-requests", "/invitations/lookup/", "/public/", "/report-files/", "/print/", "/support/errors/", "/support/webhooks/", "/hooks/", "/kb/", "/status")
 
 
 def _rule(method: str, path: str) -> tuple[str, str] | None:

@@ -15,10 +15,11 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app import signing
+from app.audit import record_action
 from app.governance import access_for, covers, member_access, role_for_user
 from app.permissions import FULL_ACCESS
 from app.config import get_settings
@@ -124,10 +125,12 @@ def _editor(member: WorkspaceMember, what: str = "Saving reports") -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"{what} is for data engineers, admins and owners.")
 
 
+SOURCES = {"dashboard": Dashboard, "saved_query": SavedQuery, "dataset": Dataset}
+
+
 def _source_name(db: Session, member: WorkspaceMember, source: str, source_id: str) -> str:
     """The source's name; 404 if it isn't in this workspace (same answer for missing and foreign)."""
-    model = {"dashboard": Dashboard, "saved_query": SavedQuery, "dataset": Dataset}[source]
-    obj = db.get(model, source_id)
+    obj = db.get(SOURCES[source], source_id)
     if obj is None or obj.workspace_id != member.workspace_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"That {source.replace('_', ' ')} doesn't exist")
     if hasattr(obj, "visibility"):  # someone else's private dashboard or query can't be exported either
@@ -187,8 +190,13 @@ def _report(db: Session, member: WorkspaceMember, rid: str) -> Report:
     return r
 
 
-def _report_out(db: Session, r: Report, member: WorkspaceMember) -> ReportOut:
-    last = db.scalar(select(ReportRun).where(ReportRun.report_id == r.id).order_by(ReportRun.created_at.desc()).limit(1))
+def _last_runs(db: Session, reports: list[Report]) -> dict[str, ReportRun]:
+    place = func.row_number().over(partition_by=ReportRun.report_id, order_by=(ReportRun.created_at.desc(), ReportRun.id))
+    ranked = select(ReportRun.id, place.label("place")).where(ReportRun.report_id.in_([r.id for r in reports])).subquery()
+    return {run.report_id: run for run in db.scalars(select(ReportRun).join(ranked, ranked.c.id == ReportRun.id).where(ranked.c.place == 1))}
+
+
+def _report_out(db: Session, r: Report, member: WorkspaceMember, last: ReportRun | None = None) -> ReportOut:
     try:
         source_name = _source_name(db, member, r.source, r.source_id)
     except HTTPException:
@@ -251,8 +259,13 @@ def download_link(run: ReportRun) -> str:
 def list_reports(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     rows = db.scalars(
         select(Report).where(Report.workspace_id == member.workspace_id, visible_clause(Report, member)).order_by(Report.updated_at.desc())
-    )
-    return [_report_out(db, r, member) for r in rows]
+    ).all()
+    last = _last_runs(db, rows) if rows else {}
+    sources = [db.scalars(select(model).where(model.id.in_([r.source_id for r in rows if r.source == kind]))).all()
+               for kind, model in SOURCES.items()]  # loaded once here, so `_source_name` finds them in the session
+    out = [_report_out(db, r, member, last.get(r.id)) for r in rows]
+    del sources  # the session only remembers them while something holds them
+    return out
 
 
 @router.post("/reports", response_model=ReportOut, status_code=status.HTTP_201_CREATED)
@@ -263,6 +276,8 @@ def create_report(body: ReportIn, member: WorkspaceMember = Depends(current_memb
                format=body.format, options=body.options.model_dump(mode="json"), created_by=user.id, updated_by=user.id,
                visibility=body.visibility or "workspace")
     db.add(r)
+    db.flush()
+    record_action(db, member, "report.create", "report", r.id, {"name": r.name, "source": r.source, "format": r.format, "visibility": r.visibility})
     db.commit()
     track("report_created", {"source": body.source, "format": body.format})
     return _report_out(db, r, member)
@@ -270,7 +285,8 @@ def create_report(body: ReportIn, member: WorkspaceMember = Depends(current_memb
 
 @router.get("/reports/{rid}", response_model=ReportOut)
 def get_report(rid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    return _report_out(db, _report(db, member, rid), member)
+    r = _report(db, member, rid)
+    return _report_out(db, r, member, _last_runs(db, [r]).get(r.id))
 
 
 @router.put("/reports/{rid}", response_model=ReportOut)
@@ -281,8 +297,9 @@ def update_report(rid: str, body: ReportIn, member: WorkspaceMember = Depends(cu
     r.name, r.source, r.source_id, r.format, r.options = body.name, body.source, body.source_id, body.format, body.options.model_dump(mode="json")
     set_visibility(r, member, body.visibility)
     touched(r, member)
+    record_action(db, member, "report.update", "report", r.id, {"name": r.name, "source": r.source, "format": r.format, "visibility": r.visibility})
     db.commit()
-    return _report_out(db, r, member)
+    return _report_out(db, r, member, _last_runs(db, [r]).get(r.id))
 
 
 @router.delete("/reports/{rid}", status_code=status.HTTP_204_NO_CONTENT)
@@ -292,6 +309,7 @@ def delete_report(rid: str, member: WorkspaceMember = Depends(current_membership
     # Its files stay in the history until they expire. Unlink them here rather than relying on
     # ON DELETE SET NULL, which SQLite (local dev) doesn't enforce.
     db.execute(update(ReportRun).where(ReportRun.report_id == r.id).values(report_id=None))
+    record_action(db, member, "report.delete", "report", r.id, {"name": r.name})
     db.delete(r)
     db.commit()
 

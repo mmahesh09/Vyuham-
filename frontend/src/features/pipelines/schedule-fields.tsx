@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { errorText, schedulePreview, type Pipeline } from "@/features/platform/api";
+import { errorText, schedulePreview, type Pipeline, type RetryPolicy } from "@/features/platform/api";
 import { useDebounced } from "@/lib/use-debounced";
 
 /** "Every [15] [minutes|hours]", stored as minutes (5 to 1440: the server's limits). */
@@ -33,6 +33,35 @@ export function EveryField({ minutes, onChange }: { minutes: number; onChange: (
           <option value="minutes">minutes</option>
           <option value="hours">hours</option>
         </NativeSelect>
+      </div>
+    </div>
+  );
+}
+
+/** How often a failed run is tried again by itself, and how long it waits (the server's limits: 5 times, 60 minutes). */
+export function RetryField({ value, onChange }: { value: RetryPolicy | null; onChange: (v: RetryPolicy | null) => void }) {
+  const delays = [...new Set([1, 5, 15, 30, 60, value?.delay_minutes ?? 5])].sort((a, b) => a - b);
+  return (
+    <div className="flex flex-col gap-1 text-[12px] text-faint">
+      <span id="retry-label" title="Only failures that can clear up on their own, such as a database that couldn't be reached. Mistakes in a step aren't retried.">
+        If a run fails
+      </span>
+      <div className="flex gap-2" role="group" aria-labelledby="retry-label">
+        <NativeSelect
+          value={value?.max_retries ?? 0} aria-label="Automatic retries"
+          onChange={(e) => {
+            const times = Number(e.target.value);
+            onChange(times ? { max_retries: times, delay_minutes: value?.delay_minutes ?? 5 } : null);
+          }}
+        >
+          <option value={0}>Don’t retry</option>
+          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 1 ? "Retry once" : `Retry ${n} times`}</option>)}
+        </NativeSelect>
+        {value && (
+          <NativeSelect value={value.delay_minutes} aria-label="Wait before each retry" onChange={(e) => onChange({ ...value, delay_minutes: Number(e.target.value) })}>
+            {delays.map((m) => <option key={m} value={m}>after {m} min</option>)}
+          </NativeSelect>
+        )}
       </div>
     </div>
   );

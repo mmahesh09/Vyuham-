@@ -158,6 +158,9 @@ class Settings(BaseSettings):
     report_max_rows: int = 1_000_000
     # Predict a column (app/ml): labelled rows a model trains on at most; more are sampled. Sized for a 512 MB API.
     ml_max_train_rows: int = 20_000
+    # A pipeline run still going after this long is stopped and says so (app/pipelines.py). Below the worker's own
+    # limits (app/worker.py), so the run ends with a reason instead of being killed.
+    pipeline_max_seconds: int = 270
     # Rows a model in use predicts at most. Measured 2026-12-25: 250,000 rows peak at about 390 MB, 1,000,000 at 710 MB.
     ml_max_score_rows: int = 250_000
     # The same cap when a model trains in the customer's Kubeflow, which has its own memory (app/ml/kubeflow.py).

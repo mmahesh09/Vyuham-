@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app import plans
 from app.alerts import check_alert, run_automation
 from app.analytics.semantic import require_approved
+from app.audit import record_action
 from app.db import get_db
 from app.models import Alert, AlertEvent, Automation, Dashboard, Dataset, Notification, WorkspaceMember
 from app.notify import WebhookError, check_webhook_url
@@ -131,6 +132,12 @@ def _for_member(out, member: WorkspaceMember):
     return out
 
 
+def _reach(a: Alert | Automation) -> dict:
+    """Where it sends data, for the audit log: how many addresses, never which."""
+    c = a.channels or {}
+    return {"name": a.name, "enabled": a.enabled, "emails": len(c.get("emails") or []), "webhook": bool(c.get("webhook"))}
+
+
 def _alert(db: Session, member: WorkspaceMember, aid: str) -> Alert:
     a = db.get(Alert, aid)
     if a is None or a.workspace_id != member.workspace_id:
@@ -150,6 +157,8 @@ def create_alert(body: AlertIn, member: WorkspaceMember = Depends(current_member
     plans.require_feature(db, member, "analytics.alerts")
     a = Alert(workspace_id=member.workspace_id, created_by=member.user_id, **_validate_alert(db, member, body, user))
     db.add(a)
+    db.flush()
+    record_action(db, member, "alert.create", "alert", a.id, _reach(a))
     db.commit()
     db.refresh(a)
     track("alert_created")
@@ -164,6 +173,7 @@ def update_alert(aid: str, body: AlertIn, member: WorkspaceMember = Depends(curr
         setattr(a, k, v)
     a.state, a.last_error = "ok", None  # a changed rule starts fresh
     a.created_by = member.user_id  # and is checked with the access of whoever wrote it
+    record_action(db, member, "alert.update", "alert", a.id, _reach(a))
     db.commit()
     db.refresh(a)
     return a
@@ -172,7 +182,9 @@ def update_alert(aid: str, body: AlertIn, member: WorkspaceMember = Depends(curr
 @router.delete("/alerts/{aid}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_alert(aid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     _editor(member)
-    db.delete(_alert(db, member, aid))
+    a = _alert(db, member, aid)
+    record_action(db, member, "alert.delete", "alert", a.id, {"name": a.name})
+    db.delete(a)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -264,6 +276,8 @@ def create_automation(body: AutomationIn, member: WorkspaceMember = Depends(curr
     _editor(member)
     a = Automation(workspace_id=member.workspace_id, created_by=member.user_id, **_validate_automation(db, member, body, user))
     db.add(a)
+    db.flush()
+    record_action(db, member, "automation.create", "automation", a.id, {"kind": a.kind, **_reach(a)})
     db.commit()
     db.refresh(a)
     return a
@@ -276,6 +290,7 @@ def update_automation(aid: str, body: AutomationIn, member: WorkspaceMember = De
     for k, v in _validate_automation(db, member, body, user).items():
         setattr(a, k, v)
     a.created_by = member.user_id  # digests are built with the access of whoever last set them up
+    record_action(db, member, "automation.update", "automation", a.id, {"kind": a.kind, **_reach(a)})
     db.commit()
     db.refresh(a)
     return a
@@ -284,7 +299,9 @@ def update_automation(aid: str, body: AutomationIn, member: WorkspaceMember = De
 @router.delete("/automations/{aid}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_automation(aid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     _editor(member)
-    db.delete(_automation(db, member, aid))
+    a = _automation(db, member, aid)
+    record_action(db, member, "automation.delete", "automation", a.id, {"kind": a.kind, "name": a.name})
+    db.delete(a)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

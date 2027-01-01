@@ -69,6 +69,7 @@ def _frame(con: duckdb.DuckDBPyConnection, sql: str, params: list, max_rows: int
 
 def build(db: Session, ds: Dataset, sql: str, params_spec: list[dict] | None = None, run_as: str | None = None) -> Dataset:
     """(Re)build `ds` from a SELECT, reading only what `run_as` (default: the dataset's creator) may see. Raises MaterializeError or QueryError on a problem the person can fix."""
+    from app.column_rules import carry_rules, of_datasets, trace
     from app.routers.datasets import check_quota  # late: the router imports this module
 
     settings = get_settings()
@@ -85,6 +86,7 @@ def build(db: Session, ds: Dataset, sql: str, params_spec: list[dict] | None = N
     con = connect(ds.workspace_id, others, access=access_of_user(db, ds.workspace_id, run_as or ds.created_by))
     try:
         frame = _frame(con, bound_sql, values, settings.report_max_rows)
+        tables = of_datasets(others, con)
     except duckdb.Error as e:
         raise QueryError(f"The query failed: {duckdb_message(e)}") from e
     finally:
@@ -105,6 +107,7 @@ def build(db: Session, ds: Dataset, sql: str, params_spec: list[dict] | None = N
         raise MaterializeError(quota_message(e)) from e
     size = write_parquet(result.frame, Path(path))
     now = datetime.now(timezone.utc)
+    before = ds.columns
     ds.columns = [c.as_dict() for c in result.columns]
     ds.row_count = len(result.frame)
     ds.file_size = size
@@ -113,6 +116,7 @@ def build(db: Session, ds: Dataset, sql: str, params_spec: list[dict] | None = N
     ds.sync_error = None
     ds.origin = {"kind": "sql", "sql": sql, "params": params_spec}
     record_lineage(db, ds, sources, "sql")
+    carry_rules(db, ds, trace(bound_sql, tables, [c["name"] for c in ds.columns]), before)
     db.commit()
     return ds
 

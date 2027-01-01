@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -233,23 +234,31 @@ def test_rule(dataset_id: str, body: dict, member: WorkspaceMember = Depends(cur
     """Run a check once against the current data without saving it (the wizard's preview)."""
     from datetime import date as _date
 
+    from app.audit import log_query
     from app.models import QualityRule as _Rule
     from app.query import _run, view_name
 
+    require_editor(member)
     ds = owned_dataset(db, member, dataset_id)
     rule = _validated_rule(db, ds, body)
     probe = _Rule(id="preview", workspace_id=ds.workspace_id, dataset_id=ds.id, kind=rule.kind, column=rule.column,
                   params=rule.params, severity=rule.severity, blocking=rule.blocking)
     readable = list(db.scalars(select(Dataset).where(Dataset.workspace_id == ds.workspace_id))) if rule.kind in ("references", "sql") else [ds]
     con = connect_as(db, member, readable)
+    started, outcome = time.perf_counter(), "error"
     try:
         rows = int(_run(con, f"SELECT COUNT(*) FROM {view_name(ds.id)}", [], op="quality")[1][0][0])  # nosec B608 - server-built view name
         history = row_history(db, ds.id) if rule.kind == "anomaly" else None
-        return run_rule(con, probe, ds, rows, _date.today(), history=history)
+        result = run_rule(con, probe, ds, rows, _date.today(), history=history)
+        outcome = "error" if result.get("status") == "error" else "ok"
+        return result
     except QueryError as e:
         raise _unprocessable(str(e)) from e
     finally:
         con.close()
+        sql = (rule.params or {}).get("sql") if rule.kind == "sql" else None
+        log_query(db, member.workspace_id, member.user_id, "quality", started, outcome, sql=sql,
+                  datasets=readable if sql else None, ref_kind="dataset", ref_id=ds.id)
 
 
 @router.get("/datasets/{dataset_id}/quality/history")

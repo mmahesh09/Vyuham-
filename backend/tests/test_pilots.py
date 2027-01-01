@@ -50,6 +50,20 @@ def test_rate_limited_per_address(client):
     assert codes[:5] == [201] * 5 and codes[5] == 429
 
 
+def test_staff_get_a_limited_number_of_notices_a_day(client, engine, monkeypatch):
+    from app import email, ratelimit
+    from app.routers import pilots
+
+    monkeypatch.setattr(pilots, "NOTIFY_DAILY", "2/day")
+    sent = []
+    monkeypatch.setattr(email, "send", lambda *a, **k: sent.append(a) or 1)
+    ratelimit.reset()
+    codes = [client.post("/pilot-requests", json=FORM, headers={"x-forwarded-for": f"10.0.0.{i}"}).status_code for i in range(4)]
+    assert codes == [201] * 4 and len(sent) == 2
+    with Session(engine) as db:
+        assert db.query(PilotRequest).count() == 4  # every request is still kept
+
+
 def test_only_staff_see_and_update_requests(client, engine):
     client.post("/pilot-requests", json=FORM)
     login(client, engine, "u1")

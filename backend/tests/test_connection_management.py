@@ -41,7 +41,7 @@ def test_check_records_the_result(client, engine, fake_db, monkeypatch):  # noqa
     def refuse(spec):
         raise ConnectorError("The username or password was rejected.")
 
-    monkeypatch.setattr("app.routers.connections.list_tables", refuse)
+    monkeypatch.setattr("app.connection_health.list_tables", refuse)
     r = client.post(f"/connections/{conn['id']}/check").json()
     assert r["status"] == "error" and r["last_error"] == "The username or password was rejected."
     assert r["last_checked_at"] > conn["last_checked_at"]

@@ -1601,6 +1601,7 @@ RLS: protected (tenant_isolation policy)
 | `created_at` | timestamp with time zone | no |  |
 | `engine` | varchar(16) | yes |  |
 | `fallback_from` | varchar(16) | yes |  |
+| `error_category` | varchar(16) | yes |  |
 
 Indexes and unique constraints:
 

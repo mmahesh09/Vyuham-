@@ -1161,6 +1161,8 @@ class QueryExecution(Base):
     # Which engine answered (app/engines/router.py) and, after a failover, which one it took over from.
     engine: Mapped[str | None] = mapped_column(String(16))
     fallback_from: Mapped[str | None] = mapped_column(String(16))
+    # What kind of failure it was (app/audit.py `failure_kind`); null = it worked, or it ran before this was recorded.
+    error_category: Mapped[str | None] = mapped_column(String(16))
 
 
 class AuditLog(Base):
@@ -1263,7 +1265,7 @@ class Pipeline(Base):
     notify_on_failure: Mapped[bool] = mapped_column(Boolean, default=True)
     notify_on_success: Mapped[bool] = mapped_column(Boolean, default=False)
     # Retry failed runs by themselves: {"max_retries": 1-5, "delay_minutes": 1-60}. None = off.
-    # Only failures that can clear up on their own are retried (app/pipelines.py RETRYABLE).
+    # Only failures that can clear up on their own are retried (app/pipelines.py `after_failure`).
     retry_policy: Mapped[dict | None] = mapped_column(JSONType)
     # Run after other pipelines succeed: {"after": [pipeline ids], "since": iso time the list was set}.
     # Only upstream runs that finish after `since` count, so setting a trigger never replays old runs.
@@ -1320,7 +1322,7 @@ class PipelineRun(Base):
     bytes_read: Mapped[int | None] = mapped_column(BigInteger)  # Parquet bytes of the datasets the sources read
     peak_memory_bytes: Mapped[int | None] = mapped_column(BigInteger)  # DuckDB's own accounting, sampled after each step
     attempt: Mapped[int] = mapped_column(Integer, default=1)  # 1 + how many runs this one retries in a chain
-    error_category: Mapped[str | None] = mapped_column(String(16))  # definition | data | resource | dependency | cancelled | internal
+    error_category: Mapped[str | None] = mapped_column(String(16))  # definition | data | resource | dependency | timeout | cancelled | internal
     # trigger "upstream": the other pipeline's successful run that started this one.
     triggered_by_run_id: Mapped[str | None] = mapped_column(ForeignKey("pipeline_runs.id", ondelete="SET NULL"), index=True)
     # An automatic retry waits until then; the scheduler starts it (app/jobs.py).

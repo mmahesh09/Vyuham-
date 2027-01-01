@@ -23,6 +23,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app import files
+from app.audit import record_org_action
 from app.governance import member_access
 from app.query import connect, view_name
 from app.auth_tables import account_table, passkey_table, session_table, two_factor_table, user_table, verification_table
@@ -245,6 +246,8 @@ def delete_account(body: ConfirmIn, user: AuthUser = Depends(current_user), db: 
         ))
         if not others:
             _erase_organization(db, om.organization_id)  # nobody else uses it
+        else:  # the others can see that someone left this way, not who: the account is being erased
+            record_org_action(db, om.organization_id, None, "member.account_deleted", "member", None, {"role": om.role})
     db.execute(update(Task).where(Task.assignee_id == user.id).values(assignee_id=None))
     db.execute(delete(WorkspaceMember).where(WorkspaceMember.user_id == user.id))
     db.execute(delete(OrganizationMember).where(OrganizationMember.user_id == user.id))

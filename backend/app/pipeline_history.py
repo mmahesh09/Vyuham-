@@ -24,6 +24,7 @@ RECOMMENDATION = {
     "dependency": "A database, file or network call failed. This often passes on retry; retry the failed step.",
     "definition": "A step's definition doesn't match the data (a missing column or invalid SQL). Fix the step before retrying.",
     "data": "Some values couldn't be processed (types or failed checks). Fix the data or the step; a plain retry gives the same result.",
+    "timeout": "The run took too long. Filter or aggregate earlier, or split it into smaller pipelines.",
     "cancelled": "Someone cancelled the run. Start it again when ready.",
     "internal": "Something failed on our side. Retrying usually works; if it doesn't, contact support with the run id.",
 }

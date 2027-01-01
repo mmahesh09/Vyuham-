@@ -62,6 +62,7 @@ def fake_db(monkeypatch):
         return list(state["frame"].columns)
 
     monkeypatch.setattr("app.routers.connections.list_tables", list_tables)
+    monkeypatch.setattr("app.connection_health.list_tables", list_tables)
     monkeypatch.setattr("app.routers.connections.source_columns", source_columns)
     monkeypatch.setattr("app.sync.extract", extract)
     return {"calls": calls, "state": state}

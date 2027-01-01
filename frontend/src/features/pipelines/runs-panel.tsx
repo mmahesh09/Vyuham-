@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
-  formatBytes, formatMs, useAiStatus, useBackfill, useCompare, useInsights, usePipelineAction, usePipelineRuns,
+  formatBytes, formatMs, isWaitingRetry, useAiStatus, useBackfill, useCompare, useInsights, usePipelineAction, usePipelineRuns,
   type Debug, type PGraph, type PNode, type Pipeline, type PipelineRun, type StartRun, type StepRun,
 } from "@/features/platform/api";
 import { Chip, ErrorLine, SectionTitle, ago } from "@/features/platform/ui";
@@ -18,7 +18,7 @@ import { scheduleText } from "./schedule";
 
 const MODE_LABEL: Record<PipelineRun["mode"], string> = { all: "Whole pipeline", node: "One step", from: "From a step", retry: "Retry", backfill: "Backfill window" };
 const CATEGORY_LABEL: Record<string, string> = {
-  definition: "Step definition", data: "Data", resource: "Size or memory limit", dependency: "Database, file or network", cancelled: "Cancelled", internal: "Our side",
+  definition: "Step definition", data: "Data", resource: "Size or memory limit", dependency: "Database, file or network", timeout: "Time limit", cancelled: "Cancelled", internal: "Our side",
 };
 
 type Props = {
@@ -42,7 +42,7 @@ export function RunsPanel({ pipeline, nodes, selected, onApplyFix, onShowRun }: 
   const [useDraft, setUseDraft] = useState(false);
   const [backfillOpen, setBackfillOpen] = useState(false);
   const open = runs.data?.find((r) => r.id === openId) ?? runs.data?.[0];
-  const active = runs.data?.find((r) => r.status === "queued" || r.status === "running");
+  const active = runs.data?.find((r) => (r.status === "queued" || r.status === "running") && !isWaitingRetry(r));
   const label = (id: string) => nodes.find((n) => n.id === id)?.data.label ?? id;
   const blocked = pipeline.needs_approval || (useDraft ? pipeline.problems.length > 0 : false);
   const start = (body: StartRun = {}) =>
@@ -100,7 +100,7 @@ export function RunsPanel({ pipeline, nodes, selected, onApplyFix, onShowRun }: 
                       {MODE_LABEL[r.mode] ?? r.mode} · {r.version_number ? `v${r.version_number}` : "draft"} · {formatMs(r.duration_ms)}{r.attempt > 1 ? ` · attempt ${r.attempt}` : ""}
                     </span>
                   </span>
-                  <Chip tone={r.status} />
+                  <Chip tone={r.status}>{isWaitingRetry(r) ? "Retry waiting" : undefined}</Chip>
                 </button>
               </li>
             ))}
@@ -152,9 +152,9 @@ function RunDetail({ run, label, nodes, onRetry, onCancel, onDebug, debugging, d
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        <Chip tone={run.status} />
+        <Chip tone={run.status}>{isWaitingRetry(run) ? "Retry waiting" : undefined}</Chip>
         <span className="text-muted">
-          {MODE_LABEL[run.mode] ?? run.mode}{run.target_node ? `: ${label(run.target_node)}` : ""} · {run.version_number ? `version ${run.version_number}` : "unpublished draft"} · started {run.trigger === "upstream" ? "after another pipeline succeeded" : run.trigger}
+          {MODE_LABEL[run.mode] ?? run.mode}{run.target_node ? `: ${label(run.target_node)}` : ""} · {run.version_number ? `version ${run.version_number}` : "unpublished draft"} · {isWaitingRetry(run) ? "starts" : "started"} {run.trigger === "upstream" ? "after another pipeline succeeded" : run.trigger === "retry" ? "as an automatic retry" : run.trigger}
           {run.options?.partition ? ` · window ${run.options.partition.from} to ${run.options.partition.to}` : ""}
         </span>
         {(run.status === "queued" || run.status === "running") && (
@@ -171,6 +171,12 @@ function RunDetail({ run, label, nodes, onRetry, onCancel, onDebug, debugging, d
         <Metric label="Peak memory" value={run.peak_memory_bytes ? formatBytes(run.peak_memory_bytes) : "—"} hint="DuckDB's own memory accounting, sampled after each step" />
         <Metric label="Attempt" value={String(run.attempt)} />
       </div>
+      {isWaitingRetry(run) && (
+        <p className="text-[13px] text-muted">
+          The run before this one failed. This automatic retry starts at about{" "}
+          {new Date(run.not_before!).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} and repeats only the steps that didn’t finish.
+        </p>
+      )}
       {run.error && (
         <p className="text-[13px] text-accent">
           {run.error_category && <span className="mr-1 rounded bg-accent/10 px-1.5 py-0.5 text-[11px]">{CATEGORY_LABEL[run.error_category] ?? run.error_category}</span>}

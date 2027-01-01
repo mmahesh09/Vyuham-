@@ -28,7 +28,8 @@ each scheduler pass, and `trigger_cycle` refuses a loop.
 
 from __future__ import annotations
 
-
+import hashlib
+import json
 import logging
 import re
 import shutil
@@ -44,7 +45,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 import pyarrow.parquet as pq
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -360,25 +361,63 @@ class _Log:
         self.put(node_id, e)
 
 
+def runs_as(db: Session, p: Pipeline) -> str | None:
+    """Whose access a run nobody started by hand (a schedule, an upstream pipeline) reads with: whoever published the
+    version it runs. A pipeline that was never published runs its draft, as the last person to change that draft
+    (`created_by`, see routers/pipelines.py). None when that person's account is gone: a viewer's access."""
+    v = db.get(PipelineVersion, p.published_version_id) if p.published_version_id else None
+    return v.created_by if v is not None else p.created_by
+
+
+ACCESS_FILE = "access"  # beside a run's saved step results: which access rules they were read under
+
+
+def _access_key(access: dict) -> str:
+    rules = {i: [a.hidden, sorted(a.columns.items())] for i, a in access.items() if a.hidden or a.columns}
+    return hashlib.sha256(json.dumps(rules, sort_keys=True).encode()).hexdigest()
+
+
+def _access_note(run: PipelineRun, graph: dict, datasets: list[Dataset], access: dict) -> str:
+    """Why a column or table a step names may be missing, when the run reads with less than full access. Never names it."""
+    used = {d.id for n in nodes_of(graph) if step_type(n) == "destination" for d in _source_datasets(graph, n["id"], datasets)}
+    if not any(i in access and (access[i].hidden or "hide" in access[i].columns.values()) for i in used):
+        return ""
+    if run.trigger in ("schedule", "upstream"):
+        return (" This run reads with the access of the person who published it, and some of this data is hidden from them."
+                " Someone who can see all of it needs to publish the pipeline again.")
+    return " This run reads with the access of the person who started it, and some of this data is hidden from them."
+
+
 ACTIVE = ("queued", "running")
 ALREADY_RUNNING = "This pipeline is already running."
 
 
 def has_active_run(db: Session, pipeline_id: str) -> bool:
-    return db.scalar(select(PipelineRun.id).where(PipelineRun.pipeline_id == pipeline_id, PipelineRun.status.in_(ACTIVE)).limit(1)) is not None
+    """Queued or running. An automatic retry waiting for its time doesn't count: a new run replaces it."""
+    return db.scalar(select(PipelineRun.id).where(PipelineRun.pipeline_id == pipeline_id, PipelineRun.status.in_(ACTIVE),
+                                                  ~WAITING_RETRY).limit(1)) is not None
+
+
+WAITING_RETRY = and_(PipelineRun.status == "queued", PipelineRun.not_before.is_not(None))
+
+
+def drop_waiting_retry(db: Session, pipeline_id: str, why: str) -> None:
+    db.execute(update(PipelineRun).where(PipelineRun.pipeline_id == pipeline_id, WAITING_RETRY).values(
+        status="cancelled", finished_at=_now(), error=f"Cancelled: {why}", error_category="cancelled").execution_options(synchronize_session=False))
 
 
 def start_run(
     db: Session, p: Pipeline, trigger: str, user_id: str | None, only_steps: list[str] | None = None, retry_of: str | None = None,
     options: dict | None = None, *, mode: str | None = None, target_node: str | None = None, use_draft: bool = False,
-    backfill_id: str | None = None,
+    backfill_id: str | None = None, not_before: datetime | None = None, repeat: PipelineRun | None = None,
 ) -> PipelineRun:
     """Queue a run. Over the plan's daily run allowance, a person gets 402; a scheduled run is recorded as
     skipped with the reason (and never executed), so the schedule's history shows what happened. The same goes
     for a pipeline that already has an active run (409 for a person): the database allows only one.
 
     It runs the published version (frozen here, so later edits never change a run in progress), or the draft
-    when `use_draft` (testing an edit before publishing).
+    when `use_draft` (testing an edit before publishing), or exactly what `repeat` ran. With `not_before` it waits
+    until then for the scheduler (an automatic retry); any other start replaces a retry that is waiting.
     """
     from fastapi import HTTPException
 
@@ -393,16 +432,21 @@ def start_run(
         status, error = "skipped", e.detail["message"][:500]
     version = None if use_draft or not p.published_version_id else db.get(PipelineVersion, p.published_version_id)
     graph = version.graph if version is not None else p.graph
+    version_id = version.id if version is not None else None
+    if repeat is not None:
+        graph, version_id = repeat.graph or graph, repeat.version_id
     prev = db.get(PipelineRun, retry_of) if retry_of else None
     run = PipelineRun(
         workspace_id=p.workspace_id, pipeline_id=p.id, trigger=trigger, status=status, created_by=user_id,
         only_steps=only_steps, retry_of=retry_of, graph=graph, options=options or None, error=error,
-        version_id=version.id if version is not None else None,
+        version_id=version_id, not_before=not_before,
         mode=mode or ("retry" if retry_of else "all"), target_node=target_node, backfill_id=backfill_id,
         attempt=(prev.attempt or 1) + 1 if prev is not None else 1,
         steps={n["id"]: {"status": "pending", "logs": []} for n in nodes_of(graph)},
     )
     pipeline_id = p.id
+    if status == "queued":
+        drop_waiting_retry(db, pipeline_id, "a newer run was started instead.")
     db.add(run)
     try:
         db.commit()
@@ -424,11 +468,11 @@ REUSE_LOOKBACK_RUNS = 20
 
 
 class _CancelWatch:
-    """Watches the run's cancel flag from its own database session and interrupts DuckDB when it's set,
-    so a long step stops mid-way. Between steps the executor also checks the flag itself.
+    """Watches the clock and the run's cancel flag, and interrupts DuckDB when time is up or someone cancels,
+    so a long step stops mid-way. Between steps the executor also checks both itself.
 
-    Not started for a single shared test connection (StaticPool): a second session on it would end the
-    run's own transaction. Production pools give each session its own connection.
+    The flag is read in a database session of its own, except on a single shared test connection (StaticPool):
+    a second session on it would end the run's own transaction.
     """
 
     def __init__(self, db: Session, run_id: str, con) -> None:
@@ -436,29 +480,34 @@ class _CancelWatch:
 
         self.bind, self.run_id, self.con = db.get_bind(), run_id, con
         self.requested = False
+        self.deadline = time.monotonic() + get_settings().pipeline_max_seconds
+        self.timed_out = False
         self._cursors: set = set()  # connections of steps running in parallel; interrupted with `con`
         self._lock = threading.Lock()
         self._stop = threading.Event()
-        self._thread = None if isinstance(getattr(self.bind, "pool", None), StaticPool) else threading.Thread(target=self._loop, daemon=True)
+        self._own_session = not isinstance(getattr(self.bind, "pool", None), StaticPool)
+        self._thread = threading.Thread(target=self._loop, daemon=True)
 
     def start(self) -> "_CancelWatch":
-        if self._thread is not None:
-            self._thread.start()
+        self._thread.start()
         return self
+
+    def _out_of_time(self) -> bool:
+        if not self.requested and time.monotonic() >= self.deadline:
+            self.timed_out = True
+        return self.timed_out
 
     def _loop(self) -> None:
         while not self._stop.wait(CANCEL_POLL_SECONDS):
-            try:
-                with Session(self.bind) as s:
-                    s.info["rls_bypass"] = True  # trusted background code, like the worker
-                    flag = s.scalar(select(PipelineRun.cancel_requested).where(PipelineRun.id == self.run_id))
-            except Exception:  # a missed poll is retried; the between-steps check still applies
-                logger.warning("couldn't check whether run %s was cancelled", self.run_id, exc_info=True)
-                continue
-            if flag:
-                self.requested = True
+            if not self._out_of_time() and not self.requested and self._own_session:
+                try:
+                    with Session(self.bind) as s:
+                        s.info["rls_bypass"] = True  # trusted background code, like the worker
+                        self.requested = bool(s.scalar(select(PipelineRun.cancel_requested).where(PipelineRun.id == self.run_id)))
+                except Exception:  # a missed poll is retried; the between-steps check still applies
+                    logger.warning("couldn't check whether run %s was cancelled", self.run_id, exc_info=True)
+            if self.requested or self.timed_out:  # until the run ends: a step has several queries, and one interrupt stops one
                 self.interrupt()
-                return
 
     def track(self, cur) -> None:
         with self._lock:
@@ -478,7 +527,8 @@ class _CancelWatch:
                 logger.warning("couldn't interrupt run %s", self.run_id, exc_info=True)
 
     def check(self, db: Session) -> bool:
-        if not self.requested:
+        """Someone cancelled. (`timed_out` is kept up to date too.)"""
+        if not self.requested and not self._out_of_time():
             self.requested = bool(db.scalar(select(PipelineRun.cancel_requested).where(PipelineRun.id == self.run_id)))
         return self.requested
 
@@ -501,6 +551,35 @@ def _quality_gate(db: Session, node: dict, datasets: list[Dataset]) -> None:
     gate = blocked_datasets(db, ids)
     if gate:
         raise PipelineError(next(iter(gate.values())))
+
+
+EXPECTED = (PipelineError, QueryError, duckdb.Error, ValueError, OSError)  # failures with a message for the person
+OUT_OF_TIME = "The run took longer than the {} it may take, so it was stopped. Filter or aggregate earlier, or split it into smaller pipelines."
+
+
+def _time_limit() -> str:
+    s = get_settings().pipeline_max_seconds
+    return f"{round(s / 60, 1):g} minutes" if s >= 60 else f"{s} seconds"
+
+
+def _step_message(err: BaseException) -> str:
+    """What the person reads about a failed step. An unexpected error is reported to us, and they get its reference."""
+    if isinstance(err, duckdb.Error):
+        return duckdb_message(err)
+    if isinstance(err, EXPECTED) and not isinstance(err, OSError):
+        return str(err)
+    from app.errors import capture
+
+    what = "A file couldn't be read or written" if isinstance(err, OSError) else "Something went wrong on our side"
+    return f"{what}. If it happens again, send support this reference: {capture(err, 'app.pipelines')}"
+
+
+def safe_to_repeat(run: PipelineRun, unfinished: tuple[str, ...] = ("running",)) -> bool:
+    """Whether running the unfinished steps again can't write rows twice. Every write mode but append replaces or
+    skips what is there already, and nobody can tell whether an append that broke off had written its rows."""
+    steps = run.steps or {}
+    return not any(step_type(n) == "destination" and config(n).get("mode") == "append" and (steps.get(n["id"]) or {}).get("status") in unfinished
+                   for n in nodes_of(run.graph or {}))
 
 
 def error_category(err: BaseException) -> str:
@@ -589,8 +668,9 @@ def _targets(run: PipelineRun, graph: dict, order: list[str], nodes: dict[str, d
     return targets, ancestors(graph, targets) - targets
 
 
-def _reusable(db: Session, run: PipelineRun, graph: dict, node_id: str) -> PipelineRun | None:
-    """An earlier run whose result for this step is still on disk and was made by the same definition."""
+def _reusable(db: Session, run: PipelineRun, graph: dict, node_id: str, access_key: str) -> PipelineRun | None:
+    """An earlier run whose result for this step is still on disk, was made by the same definition, and was read
+    under the same access rules (or its rows could show this run's reader what is hidden from them)."""
     want = fingerprint(graph, node_id)
     if run.retry_of:
         candidates = [db.get(PipelineRun, run.retry_of)]
@@ -602,7 +682,10 @@ def _reusable(db: Session, run: PipelineRun, graph: dict, node_id: str) -> Pipel
     for prev in candidates:
         if prev is None or (prev.steps or {}).get(node_id, {}).get("status") != "success":
             continue
-        if not (run_dir(run.workspace_id, prev.id) / f"{node_id}.parquet").exists():
+        saved = run_dir(run.workspace_id, prev.id)
+        if not (saved / f"{node_id}.parquet").exists() or not (saved / ACCESS_FILE).exists():
+            continue
+        if (saved / ACCESS_FILE).read_text() != access_key:
             continue
         if prev.graph and node_id in {n["id"] for n in nodes_of(prev.graph)} and fingerprint(prev.graph, node_id) == want:
             return prev
@@ -641,6 +724,8 @@ def _compute_step(con, watch: "_CancelWatch", node: dict, graph: dict, nodes: di
     try:
         if watch.requested:
             raise duckdb.InterruptException("The run was cancelled.")
+        if watch.timed_out:
+            raise duckdb.InterruptException("The run is out of time.")
         node_id, t, c, name = node["id"], step_type(node), config(node), step_name(node)
         label = (node.get("data") or {}).get("label") or name
         ins = [output_table(nodes, s, h) for s, h in data_inputs(graph, nodes, node_id)]
@@ -673,7 +758,45 @@ def _compute_step(con, watch: "_CancelWatch", node: dict, graph: dict, nodes: di
 
 
 def execute(db: Session, run: PipelineRun) -> PipelineRun:
-    """Run a queued pipeline run to the end. Errors are recorded on the run and its steps, not raised."""
+    """Run a queued pipeline run to the end. Errors are recorded on the run and its steps, not raised.
+
+    Whatever goes wrong, a run this call started never stays "running": that would block the pipeline's next run.
+    """
+    run_id, started = run.id, time.perf_counter()
+    try:
+        return _execute(db, run)
+    except Exception as err:
+        db.rollback()
+        run = db.get(PipelineRun, run_id, populate_existing=True)
+        p = db.get(Pipeline, run.pipeline_id) if run is not None else None
+        if p is None or run.status != "running":
+            raise
+        message, again = _step_message(err), safe_to_repeat(run)
+        _close_steps(run, message)
+        run.error_category = error_category(err) if isinstance(err, EXPECTED) else "internal"
+        return _finish(db, run, p, "failed", message, started, can_retry=again)
+
+
+def _close_steps(run: PipelineRun, message: str) -> None:
+    """No step of a run that is over stays "running" or "pending"."""
+    run.steps = {i: {**s, "status": "failed", "error": message} if s.get("status") == "running"
+                 else {**s, "status": "skipped"} if s.get("status") == "pending" else s for i, s in (run.steps or {}).items()}
+
+
+def close_stopped(db: Session, run: PipelineRun, message: str, now: datetime) -> None:
+    """End a run that nothing is working on any more (its server restarted), and retry it if the pipeline does that."""
+    again = safe_to_repeat(run)
+    _close_steps(run, message)
+    run.status, run.error, run.error_category, run.finished_at = "failed", message, "internal", now
+    p = db.get(Pipeline, run.pipeline_id)
+    if p is not None:
+        p.last_run_at, p.last_status = now, "failed"
+    db.commit()
+    if p is not None:
+        after_failure(db, p, run, again)
+
+
+def _execute(db: Session, run: PipelineRun) -> PipelineRun:
     if run.status == "skipped":  # over the plan's daily allowance: recorded, not run
         return run
     from app.audit import log_query
@@ -715,16 +838,19 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
     targets, inputs_needed = _targets(run, graph, order, nodes)
     partition = (run.options or {}).get("partition")
     by_id = {d.id: d for d in datasets}
-    # The person who started it (or created the pipeline) decides what the steps may read.
-    role = role_for_user(db, run.workspace_id, run.created_by or p.created_by)
-    con = connect(run.workspace_id, datasets, access=access_for(db, run.workspace_id, role))
+    # The person who started it (or published it, when nobody did) decides what the steps may read.
+    access = access_for(db, run.workspace_id, role_for_user(db, run.workspace_id, run.created_by or runs_as(db, p)))
+    access_key = _access_key(access)
+    con = connect(run.workspace_id, datasets, access=access)
     watch = _CancelWatch(db, run.id, con).start()
     out_dir = run_dir(run.workspace_id, run.id)
     out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / ACCESS_FILE).write_text(access_key)
     total_written = rows_read = rows_rejected = bytes_read = 0
     peak_memory: int | None = None
     failed: str | None = None
     category: str | None = None
+    can_retry = False  # the failure can clear by itself, so running it again may work
     cancelled = False
     partitioned_any = False
     try:
@@ -739,19 +865,26 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
                 done.add(node_id)
 
             def fail(node_id: str, err: BaseException, t0: float) -> None:
-                nonlocal cancelled, failed, category
+                nonlocal cancelled, failed, category, can_retry
                 ms = int((time.perf_counter() - t0) * 1000)
                 e = log.step(node_id)
-                if watch.requested or isinstance(err, duckdb.InterruptException):
+                late = watch.timed_out and isinstance(err, duckdb.InterruptException)
+                if not late and (watch.requested or isinstance(err, duckdb.InterruptException)):
                     cancelled = True
                     log.put(node_id, {**e, "status": "cancelled", "logs": [*(e.get("logs") or []), "Stopped: the run was cancelled."],
                                       "duration_ms": ms})
                     return
                 label = (nodes[node_id].get("data") or {}).get("label") or step_name(nodes[node_id])
-                msg = duckdb_message(err) if isinstance(err, duckdb.Error) else str(err)
-                category = category or error_category(err)
+                kind = "timeout" if late else error_category(err)
+                msg = OUT_OF_TIME.format(_time_limit()) if late else _step_message(err)
+                if isinstance(err, (duckdb.BinderException, duckdb.CatalogException)):
+                    msg += _access_note(run, graph, datasets, access)
+                if not failed:  # the first failure is the run's
+                    category, can_retry = kind, kind in ("dependency", "internal") or isinstance(err, duckdb.OutOfMemoryException)
+                    if step_type(nodes[node_id]) == "destination" and config(nodes[node_id]).get("mode") == "append":
+                        can_retry = False  # it may have written its rows already (`safe_to_repeat`)
                 e["logs"] = [*(e.get("logs") or []), f"Error: {msg}"]
-                log.put(node_id, {**e, "status": "failed", "error": msg[:1000], "error_category": error_category(err), "duration_ms": ms})
+                log.put(node_id, {**e, "status": "failed", "error": msg[:1000], "error_category": kind, "duration_ms": ms})
                 failed = failed or f'"{label}": {msg}'[:900]
 
             def start(node_id: str) -> None:
@@ -767,14 +900,14 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
                 t0 = time.perf_counter()
                 try:
                     # A retry writes only what the run it retries didn't: appending a finished table again repeats its rows.
-                    if t == "destination" and run.retry_of and (node_id in inputs_needed or run.trigger == "schedule"):
+                    if t == "destination" and run.retry_of and (node_id in inputs_needed or run.trigger == "schedule" or run.not_before):
                         before = db.get(PipelineRun, run.retry_of)
                         entry = ((before.steps if before else None) or {}).get(node_id) or {}
                         if entry.get("status") == "success":
                             log.line(node_id, "Already written by the run this one retries, so it wasn't written again.")
                             return settle(node_id, {**log.step(node_id), "status": "success", "rows": entry.get("rows"), "reused": True,
                                                     "reused_from": before.id, "duration_ms": 0})
-                    prev = _reusable(db, run, graph, node_id) if node_id in inputs_needed else None
+                    prev = _reusable(db, run, graph, node_id, access_key) if node_id in inputs_needed else None
                     if prev is not None:
                         name = step_name(node)
                         for suffix in ("", ps.ELSE_SUFFIX):
@@ -799,7 +932,7 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
                     if t == "sql" and config(node).get("python"):
                         log.line(node_id, "Ran the SQL version of this step (the Python version is for export).")
                     _quality_gate(db, node, datasets)
-                except (PipelineError, QueryError, duckdb.Error, ValueError, OSError) as err:
+                except Exception as err:  # noqa: BLE001 - recorded on the step, and reported when it's ours
                     return fail(node_id, err, t0)
                 fut = pool.submit(_compute_step, con, watch, node, graph, nodes, partition, out_dir, _BufferLog(log.step(node_id)))
                 running[fut] = (node_id, t0)
@@ -809,7 +942,7 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
                 node_id, t0 = running.pop(fut)
                 try:
                     res = fut.result()
-                except (PipelineError, QueryError, duckdb.Error, ValueError, OSError) as err:
+                except Exception as err:  # noqa: BLE001 - as above
                     return fail(node_id, err, t0)
                 node = nodes[node_id]
                 t = step_type(node)
@@ -818,6 +951,8 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
                     rows_read += res["rows"]
                     ds = by_id.get(config(node).get("dataset_id"))
                     bytes_read += (ds.file_size or 0) if ds else 0
+                    if ds is not None and ds.id in access and set(access[ds.id].columns.values()) - {"hide"}:
+                        buf.line(node_id, "Some columns are masked for the person this run reads as, so their masked values are used.")
                     if partition:
                         partitioned_any = partitioned_any or bool(res["partitioned"])
                         buf.line(node_id, f"Backfill window {partition['from']} to {partition['to']} on {partition['column']}."
@@ -832,6 +967,8 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
             while pending or running:
                 if not cancelled and watch.check(db):
                     cancelled = True
+                if watch.timed_out and not cancelled and not failed:
+                    failed, category = OUT_OF_TIME.format(_time_limit()), "timeout"
                 if not cancelled and not failed:
                     for node_id in list(pending):
                         if parents[node_id] <= done and (len(running) < MAX_PARALLEL_STEPS or _runs_inline(nodes[node_id], node_id, targets, inputs_needed)):
@@ -864,21 +1001,76 @@ def execute(db: Session, run: PipelineRun) -> PipelineRun:
         run.error_category = category if failed else None
         status, error = ("failed" if failed else "success"), failed
     log_query(db, run.workspace_id, run.created_by, "pipeline", started, "error" if failed else "ok", total_written,
-              ref_kind="pipeline", ref_id=p.id)
-    return _finish(db, run, p, status, error, started)
+              ref_kind="pipeline", ref_id=p.id, error_category=run.error_category if failed else None)
+    return _finish(db, run, p, status, error, started, can_retry=can_retry and not cancelled)
 
 
-def _finish(db: Session, run: PipelineRun, p: Pipeline, status: str, error: str | None, started: float) -> PipelineRun:
+def _finish(db: Session, run: PipelineRun, p: Pipeline, status: str, error: str | None, started: float, can_retry: bool = False) -> PipelineRun:
     run.status, run.error = status, error
     run.finished_at = _now()
     run.duration_ms = int((time.perf_counter() - started) * 1000)
     p.last_run_at, p.last_status = run.finished_at, status
     db.commit()
     if status == "failed":
-        notify_failure(db, p, run)
+        after_failure(db, p, run, can_retry)
     elif status == "success" and p.notify_on_success:
         notify_success(db, p, run)
     return run
+
+
+def after_failure(db: Session, p: Pipeline, run: PipelineRun, can_retry: bool) -> None:
+    """Queue the pipeline's next automatic retry, or tell people the run failed when there isn't one."""
+    if not (can_retry and _retry_later(db, p, run)):
+        notify_failure(db, p, run)
+
+
+def _retry_later(db: Session, p: Pipeline, run: PipelineRun) -> PipelineRun | None:
+    """The run that repeats this failed one after the pipeline's delay. It redoes only the steps that didn't
+    succeed, with the same definition and the same person's access. None when the pipeline doesn't retry, has
+    used up its retries, or this was one step or a backfill window that someone is looking at themselves."""
+    from fastapi import HTTPException
+
+    policy = p.retry_policy or {}
+    if not p.enabled or run.backfill_id or run.mode in ("node", "from") or (run.attempt or 1) > int(policy.get("max_retries") or 0):
+        return None
+    steps = run.steps or {}
+    redo = [i for i, s in steps.items() if s.get("status") not in ("success", "not_run")]
+    run_id = run.id
+    try:
+        nxt = start_run(db, p, "retry", run.created_by, redo if len(redo) < len(steps) else None, run.id, run.options, mode=run.mode, repeat=run,
+                        not_before=_now() + timedelta(minutes=int(policy.get("delay_minutes") or 5)))
+        nxt.triggered_by_run_id = run.triggered_by_run_id
+        db.commit()
+        return nxt
+    except HTTPException:  # over the plan's runs for today, or another run has started: that one is the retry
+        db.rollback()
+        logger.info("no automatic retry for run %s", run_id)
+        return None
+
+
+def retry_is_stale(p: Pipeline | None, run: PipelineRun) -> str | None:
+    """Why a retry whose time has come should not run after all."""
+    if p is None or not p.enabled:
+        return "the pipeline was paused."
+    if run.version_id and run.version_id != p.published_version_id:
+        return "a newer version of the pipeline was published."
+    if p.generated_by_ai and p.approved_at is None:
+        return "the pipeline is waiting for approval."
+    return None
+
+
+def drop_stale_retry(db: Session, run: PipelineRun) -> bool:
+    """Cancel a retry that shouldn't run after all, and send the failure notice that was held back for it."""
+    p = db.get(Pipeline, run.pipeline_id)
+    why = retry_is_stale(p, run)
+    if why is None:
+        return False
+    run.status, run.error, run.error_category, run.finished_at = "cancelled", f"Cancelled: {why}", "cancelled", _now()
+    db.commit()
+    failed = db.get(PipelineRun, run.retry_of) if run.retry_of else None
+    if p is not None and failed is not None:
+        notify_failure(db, p, failed)
+    return True
 
 
 def notify_success(db: Session, p: Pipeline, run: PipelineRun) -> None:
@@ -1014,7 +1206,11 @@ def write_destination(db: Session, run: PipelineRun, p: Pipeline, node: dict, sr
     # Outside the write lock, because storing the checks commits.
     from app.quality import run_checks
 
-    checks = run_checks(db, target, "refresh")
+    try:
+        checks = run_checks(db, target, "refresh")
+    except Exception as err:  # the rows are written: failing the step now would have a retry write them again
+        db.rollback()
+        return rows, f"{line} Its quality checks couldn't run. {_step_message(err)}"
     if checks is not None and checks.status in ("fail", "error"):
         line += " Its quality checks failed" + ("; what reads it is stopped until they pass." if checks.blocked else ".")
     elif checks is not None and checks.blocked:
@@ -1044,6 +1240,7 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
     """The write itself, under the target's lock. No target means create it."""
     from fastapi import HTTPException
 
+    from app.column_rules import carry_rules
     from app.ingest import profile_frame, write_parquet
     from app.materialize import quota_message, record_lineage
     from app.routers.datasets import _unique_name, check_quota, parquet_path
@@ -1131,7 +1328,9 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
             notes = f" {int(matched.sum())} of them replaced a row." + notes
         frame = pd.concat([existing[common], frame[common]], ignore_index=True)
     result = profile_frame(frame, get_settings().report_max_rows)
+    made_from = _column_sources(con, run.graph or p.graph, node["id"], datasets)  # before the write: it can be interrupted
     target.file_size = write_parquet(result.frame, path)
+    before = target.columns
     target.columns = [col.as_dict() for col in result.columns]
     target.row_count = len(result.frame)
     target.layer = c.get("layer") or target.layer
@@ -1139,6 +1338,7 @@ def _write_target(db: Session, run: PipelineRun, p: Pipeline, node: dict, src: s
     target.sync_error = None
     sources = _source_datasets(run.graph or p.graph, node["id"], datasets)
     record_lineage(db, target, sources, "pipeline", added=c.get("mode", "replace") != "replace")
+    carry_rules(db, target, made_from, before)
     # Remember the target so later runs write the same dataset.
     graph = dict(p.graph or {})
     for n in graph.get("nodes") or []:
@@ -1319,6 +1519,32 @@ def _source_datasets(graph: dict, node_id: str, datasets: list[Dataset]) -> list
                 for d in referenced(config(n).get("sql") or "", datasets):
                     out[d.id] = d
     return list(out.values())
+
+
+def _column_sources(con: duckdb.DuckDBPyConnection, graph: dict, node_id: str, datasets: list[Dataset]) -> dict:
+    """Which dataset columns each column reaching a write step was made from (app/column_rules.py). Reads only the
+    names of the steps' columns, from the run's own tables."""
+    from app.column_rules import joined, merged, of_datasets, trace
+
+    nodes = {n["id"]: n for n in nodes_of(graph)}
+    tables = of_datasets(datasets, con)
+    before = ancestors(graph, [node_id])
+    for i in topo_order(graph):
+        node = nodes[i]
+        t = step_type(node)
+        if i not in before or t == "schedule":
+            continue
+        inputs = [tables[output_table(nodes, *x).lower()] for x in data_inputs(graph, nodes, i)]
+        if t in ("filter", "branch", "sort", "dedupe", "validate"):  # the same columns, fewer rows
+            feeds = inputs[0]
+        elif t == "union":
+            feeds = merged(inputs)
+        else:
+            names = [r[0] for r in con.execute(f"DESCRIBE {quote(step_name(node))}").fetchall()]
+            feeds = joined(inputs, names) if t == "join" else trace(step_select(node, graph, nodes), tables, names)
+        for handle in ps.OUTPUTS.get(t, ["main"]):
+            tables[output_table(nodes, i, handle).lower()] = feeds
+    return tables[output_table(nodes, *data_inputs(graph, nodes, node_id)[0]).lower()]
 
 
 def preview_step(db: Session, member, p_graph: dict, node_id: str, limit: int = 50) -> dict:
@@ -1634,11 +1860,13 @@ def published_graph(db: Session, p: Pipeline) -> dict | None:
     return v.graph if v is not None else None
 
 
-def publish(db: Session, p: Pipeline, user_id: str | None, note: str | None = None, restored_from: int | None = None) -> PipelineVersion | None:
-    """Freeze the draft as the next version and make it the one that runs. None when nothing changed."""
+def publish(db: Session, p: Pipeline, user_id: str | None, note: str | None = None, restored_from: int | None = None,
+            take_over: bool = False) -> PipelineVersion | None:
+    """Freeze the draft as the next version and make it the one that runs. None when nothing changed, unless
+    `take_over` and someone else published it: then scheduled runs read with this person's access from now on."""
     current = published_graph(db, p)
     d = diff(current, p.graph)
-    if current is not None and is_empty(d):
+    if current is not None and is_empty(d) and not (take_over and runs_as(db, p) != user_id):
         return None
     number = (db.scalar(select(PipelineVersion.number).where(PipelineVersion.pipeline_id == p.id).order_by(PipelineVersion.number.desc()).limit(1)) or 0) + 1
     summary = summarize(d) if current is not None else "First version"

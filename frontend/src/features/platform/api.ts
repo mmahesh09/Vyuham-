@@ -103,6 +103,7 @@ export type PNode = {
 export type PEdge = { id: string; source: string; target: string; type?: string; sourceHandle?: string | null };
 export type PGraph = { nodes: PNode[]; edges: PEdge[] };
 
+export type RetryPolicy = { max_retries: number; delay_minutes: number };
 export type Pipeline = {
   id: string;
   name: string;
@@ -124,6 +125,8 @@ export type Pipeline = {
   /** A failed run notifies the workspace in the app and emails the pipeline's creator. */
   notify_on_failure: boolean;
   notify_on_success: boolean;
+  /** Runs a failed run again by itself, when the failure can clear up on its own. Null = off. */
+  retry_policy: RetryPolicy | null;
   published_version_id: string | null;
   published_version: number | null;
   /** The draft differs from the published version (runs use the published one). */
@@ -181,10 +184,14 @@ export type PipelineRun = {
   bytes_read: number | null;
   peak_memory_bytes: number | null;
   attempt: number;
-  error_category: "definition" | "data" | "resource" | "dependency" | "cancelled" | "internal" | null;
+  error_category: "definition" | "data" | "resource" | "dependency" | "timeout" | "cancelled" | "internal" | null;
   /** trigger "upstream": the other pipeline's run that started this one. */
   triggered_by_run_id: string | null;
+  /** An automatic retry: queued until then. */
+  not_before: string | null;
 };
+/** An automatic retry that hasn't started: it doesn't block a new run, which replaces it. */
+export const isWaitingRetry = (r: PipelineRun) => r.status === "queued" && r.not_before != null;
 export type PipelineVersion = {
   id: string; number: number; summary: string; note: string | null; restored_from: number | null; created_by: string | null; created_at: string; published: boolean;
 };
@@ -265,6 +272,7 @@ export type PipelineBody = {
   cron?: string | null;
   notify_on_failure?: boolean;
   notify_on_success?: boolean;
+  retry_policy?: RetryPolicy | null;
   /** Save and publish (default), or keep the change as a draft. */
   publish?: boolean;
   version_note?: string | null;
@@ -286,7 +294,10 @@ export const usePipelineRuns = (id: string) =>
   useQuery({
     queryKey: pipelineKeys.runs(id),
     queryFn: () => api<PipelineRun[]>(`/pipelines/${id}/runs`),
-    refetchInterval: (q) => (q.state.data?.some((r) => r.status === "queued" || r.status === "running") ? 1500 : false),
+    refetchInterval: (q) => {
+      const active = q.state.data?.filter((r) => r.status === "queued" || r.status === "running") ?? [];
+      return active.length ? (active.every(isWaitingRetry) ? 30_000 : 1500) : false;
+    },
   });
 export const useOptimize = (id: string, enabled: boolean) =>
   useQuery({ queryKey: ["pipelines", id, "optimize"], queryFn: () => api<{ suggestions: Suggestion[] }>(`/pipelines/${id}/optimize`), enabled });

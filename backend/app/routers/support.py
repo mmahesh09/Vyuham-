@@ -26,6 +26,7 @@ from starlette.concurrency import run_in_threadpool
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.audit import record_staff_view
 from app.auth_tables import user_table
 from app.config import get_settings
 from app.db import get_db
@@ -523,8 +524,10 @@ def staff_list(
 
 
 @admin.get("/tickets/{ticket_id}", response_model=StaffTicketDetailOut)
-def staff_get(ticket_id: str, db: Session = Depends(get_db)):
-    return _staff_out(db, _ticket(db, ticket_id), detail=True)
+def staff_get(ticket_id: str, user: AuthUser = Depends(require_staff), db: Session = Depends(get_db)):
+    t = _ticket(db, ticket_id)
+    record_staff_view(db, user.id, t.workspace_id, "support.ticket_view", "ticket", t.id)
+    return _staff_out(db, t, detail=True)
 
 
 @admin.patch("/tickets/{ticket_id}", response_model=StaffTicketDetailOut)

@@ -17,7 +17,15 @@ def test_log_only_without_key(monkeypatch, caplog):
     called = []
     monkeypatch.setattr(email.urllib.request, "urlopen", lambda *a, **k: called.append(a))
     assert email.send(["a@x.co", "b@x.co"], "Subject", "<p>x</p>", "text body") == 2
-    assert not called and "log-only" in caplog.text
+    assert not called and "log-only" in caplog.text and "text body" in caplog.text
+
+
+def test_production_logs_never_hold_the_message(monkeypatch, caplog):
+    """It can carry a sign-in link that works for whoever reads the log."""
+    monkeypatch.setattr(get_settings(), "resend_api_key", "")
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    assert email.send("a@x.co", "Subject", "<p>x</p>", "https://x.test/invite/abc") == 1
+    assert "Subject" in caplog.text and "abc" not in caplog.text
 
 
 class _Resp:

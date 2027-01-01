@@ -32,6 +32,7 @@ COMPONENTS: list[tuple[str, str]] = [
     ("storage", "File storage"),
 ]
 COMPONENT_IDS = {c for c, _ in COMPONENTS}
+_STARTED = time.monotonic()
 MIN_INTERVAL = timedelta(seconds=50)  # don't double-write when two passes overlap
 STALE_AFTER = timedelta(minutes=5)  # no checks for this long = the scheduler is down
 HISTORY_DAYS = 90
@@ -157,6 +158,8 @@ def _build_summary(db: Session, now: datetime) -> dict:
     }
     newest = max((_as_utc(r.checked_at) for r in latest.values() if r), default=None)
     stale = newest is None or newest < now - STALE_AFTER
+    # A server that has just woken up hasn't had time for a check, so the last one still counts for now.
+    waking = time.monotonic() - _STARTED < STALE_AFTER.total_seconds()
 
     # Live where we can check right now; the stored result otherwise.
     live = {"api": True, "database": _check_db(db), "queries": _check_queries(), "storage": _check_storage()}
@@ -166,7 +169,7 @@ def _build_summary(db: Session, now: datetime) -> dict:
             ok = live[c]
         else:  # jobs: only the scheduler can vouch for itself
             row = latest.get(c)
-            ok = (not stale) and row is not None and row.ok
+            ok = (waking or not stale) and row is not None and row.ok
         state[c] = "operational" if ok else "major_outage"
 
     active = db.scalars(

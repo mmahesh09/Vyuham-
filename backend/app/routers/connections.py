@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from app import plans
 from app.audit import record_action
 from app.config import get_settings
+from app.connection_health import check_spec
 from app.connectors import catalog, registry
 from app.connectors.base import ConnectorError, ConnSpec, forget, spec_for
 from app.connectors.extract import source_columns, validate_query
@@ -322,18 +323,8 @@ def check_connection(connection_id: str, member: WorkspaceMember = Depends(curre
     """Try the saved details now and record the result on the connection."""
     require_sources(member)
     conn, spec = _spec(db, member, connection_id)
-    error = access = None
-    try:
-        list_tables(spec)
-        access = check_access(spec)
-    except ConnectorError as e:
-        error = str(e)[:500]
-    conn = _owned(db, member, connection_id)
-    conn.status, conn.last_error, conn.last_checked_at = "error" if error else "ok", error, datetime.now(timezone.utc)
-    if access is not None:
-        conn.can_write, conn.on_replica = access.can_write, access.on_replica
-    db.commit()
-    return _out(db, conn)
+    check_spec(db, conn, spec, notify=False)
+    return _out(db, _owned(db, member, connection_id))
 
 
 @router.get("/{connection_id}/columns", response_model=list[ColumnInfoOut], dependencies=[Depends(connector_slot)])

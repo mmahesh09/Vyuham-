@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from posthog.integrations.asgi import PosthogASGIMiddleware
+from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError as PoolTimeout
 
 from app.product_analytics import flush_analytics, posthog_client
 from app.posthog_logs import get_logger as get_posthog_logger, shutdown_logs
@@ -151,6 +152,20 @@ async def storage_unavailable(request: Request, exc: StorageError):
     return JSONResponse({"detail": "Your data files can't be reached right now. Nothing was changed. Try again in a minute."}, status_code=503)
 
 
+def _help_for(exc: Exception) -> dict | None:
+    try:
+        gen = app.dependency_overrides.get(get_db, get_db)()
+        db = next(gen)
+        try:
+            article = support.help_for_title(db, f"{type(exc).__name__}: {exc}")
+            return {"slug": article.slug, "title": article.title} if article else None
+        finally:
+            gen.close()
+    except Exception:  # the help lookup must never turn one error into two
+        log.exception("help lookup for an unhandled error failed")
+        return None
+
+
 @app.exception_handler(Exception)
 async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
     """A 500 the person can act on: a reference to quote to support, and the fix when staff have written one up."""
@@ -168,18 +183,8 @@ async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
         exc.args = (scrub(str(exc)),)
     except Exception:  # some exception types don't allow it; the Collector scrubs again
         pass
-    help_link = None
-    try:
-        gen = app.dependency_overrides.get(get_db, get_db)()
-        db = next(gen)
-        try:
-            article = support.help_for_title(db, f"{type(exc).__name__}: {exc}")
-            if article:
-                help_link = {"slug": article.slug, "title": article.title}
-        finally:
-            gen.close()
-    except Exception:  # the help lookup must never turn one error into two
-        log.exception("help lookup for an unhandled error failed")
+    # When our own database is the problem, asking it for a help article would only wait again.
+    help_link = None if isinstance(exc, (OperationalError, InterfaceError, PoolTimeout)) else _help_for(exc)
     # Starlette sends this response from outside the middleware stack, so the request id header is added here.
     request_id = getattr(request.state, "request_id", None)
     return JSONResponse(

@@ -367,6 +367,7 @@ def _worse(live: dict, tested: dict) -> bool:
 
 def write_predictions(db: Session, m: MlModel, source: Dataset, frame: pd.DataFrame, user_id: str | None, out: Dataset | None = None) -> Dataset:
     """Save predicted rows as a new dataset, or as the new data of `out`. The caller commits."""
+    from app.column_rules import carry_rules, of_dataset
     from app.routers.datasets import _unique_name, check_quota, parquet_path
 
     result = profile_frame(frame, get_settings().report_max_rows, retype_text=False)
@@ -382,10 +383,13 @@ def write_predictions(db: Session, m: MlModel, source: Dataset, frame: pd.DataFr
         db.add(out)
         db.flush()
     out.file_size = write_parquet(result.frame, parquet_path(out.workspace_id, out.id))
+    before = out.columns
     out.columns = [c.as_dict() for c in result.columns]
     out.row_count = len(result.frame)
     out.origin = {"kind": "model", "model_id": m.id}
     record_lineage(db, out, [source], "model")
+    feeds = of_dataset(source)  # the added columns tell something about the one that is predicted
+    carry_rules(db, out, {c["name"].lower(): feeds.get(c["name"].lower()) or feeds.get(m.target.lower(), set()) for c in out.columns}, before)
     return out
 
 
