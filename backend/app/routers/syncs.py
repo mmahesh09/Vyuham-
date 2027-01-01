@@ -22,11 +22,12 @@ from app.connectors.base import ConnectorError, spec_for
 from app.connectors.extract import source_columns
 from app.crypto import SecretError
 from app.db import get_db
+from app.governance import error_for, member_access
 from app.incremental import LIMITATIONS, IncrementalError, Plan, validate_plan
 from app.ingest import clean_headers
 from app.models import Connection, Dataset, SyncRun, WorkspaceMember
 from app.routers.connections import connector_slot
-from app.routers.datasets import owned_dataset, queue_sync, require_editor
+from app.routers.datasets import governed_out, owned_dataset, queue_sync, require_editor
 from app.schemas import DatasetOut, SyncRunOut, SyncSettingsIn
 from app.security import current_membership
 from app.sync import MAX_SYNC_DURATION
@@ -110,15 +111,25 @@ def update_sync_settings(
     record_action(db, member, "dataset.sync_settings", "dataset", ds.id, {"strategy": plan.strategy})
     db.commit()
     db.refresh(ds)
-    return ds
+    return governed_out(ds, member_access(db, member))
+
+
+def _run_out(run: SyncRun, restricted: bool) -> SyncRunOut:
+    """Errors, samples, notes and watermarks hold values, and a schema change names columns, from the whole source."""
+    out = SyncRunOut.model_validate(run)
+    if not restricted:
+        return out
+    return out.model_copy(update={
+        "error": error_for(out.error, True), "error_samples": None, "notes": None, "schema_change": None,
+        "watermark_before": None, "watermark_after": None})
 
 
 @router.get("/{dataset_id}/syncs", response_model=list[SyncRunOut])
 def sync_history(dataset_id: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     ds = owned_dataset(db, member, dataset_id)
-    return db.scalars(
-        select(SyncRun).where(SyncRun.dataset_id == ds.id).order_by(SyncRun.started_at.desc()).limit(HISTORY_LIMIT)
-    ).all()
+    restricted = ds.id in member_access(db, member)
+    runs = db.scalars(select(SyncRun).where(SyncRun.dataset_id == ds.id).order_by(SyncRun.started_at.desc()).limit(HISTORY_LIMIT))
+    return [_run_out(r, restricted) for r in runs]
 
 
 @router.post("/{dataset_id}/syncs/{run_id}/cancel", response_model=SyncRunOut)
@@ -139,7 +150,7 @@ def cancel_sync(dataset_id: str, run_id: str, member: WorkspaceMember = Depends(
     record_action(db, member, "dataset.sync_cancel", "dataset", ds.id)
     db.commit()
     db.refresh(run)
-    return run
+    return _run_out(run, ds.id in member_access(db, member))
 
 
 @router.post("/{dataset_id}/backfill", response_model=DatasetOut, status_code=status.HTTP_202_ACCEPTED)
@@ -154,4 +165,4 @@ def backfill(
     db.commit()
     queue_sync(db, ds, background)
     db.refresh(ds)
-    return ds
+    return governed_out(ds, member_access(db, member))

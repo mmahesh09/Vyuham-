@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import dynamic_tables as dt, files
-from app.governance import member_access
+from app.governance import Access, error_for, member_access
 from app.audit import record_action
 from app.db import get_db
 from app.jobs import DYNAMIC_REFRESH, Due, _second, dispatch
@@ -102,7 +102,13 @@ def _mode_note(t: DynamicTable) -> str:
     return "Full refresh: the query is re-run and the table replaced every time."
 
 
-def _out(db: Session, t: DynamicTable) -> TableOut:
+def _refresh_out(r: DynamicRefresh, access: Access) -> RefreshOut:
+    """A refresh doesn't record whose access it read with, so anyone with restrictions isn't shown why it failed."""
+    out = RefreshOut.model_validate(r)
+    return out.model_copy(update={"error": error_for(out.error, True), "schema_change": None}) if access else out
+
+
+def _out(db: Session, t: DynamicTable, access: Access) -> TableOut:
     ds = db.get(Dataset, t.dataset_id)
     ups = {d.id: d for d in db.scalars(select(Dataset).where(Dataset.id.in_(t.upstream_ids or [])))} if t.upstream_ids else {}
     last = db.scalar(select(DynamicRefresh).where(DynamicRefresh.table_id == t.id).order_by(DynamicRefresh.created_at.desc()).limit(1))
@@ -112,8 +118,8 @@ def _out(db: Session, t: DynamicTable) -> TableOut:
         interval_minutes=t.interval_minutes, on_upstream_change=t.on_upstream_change, refresh_mode=t.refresh_mode,
         refresh_mode_note=_mode_note(t), watermark_column=t.watermark_column, paused=t.paused,
         status="paused" if t.paused else t.status, last_refresh_at=t.last_refresh_at, next_refresh_at=t.next_refresh_at,
-        last_error=t.last_error, failures=t.failures, row_count=ds.row_count if ds else 0, layer=ds.layer if ds else None,
-        project_id=t.project_id, last_refresh=RefreshOut.model_validate(last) if last else None, created_at=t.created_at,
+        last_error=error_for(t.last_error, bool(access)), failures=t.failures, row_count=ds.row_count if ds else 0, layer=ds.layer if ds else None,
+        project_id=t.project_id, last_refresh=_refresh_out(last, access) if last else None, created_at=t.created_at,
     )
 
 
@@ -170,7 +176,8 @@ def _queue(db: Session, t: DynamicTable, trigger: str, background: BackgroundTas
 @router.get("", response_model=list[TableOut])
 def list_tables(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     rows = db.scalars(select(DynamicTable).where(DynamicTable.workspace_id == member.workspace_id).order_by(DynamicTable.name)).all()
-    return [_out(db, t) for t in rows]
+    access = member_access(db, member)
+    return [_out(db, t, access) for t in rows]
 
 
 @router.get("/graph")
@@ -220,12 +227,12 @@ def create(body: TableIn, background: BackgroundTasks, member: WorkspaceMember =
     db.commit()
     db.refresh(t)
     _queue(db, t, "create", background)
-    return _out(db, t)
+    return _out(db, t, member_access(db, member))
 
 
 @router.get("/{tid}", response_model=TableOut)
 def get_table(tid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    return _out(db, _table(db, member, tid))
+    return _out(db, _table(db, member, tid), member_access(db, member))
 
 
 @router.put("/{tid}", response_model=TableOut)
@@ -246,7 +253,7 @@ def update(tid: str, body: TableIn, background: BackgroundTasks, member: Workspa
     record_action(db, member, "dynamic_table.update", "dynamic_table", t.id, None)
     db.commit()
     _queue(db, t, "manual", background)
-    return _out(db, t)
+    return _out(db, t, member_access(db, member))
 
 
 @router.patch("/{tid}", response_model=TableOut)
@@ -268,7 +275,7 @@ def patch(tid: str, body: TablePatch, member: WorkspaceMember = Depends(current_
     if t.next_refresh_at is not None and t.next_refresh_at < now:
         t.next_refresh_at = now
     db.commit()
-    return _out(db, t)
+    return _out(db, t, member_access(db, member))
 
 
 class RefreshIn(BaseModel):
@@ -283,13 +290,15 @@ def refresh_now(tid: str, body: RefreshIn, background: BackgroundTasks, member: 
     if body.full:
         t.watermark_value = None
         db.commit()
-    return _queue(db, t, "manual", background)
+    return _refresh_out(_queue(db, t, "manual", background), member_access(db, member))
 
 
 @router.get("/{tid}/refreshes", response_model=list[RefreshOut])
 def history(tid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     t = _table(db, member, tid)
-    return db.scalars(select(DynamicRefresh).where(DynamicRefresh.table_id == t.id).order_by(DynamicRefresh.created_at.desc()).limit(100)).all()
+    access = member_access(db, member)
+    rows = db.scalars(select(DynamicRefresh).where(DynamicRefresh.table_id == t.id).order_by(DynamicRefresh.created_at.desc()).limit(100))
+    return [_refresh_out(r, access) for r in rows]
 
 
 @router.get("/{tid}/preview")

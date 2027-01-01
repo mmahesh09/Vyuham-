@@ -177,6 +177,14 @@ def governed_copies(datasets: list[Dataset], access: Access) -> list:
     return out
 
 
+WITHHELD = "The details can describe data you don't have access to, so ask an admin to look at it."
+
+
+def error_for(text: str | None, restricted: bool) -> str | None:
+    """Why something failed, as this person may see it. Errors quote the value that caused them, which skips masking."""
+    return WITHHELD if text and restricted else text
+
+
 def visible_datasets(db: Session, member: WorkspaceMember | None, datasets: list[Dataset], access: Access | None = None) -> list[Dataset]:
     access = member_access(db, member) if access is None else access
     return [d for d in datasets if not access.get(d.id, DatasetAccess()).hidden]

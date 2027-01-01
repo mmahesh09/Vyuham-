@@ -11,8 +11,10 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app import alerts
-from app.models import Alert, Automation, SavedQuery
+from app.governance import WITHHELD
+from app.models import Alert, Automation, Dataset, SavedQuery, SyncRun
 from app.query import QueryError
+from tests.test_pipelines_pro import edge, make, node, run
 from tests.test_platform_wave2 import ORDERS, PEOPLE, join_as, owner_again
 from tests.test_query import sign_in, upload
 
@@ -196,6 +198,63 @@ def test_updating_a_dataset_does_not_reveal_hidden_columns(client, engine, world
     r = client.patch(f"/datasets/{world['people']['id']}", json={"description": "Contacts"})
     assert r.status_code == 200, r.text
     assert "phone" not in {c["name"] for c in r.json()["columns"]}
+
+
+# ---------- why something failed ----------
+
+
+def test_errors_do_not_quote_values_to_restricted_people(client, engine, world):
+    """A failed cast names the value it failed on, whatever the rules say about that column."""
+    people, cast = world["people"]["id"], "SELECT CAST(email AS INTEGER) AS n FROM"
+    def graph(source):
+        return {"nodes": [node("src", "Read", {"type": "source", "name": "raw", "dataset_id": people}, "integration"),
+                          node("x", "Cast", {"type": "sql", "sql": f"{cast} {source}"}),
+                          node("dst", "Save", {"type": "destination", "target_name": "Out", "mode": "replace"}, "delivery")],
+                "edges": [edge("src", "x"), edge("x", "dst")]}
+    p = make(client, graph("raw"))
+    failed = run(client, p["id"])
+    t = client.post("/dynamic-tables", json={"name": "Numbers", "sql": f"{cast} people"}).json()
+    now = datetime.now(timezone.utc)
+    with Session(engine) as db:
+        db.info["rls_bypass"] = True
+        db.get(Dataset, people).sync_error = f"bad value {SECRET}"
+        db.add(SyncRun(id="5" * 32, workspace_id=world["ws"], dataset_id=people, strategy="append", trigger="manual", status="running", started_at=now,
+                       error=f"bad value {SECRET}", notes=[SECRET], watermark_after=SECRET, schema_change={"added": ["phone"]},
+                       error_samples=[{"column": "email", "value": SECRET, "problem": "isn't a number"}]))
+        db.add(Alert(id="a" * 32, workspace_id=world["ws"], created_by="u1", name="A", dataset_id=people, metric={"field": "*", "agg": "count"},
+                     condition="above", threshold=1, state="error", last_error=f"bad value {SECRET}"))
+        db.commit()
+    reads = [f"/pipelines/{p['id']}/runs", f"/pipelines/{p['id']}/runs/{failed['id']}", "/dynamic-tables", f"/dynamic-tables/{t['id']}",
+             f"/dynamic-tables/{t['id']}/refreshes", f"/datasets/{people}/syncs", f"/datasets/{people}", "/datasets", "/alerts", "/notifications"]
+    for url in reads:
+        assert SECRET in client.get(url).text, url  # the owner still sees why
+
+    as_analyst(client)
+    for url in reads:
+        r = client.get(url)
+        assert r.status_code == 200 and SECRET not in r.text and WITHHELD in r.text, url
+    stopped = client.post(f"/datasets/{people}/syncs/{'5' * 32}/cancel")
+    assert stopped.status_code == 200 and SECRET not in stopped.text and "phone" not in stopped.text
+    own = run(client, p["id"])  # read with the analyst's own access, so the reason is theirs to see
+    assert own["status"] == "failed" and "Cast" in own["error"] and WITHHELD not in own["error"] and SECRET not in str(own)
+
+
+def test_sync_and_rebuild_answers_leave_out_hidden_columns(client, engine, world, monkeypatch):
+    from app.routers import data_platform, syncs
+
+    people = world["people"]["id"]
+    for module in (syncs, data_platform):
+        monkeypatch.setattr(module, "queue_sync", lambda *a, **k: True)
+    monkeypatch.setattr(syncs, "_connected", lambda db, member, i: (syncs.owned_dataset(db, member, i), None))
+    with Session(engine) as db:
+        db.info["rls_bypass"] = True
+        db.get(Dataset, people).origin = {"kind": "url"}
+        db.commit()
+    as_analyst(client)
+    for url in (f"/datasets/{people}/backfill", f"/datasets/{people}/rebuild"):
+        r = client.post(url)
+        assert r.status_code == 202, r.text
+        assert "phone" not in {c["name"] for c in r.json()["columns"]} and SECRET not in r.text, url
 
 
 # ---------- 7. names of hidden things ----------

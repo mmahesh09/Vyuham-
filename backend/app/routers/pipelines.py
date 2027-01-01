@@ -23,7 +23,7 @@ from app import pipelines as engine
 from app.ai import ENGINE_NOTES, FULL_DETAIL, AiError, AiUnavailable, ask_json, schema_context, update_output
 from app.audit import record_action
 from app.db import get_db
-from app.governance import redact_error_values, redact_text
+from app.governance import error_for, member_access, redact_error_values, redact_text
 from app.jobs import PIPELINE_RUN, Due, _second, dispatch
 from app import pipeline_history as history
 from app import pipeline_steps as steps
@@ -175,9 +175,17 @@ def _version_numbers(db: Session, ids) -> dict[str, int]:
     return dict(db.execute(select(PipelineVersion.id, PipelineVersion.number).where(PipelineVersion.id.in_(ids))).all())
 
 
-def _runs_out(db: Session, runs) -> list[RunOut]:
-    numbers = _version_numbers(db, [r.version_id for r in runs])
-    return [RunOut.model_validate(r).model_copy(update={"version_number": numbers.get(r.version_id)}) for r in runs]
+def _runs_out(db: Session, member: WorkspaceMember, runs) -> list[RunOut]:
+    """Someone with restrictions reads the errors and logs only of runs that read with their own access (`created_by`)."""
+    numbers, restricted = _version_numbers(db, [r.version_id for r in runs]), bool(member_access(db, member))
+    out = []
+    for r in runs:
+        run = RunOut.model_validate(r).model_copy(update={"version_number": numbers.get(r.version_id)})
+        if restricted and r.created_by != member.user_id:
+            run.error = error_for(run.error, True)
+            run.steps = {i: {**s, "logs": [], **({"error": error_for(s["error"], True)} if s.get("error") else {})} for i, s in run.steps.items()}
+        out.append(run)
+    return out
 
 
 def _out(db: Session, p: Pipeline, datasets: list[Dataset]) -> PipelineOut:
@@ -474,7 +482,7 @@ def start(pid: str, body: StartIn, background: BackgroundTasks, member: Workspac
                                                                   "draft": body.use_draft, "confirm_overwrite": body.confirm_overwrite})
     db.commit()
     dispatch(db, Due(PIPELINE_RUN, run.id, _second(_now())), background)
-    return _runs_out(db, [run])[0]
+    return _runs_out(db, member, [run])[0]
 
 
 def _start_backfill(db, member, p, graph, datasets, body: StartIn, options: dict, background) -> RunOut:
@@ -501,7 +509,7 @@ def _start_backfill(db, member, p, graph, datasets, body: StartIn, options: dict
     record_action(db, member, "pipeline.backfill", "pipeline", p.id, {"backfill": backfill_id, "windows": len(runs), "column": b.column})
     db.commit()
     dispatch(db, Due(PIPELINE_RUN, runs[0].id, _second(_now())), background)
-    return _runs_out(db, [runs[0]])[0]
+    return _runs_out(db, member, [runs[0]])[0]
 
 
 def _run(db: Session, p: Pipeline, rid: str) -> PipelineRun:
@@ -514,7 +522,7 @@ def _run(db: Session, p: Pipeline, rid: str) -> PipelineRun:
 @router.get("/{pid}/runs", response_model=list[RunOut])
 def list_runs(pid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     p = _pipeline(db, member, pid)
-    return _runs_out(db, db.scalars(select(PipelineRun).where(PipelineRun.pipeline_id == p.id).order_by(PipelineRun.created_at.desc()).limit(50)).all())
+    return _runs_out(db, member, db.scalars(select(PipelineRun).where(PipelineRun.pipeline_id == p.id).order_by(PipelineRun.created_at.desc()).limit(50)).all())
 
 
 @router.get("/{pid}/runs/compare")
@@ -528,7 +536,7 @@ def compare_runs(pid: str, a: str, b: str, member: WorkspaceMember = Depends(cur
 @router.get("/{pid}/runs/{rid}", response_model=RunOut)
 def get_run(pid: str, rid: str, member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     p = _pipeline(db, member, pid)
-    return _runs_out(db, [_run(db, p, rid)])[0]
+    return _runs_out(db, member, [_run(db, p, rid)])[0]
 
 
 def _cancel(db: Session, r: PipelineRun) -> None:
@@ -551,7 +559,7 @@ def cancel_run(pid: str, rid: str, member: WorkspaceMember = Depends(current_mem
     _cancel(db, r)
     record_action(db, member, "pipeline.cancel", "pipeline", p.id, {"run": r.id})
     db.commit()
-    return _runs_out(db, [r])[0]
+    return _runs_out(db, member, [r])[0]
 
 
 @router.get("/{pid}/insights")
@@ -585,7 +593,7 @@ def get_backfill(pid: str, bid: str, member: WorkspaceMember = Depends(current_m
     for r in latest.values():
         counts[r.status] = counts.get(r.status, 0) + 1
     return {"id": bid, "windows": len(latest), "status_counts": counts, "settings": (runs[0].options or {}).get("backfill"),
-            "runs": _runs_out(db, list(latest.values()))}
+            "runs": _runs_out(db, member, list(latest.values()))}
 
 
 @router.post("/{pid}/backfills/{bid}/rerun", status_code=status.HTTP_202_ACCEPTED)

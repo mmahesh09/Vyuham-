@@ -13,6 +13,7 @@ from app.alerts import check_alert, run_automation
 from app.analytics.semantic import require_approved
 from app.audit import record_action
 from app.db import get_db
+from app.governance import Access, error_for, member_access
 from app.models import Alert, AlertEvent, Automation, Dashboard, Dataset, Notification, WorkspaceMember
 from app.notify import WebhookError, check_webhook_url
 from app.query import QueryError
@@ -132,6 +133,13 @@ def _for_member(out, member: WorkspaceMember):
     return out
 
 
+def _alert_out(a: Alert, member: WorkspaceMember, access: Access) -> AlertOut:
+    """An alert reads with the access of whoever wrote it, so only they see why it failed when they have restrictions."""
+    out = _for_member(AlertOut.model_validate(a), member)
+    out.last_error = error_for(out.last_error, bool(access) and a.created_by != member.user_id)
+    return out
+
+
 def _reach(a: Alert | Automation) -> dict:
     """Where it sends data, for the audit log: how many addresses, never which."""
     c = a.channels or {}
@@ -148,7 +156,8 @@ def _alert(db: Session, member: WorkspaceMember, aid: str) -> Alert:
 @router.get("/alerts", response_model=list[AlertOut])
 def list_alerts(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
     rows = db.scalars(select(Alert).where(Alert.workspace_id == member.workspace_id).order_by(Alert.created_at.desc())).all()
-    return [_for_member(AlertOut.model_validate(a), member) for a in rows]
+    access = member_access(db, member)
+    return [_alert_out(a, member, access) for a in rows]
 
 
 @router.post("/alerts", response_model=AlertOut, status_code=status.HTTP_201_CREATED)
@@ -196,7 +205,7 @@ def check_now(aid: str, test: bool = False, member: WorkspaceMember = Depends(cu
     a = _alert(db, member, aid)
     check_alert(db, a, force_notify=test)
     db.refresh(a)
-    return a
+    return _alert_out(a, member, member_access(db, member))
 
 
 # ---------- automations ----------
@@ -353,10 +362,13 @@ def history(member: WorkspaceMember = Depends(current_membership), db: Session =
 
 @router.get("/notifications", response_model=list[NotificationOut])
 def notifications(member: WorkspaceMember = Depends(current_membership), db: Session = Depends(get_db)):
-    return db.scalars(
+    rows = db.scalars(
         select(Notification).where(Notification.user_id == member.user_id, Notification.workspace_id == member.workspace_id)
-        .order_by(Notification.created_at.desc()).limit(50)
-    ).all()
+        .order_by(Notification.created_at.desc()).limit(50))
+    out, restricted = [NotificationOut.model_validate(n) for n in rows], bool(member_access(db, member))
+    for n in out:  # a failed pipeline run tells everyone in the workspace, with the error (app/pipelines.py)
+        n.body = error_for(n.body, restricted and n.kind == "pipeline" and n.title.endswith("failed"))
+    return out
 
 
 @router.get("/notifications/unread-count")

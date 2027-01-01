@@ -310,9 +310,11 @@ def list_datasets(member: WorkspaceMember = Depends(current_membership), db: Ses
 
 def governed_out(ds: Dataset, access: dict) -> DatasetOut:
     """The dataset as this member may see it: hidden columns removed, masked columns without example values."""
-    from app.governance import column_method
+    from app.governance import column_method, error_for
 
     out = DatasetOut.model_validate(ds)
+    # A copy of a source only fails on its own data. One built from a query can quote any dataset the query reads.
+    out.sync_error = error_for(out.sync_error, ds.id in access or bool(access) and ds.connection_id is None)
     if not access or ds.id not in access:
         return out
     cols = []

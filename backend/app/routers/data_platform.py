@@ -26,7 +26,7 @@ from app.sharing import visible_clause
 from app.profile import profile_dataset
 from app.quality import LABEL, LIBRARY, MAX_RULES, SCORE_DOC, RuleIn, check_columns, check_reference, describe, row_history, run_checks, run_rule, suggest
 from app.query import QueryError, connect
-from app.routers.datasets import _unique_name, check_quota, owned_dataset, parquet_path, queue_sync, require_editor
+from app.routers.datasets import _unique_name, check_quota, governed_out, owned_dataset, parquet_path, queue_sync, require_editor
 from app.schemas import DatasetOut, SqlParam, UtcDatetime
 from app.security import current_membership
 from app.url_ingest import UrlError, fetch
@@ -387,7 +387,7 @@ def rebuild_now(dataset_id: str, background: BackgroundTasks, member: WorkspaceM
     if (ds.origin or {}).get("kind") not in ("sql", "url"):
         raise _unprocessable("Only datasets built from a query or a link can be rebuilt.")
     queue_sync(db, ds, background)
-    return ds
+    return governed_out(ds, member_access(db, member))
 
 
 # ---------- datasets from a link ----------
