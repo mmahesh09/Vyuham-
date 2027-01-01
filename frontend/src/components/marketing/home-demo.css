@@ -1,5 +1,4 @@
 /* The recorded demo under the homepage's hero. Colours, type and buttons come from light-home.css. */
-.hd { padding-top: clamp(64px, 7vw, 104px); }
 .hd-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 24px clamp(40px, 6vw, 96px); }
 .hd-head .d-btn { margin-top: 22px; }
 .hd-film { position: relative; margin-top: clamp(28px, 3.4vw, 48px); overflow: hidden; aspect-ratio: 16 / 9; border: 1px solid var(--d-line); border-radius: 16px; background: #0a0a0b; }

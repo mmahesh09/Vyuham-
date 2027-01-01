@@ -2,6 +2,7 @@ import { Linkedin } from "lucide-react";
 import Link from "next/link";
 
 import { LogoMark } from "@/components/layout/logo";
+import { CookieSettingsButton } from "@/components/marketing/cookie-consent";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { FOOTER } from "@/content/navigation";
@@ -13,7 +14,7 @@ type LinkList = [label: string, href: string][];
 
 const LEGAL: LinkList = [
   ["Privacy", "/privacy"],
-  ["Cookies", "/cookies"],
+  ["Cookies", "/cookie-policy"],
   ["Terms", "/terms"],
 ];
 
@@ -91,8 +92,11 @@ export function SiteFooter({ showCta = true, close }: { showCta?: boolean; close
                   <Link href={href}>{label}</Link>
                 </li>
               ))}
+              <li>
+                <CookieSettingsButton />
+              </li>
             </ul>
-            <p>© {SITE_NAME} 2026</p>
+            <p>© {SITE_NAME} {new Date().getFullYear()}</p>
           </div>
         </div>
       </div>

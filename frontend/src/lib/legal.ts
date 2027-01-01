@@ -1,5 +1,5 @@
 /** Bump when the privacy policy changes; signup records which version the user agreed to (DPDP Act s.6(10)). */
-export const PRIVACY_VERSION = "2026-12-29";
+export const PRIVACY_VERSION = "2027-01-02";
 
 /**
  * Facts only the founders can supply. While one is null, the legal pages say it hasn't been published yet: never put

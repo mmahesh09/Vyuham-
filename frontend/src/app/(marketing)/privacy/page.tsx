@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CookieSettingsButton } from "@/components/marketing/cookie-consent";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { LEGAL, PRIVACY_VERSION } from "@/lib/legal";
 import { openGraph } from "@/lib/site";
 
 // Bump PRIVACY_VERSION in src/lib/legal.ts when this page changes.
-const UPDATED = "29 December 2026";
+const UPDATED = "2 January 2027";
 
 const TITLE = "Privacy Policy";
 const DESCRIPTION =
@@ -68,7 +69,7 @@ export default function PrivacyPage() {
           </ul>
         </nav>
 
-        <article className="flex min-w-0 max-w-[68ch] flex-col gap-[var(--space-lg)]">
+        <article className="flex min-w-0 max-w-[60ch] flex-col gap-[var(--space-lg)]">
           <div className="flex flex-col gap-3">
             <p className="s-small">Last updated {UPDATED}, version {PRIVACY_VERSION}</p>
             <h1 className="s-h1 s-h1--s">Privacy Policy</h1>
@@ -252,9 +253,11 @@ export default function PrivacyPage() {
               DPDP-level protection.
             </li>
             <li className={li}>
-              <strong className="text-text">PostHog</strong>, our product analytics provider. While you are signed in it receives a user
-              ID, the pages you open and the features you use, with error reports. It does not receive your name or email from us. Page text and filter values are left
-              out of page and click events. Our PostHog project is on its United States service.
+              <strong className="text-text">PostHog</strong>, our product analytics provider. If you accept analytics cookies, your
+              browser sends it the pages you open, the features you use and error reports, with your user ID while you are signed in. Our own
+              server also sends it errors and which features an account uses, with the user ID. That part does not use your browser, so the cookie
+              settings don&apos;t change it. It does not receive your name or email from us. Page text and filter values are left out of page and
+              click events. Our PostHog project is on its United States service.
             </li>
             <li className={li}>
               <strong className="text-text">Places you choose to send alerts to.</strong> If you set up an alert or automation with an
@@ -340,19 +343,22 @@ export default function PrivacyPage() {
             lawful guardian, as section 9 requires.
           </p>
 
-          <H2 id="cookies">12. Cookies</H2>
+          <H2 id="cookies">12. Cookies and similar technologies</H2>
           <p className={p}>
             We use one essential cookie, the sign-in session cookie that keeps you logged in. It expires after 7 days without use or when you
-            log out. We don&apos;t use advertising cookies, tracking pixels or third-party analytics cookies.
+            log out. We don&apos;t use advertising cookies or tracking pixels.
           </p>
           <p className={p}>
-            We use Vercel Web Analytics to understand website traffic in aggregate, such as pages viewed, referring sites, device type and
-            approximate country, and Umami Cloud for the same purpose on our public pages. We use PostHog for product analytics and error reports, set up so that it keeps nothing in your browser and records no
-            sessions. None of them uses cookies.
+            Analytics in your browser are off until you accept them. If you do, we use Vercel Web Analytics to understand website traffic in
+            aggregate, such as pages viewed, referring sites, device type and approximate country, Umami Cloud for the same purpose on our public
+            pages, and PostHog for product analytics and error reports. All three are set up without cookies, and PostHog records no sessions.
+          </p>
+          <p className={p}>
+            You can change your choice at any time: <CookieSettingsButton className="s-link s-link--btn">open cookie settings</CookieSettingsButton>
           </p>
           <p className={p}>
             The{" "}
-            <Link href="/cookies" className="s-link">
+            <Link href="/cookie-policy" className="s-link">
               Cookie Policy
             </Link>{" "}
             lists every cookie and what we keep in your browser.

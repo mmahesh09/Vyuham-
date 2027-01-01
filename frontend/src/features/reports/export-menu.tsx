@@ -2,7 +2,7 @@
 
 import { Download, FileSpreadsheet, FileText, LoaderCircle, Sheet } from "lucide-react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";

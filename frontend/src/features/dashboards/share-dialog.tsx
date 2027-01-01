@@ -2,7 +2,7 @@
 
 import { Check, Copy, Link2, Link2Off, Share2 } from "lucide-react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";

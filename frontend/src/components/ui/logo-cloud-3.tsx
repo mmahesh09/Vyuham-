@@ -27,7 +27,7 @@ export default function LogoCloud() {
         {CSS}
       </style>
       <h2 id="logos-title" className="d-logos__title">
-        Conversant with the databases you operate
+        Works with the databases you already use
       </h2>
       <div className="logo-cloud-mask min-w-0 overflow-hidden mask-[linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
         <div className="logo-cloud-track flex w-max">

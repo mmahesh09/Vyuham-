@@ -2,7 +2,7 @@
 
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import Link from "next/link";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useState } from "react";
 
 /** "Was this helpful?" A "no" offers a ticket, so a weak article turns into a better one. */

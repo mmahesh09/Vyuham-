@@ -1,7 +1,6 @@
 /* The demo page. The demo itself is features/demo/product-demo.css. */
-.t-page { --container: calc(var(--d-max) + 2 * var(--d-side)); --gutter: var(--d-side); }
 .t-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 64px; padding-block: clamp(40px, 4.4vw, 68px) clamp(28px, 3vw, 44px); }
-.d-home .t-head .d-h1 { font-size: clamp(2.75rem, 6vw, 5.5rem); font-weight: 500; line-height: 1; letter-spacing: -0.05em; }
+.d-home .t-head .d-h1 { font-size: var(--text-display-s); font-weight: 500; line-height: 1.1; letter-spacing: -0.03em; }
 .t-head .d-lead { max-width: 30em; margin: 0; }
 .t-own { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px 64px; padding-block: var(--d-gap); }
 .t-own p { max-width: 38em; margin: 0 0 16px; font-size: 1.0625rem; line-height: 1.65; color: var(--color-ink-2); }

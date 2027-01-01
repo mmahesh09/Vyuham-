@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Loader2 } from "lucide-react";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";

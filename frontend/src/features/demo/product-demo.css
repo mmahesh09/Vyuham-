@@ -14,7 +14,7 @@
 .pd-chip:hover { border-color: var(--color-muted); color: var(--color-ink); }
 .pd-chip svg { width: 14px; height: 14px; }
 
-.pd .pd-label { margin-top: 28px; line-height: 1.5; color: var(--color-muted); }
+.pd .pd-label { max-width: 60ch; margin-top: 28px; line-height: 1.5; color: var(--color-muted); }
 .pd-label strong { font-weight: 500; color: var(--color-ink); }
 .pd-sheet { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); margin-top: 14px; border: 1px solid var(--d-line); border-radius: 16px; }
 .pd-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; padding: clamp(20px, 2.4vw, 36px); }

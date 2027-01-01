@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useState } from "react";
 
 import { AuthHeading } from "@/features/auth/auth-heading";

@@ -30,7 +30,7 @@ export function CodeBlock(props: ComponentPropsWithoutRef<"pre">) {
         onClick={copy}
         aria-label="Copy code"
         title="Copy code"
-        className="absolute top-2 right-2 grid size-9 place-items-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight"
+        className="absolute top-2 right-2 grid size-10 place-items-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight"
       >
         {state === "copied" ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
       </button>

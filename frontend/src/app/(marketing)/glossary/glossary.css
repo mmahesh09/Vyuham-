@@ -1,10 +1,10 @@
 /* The glossary: a ledger of terms beside the letter being read. Bands, buttons and type come from light-home.css. */
-.g-page { --container: calc(var(--d-max) + 2 * var(--d-side)); --gutter: var(--d-side); --g-line: 88px; }
+.g-page { --g-line: 88px; }
 .g-page .s-close .s-h2 { font-weight: 500; }
 
 /* Above the search bar, whose ground reaches up behind the nav to hide the terms passing there */
 .g-head { position: relative; z-index: 21; display: grid; grid-template-columns: 7fr 5fr; align-items: end; gap: 20px clamp(32px, 5vw, 80px); padding-block: clamp(56px, 6vw, 96px) clamp(36px, 3.6vw, 56px); }
-.d-home .g-head .d-h1 { max-width: 11em; font-size: clamp(2.5rem, 5.2vw, 4.75rem); font-weight: 500; line-height: 1.04; letter-spacing: -0.04em; }
+.d-home .g-head .d-h1 { max-width: 11em; font-size: var(--text-display-s); font-weight: 500; line-height: 1.1; letter-spacing: -0.03em; }
 
 .g-index { display: grid; grid-template-columns: clamp(220px, 23vw, 330px) minmax(0, 1fr); gap: 0 clamp(40px, 6vw, 96px); }
 

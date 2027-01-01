@@ -58,29 +58,29 @@ const FEATURES = [
 const FAQ: { q: string; text: string; more?: { href: string; label: string } }[] = [
   {
     q: "What does it cost?",
-    text: "Nothing during the beta, and no card is required. Paid plans commence once the beta concludes.",
+    text: "Nothing during the beta, and no card is needed. Paid plans start when the beta ends.",
     more: { href: "/pricing", label: "See pricing" },
   },
   {
-    q: "Which databases may I connect?",
-    text: "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (beta), all read-only. PostgreSQL connections can employ CA and client certificates. You may also upload CSV, Excel, JSON and Parquet files, including a zipped folder of partitioned Parquet.",
+    q: "Which databases can I connect?",
+    text: "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (beta), all read-only. PostgreSQL connections can use CA and client certificates. You can also upload CSV, Excel, JSON and Parquet files, including a zipped folder of partitioned Parquet.",
   },
   {
-    q: "What does “your infrastructure” signify today?",
-    text: "You connect the databases you already operate, read-only, and Vyuham never writes to them. Vyuham itself runs in our cloud. A release for your own server is coming soon, as are pipelines that run on your own Spark or Trino.",
+    q: "Does Vyuham run on my own servers?",
+    text: "Not yet. Today Vyuham runs in our cloud and reads the databases you already have. It never writes to them. A release for your own server is coming soon, and so are pipelines that run on your own Spark or Trino.",
   },
   {
-    q: "Which capabilities exist, and which are forthcoming?",
-    text: "Data engineering, analytics, governance, scheduling, alerts and run history are available. Plain-English questions work today by rules. AI help with SQL and pipelines, and machine learning, are coming soon. Retrieval over documents, agents and monitoring of your other compute are planned.",
+    q: "What works today, and what is coming?",
+    text: "Data engineering, analytics, access rules, scheduling, alerts and run history work today. So do plain-English questions, which fixed rules read without an AI model. AI help with SQL and pipelines, and machine learning, are coming soon. AI agents, answers from your documents, and monitoring of your other systems are planned.",
     more: { href: "/platform", label: "See the platform" },
   },
   {
     q: "Is my data secure?",
-    text: "Connections are read-only. Sensitive columns are identified for you and masked by role in every query, dashboard, export and share link. An organisation can mandate two-factor sign-in for owners and admins, and everyone can review their recent sign-ins on their profile.",
+    text: "Connections are read-only. Vyuham points out sensitive columns and hides them by role in every query, dashboard, export and share link. An organisation can require two-factor sign-in for owners and admins, and everyone can see their recent sign-ins on their profile.",
   },
   {
-    q: "What is the AI permitted to see?",
-    text: "Nothing at present: AI is switched off on the hosted service, and questions are read by rules on our own servers. When AI help arrives, Claude, made by Anthropic, will receive your question, the names of the tables and columns you can access, and a few example values from columns not marked sensitive. SQL you ask it to explain is sent as written, and an optional analyst agent would also read rows from its query results.",
+    q: "What can the AI see?",
+    text: "Nothing today. AI is switched off on the hosted service, and questions are read by rules on our own servers. When AI help arrives, Claude, made by Anthropic, will get your question, the names of the tables and columns you can access, and a few example values from columns not marked sensitive. SQL you ask it to explain is sent as written, and an optional analyst agent would also read rows from its query results.",
     more: { href: "/docs/ai-data-flow", label: "See what each feature sends" },
   },
 ];
@@ -152,7 +152,7 @@ export default async function LandingPage() {
             <div className="d-in d-faq">
               <div className="d-faq__side">
                 <h2 id="faq-title" className="d-h2">
-                  Enquiries, resolved
+                  Common questions
                 </h2>
                 <GlyphField />
               </div>

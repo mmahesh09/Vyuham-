@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Lightbulb, Loader2, Rocket, Save, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";

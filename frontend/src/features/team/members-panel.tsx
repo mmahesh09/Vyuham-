@@ -2,7 +2,7 @@
 
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { Check, Copy, RotateCw, Send, UserMinus, UserPlus, X } from "lucide-react";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useState } from "react";
 
 import { NativeSelect } from "@/components/ui/native-select";

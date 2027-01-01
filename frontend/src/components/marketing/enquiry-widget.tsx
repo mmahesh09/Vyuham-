@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { LogoMark } from "@/components/layout/logo";
+import { allows, onConsentChange } from "@/lib/consent";
 
 import "./enquiry-widget.css";
 
@@ -13,7 +14,7 @@ import "./enquiry-widget.css";
  * answers from the site's docs, blog and plans (backend/app/enquiry.py) and links the pages it used.
  * When the visitor wants a person, the chat offers the pilot form inline; it posts to /api/pilot-requests,
  * the same endpoint and staff email as the rest of the site.
- * The conversation is kept for the browser tab (sessionStorage) so it survives page changes.
+ * With the visitor's consent the conversation is kept for the browser tab (sessionStorage) so it survives page changes.
  */
 
 type Source = { title: string; url: string };
@@ -31,6 +32,7 @@ const STARTERS = [
 
 function load(): Msg[] {
   try {
+    if (!allows("functional")) return [];
     const raw = sessionStorage.getItem(STORE_KEY);
     return raw ? (JSON.parse(raw) as Msg[]) : [];
   } catch {
@@ -67,12 +69,18 @@ export function EnquiryWidget() {
     setMsgs(load());
     setMac(/mac|iphone|ipad/i.test(navigator.userAgent));
   }, []);
+  // Kept only if the visitor allows functional storage (the cookie settings), and deleted as soon as they stop allowing it.
   useEffect(() => {
-    try {
-      sessionStorage.setItem(STORE_KEY, JSON.stringify(msgs.slice(-30)));
-    } catch {
-      /* private mode: the chat still works, it just won't survive a page change */
-    }
+    const keep = () => {
+      try {
+        if (allows("functional")) sessionStorage.setItem(STORE_KEY, JSON.stringify(msgs.slice(-30)));
+        else sessionStorage.removeItem(STORE_KEY);
+      } catch {
+        /* private mode: the chat still works, it just won't survive a page change */
+      }
+    };
+    keep();
+    return onConsentChange(keep);
   }, [msgs]);
   // ⌘K / Ctrl+K opens and closes the chat from anywhere on the site.
   useEffect(() => {

@@ -8,7 +8,7 @@
   --ask-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ask-snap: cubic-bezier(0.77, 0, 0.175, 1);
   position: fixed;
-  z-index: 55; /* under the cookie notice (60), which is dismissed once */
+  z-index: 55; /* under the cookie banner (60), which moves it up while it asks */
   right: max(16px, env(safe-area-inset-right));
   bottom: max(16px, env(safe-area-inset-bottom));
   display: flex; flex-direction: column; align-items: flex-end; gap: 12px;

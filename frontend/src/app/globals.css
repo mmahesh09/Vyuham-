@@ -355,32 +355,6 @@ html {
   border-block: 1px solid var(--line);
 }
 
-/* ---------- Cookie notice (components/ui/notification-stack in the site's palette) ---------- */
-.cookie-notice {
-  position: fixed;
-  z-index: 60;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
-  left: max(16px, env(safe-area-inset-left));
-  display: flex;
-  justify-content: flex-end;
-  pointer-events: none;
-}
-.cookie-notice .ui-nsc {
-  pointer-events: auto;
-  --aui-surface: var(--surface);
-  --aui-ink: var(--text);
-  --aui-muted: var(--muted);
-  --aui-border: var(--line);
-  --aui-border-strong: var(--line-strong);
-  --aui-subtle: rgba(255, 255, 255, 0.06);
-  --aui-blue: var(--primary);
-  --aui-focus: var(--highlight);
-  --aui-font: var(--font-text), system-ui, sans-serif;
-  --ui-nsc-accent-bg: color-mix(in srgb, var(--primary) 12%, transparent);
-  --ui-nsc-shadow: 0 0 0 1px var(--line), 0 16px 40px -12px rgba(0, 0, 0, 0.6);
-}
-
 /* Map hot-spot pulse (CSS, so it honours reduced motion — unlike SMIL). */
 .map-pulse {
   transform-box: fill-box;

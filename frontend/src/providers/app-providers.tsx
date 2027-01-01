@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { useEffect, useRef, useState } from "react";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 
 import { authKeys } from "@/features/auth/hooks";
 import { PlanLimitDialog } from "@/features/billing/plan-limit-dialog";

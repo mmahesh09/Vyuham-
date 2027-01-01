@@ -68,7 +68,7 @@
   .n-sheet__foot { grid-template-columns: 200px 200px; justify-content: center; }
 }
 /* The chat button and the cookie notice would sit on top of the menu's own buttons */
-body:has(.n-sheet) :is(.ask, .cookie-notice) { visibility: hidden; }
+body:has(.n-sheet) .ask { visibility: hidden; }
 
 /* Below 64rem the links fold into the menu; just above it the bar tightens so everything fits */
 @media (min-width: 64rem) and (max-width: 71.99rem) { .s-nav .s-nav__pill { gap: 16px; } .s-nav__links .s-nav__link { padding-inline: 10px; } }

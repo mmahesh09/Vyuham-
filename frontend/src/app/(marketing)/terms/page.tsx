@@ -84,7 +84,7 @@ export default function TermsPage() {
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <main className="s-container s-pad-top-l s-pad-bottom flex flex-1 flex-col gap-[var(--space-xl)]">
-        <div className="flex max-w-[68ch] flex-col gap-[var(--space-md)]">
+        <div className="flex max-w-[60ch] flex-col gap-[var(--space-md)]">
           <p className="s-small">Last updated {UPDATED}</p>
           <h1 className="s-h1 s-h1--s">Terms of Service</h1>
           <p className="text-[16px] leading-[1.7] text-muted">
@@ -93,7 +93,7 @@ export default function TermsPage() {
         </div>
 
         {SECTIONS.map((section, i) => (
-          <section key={section.title} className="flex max-w-[68ch] flex-col gap-[var(--space-sm)]">
+          <section key={section.title} className="flex max-w-[60ch] flex-col gap-[var(--space-sm)]">
             <h2 className="s-h3 pt-[var(--space-lg)]">
               {i + 1}. {section.title}
             </h2>
@@ -105,7 +105,7 @@ export default function TermsPage() {
           </section>
         ))}
 
-        <section className="max-w-[68ch] rounded-[var(--radius-card)] bg-surface p-[var(--space-xl)] text-[16px] leading-relaxed text-muted">
+        <section className="max-w-[60ch] rounded-[var(--radius-card)] bg-surface p-[var(--space-xl)] text-[16px] leading-relaxed text-muted">
           <h2 className="font-semibold text-text">Contact</h2>
           {LEGAL.entity && <p className="mt-2">{LEGAL.entity}</p>}
           {LEGAL.address && <p>{LEGAL.address}</p>}

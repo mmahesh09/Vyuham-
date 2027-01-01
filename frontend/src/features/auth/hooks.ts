@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 
 import { api, ApiError, type User } from "@/lib/api/client";
 import { authClient } from "@/lib/auth-client";

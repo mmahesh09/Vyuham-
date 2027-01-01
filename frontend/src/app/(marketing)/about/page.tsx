@@ -30,9 +30,9 @@ const ROLES = [
 ];
 
 const DIFFERENCES = [
-  { title: "One platform instead of five tools", text: "Sync, pipelines, SQL, dashboards, AI, schedules and access rules live in one workspace. A pipeline writes a Gold table, and the dashboard and the AI read that same table." },
+  { title: "One platform instead of five tools", text: "Sync, pipelines, SQL, dashboards, schedules and access rules live in one workspace. A pipeline writes a Gold table, and the dashboard reads that same table." },
   { title: "You can start with a question", text: "Type “Revenue by month” and you have your first chart, with a one-line headline above it." },
-  { title: "The AI shows its work and waits", text: "Ask answers name the datasets they came from, and every column, filter and date is checked before the query runs. The AI drafts SQL and pipelines from your real tables, and nothing it writes runs until a person approves it." },
+  { title: "Answers show their work", text: "Ask answers name the datasets they came from, and every column, filter and date is checked before the query runs. AI that drafts SQL and pipelines is coming soon, and nothing it writes will run until a person approves it." },
   { title: "Data work you can see", text: "Pipelines are steps on a canvas with a log for each one, and dynamic tables keep a history of every refresh." },
   { title: "One price per company", text: "Paid plans will be flat, so the people who ask and the people who build never add to the bill." },
 ];
@@ -46,7 +46,7 @@ const CONTROL = [
 
 const LIMITS = [
   { what: "Ask", text: "Answers questions a chart can show: totals, rankings, trends and breakdowns. Use the SQL Workbench for the rest." },
-  { what: "Pipeline steps", text: "Run SQL. The AI also writes a pandas version of each step, which you can export but Vyuham doesn’t run." },
+  { what: "Pipeline steps", text: "Run SQL. A pandas version of each step, written by AI for you to export, is coming soon. Vyuham doesn’t run it." },
   { what: "Incremental refresh", text: "Appends rows newer than a date or ID column. It suits tables that only grow; a full refresh handles the rest." },
   { what: "Cost reports", text: "Measure Vyuham’s own work and use rates you enter. They aren’t connected to a cloud bill." },
   { what: "Google Sheets", text: "Import needs a sheet shared by link, and refreshes hourly or daily." },

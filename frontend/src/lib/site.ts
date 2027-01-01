@@ -34,6 +34,3 @@ export const SECURITY_EMAIL = process.env.NEXT_PUBLIC_SECURITY_EMAIL?.trim() || 
 
 /** The company page on LinkedIn (footer, Organization JSON-LD). */
 export const LINKEDIN_URL = "https://www.linkedin.com/company/vyuhamai/";
-
-/** localStorage key set once a visitor closes the cookie notice (named on the /cookies page). */
-export const COOKIE_NOTICE_KEY = "vyuham-cookie-notice";

@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, CircleAlert, Database, Eye, LoaderCircle, Search, ShieldCheck } from "lucide-react";
-import posthog from "posthog-js";
+import posthog from "@/lib/analytics";
 import { useEffect, useMemo, useState } from "react";
 
 import { InlineAlert } from "@/components/app/inline-alert";

@@ -58,10 +58,10 @@ export function ContactSupport() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button nativeButton={false} render={<Link href="/login" />}>
+          <Button className="h-11 px-4" nativeButton={false} render={<Link href="/login" />}>
             Log in to contact us
           </Button>
-          <Button variant="outline" nativeButton={false} render={<Link href="/signup" />}>
+          <Button variant="outline" className="h-11 px-4" nativeButton={false} render={<Link href="/signup" />}>
             Create an account
           </Button>
         </div>

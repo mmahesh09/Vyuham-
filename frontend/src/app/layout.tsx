@@ -1,7 +1,7 @@
-import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import "./globals.css";
 
+import { VercelAnalytics } from "@/components/marketing/site-analytics";
 import { displayFont, jetbrainsMono, textFont } from "@/lib/fonts";
 import { DEFINITION } from "@/content/platform";
 import { SITE_URL, RSS_ALTERNATE } from "@/lib/site";
@@ -33,7 +33,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" suppressHydrationWarning>
       <body className={`${textFont.variable} ${displayFont.variable} ${jetbrainsMono.variable} antialiased`}>
         <RootProviders>{children}</RootProviders>
-        <Analytics />
+        <VercelAnalytics />
       </body>
     </html>
   );

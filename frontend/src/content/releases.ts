@@ -17,7 +17,7 @@ export const RELEASES: Release[] = [
     date: "2026-12-10",
     title: "Run Vyuham on your own server",
     summary:
-      "Some teams can't put their data in someone else's cloud. This first release is for them as much as anyone: the whole platform runs on a machine you control, and your data never has to leave it.",
+      "Some teams can't put their data in someone else's cloud. This release was built so the whole platform can run on a machine you control, and your data never has to leave it. The download isn't public yet: it is coming soon.",
     sections: [
       {
         title: "Your data stays on your server",

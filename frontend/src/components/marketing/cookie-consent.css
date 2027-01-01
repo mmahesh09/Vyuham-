@@ -1,0 +1,55 @@
+/* The cookie banner and settings panel (cookie-consent.tsx). Outside .site, so it uses the theme's own colours. */
+.consent {
+  position: fixed; z-index: 60; inset-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: space-between; gap: 16px 32px;
+  max-width: 1160px; margin-inline: auto; padding: 16px 16px 16px 24px;
+  border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); color: var(--text);
+  font-family: var(--font-text), system-ui, sans-serif;
+  animation: consent-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@keyframes consent-in { from { opacity: 0; transform: translateY(16px); } }
+.consent :is(h2, p) { margin: 0; }
+.consent h2 { font-family: var(--font-display-face), system-ui, sans-serif; font-size: 1.0625rem; font-weight: 500; line-height: 1.3; }
+.consent p { max-width: 68ch; margin-top: 4px; font-size: 0.875rem; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
+:is(.consent, .consent-panel) a { color: var(--text); text-decoration: underline; text-underline-offset: 0.2em; }
+.consent__act { display: flex; flex: none; gap: 8px; }
+.consent__btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 16px;
+  border: 1px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--text);
+  font: 500 0.9375rem/1 var(--font-text), system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: background-color 0.22s ease;
+}
+.consent__btn--quiet { border-color: var(--line-strong); background: transparent; }
+.consent__btn--save { background: var(--text); color: var(--bg); }
+@media (hover: hover) { .consent__btn:hover { background: var(--line-strong); } .consent__btn--save:hover { background: var(--muted); } }
+:is(.consent, .consent-panel) :is(a, button):focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+
+/* While it asks, the page's end and the chat button stay clear of it */
+body:has(.consent) .site { padding-bottom: var(--consent-h, 0px); }
+body:has(.consent) .ask { bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--consent-h, 0px)); }
+body:has(.n-sheet) .consent, body:has(.consent-panel) :is(.ask, .consent) { visibility: hidden; }
+
+.consent-panel__title { padding-right: 32px; font-family: var(--font-display-face), system-ui, sans-serif; font-size: 1.375rem; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; }
+.consent-panel__lead { margin-top: 8px; font-size: 0.9375rem; line-height: 1.5; color: var(--muted); }
+.consent-panel ul { margin: 16px 0 0; padding: 0; list-style: none; }
+.consent-panel li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 24px; padding-block: 16px; border-top: 1px solid var(--line); }
+.consent-panel h3 { margin: 0; font-size: 1rem; font-weight: 500; line-height: 1.4; }
+.consent-panel li p { margin: 4px 0 0; font-size: 0.875rem; line-height: 1.5; color: var(--muted); }
+.consent-panel__state { font-size: 0.875rem; line-height: 1.6; color: var(--muted); white-space: nowrap; }
+.consent-panel__act { flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--line); }
+.consent-panel__act .consent__btn { flex: 1 1 auto; }
+.consent-panel__links { display: flex; gap: 24px; margin: 16px 0 0; font-size: 0.875rem; }
+.consent-panel__links a { padding-block: 4px; }
+
+@media (max-width: 64rem) {
+  .consent { flex-direction: column; align-items: stretch; padding: 16px; }
+  .consent__act { flex: 1 1 auto; }
+  .consent__btn { flex: 1 1 0; }
+}
+@media (max-width: 30rem) {
+  .consent { gap: 12px; }
+  .consent .consent__act { flex-wrap: wrap; }
+  .consent .consent__btn { flex: 1 1 calc(50% - 4px); padding-inline: 8px; }
+  .consent .consent__btn--quiet { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .consent { animation: none; } .consent__btn { transition: none; } }
+@media print { .consent { display: none; } }

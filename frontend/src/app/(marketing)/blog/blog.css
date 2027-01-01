@@ -1,12 +1,12 @@
 /* The blog: a front page of dot-art covers, and the article page. Type, colours and buttons come from light-home.css.
  * Links here carry no arrows or marks: colour and underline do that work. */
-.b-page { --container: calc(var(--d-max) + 2 * var(--d-side)); --gutter: var(--d-side); --b-edge: max(var(--d-side), (100vw - var(--d-max)) / 2); }
+.b-page { --b-edge: max(var(--d-side), (100vw - var(--d-max)) / 2); }
 .b-page .s-close .s-h2 { font-weight: 500; }
 .b-page .s-link::after { content: none; }
 
 /* ---------- The masthead ---------- */
 .b-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 64px; padding-block: clamp(48px, 5vw, 80px) clamp(28px, 3vw, 44px); }
-.d-home .b-head .d-h1 { font-size: clamp(3.5rem, 9vw, 8.25rem); font-weight: 500; line-height: 0.95; letter-spacing: -0.055em; }
+.d-home .b-head .d-h1 { font-size: var(--text-display-s); font-weight: 500; line-height: 1.1; letter-spacing: -0.03em; }
 .b-head > div { max-width: 27em; padding-bottom: 8px; }
 .b-head .s-link { display: inline-block; margin-top: 12px; }
 
@@ -55,7 +55,7 @@
 /* ---------- An article ---------- */
 .b-top { padding-block: clamp(36px, 4vw, 60px) clamp(32px, 3.4vw, 48px); }
 .b-top__path { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 24px; font-size: 0.9375rem; color: var(--color-ink-2); }
-.d-home .b-top .d-h1 { max-width: 16em; font-size: clamp(2.25rem, 4.9vw, 4.5rem); font-weight: 500; line-height: 1.05; letter-spacing: -0.04em; }
+.d-home .b-top .d-h1 { max-width: 16em; font-size: var(--text-display-s); font-weight: 500; line-height: 1.1; letter-spacing: -0.03em; }
 .b-top__row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: 28px clamp(32px, 5vw, 80px); margin-top: 26px; }
 .b-top__facts { display: grid; grid-template-columns: repeat(2, max-content); justify-content: end; gap: 14px 48px; margin: 0; font-size: 0.9375rem; }
 .b-top__facts dt { color: var(--color-muted); }
