@@ -1,6 +1,7 @@
 import { getAllPosts } from "@/lib/blog";
+import { getAllDocs } from "@/lib/docs";
 import { FEATURES, FEATURE_STATUS_LABEL } from "@/content/features";
-import { AREAS } from "@/content/platform";
+import { AI_ML, AREAS, DEFINITION } from "@/content/platform";
 import { SOLUTIONS, solutionHref } from "@/content/solutions";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -12,11 +13,14 @@ export const dynamic = "force-static";
  */
 export async function GET() {
   const posts = (await getAllPosts()).filter((p) => !p.draft);
+  const docs = await getAllDocs();
   const u = (path: string) => `${SITE_URL}${path}`;
 
   const body = `# ${SITE_NAME}
 
-> ${SITE_NAME} is a unified enterprise data and AI platform: data engineering, analytics and BI, workflow automation, and governance and security in one workspace. You connect your own databases read-only or upload files, and Vyuham runs in its own cloud. Plain-English questions are read by fixed rules and checked against your tables. See "Not available yet" below for AI help, machine learning and self-hosting. It is free during the beta.
+> ${DEFINITION} You can also upload files. Vyuham copies the tables you choose, never writes to the source, and runs questions, dashboards and pipelines on the copy. Free during the beta.
+
+Official website: ${SITE_URL}
 
 Key facts:
 - File uploads: CSV, Excel (.xlsx), JSON and Parquet, up to 10 MB per file during the beta.
@@ -37,10 +41,15 @@ ${Object.values(FEATURES).filter((f) => f.status === "coming_soon" || f.status =
 - [About](${u("/about")}): why it exists and what it doesn't do yet
 - [Platform](${u("/platform")}): data engineering and analytics, with what is available now and what is planned
 ${AREAS.map((a) => `- [${a.name}](${u(a.href)}): ${a.summary}`).join("\n")}
+${AI_ML.flatMap((a) => (a.page ? [`- [${a.page.name}](${u(a.page.href)}) (${FEATURE_STATUS_LABEL[FEATURES[a.feature].status].toLowerCase()}): ${a.text}`] : [])).join("\n")}
 ${SOLUTIONS.map((s) => `- [${s.name}](${u(solutionHref(s))}): ${s.description}`).join("\n")}
 - [Developers](${u("/developers")}): refresh hooks, alert webhooks, and the developer tools that are planned
 - [Integrations](${u("/integrations")}): PostgreSQL, MySQL, SQL Server, Amazon Redshift (beta) and file uploads, with a page for each database
 - [Plugin Store](${u("/plugin-store")}): Python packages and extensions, coming soon to the hosted service
+
+## Documentation
+${docs.map((d) => `- [${d.title}](${u(`/docs/${d.slug}`)}): ${d.description}`).join("\n")}
+- [Full text of the documentation](${u("/llms-full.txt")}): every guide above in one plain-text file
 
 ## Help
 - [Glossary](${u("/glossary")}): data engineering, data analytics and machine learning terms in plain words

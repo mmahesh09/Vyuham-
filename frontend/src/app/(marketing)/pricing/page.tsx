@@ -1,6 +1,8 @@
 import { Check, Minus } from "lucide-react";
 import type { Metadata } from "next";
 
+import { FaqSection, type Faq } from "@/components/marketing/faq-section";
+import { JsonLd, breadcrumbs, faqPage, webPage } from "@/components/marketing/json-ld";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -10,7 +12,7 @@ import { PLAN_CONFIG, PLANS } from "@/features/billing/plans";
 import { BETA_LIMITS, PAID_NOTE, priceFootnote, PRICING_PLANS } from "@/features/billing/pricing-plans";
 import { openGraph } from "@/lib/site";
 
-const TITLE = "Pricing";
+const TITLE = "Pricing: free during the beta";
 const DESCRIPTION =
   "Vyuham is free during the beta. See what you get today, the planned prices, and what each plan will include in people, storage and pipeline runs.";
 
@@ -37,6 +39,15 @@ const MARK: Record<string, React.ReactNode> = {
 /** A feature that isn't switched on yet gets no tick, whichever plan it will come with. */
 const SOON: Record<string, string> = { Included: "Planned", Limited: "Planned, limited" };
 
+/** The prices come from the plan settings, so an answer can't disagree with the table above it. */
+const PAID = PLANS.filter((p) => p.monthly_price).map((p) => `${p.name} at $${p.monthly_price}`);
+const FAQ: Faq = [
+  { q: "How much does Vyuham cost?", a: "Nothing during the beta, and no card is needed. Paid plans aren't on sale yet." },
+  { q: "What will the paid plans cost?", a: `The planned monthly prices are ${PAID.join(", ")}, with ${PLAN_CONFIG.annual_discount_percent}% off for paying yearly. Enterprise has custom limits and a custom price. Each price is for the company, not for each person, and is before tax.` },
+  { q: "What are the limits during the beta?", a: "Every workspace gets 2 GB of storage and 200 datasets. One uploaded file can be up to 10 MB or 1,000,000 rows. The plan limits don't apply yet." },
+  { q: "Are AI features included?", a: "AI help isn't switched on yet, so nothing uses AI credits today. Plain-English questions work now, because fixed rules read them without an AI model." },
+];
+
 /** Rebuilt hourly, so a failed rate fetch is retried soon; the rate itself is fetched once a day. */
 export const revalidate = 3600;
 
@@ -44,6 +55,7 @@ export default async function PricingPage() {
   const rate = await getExchangeRate();
   return (
     <div className="flex min-h-screen flex-col">
+      <JsonLd data={{ "@context": "https://schema.org", "@graph": [webPage("/pricing", TITLE, DESCRIPTION), breadcrumbs([["Home", "/"], ["Pricing", "/pricing"]]), faqPage(FAQ)] }} />
       <SiteHeader />
       <main className="flex-1">
         <div className="relative isolate overflow-x-clip">
@@ -184,6 +196,8 @@ export default async function PricingPage() {
             </table>
           </div>
         </section>
+
+        <FaqSection faq={FAQ} title="Pricing questions" />
       </main>
       <SiteFooter />
     </div>

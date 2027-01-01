@@ -3,13 +3,14 @@ import Link from "next/link";
 
 import { INTEGRATIONS } from "@/components/marketing/integrations";
 import { IntegrationsBrowser } from "@/components/marketing/integrations-browser";
-import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
+import { FaqSection, type Faq } from "@/components/marketing/faq-section";
+import { JsonLd, breadcrumbs, faqPage } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { DIRECTORY, DIRECTORY_CATEGORIES } from "@/content/integrations-directory";
 import { openGraph, SITE_URL } from "@/lib/site";
 
-const TITLE = "Integrations: PostgreSQL, MySQL, SQL Server, Excel, CSV";
+const TITLE = "Integrations: PostgreSQL, MySQL, SQL Server, Excel";
 const DESCRIPTION =
   "Connect PostgreSQL, MySQL, SQL Server or Amazon Redshift, or bring Excel, CSV and Google Sheets. See what works today and what is coming next.";
 
@@ -22,6 +23,14 @@ export const metadata: Metadata = {
 
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const HOSTS = "Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway, Vultr or your own server";
+
+const FAQ: Faq = [
+  { q: "What databases does Vyuham support?", a: "PostgreSQL, MySQL, MariaDB, SQL Server and Azure SQL Database, plus Amazon Redshift in beta. All connections are read-only." },
+  { q: "How does Vyuham bring data in?", a: "It copies the tables you choose once, then asks only for rows with a newer date or ID than the last one it has. New rows are added or matched to existing ones, and dashboards read the copy, not your database." },
+  { q: "Can Vyuham work with Airflow or Airbyte?", a: "They can call a refresh hook, a secret URL, when their own job finishes, and Vyuham refreshes the datasets behind it. The hook works with anything that can send a web request. We haven't yet tested it with Airflow or Airbyte themselves." },
+  { q: "Can it reach a database on a private network?", a: "Not today. The database has to accept connections from the internet, ideally only from the addresses you allow. A release for your own server is coming soon." },
+  { q: "Are Snowflake, BigQuery and Databricks supported?", a: "Not yet; all three are coming soon. Until then, you can export a table as a file and upload it." },
+];
 
 export default function IntegrationsPage() {
   return (
@@ -43,6 +52,7 @@ export default function IntegrationsPage() {
                 url: `${SITE_URL}/integrations/${db.slug}`,
               })),
             },
+            faqPage(FAQ),
           ],
         }}
       />
@@ -112,6 +122,8 @@ export default function IntegrationsPage() {
             </div>
           </div>
         </section>
+
+        <FaqSection faq={FAQ} title="Integration questions" />
       </main>
       <SiteFooter close={<FooterCta place="integrations" title="Connect a database and ask your first question." />} />
     </div>

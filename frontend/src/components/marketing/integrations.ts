@@ -120,7 +120,7 @@ const COPY: Omit<Integration, "name" | "status" | "setup">[] = [
     port: 1433,
     metaTitle: "SQL Server and Azure SQL analytics",
     description:
-      "Connect Microsoft SQL Server or Azure SQL Database to Vyuham. Sync the tables you choose, ask questions in plain English, and build dashboards and SQL pipelines.",
+      "Connect Microsoft SQL Server or Azure SQL Database to Vyuham. Sync the tables you choose, ask in plain English, and build dashboards and SQL pipelines.",
     headline: "Analytics for SQL Server and Azure SQL Database.",
     lead: "Vyuham reads SQL Server over its native protocol, syncs the tables you pick, and puts them in front of the people who ask and the people who build.",
     facts: [

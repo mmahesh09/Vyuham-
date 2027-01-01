@@ -7,9 +7,9 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { getAllDocs, groupDocs } from "@/lib/docs";
 import { openGraph, SITE_URL } from "@/lib/site";
 
-const TITLE = "Documentation: guides for the Vyuham data and AI platform";
+const TITLE = "Documentation: setup, pipelines and dashboards";
 const DESCRIPTION =
-  "How to use Vyuham: upload or connect data, ask questions in plain English, build dashboards and alerts, run Bronze to Gold pipelines and set up roles and masking.";
+  "How to use Vyuham: connect data, ask questions in plain English, build dashboards and alerts, run Bronze to Gold pipelines, and set up roles and masking.";
 
 export const metadata: Metadata = {
   title: TITLE,

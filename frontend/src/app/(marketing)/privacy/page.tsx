@@ -11,7 +11,7 @@ const UPDATED = "29 December 2026";
 
 const TITLE = "Privacy Policy";
 const DESCRIPTION =
-  "How Vyuham collects, uses and protects personal data under India's Digital Personal Data Protection Act, 2023. We never collect card numbers and never sell or train AI on your data.";
+  "How Vyuham handles personal data under India's Digital Personal Data Protection Act, 2023. We never collect card numbers, sell your data or train AI on it.";
 
 export const metadata: Metadata = {
   title: TITLE,

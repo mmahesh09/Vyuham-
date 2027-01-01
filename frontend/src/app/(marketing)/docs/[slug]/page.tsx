@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { DeveloperNav } from "@/components/marketing/developer-nav";
+import { ORGANIZATION } from "@/components/marketing/json-ld";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { PostContents } from "@/features/blog/post-contents";
@@ -51,8 +52,8 @@ export default async function DocPage({ params }: Params) {
       headline: doc.title,
       description: doc.description,
       dateModified: doc.updated,
-      author: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
-      publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+      author: ORGANIZATION,
+      publisher: ORGANIZATION,
       mainEntityOfPage: url,
     },
     {

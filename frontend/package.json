@@ -11,7 +11,8 @@
     "plans:sync": "node scripts/plans.mjs",
     "connectors:sync": "node scripts/connectors.mjs",
     "test:unit": "node --test \"src/**/*.test.ts\"",
-    "content:sync": "node scripts/site-content.mjs"
+    "content:sync": "node scripts/site-content.mjs",
+    "indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {
     "@astryxdesign/core": "^0.7.19",

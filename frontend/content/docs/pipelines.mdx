@@ -1,10 +1,10 @@
 ---
 title: Pipelines and quality gates
-seoTitle: "Data pipelines: Bronze to Gold, quality gates, schedules"
+seoTitle: "Data pipelines: Bronze to Gold, quality gates"
 description: Build Bronze to Gold pipelines on a canvas, stop bad rows with quality gates, schedule runs and keep SQL tables fresh with dynamic tables.
 section: Data engineering
 order: 6
-updated: 2026-12-10
+updated: 2027-01-01
 ---
 
 Pipelines are part of Data Engineering in Vyuham. A pipeline reads one or more datasets, cleans and reshapes them step by step, checks the result and writes a Gold table that analysts can read straight away.
@@ -63,9 +63,9 @@ A pipeline can run when you start it, every hour, day or week, every few minutes
 
 ## Draft a pipeline with the AI Data Engineer
 
-Describe what you want, for example "daily revenue by channel from orders, paid orders only", and the AI Data Engineer drafts a pipeline from your real tables. It checks the draft against those tables before showing it to you.
+This is coming soon and isn't switched on yet. You will describe what you want, for example "daily revenue by channel from orders, paid orders only", and the AI Data Engineer will draft a pipeline from your real tables. It will check the draft against those tables before showing it to you.
 
-Nothing it writes runs until a person approves it. It also writes a pandas version of each step, which you can export; Vyuham itself only runs the SQL. The AI Data Engineer is available when AI is switched on for your workspace.
+Nothing it writes will run until a person approves it.
 
 ## Dynamic tables
 

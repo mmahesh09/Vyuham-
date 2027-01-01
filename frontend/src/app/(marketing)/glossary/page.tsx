@@ -11,7 +11,7 @@ import { openGraph, SITE_URL } from "@/lib/site";
 import "@/components/marketing/light-home.css";
 import "./glossary.css";
 
-const TITLE = "Data glossary: engineering, analytics and machine learning";
+const TITLE = "Data glossary: analytics, engineering and ML terms";
 const DESCRIPTION = `${TERMS.length} data engineering, data analytics and machine learning terms explained in plain words, from A/B test to zero-shot learning.`;
 
 export const metadata: Metadata = {

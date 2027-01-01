@@ -1,9 +1,9 @@
 ---
 title: "What Vyuham is and how it brings analytics and data engineering together"
 seoTitle: "What Vyuham is and what you can do with it"
-description: "Vyuham turns Excel files, CSVs and database tables into dashboards you can question in plain English, with the pipelines behind them. What it does and its limits."
+description: "Vyuham turns Excel files, CSVs and database tables into dashboards you can question in plain English. What it does, how it works and what it can't do yet."
 date: 2026-11-19
-updated: 2026-11-29
+updated: 2027-01-01
 author: The Vyuham team
 tags: [guides, dashboards, data-engineering, small-business]
 cover: /blog/covers/what-is-vyuham.webp
@@ -77,10 +77,8 @@ When the raw data needs work before anyone asks about it, build that work in Vyu
   Bronze, Silver or Gold table. A pipeline runs on demand, or every hour, day or week in your time zone, in the background.
   Each step keeps a log, you can retry only the steps that failed, and a failed run notifies the workspace and emails the
   person who built the pipeline.
-- **The AI Data Engineer.** Describe the pipeline in a sentence. It reads your real table and column names, drafts the
-  steps, checks each one against your data and explains the design. Nothing it writes runs until a person approves it.
-- **SQL Workbench.** Tabs, autocomplete, query plans, parameters and a cancel button, plus AI help to write, explain, fix or
-  optimize a query, or turn it into Python. Every query is read-only and has a time limit.
+- **SQL Workbench.** Tabs, autocomplete, query plans, parameters and a cancel button. Every query is read-only and has a
+  time limit.
 - **Dynamic tables.** Save a query as a table and choose how fresh it should be. Vyuham works out what it depends on,
   refreshes upstream tables first, retries failures and records every refresh.
 
@@ -92,21 +90,16 @@ sees the masked value in a chart, an export, a shared link and an AI request ali
 or changed what. A workload report shows which queries and pipelines use the most time, with costs estimated from rates you
 enter.
 
+AI help is coming soon and isn't switched on yet. It will write and explain SQL, and draft pipelines that run only after a
+person approves them.
+
 ## How Vyuham is built
 
 Vyuham keeps your rows and its own records in separate places, because each job needs a different kind of storage.
 
-<Figure
-  src="/blog/what-is-vyuham/architecture.png"
-  alt="Vyuham architecture. The browser reaches Next.js on Vercel, which passes requests through Caddy to the FastAPI application. FastAPI runs queries in a per-request DuckDB sandbox over Parquet files, stores accounts and dashboards in PostgreSQL, and queues work in Redis. Celery Beat and a Celery worker run scheduled jobs and read connected customer databases."
-  width="1674"
-  height="1377"
-  caption="From your browser to your data. Open the image for a larger view."
-/>
-
 Your data lives in **Parquet files**, one folder per workspace. Each question opens a temporary **DuckDB** engine that can read only your folder, then closes. **PostgreSQL** holds accounts, dataset records and dashboards.
 
-Anything on a schedule goes through **Redis** to a background **worker**. That's how connected tables refresh and alerts run while nobody is logged in. The worker reads your database in a read-only session and saves a copy, so your charts never add load to it.
+Scheduled work runs in the background, so connected tables refresh and alerts run while nobody is logged in. A sync reads your database in a read-only session and saves a copy, so your charts never add load to it. [The architecture guide](/docs/architecture) explains each part.
 
 ## Who is Vyuham for?
 
@@ -128,10 +121,10 @@ Knowing the limits will save you time, so here they are.
 
 **Plain-English questions follow rules.** Asking on a dashboard doesn't use an AI model. It understands totals, averages,
 counts, rankings, time periods and "by" breakdowns. It won't answer "why did revenue drop?" with a reason, and a broad
-question such as "are we doing well?" needs rewording into something like "revenue by month". The AI features (SQL help and
-the AI Data Engineer) work when AI is switched on for your workspace.
+question such as "are we doing well?" needs rewording into something like "revenue by month". AI features (SQL help
+and the AI Data Engineer) are coming soon.
 
-**Pipelines run SQL.** The AI also writes a pandas version of each step for you to export, but Vyuham runs the SQL.
+**Pipelines run SQL.** There are no Python or Spark steps.
 
 **Incremental refresh is append-only.** It adds rows newer than a date or ID column, which suits tables that only grow.
 Rows changed or deleted upstream show up after a full refresh.
@@ -197,7 +190,7 @@ editor that can join an uploaded file with a table from your database, and pipel
 ### Can I build data pipelines without writing code?
 
 Partly. Reading a dataset, removing duplicates, quality checks and writing a table are form fields on the canvas. Transforms
-are SQL, which you can write yourself or ask the AI Data Engineer to draft for your approval.
+are SQL, which you write yourself.
 
 ### What file types does Vyuham accept?
 

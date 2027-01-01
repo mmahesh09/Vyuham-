@@ -1,13 +1,13 @@
 ---
 title: What is Vyuham
 seoTitle: "What is Vyuham: the unified data and AI platform"
-description: Vyuham is one platform for data engineering and analytics, on data from your own databases.
+description: Vyuham is a unified data and AI platform for data engineering and analytics. What it does, who it is for, which databases it supports and what it can't do yet.
 section: Get started
 order: 1
-updated: 2026-12-16
+updated: 2027-01-01
 ---
 
-Vyuham is a unified data and AI platform: one workspace where engineers, analysts and admins work on the same data. You bring in a spreadsheet or connect a database, engineers clean it into tables people can trust, and everyone asks questions in plain English and builds dashboards on those tables. The AI checks every answer against your tables and drafts SQL and pipelines for a person to approve. You can use Vyuham in our cloud or run it on your own server.
+Vyuham is a unified data and AI platform: one workspace where engineers, analysts and admins work on the same data. You bring in a spreadsheet or connect a database, engineers clean it into tables people can trust, and everyone asks questions in plain English and builds dashboards on those tables. Vyuham runs in our cloud and is free during the beta.
 
 It is organised in two areas that share one workspace, one set of roles and one audit log:
 
@@ -36,6 +36,23 @@ A few things hold across the whole product:
 - Every number in an answer comes from a real query on your data, and you can open that query.
 - Masking rules are applied inside the query engine, so a masked column stays masked in answers, dashboards, exports and share links. [AI and your data](/docs/ai-data-flow) covers what an AI feature would receive.
 
+## Who should use Vyuham?
+
+Vyuham suits a company where one or two people prepare data for everyone else, and the data lives in spreadsheets and a few application databases. Engineers build the tables, analysts and managers ask questions of them, and admins decide who sees what.
+
+It isn't the right choice if you need streaming, very large tables, or Python and Spark jobs.
+
+## Which databases does Vyuham support?
+
+Vyuham connects to PostgreSQL, MySQL, MariaDB, SQL Server and Azure SQL Database, and to Amazon Redshift in beta. Every connection is read-only. You can also upload CSV, Excel, JSON and Parquet files, or link a Google Sheet that is shared by link. [The integrations page](/integrations) lists everything, including what is coming next.
+
+## How does Vyuham compare with separate data tools?
+
+A traditional setup uses one tool each for loading, transforming, scheduling and reporting. Vyuham does those jobs in one workspace, with one set of access rules, so there is less to connect and look after. Separate tools go further in each job and handle far more data.
+
+- [What a unified data platform is](/blog/what-is-a-unified-data-platform) explains the idea without assuming you'll choose Vyuham.
+- [Vyuham compared with Databricks, Snowflake and dbt](/blog/kaveri-vs-other-data-engineering-platforms) goes job by job.
+
 ## Where to start
 
 If you have a CSV or Excel file, the [quickstart](/docs/quickstart) walks you from upload to a shared dashboard. If your data sits in PostgreSQL, MySQL, SQL Server or Amazon Redshift (beta), read [Connect your data](/docs/connect-data) first.
@@ -46,10 +63,10 @@ Not ready to sign up? [Try Vyuham with sample data](/try) in the browser.
 
 It's better to know this before you start than to find out halfway:
 
-- Pipelines run SQL. There are no notebooks, and Python or Spark steps don't run inside Vyuham.
-- There is no machine learning, retrieval over documents or agents yet. They are on the roadmap.
+- Pipelines run SQL. Notebooks are coming soon, and Python or Spark steps don't run inside Vyuham.
+- AI help with SQL and pipelines, and [machine learning](/product/ml-studio), are coming soon. [Agents](/product/agent-studio) and questions over documents are planned.
 - Plain-English questions are answered as charts. They handle totals, rankings, trends and breakdowns well. For anything else, use the SQL Workbench.
-- Google Sheets import needs a sheet shared by link. In our cloud, databases must be reachable from the internet; a self-hosted install can reach your private network.
+- Google Sheets import needs a sheet shared by link. Databases must be reachable from the internet.
 - Change data capture (reading a database's change log) isn't supported. Incremental syncs re-read changed rows instead.
 
 Vyuham is free while it's in beta. See [pricing](/pricing) for the plans that come after.

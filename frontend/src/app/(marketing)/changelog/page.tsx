@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { DeveloperNav } from "@/components/marketing/developer-nav";
+import { JsonLd, breadcrumbs, webPage } from "@/components/marketing/json-ld";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { RELEASES } from "@/content/releases";
@@ -22,6 +23,7 @@ const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", y
 export default function ChangelogPage() {
   return (
     <div className="flex min-h-screen flex-col">
+      <JsonLd data={{ "@context": "https://schema.org", "@graph": [webPage("/changelog", "Changelog", DESCRIPTION), breadcrumbs([["Home", "/"], ["Changelog", "/changelog"]])] }} />
       <SiteHeader />
       <DeveloperNav current="/changelog" />
       <main className="flex-1">

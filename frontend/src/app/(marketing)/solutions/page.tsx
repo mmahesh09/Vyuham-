@@ -13,7 +13,7 @@ import { openGraph } from "@/lib/site";
 import "@/components/marketing/light-home.css";
 import "./solutions.css";
 
-const TITLE = "Solutions: SaaS, finance, sales and operational analytics";
+const TITLE = "Solutions: SaaS, finance, sales and operations";
 const DESCRIPTION = "What Vyuham shows SaaS, finance, sales and operations teams, from ready-made dashboards to alerts, on their own data.";
 
 export const metadata: Metadata = {

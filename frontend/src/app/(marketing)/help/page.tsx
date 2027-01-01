@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { JsonLd, breadcrumbs, webPage } from "@/components/marketing/json-ld";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { HelpSearch } from "@/features/help/help-search";
@@ -8,7 +9,7 @@ import { findTopic, HELP_TOPICS, inTopic } from "@/features/help/topics";
 import { publicGet, type HelpSummary } from "@/lib/public-api";
 import { openGraph } from "@/lib/site";
 
-const TITLE = "Help center: uploading data, dashboards and pipelines";
+const TITLE = "Help center: data, dashboards and pipelines";
 const DESCRIPTION =
   "Answers to common questions about uploading data, dashboards, pipelines, dynamic tables, governance, sharing and your account.";
 
@@ -34,6 +35,7 @@ export default async function HelpIndex({ searchParams }: Props) {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <JsonLd data={{ "@context": "https://schema.org", "@graph": [webPage("/help", "Help center", DESCRIPTION, "CollectionPage"), breadcrumbs([["Home", "/"], ["Help center", "/help"]])] }} />
       <SiteHeader />
       <main className="flex-1">
         <header className="s-hero">

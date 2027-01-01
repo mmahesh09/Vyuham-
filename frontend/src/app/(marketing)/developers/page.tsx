@@ -13,7 +13,7 @@ import type { NavFigureKind } from "@/content/navigation";
 import { CodeBlock } from "@/features/blog/code-block";
 import { openGraph } from "@/lib/site";
 
-const TITLE = "Developers: documentation, API reference and webhooks";
+const TITLE = "Developers: guides, API reference and webhooks";
 const DESCRIPTION = "Refresh Vyuham datasets from your own jobs, receive alerts on your own URL, and see which developer tools are planned.";
 
 export const metadata: Metadata = {

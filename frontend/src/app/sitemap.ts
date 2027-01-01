@@ -1,58 +1,62 @@
 import type { MetadataRoute } from "next";
 
 import { INTEGRATIONS } from "@/components/marketing/integrations";
-import { AREAS } from "@/content/platform";
+import { AI_ML, AREAS } from "@/content/platform";
+import { RELEASES } from "@/content/releases";
 import { SOLUTIONS, solutionHref } from "@/content/solutions";
 import { getAllPosts } from "@/lib/blog";
 import { getAllDocs } from "@/lib/docs";
 import { SITE_URL } from "@/lib/site";
 
+/**
+ * Public pages only. `lastModified` is given where a real date exists (posts, guides, releases) and left out elsewhere:
+ * search engines stop trusting the dates of a site that says everything changed today. Sign-in pages aren't listed,
+ * because they are marked noindex.
+ */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const lastModified = new Date();
   const posts = (await getAllPosts()).filter((p) => !p.draft);
   const docs = await getAllDocs();
+  const newest = (dates: string[]) => new Date(dates.reduce((a, b) => (a > b ? a : b)));
   return [
-    { url: `${SITE_URL}/`, lastModified, changeFrequency: "weekly", priority: 1 },
-    { url: `${SITE_URL}/blog`, lastModified, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${SITE_URL}/`, changeFrequency: "weekly", priority: 1 },
+    { url: `${SITE_URL}/blog`, lastModified: newest(posts.map((p) => p.updated ?? p.date)), changeFrequency: "weekly", priority: 0.7 },
     ...posts.map((p) => ({
       url: `${SITE_URL}/blog/${p.slug}`,
       lastModified: new Date(p.updated ?? p.date),
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),
-    { url: `${SITE_URL}/docs`, lastModified, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${SITE_URL}/docs`, lastModified: newest(docs.map((d) => d.updated)), changeFrequency: "weekly", priority: 0.7 },
     ...docs.map((d) => ({
       url: `${SITE_URL}/docs/${d.slug}`,
       lastModified: new Date(d.updated),
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),
-    { url: `${SITE_URL}/glossary`, lastModified, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${SITE_URL}/try`, lastModified, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${SITE_URL}/platform`, lastModified, changeFrequency: "monthly", priority: 0.9 },
-    ...AREAS.map((a) => ({ url: `${SITE_URL}${a.href}`, lastModified, changeFrequency: "monthly" as const, priority: 0.9 })),
-    { url: `${SITE_URL}/solutions`, lastModified, changeFrequency: "monthly", priority: 0.8 },
-    ...SOLUTIONS.map((s) => ({ url: `${SITE_URL}${solutionHref(s)}`, lastModified, changeFrequency: "monthly" as const, priority: 0.8 })),
-    { url: `${SITE_URL}/developers`, lastModified, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${SITE_URL}/changelog`, lastModified, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${SITE_URL}/downloads`, lastModified, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${SITE_URL}/integrations`, lastModified, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/glossary`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/try`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/platform`, changeFrequency: "monthly", priority: 0.9 },
+    ...AREAS.map((a) => ({ url: `${SITE_URL}${a.href}`, changeFrequency: "monthly" as const, priority: 0.9 })),
+    ...AI_ML.flatMap((a) => (a.page ? [{ url: `${SITE_URL}${a.page.href}`, changeFrequency: "monthly" as const, priority: 0.6 }] : [])),
+    { url: `${SITE_URL}/solutions`, changeFrequency: "monthly", priority: 0.8 },
+    ...SOLUTIONS.map((s) => ({ url: `${SITE_URL}${solutionHref(s)}`, changeFrequency: "monthly" as const, priority: 0.8 })),
+    { url: `${SITE_URL}/developers`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/changelog`, lastModified: new Date(RELEASES[0].date), changeFrequency: "monthly", priority: 0.5 },
+    { url: `${SITE_URL}/downloads`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/integrations`, changeFrequency: "monthly", priority: 0.8 },
     ...INTEGRATIONS.map((i) => ({
       url: `${SITE_URL}/integrations/${i.slug}`,
-      lastModified,
       changeFrequency: "monthly" as const,
       priority: 0.7,
     })),
-    { url: `${SITE_URL}/plugin-store`, lastModified, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${SITE_URL}/pricing`, lastModified, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${SITE_URL}/about`, lastModified, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${SITE_URL}/support-center`, lastModified, changeFrequency: "weekly", priority: 0.6 },
-    { url: `${SITE_URL}/help`, lastModified, changeFrequency: "weekly", priority: 0.6 },
-    { url: `${SITE_URL}/status`, lastModified, changeFrequency: "daily", priority: 0.4 },
-    { url: `${SITE_URL}/signup`, lastModified, changeFrequency: "monthly", priority: 0.6 },
-    { url: `${SITE_URL}/login`, lastModified, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${SITE_URL}/privacy`, lastModified, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${SITE_URL}/cookies`, lastModified, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${SITE_URL}/terms`, lastModified, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}/plugin-store`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/pricing`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${SITE_URL}/support-center`, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${SITE_URL}/help`, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${SITE_URL}/status`, changeFrequency: "daily", priority: 0.4 },
+    { url: `${SITE_URL}/privacy`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}/cookies`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}/terms`, changeFrequency: "yearly", priority: 0.3 },
   ];
 }

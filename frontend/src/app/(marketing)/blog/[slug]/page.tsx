@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ORGANIZATION } from "@/components/marketing/json-ld";
 import { ReadingProgress } from "@/components/marketing/reading-progress";
 import { ShareLinks } from "@/components/marketing/share-links";
 import { SiteFooter } from "@/components/marketing/site-footer";
@@ -11,7 +12,7 @@ import { PostCard } from "@/features/blog/post-card";
 import { PostContents } from "@/features/blog/post-contents";
 import { formatDate, getAllPosts, getPost, getRelatedPosts, tagLabel } from "@/lib/blog";
 import { renderMdx, sectionsOf } from "@/lib/mdx";
-import { LINKEDIN_URL, RSS_ALTERNATE, SITE_NAME, SITE_URL } from "@/lib/site";
+import { RSS_ALTERNATE, SITE_NAME, SITE_URL } from "@/lib/site";
 
 import "@/components/marketing/light-home.css";
 import "../blog.css";
@@ -80,8 +81,8 @@ export default async function BlogPost({ params }: Params) {
     description: post.description,
     datePublished: post.date,
     dateModified: post.updated ?? post.date,
-    author: { "@type": "Organization", name: post.author },
-    publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL, sameAs: [LINKEDIN_URL] },
+    author: { "@type": "Organization", name: post.author, url: `${SITE_URL}/about` },
+    publisher: ORGANIZATION,
     mainEntityOfPage: postUrl,
     // The generated share image has a hashed URL only Next knows; it reaches crawlers through og:image instead.
     ...(post.image && { image: `${SITE_URL}${post.image}` }),

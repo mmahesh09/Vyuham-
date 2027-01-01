@@ -1,0 +1,79 @@
+---
+title: Architecture
+seoTitle: "Vyuham architecture: storage, queries and access"
+description: How Vyuham is built, from reading your database to showing a chart. Where data is stored, which engine runs a query, and where access rules apply.
+section: Developers
+order: 19
+updated: 2027-01-01
+---
+
+Vyuham copies the tables you choose into its own storage, then runs every question, dashboard and pipeline against that copy. Your database is only ever read. Access rules are applied inside the query engine, so a result is already masked when it leaves.
+
+This page describes the hosted service as it runs today. [The security overview](/docs/security) covers encryption, sign-in and data deletion.
+
+## The parts
+
+| Part | What it does | Built with |
+| --- | --- | --- |
+| Web app | The pages you see, and sign-in | Next.js |
+| API | Permissions, datasets, pipelines, schedules and alerts | FastAPI (Python) |
+| Query engine | Runs SQL over your datasets | DuckDB, with DataFusion as a fallback |
+| File storage | Your rows, as typed columns | Apache Parquet files |
+| Records | Accounts, roles, dashboards, run history and the audit log | PostgreSQL |
+
+The browser talks only to the web app, which passes requests to the API. It never connects to the database or to file storage directly.
+
+## What happens when a chart loads
+
+1. The API checks who you are, which workspace you are in and what your role allows.
+2. It looks up the access rules for the dataset: hidden columns, masked columns and row filters.
+3. It opens a new DuckDB session that can see only those governed views.
+4. The query runs with a time limit. If DuckDB can't answer it, DataFusion tries.
+5. The result goes back to the page, and the run is logged with the engine that answered.
+
+Results are cached for a short time. The cache keeps each role's results apart, so a person never receives a result prepared for someone with more access.
+
+## How data arrives
+
+An upload becomes a dataset straight away. A database table is copied once in full. After that, an incremental sync asks for rows with a newer date or ID than the last one it has, and either adds them or updates the matching rows.
+
+For PostgreSQL, each read happens in a read-only transaction. [Connect your data](/docs/connect-data) explains how to create a database user that can only read.
+
+## How pipelines run
+
+A pipeline is a set of steps on a canvas. Each step is SQL underneath, and each has its own log. A quality gate runs your checks before the final table is written. If a check fails, the run stops and the previous table stays in place.
+
+```text
+orders (Bronze)
+  -> remove duplicates
+  -> keep paid orders (Silver)
+  -> quality gate: order_id is unique, amount is not empty
+  -> daily revenue (Gold)
+```
+
+Schedules, run-after triggers and retries use the same run system as syncs and reports, so all of them appear in run history.
+
+## How workspaces stay apart
+
+Every record belongs to one workspace, and PostgreSQL row-level security enforces that in the database as well as in the API. Files are stored in a separate folder for each workspace.
+
+## Limits of this design
+
+- The hosted service runs as one server process during the beta. It suits small and medium tables, not terabytes.
+- Uploads are limited to 10 MB a file, and a workspace to 2 GB.
+- There is no streaming and no change data capture from a database's log.
+- Pipelines run SQL. Running them on your own Spark or Trino is coming soon.
+
+## Related questions
+
+### Does Vyuham query my database directly?
+
+No, not for charts and questions. They run on the copy in your workspace, so a busy dashboard adds no load to your database. Your database is read when you browse its tables and when a sync runs.
+
+### Can I run Vyuham on my own server?
+
+Not yet. A release for your own server is coming soon, and [the downloads page](/downloads) will have it.
+
+### Is there an API?
+
+There is one public endpoint today: [a refresh hook](/docs/api-reference) that your own jobs can call. A REST API for workspaces is planned.

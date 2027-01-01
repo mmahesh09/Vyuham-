@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { JsonLd, breadcrumbs, webPage } from "@/components/marketing/json-ld";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { ProductDemo } from "@/features/demo/product-demo";
@@ -33,6 +34,7 @@ const VIDEO = [
 export default function TryPage() {
   return (
     <div className="d-home t-page">
+      <JsonLd data={{ "@context": "https://schema.org", "@graph": [webPage("/try", "Interactive demo", DESCRIPTION), breadcrumbs([["Home", "/"], ["Interactive demo", "/try"]])] }} />
       <a href="#demo" className="d-skip">
         Skip to the demo
       </a>

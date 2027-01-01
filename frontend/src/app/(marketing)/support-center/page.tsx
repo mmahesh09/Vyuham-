@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { JsonLd, breadcrumbs, webPage } from "@/components/marketing/json-ld";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { StatusPill } from "@/components/marketing/support/system-status";
@@ -70,6 +71,7 @@ export default async function SupportCenterPage() {
 
   return (
     <div className="theme-dark dark flex min-h-screen flex-col">
+      <JsonLd data={{ "@context": "https://schema.org", "@graph": [webPage("/support-center", "Support center", DESCRIPTION, "ContactPage"), breadcrumbs([["Home", "/"], ["Support center", "/support-center"]])] }} />
       <SiteNav variant="bar" />
 
       <main id="main" className="flex-1">

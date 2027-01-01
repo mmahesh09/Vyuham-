@@ -4,10 +4,11 @@ import Link from "next/link";
 
 import { ANNOUNCEMENT } from "@/content/announcement";
 import { getAllPosts } from "@/lib/blog";
-import { LINKEDIN_URL, openGraph, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
+import { openGraph, RSS_ALTERNATE, SITE_URL } from "@/lib/site";
 import { Announcement } from "@/components/marketing/announcement";
 import { GlyphField } from "@/components/marketing/glyph-field";
 import { HomeDemo } from "@/components/marketing/home-demo";
+import { ORGANIZATION } from "@/components/marketing/json-ld";
 import { IntegrationsStrip } from "@/components/marketing/integrations-strip";
 import {
   ClosingSection,
@@ -84,14 +85,7 @@ const FAQ: { q: string; text: string; more?: { href: string; label: string } }[]
 const JSON_LD = {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      "@id": `${SITE_URL}/#organization`,
-      name: SITE_NAME,
-      url: SITE_URL,
-      logo: `${SITE_URL}/icon.svg`,
-      sameAs: [LINKEDIN_URL],
-    },
+    ORGANIZATION,
     {
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,

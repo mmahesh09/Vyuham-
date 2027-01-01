@@ -4,7 +4,7 @@ import { ProductPage, type ProductPageContent } from "@/components/marketing/pro
 import { openGraph } from "@/lib/site";
 
 const PATH = "/product/analytics";
-const TITLE = "Analytics platform: plain-English questions and dashboards";
+const TITLE = "Analytics platform: questions and dashboards";
 const DESCRIPTION =
   "Ask in plain English and get a chart checked against your tables, then build dashboards with forecasts, a Why panel, scheduled reports and share links.";
 

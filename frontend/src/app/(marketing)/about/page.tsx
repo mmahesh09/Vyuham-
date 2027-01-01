@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormationField } from "@/components/marketing/formation-field";
 import { AskVisual, MaskedVisual, ReaderVisual, ServerVisual } from "@/components/marketing/home-visuals";
 import { Actions } from "@/components/marketing/light-home";
+import { JsonLd, breadcrumbs, webPage } from "@/components/marketing/json-ld";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { StageField } from "@/components/marketing/stage-field";
@@ -13,7 +14,7 @@ import "./about.css";
 
 const TITLE = "About: who builds it and why";
 const DESCRIPTION =
-  "Vyuham is a unified enterprise data and AI platform: data engineering and analytics on the same data, in our cloud or on your own server. Who it is for and what the name means.";
+  "Why Vyuham exists, who it is for, how it differs from a chain of separate data tools, what it can't do yet and what the name means.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -40,7 +41,7 @@ const DIFFERENCES = [
 const CONTROL = [
   { visual: <MaskedVisual />, title: "Access rules hold everywhere", text: "Masking and column access are applied in the query engine, so they cover queries, exports, shared links and AI requests." },
   { visual: <ReaderVisual />, title: "Your database stays yours", text: "PostgreSQL, MySQL, SQL Server and Redshift (beta) are read, never written to. What Vyuham builds lives in your workspace." },
-  { visual: <ServerVisual />, title: "Run it where your data lives", text: "Use Vyuham in our cloud, or run the whole platform on your own server with Docker Compose. Connections are read-only either way." },
+  { visual: <ServerVisual />, title: "Your own server, coming soon", text: "Vyuham runs in our cloud, connected to the databases you already have. A release for your own server is coming soon." },
 ];
 
 const LIMITS = [
@@ -55,6 +56,7 @@ const LIMITS = [
 export default function AboutPage() {
   return (
     <div className="d-home a-page">
+      <JsonLd data={{ "@context": "https://schema.org", "@graph": [webPage("/about", "About Vyuham", DESCRIPTION, "AboutPage"), breadcrumbs([["Home", "/"], ["About", "/about"]])] }} />
       <a href="#content" className="d-skip">
         Skip to content
       </a>

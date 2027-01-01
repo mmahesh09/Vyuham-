@@ -4,7 +4,7 @@ import { ProductPage, type ProductPageContent } from "@/components/marketing/pro
 import { openGraph } from "@/lib/site";
 
 const PATH = "/product/data-engineering";
-const TITLE = "Data engineering platform: pipelines and quality gates";
+const TITLE = "Data engineering platform: pipelines, quality gates";
 const DESCRIPTION =
   "Sync your databases, build Bronze to Gold pipelines on a canvas, stop bad rows with quality gates, and keep SQL tables fresh on a schedule.";
 
@@ -47,7 +47,7 @@ const CONTENT: ProductPageContent = {
     ["Refresh hooks and workload", "Airflow, Airbyte or cron can call one secret URL to refresh your datasets. Workload reports price compute, rows, storage and AI use at the rates you enter."],
   ],
   limits: [
-    "Pipeline steps run SQL. The AI also writes a pandas version of each step, which you can export but Vyuham doesn't run.",
+    "Pipeline steps run SQL. There are no Python or Spark steps.",
     "Incremental refresh uses a date or ID column, so it suits tables that only grow. A full refresh handles the rest.",
     "Change data capture from a database's log isn't supported yet.",
     "Workload and cost reports measure Vyuham's own work at rates you enter. They aren't connected to a cloud bill.",
@@ -61,7 +61,7 @@ const CONTENT: ProductPageContent = {
     },
     {
       q: "Does the AI run pipelines on its own?",
-      a: "No. The AI Data Engineer drafts a pipeline and checks it against your tables, but nothing it writes runs until a person approves it.",
+      a: "No. AI help isn't switched on yet. When it arrives, it will draft a pipeline and check it against your tables, and nothing will run until a person approves it.",
     },
     {
       q: "Can I keep using Airflow or Airbyte?",

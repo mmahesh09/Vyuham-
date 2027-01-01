@@ -9,7 +9,7 @@ const UPDATED = "29 December 2026";
 
 const TITLE = "Cookie Policy";
 const DESCRIPTION =
-  "Vyuham sets one essential cookie to keep you signed in, plus short-lived ones while you sign in. No advertising cookies, and our analytics store nothing in your browser.";
+  "One essential cookie keeps you signed in, with short-lived ones while you sign in. No advertising cookies, and our analytics store nothing in your browser.";
 
 export const metadata: Metadata = {
   title: TITLE,

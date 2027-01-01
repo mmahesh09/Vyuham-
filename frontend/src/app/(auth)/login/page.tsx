@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/login" },
+  robots: { index: false, follow: true },
   openGraph: openGraph("/login", TITLE, DESCRIPTION),
 };
 

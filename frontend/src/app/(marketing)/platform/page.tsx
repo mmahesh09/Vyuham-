@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { JsonLd, breadcrumbs } from "@/components/marketing/json-ld";
+import { FaqSection, type Faq } from "@/components/marketing/faq-section";
+import { JsonLd, breadcrumbs, faqPage, webPage } from "@/components/marketing/json-ld";
 import { PlatformSection } from "@/components/marketing/platform-section";
 import { Reveal } from "@/components/marketing/reveal";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
@@ -9,7 +10,7 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { TrackedLink } from "@/components/marketing/tracked-link";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { FEATURES, type FeatureId } from "@/content/features";
-import { AI_ML, CATEGORY, SUMMARY, TAGLINE } from "@/content/platform";
+import { AI_ML, CATEGORY, DEFINITION, SUMMARY, TAGLINE } from "@/content/platform";
 import { openGraph } from "@/lib/site";
 
 const PATH = "/platform";
@@ -51,6 +52,14 @@ const ARCHITECTURE: [string, string][] = [
   ["Deliver", "Dashboards, Ask, SQL, exports, alerts and share links all read through the same rules, so everyone works from the same figure."],
 ];
 
+const FAQ: Faq = [
+  { q: "What is Vyuham?", a: DEFINITION },
+  { q: "What is a unified data platform?", a: "One system that loads data, cleans and checks it, stores it and lets people query it, under one set of access rules. The alternative is a separate tool for each of those jobs." },
+  { q: "Who should use Vyuham?", a: "Companies where one or two people prepare data for everyone else, and the data sits in spreadsheets and a few databases. It isn't built for streaming, very large tables or Spark jobs." },
+  { q: "How is it different from separate data tools?", a: "Syncs, pipelines, checks, schedules and dashboards share one workspace and one set of access rules, so there is less to connect and look after. Separate tools go further in each job and handle far more data." },
+  { q: "Does Vyuham have an AI Studio?", a: "No. AI help with SQL and pipelines is coming soon, and agents are planned. A studio for building AI applications isn't part of Vyuham." },
+];
+
 export default function PlatformPage() {
   return (
     <div className="flex min-h-screen flex-col">
@@ -62,6 +71,8 @@ export default function PlatformPage() {
               ["Home", "/"],
               ["Platform", PATH],
             ]),
+            webPage(PATH, TITLE, DESCRIPTION),
+            faqPage(FAQ),
           ],
         }}
       />
@@ -123,9 +134,17 @@ export default function PlatformPage() {
               </p>
             </div>
             <ul className="s-later col-span-12 lg:col-start-6 lg:col-span-7">
-              {AI_ML.map(({ feature, text }) => (
+              {AI_ML.map(({ feature, text, page }) => (
                 <li key={feature}>
-                  <h3>{FEATURES[feature].name}</h3>
+                  <h3>
+                    {page ? (
+                      <Link href={page.href} className="s-link">
+                        {FEATURES[feature].name}
+                      </Link>
+                    ) : (
+                      FEATURES[feature].name
+                    )}
+                  </h3>
                   <StatusBadge feature={feature} />
                   <p>{text}</p>
                 </li>
@@ -147,6 +166,11 @@ export default function PlatformPage() {
                 </div>
               ))}
             </dl>
+            <p className="s-body mt-[var(--space-xl)]">
+              <Link href="/docs/architecture" className="s-link">
+                Read the architecture guide
+              </Link>
+            </p>
           </div>
         </section>
 
@@ -186,6 +210,8 @@ export default function PlatformPage() {
             </div>
           </div>
         </section>
+
+        <FaqSection faq={FAQ} title="Questions about the platform" />
       </main>
       <SiteFooter close={<FooterCta place="platform" title="Connect a database and see the whole platform on your own data." />} />
     </div>

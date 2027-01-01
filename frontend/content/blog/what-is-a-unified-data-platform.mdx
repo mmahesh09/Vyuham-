@@ -1,0 +1,89 @@
+---
+title: "What a unified data platform is and when a small team needs one"
+seoTitle: "What is a unified data platform"
+description: "A unified data platform loads, cleans, checks and reports on data in one system with one set of access rules. How it works, an example, and when to skip it."
+date: 2027-01-01
+author: The Vyuham team
+tags: [guides, data-engineering, small-business]
+---
+
+A **unified data platform** is one system that collects data from your sources, cleans and checks it, stores the result and lets people query it, under a single set of access rules. The alternative is a chain of separate tools, usually one each for loading, transforming, scheduling and reporting.
+
+The word "unified" is about the joins between those jobs, not the number of features. If a table, its checks, its schedule and the dashboard that reads it all live in one place, the platform is unified. If you need a second login to find out why a dashboard is out of date, it isn't.
+
+## The five jobs every data setup has to do
+
+Whatever you buy or build, the same work has to happen:
+
+| Job | Question it answers | Typical separate tool |
+| --- | --- | --- |
+| Ingest | How does data get here from the source? | Fivetran, Airbyte |
+| Transform | How do raw rows become a table people can use? | dbt, Spark |
+| Check | How do we know the table is right? | dbt tests, Great Expectations |
+| Schedule | What runs, when, and what happens if it fails? | Airflow, Dagster |
+| Serve | Who can read it, and where? | Power BI, Tableau, Looker |
+
+There is a sixth job that no tool in the list owns by itself: deciding who can see what. In a chain of tools, that decision is repeated in each one.
+
+## A worked example
+
+Take a shop that wants one number each morning: yesterday's paid revenue.
+
+**With separate tools,** a sync copies the orders table at 5:00. A transformation is scheduled for 5:30, because the sync usually takes twenty minutes. The dashboard refreshes at 6:00. One morning the sync takes forty minutes. The transformation runs on half the orders, succeeds, and the dashboard shows a number that is wrong but looks fine. Nothing failed, so nobody was told.
+
+**In a unified platform,** the steps know about each other. The pipeline starts when the sync finishes, not at a guessed time. A check before the final table compares today's row count with a normal day and stops the run if it's far off. The dashboard keeps yesterday's table, and the failure names the step that stopped.
+
+The second version isn't cleverer. It has fewer places where one step has to guess what another one did.
+
+## What you gain and what you give up
+
+You gain a single place to look when a number is wrong, one set of access rules, and less setup. You also avoid looking after the connections between tools, which is work that rarely appears in a comparison table.
+
+You give up choice. A unified platform's pipeline builder may be simpler than a dedicated one, and its charts may have fewer options than a dedicated reporting tool. You also depend on one vendor for more of your work, so check how you would leave before you commit: can you export the data, and is the logic in a portable language such as SQL?
+
+## When you need one
+
+A unified platform is worth trying when most of these are true:
+
+- One or two people prepare data for everyone else.
+- Your data sits in spreadsheets and a few application databases.
+- You have found out about a broken report from the person reading it.
+- The same number has two values, depending on who you ask.
+- Nobody wants to become the administrator of four tools.
+
+## When you don't
+
+- **One spreadsheet answers the question.** Keep the spreadsheet.
+- **You already run a stack that works,** with people who know it. Replacing it costs more than it returns.
+- **Your data is very large, or arrives as a stream.** Look at platforms built for that, such as Databricks or Snowflake. Our [comparison for small teams](/blog/data-engineering-platforms-compared) covers how they charge and who runs them.
+- **Your work is mostly Python or machine learning.** Choose the platform for that work first.
+
+## Questions to ask any vendor
+
+1. When a source is late, does the next step wait or run anyway?
+2. If a check fails, what do dashboards show?
+3. Where do I set that a column is hidden, and does that cover exports and shared links?
+4. Can I see which dashboards depend on a table before I change it?
+5. How do I get my data and my logic out?
+
+Ask for each one to be shown, not described.
+
+## How Vyuham answers them
+
+Vyuham is a unified platform for small and medium data. A pipeline can start when another one finishes. A failed check stops the run before the final table is written, so dashboards keep the last good data. Masking is set once and applied in the query engine, which covers charts, exports and shared links. A lineage view shows what reads each table. Transformations are SQL, and results export as CSV or Excel.
+
+It has limits that may rule it out for you. Uploads stop at 10 MB a file, there is no streaming, and pipelines don't run Python. [The overview](/docs/overview) lists the rest, and you can [try it on sample data](/try) without an account.
+
+## Frequently asked questions
+
+### Is a unified data platform the same as a data warehouse?
+
+No. A warehouse stores data and answers queries. A unified platform includes storage and queries, and also loads the data, transforms it, checks it, schedules the work and shows the results.
+
+### Is it the same as a lakehouse?
+
+No. A lakehouse is a way to store data, combining open files with the features of a database. A unified platform may use one underneath.
+
+### Does a small business need one?
+
+Only if several people rely on numbers that take work to prepare. If one person reads one report, a spreadsheet is enough. Our guide to [data analytics for small businesses](/blog/data-analytics-for-small-businesses) is a better place to start.

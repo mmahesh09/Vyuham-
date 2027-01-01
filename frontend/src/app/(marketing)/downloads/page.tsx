@@ -8,7 +8,7 @@ import type { FeatureId } from "@/content/features";
 import { openGraph } from "@/lib/site";
 
 const TITLE =
-  "Downloads: Windows app and your own server, coming soon";
+  "Downloads: Windows and self-hosting, coming soon";
 const DESCRIPTION =
   "Vyuham for Windows, for using it offline with your data on your own PC, and a release for running the whole platform on your own server are coming soon.";
 

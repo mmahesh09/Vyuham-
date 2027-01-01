@@ -1,9 +1,9 @@
-import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BETA_ROW_LIMIT, INTEGRATIONS, SHARED_FACTS, integrationBySlug } from "@/components/marketing/integrations";
+import { FaqSection } from "@/components/marketing/faq-section";
 import { JsonLd, breadcrumbs, faqPage } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
@@ -135,24 +135,7 @@ export default async function IntegrationPage({ params }: { params: Promise<{ sl
           </div>
         </section>
 
-        <section aria-labelledby="faq-title" className="s-section s-rule">
-          <div className="s-container s-grid">
-            <h2 id="faq-title" className="s-h2 col-span-12 lg:col-span-4">
-              {db.name} questions
-            </h2>
-            <div className="s-faq col-span-12 lg:col-span-8">
-              {db.faq.map(({ q, a }) => (
-                <details key={q}>
-                  <summary>
-                    {q}
-                    <Plus aria-hidden />
-                  </summary>
-                  <p>{a}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
+        <FaqSection faq={db.faq} title={`${db.name} questions`} />
 
         <section aria-labelledby="more-title" className="s-section--s s-rule">
           <div className="s-container s-stack-md">

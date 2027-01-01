@@ -9,6 +9,9 @@ import type { FeatureId } from "@/content/features";
 
 export const CATEGORY = "The unified enterprise data and AI operating platform";
 export const TAGLINE = "One platform. Your data. Your infrastructure. Your intelligence.";
+/** What Vyuham is, in one sentence. Search results, structured data and llms.txt all use this one. */
+export const DEFINITION =
+  "Vyuham is a unified enterprise data and AI platform: data engineering and analytics in one workspace, on data from your own databases.";
 export const SUMMARY =
   "Vyuham brings data engineering and analytics into one workspace. Connect your own databases read-only, run it in our cloud, and keep control of your data.";
 
@@ -62,15 +65,15 @@ export const AREAS: Area[] = [
   },
 ];
 
-/** AI and machine learning: nothing here is on the live site yet, so it has no page of its own (/platform#ai-ml). */
-export const AI_ML: { feature: FeatureId; text: string }[] = [
+/** AI and machine learning: nothing here is on the live site yet (/platform#ai-ml). `page` explains one in full. */
+export const AI_ML: { feature: FeatureId; text: string; page?: { name: string; href: string } }[] = [
   { feature: "ai-help", text: "Claude writes, explains and fixes SQL, and reads questions that fixed rules can't. Every column it names is checked against your tables." },
   { feature: "ai-pipelines", text: "Describe the table you need and get a pipeline built from your real tables. Nothing runs until a person approves it." },
-  { feature: "machine-learning", text: "Pick a column to predict. Vyuham trains several models and scores each one on rows it never saw." },
+  { feature: "machine-learning", text: "Pick a column to predict. Vyuham trains several models and scores each one on rows it never saw.", page: { name: "ML Studio", href: "/product/ml-studio" } },
   { feature: "notebooks", text: "Python on your datasets, in the browser, next to the pipelines that built them." },
   { feature: "own-mlflow", text: "Keep runs and model versions in the MLflow you already have." },
   { feature: "document-search", text: "Ask about contracts, notes and PDFs as well as tables." },
-  { feature: "agents", text: "Longer analyses, worked through step by step." },
+  { feature: "agents", text: "Longer analyses, worked through step by step.", page: { name: "Agent Studio", href: "/product/agent-studio" } },
 ];
 
 export const area = (slug: AreaSlug) => AREAS.find((a) => a.slug === slug)!;
