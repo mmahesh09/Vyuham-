@@ -122,12 +122,12 @@ def test_the_api_warns_about_a_user_that_can_write(client, engine, fake_db, monk
 class _Grants:
     """Answers SHOW GRANTS the way MySQL does."""
 
-    def __init__(self, *grants):
-        self.grants = grants
+    def __init__(self, *grants, database="shop"):
+        self.grants, self.database = grants, database
 
     def exec_driver_sql(self, sql):
         rows = [(g,) for g in self.grants]
-        return type("R", (), {"all": lambda _: rows, "scalar_one": lambda _: 1})()
+        return type("R", (), {"all": lambda _: rows, "scalar_one": lambda _: self.database if "DATABASE()" in sql else 1})()
 
 
 @pytest.mark.parametrize("grants, can_write", [
@@ -142,7 +142,19 @@ def test_mysql_grants(grants, can_write):
     assert registry.get("mysql").access(_Grants(*grants)) == (can_write, True)
 
 
+def test_the_rights_mariadb_gives_everyone_on_its_test_database_dont_count():
+    grants = ["GRANT SELECT ON `shop`.* TO `r`@`%`", "GRANT SELECT, INSERT, DROP ON `test`.* TO PUBLIC", r"GRANT SELECT, INSERT, DROP ON `test\_%`.* TO PUBLIC"]
+    access = registry.get("mysql").access
+    assert access(_Grants(*grants)) == (False, True)
+    assert access(_Grants(*grants, database="test")) == (True, True)  # unless that's the database they connect
+    assert access(_Grants("GRANT INSERT ON `shop`.* TO PUBLIC")) == (True, True)
+
+
 def test_read_only_recipes_quote_the_database_name():
     spec = ConnSpec("postgres", "db.example.com", 5432, 'sh"op', "u", "p", "require")
     assert '"sh""op"' in registry.get("postgres").read_only_user_sql(spec)
     assert registry.get("redshift").read_only_user_sql(spec) is None
+    mssql = ConnSpec("sqlserver", "db.example.com", 1433, "sh]op", "u", "p", "require")
+    assert "USE [sh]]op];" in registry.get("sqlserver").read_only_user_sql(mssql)
+    azure = registry.get("sqlserver").read_only_user_sql(ConnSpec("sqlserver", "shop.database.windows.net", 1433, "shop", "u", "p", "require"))
+    assert "\nUSE " not in azure and "CREATE LOGIN" not in azure  # Azure SQL has no USE, and logins belong to master

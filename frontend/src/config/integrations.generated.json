@@ -79,7 +79,7 @@
       "operations": [
         "Read"
       ],
-      "note": "Tested against a real MySQL server on every code change. MariaDB uses the same connector and isn't tested on its own yet.",
+      "note": "Tested against real MySQL and MariaDB servers on every code change.",
       "last_verified_at": "2027-01-01",
       "status": "integrated"
     },

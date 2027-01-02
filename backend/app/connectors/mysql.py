@@ -57,6 +57,8 @@ def _connect(spec, address: str) -> pymysql.connections.Connection:
 
 # Rights in SHOW GRANTS that change data or tables (SELECT, USAGE, SHOW VIEW, PROCESS and the like don't).
 WRITE_GRANT = re.compile(r"\b(ALL PRIVILEGES|INSERT|UPDATE|DELETE|DROP|ALTER|INDEX|CREATE(?! TEMPORARY)|TRUNCATE|SUPER)\b")
+# MariaDB lets everyone write to its empty "test" databases, and lists that among every user's rights.
+TEST_GRANT = re.compile(r"`test(\\_%)?`\.\* TO PUBLIC\b")
 
 
 class MySQL(Connector):
@@ -70,8 +72,10 @@ class MySQL(Connector):
         1045: "auth", 1044: "database_denied", 1049: "no_database", 1142: "denied", 1143: "denied", 1227: "denied",
         1370: "denied", 1146: "no_table", 1054: "no_column", 1064: "syntax", 1060: "duplicate", 3024: "slow",
         1969: "slow", 1317: "slow", 1792: "read_only", 1205: "locked", 1040: "busy", 1203: "busy", 1129: "not_allowed", 1130: "not_allowed",
-        2006: "lost", 2013: "lost", 3159: "tls",
+        2006: "lost", 2013: "lost", 3159: "tls", 2059: "sign_in_method",
     }
+    # MariaDB also answers this way for a username that doesn't exist.
+    messages = {"sign_in_method": "The username or password was rejected, or this user doesn't sign in with a password. Check the username, or use one that has a password."}
 
     def validate(self, spec):
         if spec.database.lower() in SYSTEM_DATABASES:
@@ -97,11 +101,14 @@ class MySQL(Connector):
         return engine
 
     def access(self, conn):
+        on_test = str(conn.exec_driver_sql("SELECT DATABASE()").scalar_one()).startswith("test")
         can_write: bool | None = False
         for (grant,) in conn.exec_driver_sql("SHOW GRANTS").all():
-            rights, on, _ = str(grant).partition(" ON ")
+            rights, on, where = str(grant).partition(" ON ")
             if not on:  # a role: what it allows isn't listed here
                 can_write = can_write or None
+            elif TEST_GRANT.match(where) and not on_test:
+                continue
             elif WRITE_GRANT.search(rights):
                 can_write = True
         read_only = conn.exec_driver_sql("SELECT @@global.read_only OR @@global.innodb_read_only").scalar_one()

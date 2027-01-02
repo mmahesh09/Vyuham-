@@ -4,6 +4,7 @@
     TEST_POSTGRES_ADMIN_URL=postgresql://admin:pw@127.0.0.1:5432/shop   (optional)
     TEST_MYSQL_URL=mysql://reader:pw@127.0.0.1:3306/shop
     TEST_MYSQL_ADMIN_URL=mysql://root:pw@127.0.0.1:3306/shop            (optional)
+    TEST_MARIADB_URL, TEST_MARIADB_ADMIN_URL: the same, for a MariaDB server (it uses the MySQL connector)
 
 Each database needs an `orders` table with an `id` column, more than 100 rows, readable by the reader.
 The admin URLs prove that even a user allowed to write can't do so through a Vyuham session; the
@@ -24,7 +25,11 @@ from app.connectors.extract import extract
 from app.connectors.introspect import Access, check_access, list_tables, preview
 from app.ingest import profile_frame
 
-KINDS = {"postgres": ("TEST_POSTGRES_URL", "TEST_POSTGRES_ADMIN_URL", "public.orders"), "mysql": ("TEST_MYSQL_URL", "TEST_MYSQL_ADMIN_URL", "orders")}
+SERVERS = {  # server: (connector, reader's URL, admin's URL, table)
+    "postgres": ("postgres", "TEST_POSTGRES_URL", "TEST_POSTGRES_ADMIN_URL", "public.orders"),
+    "mysql": ("mysql", "TEST_MYSQL_URL", "TEST_MYSQL_ADMIN_URL", "orders"),
+    "mariadb": ("mysql", "TEST_MARIADB_URL", "TEST_MARIADB_ADMIN_URL", "orders"),
+}
 SLOW_QUERY = {
     "postgres": "SELECT count(*) AS n FROM generate_series(1, 100000000000) AS g",
     "mysql": "SELECT count(*) AS n FROM orders a, orders b, orders c, orders d WHERE a.id + b.id + c.id + d.id < 0",
@@ -37,14 +42,25 @@ def _spec(url: str, kind: str, **changes) -> ConnSpec:
     return ConnSpec(**{**fields, **changes})
 
 
-@pytest.fixture(params=sorted(KINDS))
-def live(request, monkeypatch):
-    kind = request.param
-    url = os.environ.get(KINDS[kind][0])
+@pytest.fixture(params=sorted(SERVERS))
+def server(request):
+    return SERVERS[request.param]
+
+
+@pytest.fixture
+def live(server, monkeypatch):
+    kind, reader, _, table = server
+    url = os.environ.get(reader)
     if not url:
-        pytest.skip(f"{KINDS[kind][0]} is not set")
+        pytest.skip(f"{reader} is not set")
     monkeypatch.setattr(get_settings(), "connections_allow_private", True)
-    return kind, url, KINDS[kind][2]
+    return kind, url, table
+
+
+@pytest.fixture
+def admin(live, server):
+    """The login that may write, or None."""
+    return os.environ.get(server[2])
 
 
 def test_lists_previews_and_syncs(live):
@@ -68,11 +84,10 @@ def test_row_cap(live):
         extract(_spec(url, kind), table=table, max_rows=100)
 
 
-def test_session_is_read_only_even_for_a_user_who_can_write(live):
+def test_session_is_read_only_even_for_a_user_who_can_write(live, admin):
     kind, _, _ = live
-    admin = os.environ.get(KINDS[kind][1])
     if not admin:
-        pytest.skip(f"{KINDS[kind][1]} is not set")
+        pytest.skip("no admin URL is set")
     with pytest.raises(QueryProblem, match="only reads data"):
         with session(_spec(admin, kind)) as conn:
             conn.execute(text("UPDATE orders SET id = id WHERE id = 1"))
@@ -175,19 +190,18 @@ def test_from_a_real_database_to_a_dashboard(live, client, engine):
     check_chain(client, workspace, source, layers(source, clean=clean), 100, {"North": 3825.0, "South": 3750.0})
 
 
-def test_a_user_that_can_write_is_noticed(live):
+def test_a_user_that_can_write_is_noticed(live, admin):
     kind, url, _ = live
     assert check_access(_spec(url, kind)) == Access(can_write=False, on_replica=False)
-    if admin := os.environ.get(KINDS[kind][1]):
+    if admin:
         assert check_access(_spec(admin, kind)) == Access(can_write=True, on_replica=False)
     assert check_access(_spec(url, kind, password="definitely-wrong")) == Access()  # advice only: never an error
 
 
-def test_we_give_up_quickly_on_a_locked_table(live, monkeypatch):
+def test_we_give_up_quickly_on_a_locked_table(live, admin, monkeypatch):
     kind, url, table = live
-    admin = os.environ.get(KINDS[kind][1])
     if not admin:
-        pytest.skip(f"{KINDS[kind][1]} is not set")
+        pytest.skip("no admin URL is set")
     monkeypatch.setattr(get_settings(), "source_lock_timeout_ms", 1_000)
     driver = {"postgres": "postgresql+psycopg", "mysql": "mysql+pymysql"}[kind]
     holder = create_engine(make_url(admin).set(drivername=driver))

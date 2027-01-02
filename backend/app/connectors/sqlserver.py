@@ -2,7 +2,8 @@
 
 Two things differ from PostgreSQL and MySQL, and the UI says so:
 - SQL Server has no read-only transaction. Queries are still limited to one checked SELECT and every
-  transaction is rolled back, but the user given to Vyuham should only have read rights.
+  transaction is rolled back, but the user given to Vyuham should only have read rights. `access` notices one that
+  has more.
 - The driver can require encryption but can't verify the server's certificate, so "verify-full" isn't offered.
 """
 
@@ -63,6 +64,34 @@ class SQLServer(Connector):
 
     def interrupt(self, raw) -> None:
         """pymssql keeps its socket to itself; the driver's own query timeout ends a silent connection."""
+
+    def access(self, conn):
+        # Effective rights, so roles and server admins count too. The second part finds rights given on one table or column.
+        can_write = conn.execute(text(
+            "SELECT CASE WHEN EXISTS ("
+            "SELECT 1 FROM sys.fn_my_permissions(NULL, 'DATABASE') WHERE permission_name IN ('INSERT', 'UPDATE', 'DELETE', 'ALTER')"
+            ") OR EXISTS ("
+            "SELECT 1 FROM sys.objects o "
+            "CROSS APPLY sys.fn_my_permissions(QUOTENAME(SCHEMA_NAME(o.schema_id)) + '.' + QUOTENAME(o.name), 'OBJECT') p "
+            "WHERE o.type IN ('U', 'V') AND o.is_ms_shipped = 0 AND p.permission_name IN ('INSERT', 'UPDATE', 'DELETE', 'ALTER')"
+            ") THEN 1 ELSE 0 END"
+        )).scalar_one()
+        return bool(can_write), None
+
+    def read_only_user_sql(self, spec):
+        role = "ALTER ROLE db_datareader ADD MEMBER vyuham_reader;"
+        if spec.host.lower().rstrip(".").endswith(".database.windows.net"):  # Azure SQL: no USE, so the user lives in the database
+            return "\n".join((
+                f"-- Run this while connected to {self.quote(spec.database)}, not to master.",
+                "CREATE USER vyuham_reader WITH PASSWORD = 'choose-a-long-password';",
+                role,
+            ))
+        return "\n".join((
+            "CREATE LOGIN vyuham_reader WITH PASSWORD = 'choose-a-long-password';",
+            f"USE {self.quote(spec.database)};",
+            "CREATE USER vyuham_reader FOR LOGIN vyuham_reader;",
+            role,
+        ))
 
     def list_schemas(self, inspector):
         return [s for s in inspector.get_schema_names() if s.lower() not in self.system_schemas and not s.lower().startswith("db_")]

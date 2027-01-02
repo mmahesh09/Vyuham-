@@ -15,7 +15,7 @@ from app.config import get_settings
 from app.connectors import base
 from app.connectors.base import ConnectorError, ConnSpec, QueryProblem
 from app.connectors.extract import count_rows, extract, source_columns, stream
-from app.connectors.introspect import list_columns, list_tables, preview
+from app.connectors.introspect import Access, check_access, list_columns, list_tables, preview
 from app.ingest import profile_frame
 
 DB = "vyuham_live"
@@ -114,6 +114,38 @@ def test_nothing_a_session_writes_is_kept(spec, server):
     with pytest.raises(QueryProblem, match="isn't allowed to read"):
         with session(spec()) as conn:
             conn.execute(text("DELETE FROM shop.orders"))
+
+
+def test_a_login_that_can_write_is_noticed(spec, server):
+    import pymssql
+
+    u, _ = server
+    assert check_access(spec()) == Access(can_write=False)
+    assert check_access(spec(username=u.username, password=u.password)) == Access(can_write=True)
+    with pymssql.connect(server=u.host, port=str(u.port or 1433), user=u.username, password=u.password, database=DB, autocommit=True) as con:
+        cur = con.cursor()
+        for right in ("INSERT ON shop.orders", "UPDATE ON shop.orders (amount)", "DELETE ON SCHEMA::shop", "ALTER ON shop.big_orders"):
+            cur.execute(f"GRANT {right} TO vyuham_reader")
+            assert check_access(spec()) == Access(can_write=True), right
+            cur.execute(f"REVOKE {right} FROM vyuham_reader")
+            assert check_access(spec()) == Access(can_write=False), right
+
+
+def test_the_read_only_recipe_works(spec, server):
+    import pymssql
+
+    u, _ = server
+    password = f"Rc!{secrets.token_hex(12)}"
+    recipe = spec().connector.read_only_user_sql(spec()).replace("vyuham_reader", "vyuham_recipe").replace("choose-a-long-password", password)
+    with pymssql.connect(server=u.host, port=str(u.port or 1433), user=u.username, password=u.password, database="master", autocommit=True) as con:
+        cur = con.cursor()
+        try:
+            for line in recipe.splitlines():
+                cur.execute(line)
+            made = spec(username="vyuham_recipe", password=password)
+            assert count_rows(made, table="shop.orders") == 250 and check_access(made) == Access(can_write=False)
+        finally:
+            cur.execute(f"USE {DB}; DROP USER IF EXISTS vyuham_recipe; IF SUSER_ID('vyuham_recipe') IS NOT NULL DROP LOGIN vyuham_recipe")
 
 
 def test_slow_queries_are_stopped(spec, monkeypatch):
