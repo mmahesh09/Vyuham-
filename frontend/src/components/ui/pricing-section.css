@@ -105,3 +105,5 @@
   .p-people figcaption { font-size: 0.875rem; }
   .p-limits { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
 }
+/* On a phone the title starts as far below the menu as on the other pages */
+@media (max-width: 40rem) { .site .p-top { padding-top: var(--space-2xl); } }

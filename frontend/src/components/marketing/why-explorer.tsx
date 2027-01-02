@@ -62,7 +62,8 @@ function reason({ change, parts: [top] }: ReturnType<typeof explain>) {
 }
 
 /** Pick a month and see which part of the business moved it: the app's Why panel, on the sample's twelve months. */
-export function WhyExplorer() {
+/** `foot` closes the section: under the verdict on a wide screen, after the parts on a narrow one. */
+export function WhyExplorer({ foot }: { foot?: React.ReactNode } = {}) {
   const [month, setMonth] = useState(9);
   const [split, setSplit] = useState<Split>("channel");
   const why = explain(month, split);
@@ -105,7 +106,7 @@ export function WhyExplorer() {
       </fieldset>
 
       <div className="w-answer">
-        <div aria-live="polite">
+        <div className="w-say" aria-live="polite">
           <p className="w-from">
             {MONTHS[month - 1]} {compact(from)}, {MONTHS[month]} {compact(to)}
           </p>
@@ -139,6 +140,7 @@ export function WhyExplorer() {
           </ol>
           <p className="w-note">Each bar is one part&apos;s change from the month before.</p>
         </div>
+        {foot && <div className="w-foot">{foot}</div>}
       </div>
     </Seen>
   );

@@ -330,7 +330,7 @@
           ]
         },
         {
-          "label": "PostgreSQL, MySQL, SQL Server and Redshift (beta) connections",
+          "label": "PostgreSQL, MySQL, SQL Server and Redshift (in testing) connections",
           "values": [
             "Not included",
             "Included",

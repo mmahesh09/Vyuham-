@@ -1,0 +1,49 @@
+/* /waitlist and the pages its emails lead to: one centred column over the dots, with a horizon line below. No glow. */
+.wl { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; min-height: 100svh; padding: 36px var(--gutter) 200px; overflow: clip; text-align: center; background: radial-gradient(color-mix(in srgb, var(--dot) 50%, #0000) 1px, #0000 1px) 50% 0 / 20px 20px, var(--bg); }
+.wl::after { content: ""; position: absolute; z-index: -1; top: calc(100% - 120px); left: 50%; width: max(1500px, 130vw); aspect-ratio: 1; translate: -50% 0; border: 1.5px solid var(--line-strong); /* all round: with only the top, Chrome paints grey tiles below it */ border-radius: 50%; background: var(--bg); pointer-events: none; }
+.wl__logo { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-family: var(--font-display); font-size: 1.3125rem; font-weight: 500; color: var(--text); text-decoration: none; }
+.wl :is(a, summary):focus-visible { outline: 2px solid var(--highlight); outline-offset: 3px; border-radius: 4px; }
+.wl main { display: grid; justify-items: center; width: min(760px, 100%); margin: auto; padding-top: 48px; }
+.wl__badge { margin: 0 0 24px; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
+.wl h1 { margin: 0; font-family: var(--font-display); font-size: clamp(2.5rem, 7.4vw, 5.25rem); font-weight: 500; line-height: 1.02; letter-spacing: -0.045em; text-wrap: balance; color: var(--text); }
+.wl__second { margin: 14px 0 0; font-family: var(--font-display); font-size: clamp(1.625rem, 3.8vw, 2.75rem); font-style: italic; line-height: 1.15; letter-spacing: -0.03em; text-wrap: balance; color: var(--highlight); }
+.wl__lead { max-width: 33em; margin: 22px 0 0; font-size: 1.0625rem; line-height: 1.5; text-wrap: balance; color: var(--muted); }
+.wl--short h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); line-height: 1.08; }
+
+.wl__form { width: min(520px, 100%); margin-top: 34px; text-align: left; }
+.wl__row { display: grid; gap: 8px; padding: 7px; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); transition: border-color 0.25s; }
+.wl__row:focus-within { border-color: var(--highlight); outline: 1px solid var(--highlight); }
+.wl__row:has([aria-invalid="true"]) { border-color: var(--accent); outline-color: var(--accent); }
+.wl__row input { min-width: 0; min-height: 48px; padding: 0 12px; border: 0; outline: 0; background: none; font: inherit; font-size: 1rem; color: var(--text); }
+.wl__row input::placeholder { color: var(--faint); opacity: 1; }
+.wl__error { min-height: 24px; margin: 8px 0 0; font-size: 0.875rem; line-height: 1.5; color: var(--accent); }
+.wl__more summary { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 44px; font-size: 0.9375rem; color: var(--muted); list-style: none; cursor: pointer; }
+.wl__more summary::-webkit-details-marker { display: none; }
+.wl__more summary svg { width: 16px; height: 16px; transition: rotate 0.25s var(--ease-out-expo); }
+.wl__more[open] summary svg { rotate: 180deg; }
+.wl__more summary:hover { color: var(--text); }
+.wl__fields { display: grid; gap: 14px; margin-top: 6px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.wl__fields > label { display: grid; gap: 5px; min-width: 0; font-size: 0.875rem; color: var(--muted); }
+.wl__fields input[type="text"] { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); font: inherit; font-size: 1rem; color: var(--text); }
+.wl__fields input:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+.wl__chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.wl__chips legend { margin-bottom: 6px; padding: 0; font-size: 0.875rem; color: var(--muted); }
+.wl__chips label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; font-size: 0.9375rem; color: var(--text); cursor: pointer; transition: border-color 0.2s; }
+.wl__chips label:has(:checked) { border-color: var(--highlight); }
+.wl__chips input { width: 16px; height: 16px; accent-color: #f76b15; }
+.wl__trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+
+.wl__done { max-width: 520px; margin: 34px 0 0; padding: 22px 26px; border: 1px solid var(--line-strong); border-radius: 16px; outline: 0; background: var(--surface); line-height: 1.5; text-wrap: pretty; color: var(--text); }
+.wl__action { display: grid; justify-items: center; margin-top: 34px; }
+.wl__fine { max-width: 36em; margin: 14px 0 0; font-size: 0.875rem; line-height: 1.5; color: var(--faint); }
+.wl__fine a { color: var(--highlight); text-decoration: underline; text-underline-offset: 0.2em; }
+
+@media (min-width: 40.01rem) {
+  .wl__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .wl__fields { grid-template-columns: 1fr 1fr; }
+  .wl__fields > .wl__wide { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wl__rise { animation: text-rise 0.7s var(--ease-out-expo) calc(var(--i, 0) * 60ms) backwards; }
+}
+@media (prefers-reduced-motion: reduce) { .wl__row, .wl__more summary svg, .wl__chips label { transition: none; } }

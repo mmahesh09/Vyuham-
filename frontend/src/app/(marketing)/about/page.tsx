@@ -40,7 +40,7 @@ const DIFFERENCES = [
 /** The three differences about control, each with the piece of the product that proves it. */
 const CONTROL = [
   { visual: <MaskedVisual />, title: "Access rules hold everywhere", text: "Masking and column access are applied in the query engine, so they cover queries, exports, shared links and AI requests." },
-  { visual: <ReaderVisual />, title: "Your database stays yours", text: "PostgreSQL, MySQL, SQL Server and Redshift (beta) are read, never written to. What Vyuham builds lives in your workspace." },
+  { visual: <ReaderVisual />, title: "Your database stays yours", text: "PostgreSQL, MySQL, SQL Server and Redshift (in testing) are read, never written to. What Vyuham builds lives in your workspace." },
   { visual: <ServerVisual />, title: "Your own server, coming soon", text: "Vyuham runs in our cloud, connected to the databases you already have. A release for your own server is coming soon." },
 ];
 

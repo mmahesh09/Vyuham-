@@ -92,7 +92,12 @@
   .v-rows td:nth-child(2) { padding-left: 16px; }
 }
 @media (max-width: 40rem) {
-  .d-stage .v-panel { min-height: 532px; padding: 28px 18px; font-size: 0.875rem; }
+  /* As tall as the drawing needs, with an even edge of dots around it */
+  .d-stage .v-panel { min-height: 0; padding: 20px 16px; font-size: 0.875rem; }
+  .d-stage .v-ask { min-height: 340px; }
+  .d-stage .v-lanes { min-height: 400px; }
+  .d-stage .v-learn { min-height: 320px; }
+  .d-stage .v-ask__answer { padding: 18px 16px; }
   .v-panel .v-lanes { padding: 14px 12px; }
   .v-panel pre { padding: 14px; font-size: 0.75rem; }
   .v-lanes__row { width: 88px; padding-inline: 8px; font-size: 0.75rem; }
@@ -124,3 +129,10 @@
 @keyframes v-pick { from { border-color: var(--color-rule-2); background: #0000; color: var(--color-ink-2); } }
 @keyframes v-type { from { width: 0; } }
 @keyframes v-bar { from { transform: scaleX(0); } }
+/* The narrowest phones: the three names and the question need the room */
+@media (max-width: 23.5rem) {
+  .v-lanes__heads { font-size: 0.625rem; letter-spacing: -0.03em; }
+  .v-lanes__heads span:not(:nth-child(2))::before { width: 6px; height: 6px; margin-right: 4px; }
+  .v-panel .v-ask__box { padding-left: 12px; }
+  .v-ask__box { gap: 8px; font-size: 0.75rem; }
+}

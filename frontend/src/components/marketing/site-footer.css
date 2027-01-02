@@ -21,5 +21,6 @@
   .f-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .f-name { grid-column: 1 / -1; }
 }
-@media (max-width: 40rem) { .f-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 20px; } }
+/* A badge that wraps under its link gets the same air below it as the other links */
+@media (max-width: 40rem) { .f-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 20px; } .f-links li a { padding-block: 9px; } .f-legal p { width: 100%; margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .f-panel :is(a, button) { transition: none; } }

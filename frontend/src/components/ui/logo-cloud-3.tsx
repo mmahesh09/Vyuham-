@@ -7,7 +7,7 @@ import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
  * Logos are claims: name only what the product connects to. The second copy makes the loop seamless; with
  * reduced motion it is hidden and the row wraps.
  */
-const NAMES = ["PostgreSQL", "MySQL", "MariaDB", "SQL Server", "Amazon Redshift", "Supabase", "Neon", "DigitalOcean"];
+const NAMES = ["PostgreSQL", "MySQL", "MariaDB", "SQL Server", "Supabase", "Neon", "DigitalOcean"];
 
 const CSS = `
 @keyframes logo-cloud-marquee { to { transform: translateX(-50%); } }

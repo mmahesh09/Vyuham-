@@ -2,7 +2,7 @@ import { Badge } from "@/components/reui/badge";
 import { FEATURES, FEATURE_STATUS_LABEL, type FeatureId, type FeatureStatus } from "@/content/features";
 import { cn } from "@/lib/utils";
 
-const VARIANT = { available: "success-light", beta: "warning-light", testing: "warning-light", coming_soon: "secondary", planned: "outline" } as const;
+const VARIANT = { available: "success-light", beta: "warning-light", testing: "warning-light", not_integrated: "secondary", coming_soon: "secondary", planned: "outline" } as const;
 
 /** How far along something is. Give it a `feature` where there is one, so the status comes from src/content/features.ts. */
 export function StatusBadge({ className, ...of }: { className?: string } & ({ feature: FeatureId } | { status: FeatureStatus })) {

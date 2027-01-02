@@ -3,7 +3,7 @@ import { getAllDocs } from "@/lib/docs";
 import { FEATURES, FEATURE_STATUS_LABEL } from "@/content/features";
 import { AI_ML, AREAS, DEFINITION } from "@/content/platform";
 import { SOLUTIONS, solutionHref } from "@/content/solutions";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { SITE_NAME, SITE_URL, WAITLIST_OPEN } from "@/lib/site";
 
 export const dynamic = "force-static";
 
@@ -24,7 +24,7 @@ Official website: ${SITE_URL}
 
 Key facts:
 - File uploads: CSV, Excel (.xlsx), JSON and Parquet, up to 10 MB per file during the beta.
-- Database connections: PostgreSQL, MySQL (and MariaDB), SQL Server (and Azure SQL Database) and Amazon Redshift (beta), read-only. Vyuham never writes to a connected database.
+- Database connections: PostgreSQL, MySQL (and MariaDB), SQL Server (and Azure SQL Database) and Amazon Redshift (in testing), read-only. Vyuham never writes to a connected database.
 - Analytics: plain-English questions, dashboards, a SQL Workbench, metrics, alerts and scheduled reports.
 - Data engineering: pipelines of SQL steps, dynamic tables that refresh on a schedule, data quality rules and lineage.
 - Governance: roles per workspace, column masking and hidden columns, enforced inside the query engine.
@@ -44,8 +44,8 @@ ${AREAS.map((a) => `- [${a.name}](${u(a.href)}): ${a.summary}`).join("\n")}
 ${AI_ML.flatMap((a) => (a.page ? [`- [${a.page.name}](${u(a.page.href)}) (${FEATURE_STATUS_LABEL[FEATURES[a.feature].status].toLowerCase()}): ${a.text}`] : [])).join("\n")}
 ${SOLUTIONS.map((s) => `- [${s.name}](${u(solutionHref(s))}): ${s.description}`).join("\n")}
 - [Developers](${u("/developers")}): refresh hooks, alert webhooks, and the developer tools that are planned
-- [Integrations](${u("/integrations")}): PostgreSQL, MySQL, SQL Server, Amazon Redshift (beta) and file uploads, with a page for each database
-- [Plugin Store](${u("/plugin-store")}): Python packages and extensions, coming soon to the hosted service
+- [Integrations](${u("/integrations")}): PostgreSQL, MySQL, SQL Server, Amazon Redshift (in testing) and file uploads, with a page for each database
+- [Plugin Store](${u("/plugin-store")}): Python packages and extensions, coming soon to the hosted service${WAITLIST_OPEN ? `\n- [Waitlist](${u("/waitlist")}): early access to AI Studio, Agent Studio and machine learning, which are not open yet` : ""}
 
 ## Documentation
 ${docs.map((d) => `- [${d.title}](${u(`/docs/${d.slug}`)}): ${d.description}`).join("\n")}

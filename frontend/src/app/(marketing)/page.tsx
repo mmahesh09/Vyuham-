@@ -44,7 +44,7 @@ export const metadata: Metadata = {
 
 /** What the product does, for the structured data. The page tells the same story in chapters. */
 const FEATURES = [
-  "Read-only connections to PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (beta)",
+  "Read-only connections to PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (in testing)",
   "Incremental sync and Bronze to Gold pipelines with quality gates",
   "SQL Workbench, dynamic tables, dataset versions and lineage",
   "Plain-English questions, checked against your tables",
@@ -63,7 +63,7 @@ const FAQ: { q: string; text: string; more?: { href: string; label: string } }[]
   },
   {
     q: "Which databases can I connect?",
-    text: "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (beta), all read-only. PostgreSQL connections can use CA and client certificates. You can also upload CSV, Excel, JSON and Parquet files, including a zipped folder of partitioned Parquet.",
+    text: "PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (in testing), all read-only. PostgreSQL connections can use CA and client certificates. You can also upload CSV, Excel, JSON and Parquet files, including a zipped folder of partitioned Parquet.",
   },
   {
     q: "Does Vyuham run on my own servers?",
@@ -80,7 +80,7 @@ const FAQ: { q: string; text: string; more?: { href: string; label: string } }[]
   },
   {
     q: "What can the AI see?",
-    text: "Nothing today. AI is switched off on the hosted service, and questions are read by rules on our own servers. When AI help arrives, Claude, made by Anthropic, will get your question, the names of the tables and columns you can access, and a few example values from columns not marked sensitive. SQL you ask it to explain is sent as written, and an optional analyst agent would also read rows from its query results.",
+    text: "Nothing today. AI is switched off on the hosted service while we test it, and questions are read by rules on our own servers. When AI help arrives, Claude, made by Anthropic, will get your question, the names of the tables and columns you can access, and a few example values from columns not marked sensitive. SQL you ask it to explain is sent as written, and an optional analyst agent would also read rows from its query results.",
     more: { href: "/docs/ai-data-flow", label: "See what each feature sends" },
   },
 ];
@@ -144,6 +144,7 @@ export default async function LandingPage() {
           <LightHero />
           <TrustedCompanies companies={companies ?? []} />
           <HomeDemo />
+          <IntegrationGridSection statuses={statuses} />
           <FeaturesSection />
           <PrinciplesSection />
           <RowsSection />
@@ -178,7 +179,6 @@ export default async function LandingPage() {
           </section>
           <UpdatesSection posts={posts.slice(0, 3)} />
           <ClosingSection />
-          <IntegrationGridSection statuses={statuses} />
         </main>
         <SiteFooter showCta={false} />
       </div>

@@ -69,6 +69,8 @@
   font-synthesis: none;
   display: flow-root; /* keeps the nav's top margin inside */
 }
+/* A line often divides two sections on a tablet or phone, so each side of it needs more than half the gap */
+@media (max-width: 60rem) { .site { --section-gap: 48px; --section-gap-s: 32px; } }
 @media (max-width: 40rem) {
   .site { --gutter: 20px; --gap-columns: 16px; }
 }
@@ -444,8 +446,8 @@ html, body { overflow-x: clip; }
 .s-legal a:hover { color: var(--color-ink); }
 
 /* ---------- Nav ---------- */
-/* A floating rounded bar, 1160px like the page's content: logo left, links centred, log in and the orange button right. */
-.s-nav { width: min(1160px, 100% - 24px); margin: 12px auto 0; border: var(--rule-hair) solid var(--color-rule); border-radius: 999px; background: color-mix(in srgb, var(--color-paper) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+/* A floating rounded bar, as wide as the page's content: logo left, links centred, log in and the orange button right. */
+.s-nav { --container: 100%; width: min(var(--content), 100% - 24px); margin: 12px auto 0; border: var(--rule-hair) solid var(--color-rule); border-radius: 999px; background: color-mix(in srgb, var(--color-paper) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .s-nav .s-container { padding-inline: 14px 8px; }
 .s-nav__pill { display: flex; align-items: center; gap: 40px; height: 56px; }
 .s-nav__links { display: flex; align-items: center; gap: 8px; margin-inline: auto; }
@@ -520,7 +522,7 @@ html, body { overflow-x: clip; }
 /* What isn't available yet: a name and its status on one line, with an optional line under it */
 .s-later { margin: 0; padding: 0; list-style: none; border-top: var(--rule-hair) solid var(--color-rule); }
 .s-later > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2xs) var(--space-md); padding-block: 14px; border-bottom: var(--rule-hair) solid var(--color-rule); }
-.s-later :is(h3, p) { margin: 0; font-size: var(--text-md); line-height: 1.5; color: var(--color-ink-2); }
+.s-later h3, .s-later p { margin: 0; font-size: var(--text-md); line-height: 1.5; color: var(--color-ink-2); }
 .s-later h3 { font-family: var(--font-body); font-weight: 500; letter-spacing: 0; color: var(--color-ink); }
 .s-later > li > p:nth-child(3) { grid-column: 1 / -1; max-width: 62ch; }
 @media (max-width: 60rem) {
@@ -529,7 +531,9 @@ html, body { overflow-x: clip; }
 }
 @media (max-width: 40rem) {
   .s-areagrid { grid-template-columns: minmax(0, 1fr); }
-  .s-areagrid__item, .s-areagrid__item:nth-child(2n) { padding: var(--space-lg) 0; border-left: 0; }
+  .s-areagrid__item, .s-areagrid__item:nth-child(2n) { padding: var(--space-xl) 0; border-left: 0; }
+  .s-areagrid__item > .s-later:last-child { margin-bottom: calc(-1 * var(--space-xl)); }
+  .s-areagrid__item > .s-later:last-child > li:last-child { border-bottom: 0; }
 }
 /* Links to the platform's areas, at the foot of each area page */
 .s-areas { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-xl); margin: 0; padding: 0; list-style: none; font-size: var(--text-lg); }
@@ -720,4 +724,8 @@ html, body { overflow-x: clip; }
 @media (max-width: 767px) {
   .s-arch { inset-inline: -70%; height: 460px; }
   .s-arch::after { background: linear-gradient(#0000 30%, var(--color-paper) 85%), radial-gradient(34% 46% at 50% 66%, #0a0a0be6 55%, #0000); }
+}
+/* Phones: a pair of buttons shares one row, or stacks at the same width when it can't */
+@media (max-width: 30rem) {
+  .site .s-actions > .s-btn { flex: 1 1 auto; padding-inline: 15px; }
 }

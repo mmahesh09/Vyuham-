@@ -22,15 +22,14 @@ export const metadata: Metadata = {
   openGraph: openGraph("/integrations", TITLE, DESCRIPTION),
 };
 
-const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const HOSTS = "Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway, Vultr or your own server";
 
 const FAQ: Faq = [
-  { q: "What databases does Vyuham support?", a: "PostgreSQL, MySQL, MariaDB, SQL Server and Azure SQL Database, plus Amazon Redshift in beta. All connections are read-only." },
+  { q: "What databases does Vyuham support?", a: "PostgreSQL, MySQL, MariaDB, SQL Server and Azure SQL Database, plus Amazon Redshift, in testing. All connections are read-only." },
   { q: "How does Vyuham bring data in?", a: "It copies the tables you choose once, then asks only for rows with a newer date or ID than the last one it has. New rows are added or matched to existing ones, and dashboards read the copy, not your database." },
   { q: "Can Vyuham work with Airflow or Airbyte?", a: "They can call a refresh hook, a secret URL, when their own job finishes, and Vyuham refreshes the datasets behind it. The hook works with anything that can send a web request. We haven't yet tested it with Airflow or Airbyte themselves." },
   { q: "Can it reach a database on a private network?", a: "Not today. The database has to accept connections from the internet, ideally only from the addresses you allow. A release for your own server is coming soon." },
-  { q: "Are Snowflake, BigQuery and Databricks supported?", a: "Not yet; all three are coming soon. Until then, you can export a table as a file and upload it." },
+  { q: "Are Snowflake, BigQuery and Databricks supported?", a: "Not yet. BigQuery is in testing and isn't open to users. Snowflake and Databricks aren't integrated. Until they are, you can export a table as a file and upload it." },
 ];
 
 export default async function IntegrationsPage() {
@@ -64,7 +63,7 @@ export default async function IntegrationsPage() {
           <div className="s-container">
             <div className="s-stack-lg s-measure">
               <h1 id="int-title" className="s-h1 s-h1--s">
-                {NUMBERS[INTEGRATIONS.length] ?? INTEGRATIONS.length} databases and your spreadsheets, read-only.
+                Your databases and spreadsheets, read-only.
               </h1>
               <p className="s-lead">
                 Connect where your data already lives. Vyuham reads it, never writes to it, and syncs only the rows that

@@ -58,11 +58,11 @@ export default async function IntegrationPage({ params }: { params: Promise<{ sl
               </Link>{" "}
               / {db.name}
             </nav>
-            <StatusBadge status={db.status === "beta" ? "beta" : "available"} />
+            <StatusBadge status={db.status === "beta" ? "testing" : "available"} />
             <h1 id="db-title" className="s-h1 s-h1--s">
               {db.headline}
             </h1>
-            {db.status === "beta" && <p className="s-body">This connector is in beta: you can connect it now, but it hasn&apos;t passed our automated tests on a real server yet.</p>}
+            {db.status === "beta" && <p className="s-body">This connector is in testing: you can connect it now, but it hasn&apos;t passed our automated tests on a real server yet.</p>}
             <div className="s-grid">
               <p className="s-lead col-span-12 lg:col-span-6">{db.lead}</p>
               <div className="col-span-12 lg:col-start-8 lg:col-span-5 s-stack-md">

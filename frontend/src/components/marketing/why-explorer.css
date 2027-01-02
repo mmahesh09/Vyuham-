@@ -21,7 +21,8 @@
 .w-why label:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 6px; }
 
 /* ---------- The answer ---------- */
-.w-answer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px clamp(40px, 6vw, 96px); padding-top: clamp(32px, 3.6vw, 52px); }
+.w-answer { display: grid; grid-template: "say parts" auto "foot parts" 1fr / minmax(0, 5fr) minmax(0, 6fr); gap: 32px clamp(40px, 6vw, 96px); padding-top: clamp(32px, 3.6vw, 52px); }
+.w-say { grid-area: say; }
 .w-verdict { max-width: 17em; margin: 0; font-family: var(--font-display); font-size: clamp(1.5rem, 2.5vw, 2.25rem); font-weight: 500; line-height: 1.15; letter-spacing: -0.03em; color: var(--color-ink); text-wrap: pretty; }
 .w-verdict span { color: var(--d-hot); }
 .w-from { margin: 9px 0 16px; font-size: 0.9375rem; font-variant-numeric: tabular-nums; color: var(--color-muted); }
@@ -30,7 +31,7 @@
 .w-split label { display: flex; align-items: center; min-height: 40px; padding-inline: 14px; border-radius: 10px; font-size: 0.9375rem; font-weight: 500; text-transform: capitalize; color: var(--color-ink-2); cursor: pointer; transition: color 0.2s ease, background-color 0.2s ease; }
 .w-split label:hover { color: var(--color-ink); }
 .w-split label:has(:checked) { background: var(--d-raise); color: var(--color-ink); }
-.w-breakdown { min-height: 352px; } /* room for the six products, so the page holds still between splits */
+.w-breakdown { grid-area: parts; min-height: 352px; } /* room for the six products, so the page holds still between splits */
 .w-parts { margin: 12px 0 0; padding: 0; list-style: none; }
 .w-parts li { display: grid; grid-template-columns: 10.5em minmax(0, 1fr) 4.4em; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--d-line); font-size: 0.9375rem; color: var(--color-ink-2); }
 .w-track { position: relative; height: 12px; }
@@ -41,7 +42,7 @@
 .w-parts [data-top] i { background: #f76b15; }
 .w-note { margin: 14px 0 0; font-size: 0.875rem; color: var(--color-muted); }
 
-.w-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px; margin-top: 24px; }
+.w-foot { grid-area: foot; align-self: end; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
 .w-foot p { max-width: 44em; margin: 0; font-size: 0.9375rem; line-height: 1.55; color: var(--color-ink-2); text-wrap: pretty; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -52,7 +53,8 @@
 @keyframes w-show { from { opacity: 0; } }
 
 @media (max-width: 60rem) {
-  .w-answer { grid-template-columns: minmax(0, 1fr); }
+  .w-answer { grid-template: "say" "parts" "foot" / minmax(0, 1fr); }
+  .w-breakdown { min-height: 0; }
 }
 @media (max-width: 40rem) {
   .w-name { font-size: 0.6875rem; }

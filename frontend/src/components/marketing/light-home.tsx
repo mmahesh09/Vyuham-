@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 
 import SlideTextButton from "@/components/kokonutui/slide-text-button";
+import { HeroFilm } from "@/components/marketing/hero-film";
 import { HeroSky } from "@/components/marketing/hero-sky";
 import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
 import { FeatureRail } from "@/components/marketing/feature-rail";
@@ -12,12 +13,14 @@ import { Key } from "@/components/marketing/section-head";
 import { RowField } from "@/components/marketing/row-field";
 import { ServiceFigure } from "@/components/marketing/service-figure";
 import { StageField, type Field } from "@/components/marketing/stage-field";
+import { TrackedLink } from "@/components/marketing/tracked-link";
 import { WhyExplorer } from "@/components/marketing/why-explorer";
 import { StatusBadge } from "@/components/ui/status-badge";
 import LogoCloud from "@/components/ui/logo-cloud-3";
 import { OrbitingCircles } from "@/components/ui/orbiting-circles";
 import type { FeatureId } from "@/content/features";
 import { formatDate, type PostMeta } from "@/lib/blog";
+import { WAITLIST_OPEN } from "@/lib/site";
 
 import "./light-home.css";
 
@@ -105,19 +108,7 @@ export function LightHero() {
           <Play aria-hidden /> Watch the demo
         </a>
       </div>
-      <figure className="d-hero__shot">
-        <div>
-          <Image
-            src="/product/dashboard.webp"
-            alt="The Sales dashboard in Vyuham: revenue, orders, average order and customers, with charts of revenue over time and by product."
-            width={2400}
-            height={1500}
-            sizes="(max-width: 40rem) 960px, (min-width: 1160px) 1080px, 94vw"
-            priority
-          />
-        </div>
-        <figcaption>The Sales dashboard in Vyuham, on sample data</figcaption>
-      </figure>
+      <HeroFilm />
       <LogoCloud />
     </section>
   );
@@ -302,13 +293,16 @@ export function WhySection() {
         </h2>
         <p className="d-lead">Choose a month. Vyuham compares it with the month before and names what moved the number.</p>
       </div>
-      <WhyExplorer />
-      <div className="w-foot">
-        <p>From the sample workspace: twelve months, 5,475 orders. On your own dashboards, choose “Why?” above a chart.</p>
-        <Link href="/try" className="d-btn">
-          Try with sample data
-        </Link>
-      </div>
+      <WhyExplorer
+        foot={
+          <>
+            <p>From the sample workspace: twelve months, 5,475 orders. On your own dashboards, choose “Why?” above a chart.</p>
+            <Link href="/try" className="d-btn">
+              Try with sample data
+            </Link>
+          </>
+        }
+      />
     </section>
   );
 }
@@ -356,6 +350,14 @@ export function ClosingSection() {
         </h2>
         <Actions place="closing" more={{ href: "/pricing", label: "Compare plans" }} />
         <p className="d-small">Free during the beta. No card needed.</p>
+        {WAITLIST_OPEN && (
+          <p className="d-small">
+            Waiting for AI Studio or Agent Studio?{" "}
+            <TrackedLink place="closing" href="/waitlist?from=homepage" className="s-link s-nowrap">
+              Join the waitlist
+            </TrackedLink>
+          </p>
+        )}
       </div>
     </section>
   );

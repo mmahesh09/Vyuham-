@@ -11,6 +11,12 @@ export const SITE_URL = (
 export const SITE_NAME = "Vyuham";
 
 /**
+ * Whether people can join the waitlist (/waitlist, its links, the sitemap and llms.txt). Off until the backend that saves
+ * sign-ups is deployed: set NEXT_PUBLIC_WAITLIST=open and build again. Always on under `next dev`.
+ */
+export const WAITLIST_OPEN = process.env.NEXT_PUBLIC_WAITLIST === "open" || process.env.NODE_ENV === "development";
+
+/**
  * Open Graph tags for one page. A page that sets its own `openGraph` replaces the layout's, picture included, so every
  * page goes through here to keep the shared picture (src/app/opengraph-image.tsx).
  */

@@ -10,7 +10,7 @@ import { BUILT_STATUSES, emptyCells, filterGrid, GRID_CATEGORIES, gridEntries, t
 
 import "./integration-grid-section.css";
 
-/** Two rows on a wide screen, before "Show all". */
+/** Two rows on a wide screen, before "Show all". A phone shows the first half of them (data-short in the CSS). */
 const FIRST = 12;
 /** Small logos in the "Show all" row, a taste of what it opens. */
 const PREVIEW = 9;
@@ -82,7 +82,7 @@ function Details({ entry: e }: { entry: GridIntegration }) {
   );
 }
 
-/** The homepage's last section: every tool on our list and how far along it is, what works first. */
+/** On the homepage, after the demo: every tool on our list and how far along it is, what works first. */
 export function IntegrationGridSection({ statuses }: { statuses: IntegrationStatuses }) {
   const entries = useMemo(() => gridEntries(statuses), [statuses]);
   const [query, setQuery] = useState("");
@@ -114,7 +114,7 @@ export function IntegrationGridSection({ statuses }: { statuses: IntegrationStat
       <div className="d-in">
         <div className="d-head">
           <h2 id="eco-title" className="d-h2">
-            Our Integration Ecosystem
+            Our integration ecosystem
           </h2>
           <p className="d-lead">Explore the technologies connected to Vyuham and discover the integrations we&apos;re building next.</p>
         </div>
@@ -152,7 +152,7 @@ export function IntegrationGridSection({ statuses }: { statuses: IntegrationStat
         </p>
 
         {shown.length > 0 ? (
-          <ul className="eco__grid">
+          <ul className="eco__grid" data-short={!filtering && !open ? "" : undefined}>
             {shown.map((e, i) => (
               <li key={e.integration_id} style={{ "--col": i % 6, "--fit": OPTICAL[e.integration_id] ?? 1 } as CSSProperties}>
                 <button type="button" aria-haspopup="dialog" data-status={e.status} className="eco__cell" onClick={() => show(e)}>

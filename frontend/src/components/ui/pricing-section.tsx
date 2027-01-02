@@ -44,7 +44,7 @@ export function PricingSection({ title, subtitle, plans, annualDiscountPercent, 
   const [annual, setAnnual] = useState(false);
 
   return (
-    <div className="s-section--s">
+    <div className="s-section--s p-top">
       <div className="s-container">
         <div className="p-head">
           <h1 className="s-h1 s-h1--s">{title}</h1>

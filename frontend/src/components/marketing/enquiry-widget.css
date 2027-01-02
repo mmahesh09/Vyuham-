@@ -300,6 +300,15 @@
   .ask__source-path { display: none; }
   .ask__source { grid-template-columns: 20px 1fr; }
 }
+/* Phones: only the mark, so it covers as little as possible. It leaves while the page scrolls down, comes back on the
+ * way up, and waits until the cookie banner is answered. */
+@media (max-width: 40rem) {
+  .ask:not([data-open]) .ask__launcher { justify-content: center; width: 48px; padding: 0; transition: translate 0.3s var(--ask-out), opacity 0.2s ease, visibility 0.3s; }
+  .ask:not([data-open]) .ask__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ask .ask__kbd { display: none; }
+  .ask[data-away]:not([data-open], :has(:focus-visible)) .ask__launcher { visibility: hidden; opacity: 0; translate: 0 72px; }
+  body:has(.consent) .ask { display: none; }
+}
 @media (hover: none) { .ask .ask__kbd, .ask .ask__hint { display: none; } .ask__launcher { padding-right: 18px; } }
 
 @media (prefers-reduced-motion: reduce) {

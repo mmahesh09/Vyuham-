@@ -145,6 +145,7 @@ export default function PrivacyPage() {
                   ["Technical", "IP address, browser and device type stored with your sign-in session, error logs", "Keeping you signed in, preventing fraud and abuse, fixing bugs"],
                   ["Team and tasks", "Invite links (and the invitee's email if you type one), workspace roles, data tasks: title, details, assignee, priority, dates and the dataset or dashboard they're about", "Letting teams work together on their data"],
                   ["Alerts, automations and SQL", "Alert rules and their history, digest schedules, the emails and webhook URLs you add, saved SQL queries", "Notifying you about your numbers and saving your work"],
+                  ["Waitlist", "If you join the early access waitlist: your email and, if you give them, your name, company, job role and interests", "Writing to you about early access"],
                   ["Feedback", "Star ratings and comments you send us", "Improving the product"],
                 ].map(([a, b, c]) => (
                   <tr key={a}>
@@ -277,6 +278,7 @@ export default function PrivacyPage() {
             <li className={li}>Leave history: while your account is active, so you and your team have a record.</li>
             <li className={li}>Data tasks: while the workspace exists. If someone leaves the workspace, their tasks stay but become unassigned.</li>
             <li className={li}>Invite links: until used, revoked or expired (7 days).</li>
+            <li className={li}>Waitlist details: until you ask us to delete them. If you unsubscribe, we delete them after 30 days.</li>
             <li className={li}>Exported report files: 30 days, or until the workspace is deleted.</li>
             <li className={li}>Backups: deleted data can remain in server backups for up to 14 days before they expire.</li>
             <li className={li}>

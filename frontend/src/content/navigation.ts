@@ -1,5 +1,6 @@
 import { type FeatureId } from "@/content/features";
 import { area } from "@/content/platform";
+import { WAITLIST_OPEN } from "@/lib/site";
 
 export type NavFigureKind =
   | "platform" | "analytics" | "engineering" | "learning" | "governance"
@@ -38,7 +39,7 @@ export const MENUS: NavMenu[] = [
     pages: ["/integrations"],
     items: [
       { name: "Databases", text: "PostgreSQL, MySQL, MariaDB, SQL Server and Azure SQL.", href: "/integrations?category=database#all", figure: "databases" },
-      { name: "Data Warehouses", text: "Amazon Redshift, in beta.", href: "/integrations?category=warehouse#all", figure: "warehouses" },
+      { name: "Data Warehouses", text: "Amazon Redshift, in testing.", href: "/integrations?category=warehouse#all", figure: "warehouses" },
       { name: "Cloud Storage", text: "Google Sheets and files shared by link.", href: "/integrations?category=storage#all", figure: "storage" },
       { name: "AI Model Providers", text: "Claude, made by Anthropic.", href: "/integrations?category=ai#all", figure: "models", feature: "ai-help" },
       { name: "Developer Tools", text: "Alert webhooks and refresh hooks.", href: "/integrations?category=developer#all", figure: "developers" },
@@ -114,6 +115,7 @@ export const FOOTER: { title: string; links: FooterLink[] }[] = [
       ["Contact", "/support-center#contact"],
       ["Security", "/privacy#security"],
       ["Our story", "/story"],
+      ...(WAITLIST_OPEN ? [["Join the waitlist", "/waitlist?from=footer"] satisfies FooterLink] : []),
     ],
   },
 ];

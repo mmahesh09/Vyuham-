@@ -88,7 +88,7 @@ export const mdxComponents = {
     </div>
   ),
   th: (props: ComponentPropsWithoutRef<"th">) => <th {...props} className="border-b border-line bg-bg-alt px-4 py-2.5 font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-faint" />,
-  td: (props: ComponentPropsWithoutRef<"td">) => <td {...props} className="border-b border-line px-4 py-2.5 align-top text-muted" />,
+  td: (props: ComponentPropsWithoutRef<"td">) => <td {...props} className="min-w-28 border-b border-line px-4 py-2.5 align-top text-muted last:min-w-48" />,
   // Plain Markdown images (no known size). Prefer <Figure> for anything large.
   img: ({ alt = "", ...props }: ComponentPropsWithoutRef<"img">) => (
     // eslint-disable-next-line @next/next/no-img-element

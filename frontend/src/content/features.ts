@@ -7,14 +7,16 @@
  * beta         works, still being tested
  * coming_soon  code or a catalog entry exists, but it isn't on the live site
  * testing      integrations only: the code is there, not yet tested with the real tool or not open yet
+ * not_integrated  integrations only: nothing connects to it yet (the homepage grid's word for it)
  * planned      not built
  */
-export type FeatureStatus = "available" | "beta" | "testing" | "coming_soon" | "planned";
+export type FeatureStatus = "available" | "beta" | "testing" | "not_integrated" | "coming_soon" | "planned";
 
 export const FEATURE_STATUS_LABEL: Record<FeatureStatus, string> = {
   available: "Available",
   beta: "Beta",
   testing: "Testing",
+  not_integrated: "Not integrated",
   coming_soon: "Coming Soon",
   planned: "Planned",
 };
@@ -36,7 +38,7 @@ export const FEATURES = define({
   "self-hosting": { name: "Vyuham on your own server", status: "coming_soon" },
   "windows-app": { name: "Vyuham for Windows", status: "coming_soon" },
   "own-compute": { name: "Pipelines on your own Spark or Trino", status: "coming_soon" },
-  kafka: { name: "Kafka as a source", status: "coming_soon" },
+  kafka: { name: "Kafka as a source", status: "testing" },
 
   iceberg: { name: "Apache Iceberg tables", status: "planned" },
   "own-mlflow": { name: "Models in your own MLflow", status: "planned" },

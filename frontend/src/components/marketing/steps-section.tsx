@@ -10,7 +10,7 @@ const STEPS = [
     src: "step-connect",
     title: "Connect the data you have",
     text: "Pick PostgreSQL, MySQL, SQL Server or Redshift, or upload a file. Sync by the hour or the day, and only the rows that changed come across.",
-    alt: "The connector store in Vyuham: PostgreSQL, MySQL and MariaDB, and SQL Server available, Amazon Redshift in beta, and more coming soon.",
+    alt: "The connector store in Vyuham: PostgreSQL, MySQL and MariaDB, and SQL Server available, Amazon Redshift in testing, and more coming soon.",
   },
   {
     src: "step-pipeline",

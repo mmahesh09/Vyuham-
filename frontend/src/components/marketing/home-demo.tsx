@@ -1,43 +1,19 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 
 import SlideTextButton from "@/components/kokonutui/slide-text-button";
+import { useFilm } from "@/components/marketing/use-film";
 
 import "./home-demo.css";
 
 /**
  * Below the hero: the interactive demo on /try, recorded. Its source is docs/demo/homepage-video (HyperFrames).
+ * Phones get their own square film of the phone layout (homepage-video-phone); its poster is the CSS background.
  * It plays only while on screen, and waits for the button when the visitor asks for less motion.
  */
 export function HomeDemo() {
-  const video = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const stopped = useRef(false); // the visitor pressed pause: scrolling back mustn't start it again
-
-  useEffect(() => {
-    const el = video.current;
-    if (!el) return;
-    stopped.current = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const seen = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) el.pause();
-        else if (!stopped.current) el.play().catch(() => {}); // refused (data saver): the poster and button stay
-      },
-      { threshold: 0.35 },
-    );
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, []);
-
-  function toggle() {
-    const el = video.current;
-    if (!el) return;
-    stopped.current = !el.paused;
-    if (el.paused) void el.play().catch(() => {});
-    else el.pause();
-  }
+  const { video, playing, toggle, events } = useFilm();
 
   return (
     <section id="demo" aria-labelledby="demo-title" className="d-sec hd">
@@ -57,14 +33,11 @@ export function HomeDemo() {
           loop
           playsInline
           preload="none"
-          poster="/demo/home-demo.webp"
-          width={1920}
-          height={1080}
           aria-label="Product demo, without sound"
           aria-describedby="demo-text"
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
+          {...events}
         >
+          <source media="(max-width: 40rem)" src="/demo/home-demo-phone.mp4" type="video/mp4" />
           <source src="/demo/home-demo.mp4" type="video/mp4" />
         </video>
         <button type="button" onClick={toggle} aria-label={playing ? "Pause the demo" : "Play the demo"}>

@@ -6,7 +6,7 @@ import { RELEASES } from "@/content/releases";
 import { SOLUTIONS, solutionHref } from "@/content/solutions";
 import { getAllPosts } from "@/lib/blog";
 import { getAllDocs } from "@/lib/docs";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, WAITLIST_OPEN } from "@/lib/site";
 
 /**
  * Public pages only. `lastModified` is given where a real date exists (posts, guides, releases) and left out elsewhere:
@@ -52,6 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/plugin-store`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/pricing`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.5 },
+    ...(WAITLIST_OPEN ? [{ url: `${SITE_URL}/waitlist`, changeFrequency: "monthly" as const, priority: 0.7 }] : []),
     { url: `${SITE_URL}/support-center`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_URL}/help`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE_URL}/status`, changeFrequency: "daily", priority: 0.4 },

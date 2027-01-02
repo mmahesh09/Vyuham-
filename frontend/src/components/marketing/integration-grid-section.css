@@ -1,5 +1,5 @@
 /* Homepage: the integration status grid. Equal cells behind one dashed line, no shadows; the status colours only appear here. */
-.eco { padding-block: var(--d-gap); border-top: 1px solid var(--color-rule, var(--line)); --dash: color-mix(in srgb, var(--line-strong) 75%, var(--faint)); }
+.eco { padding-top: var(--d-gap); --dash: color-mix(in srgb, var(--line-strong) 75%, var(--faint)); }
 .eco [data-status] { --st: var(--faint); }
 .eco [data-status="integrated"] { --st: #16a34a; }
 .eco [data-status="testing"] { --st: #eab308; }
@@ -104,6 +104,8 @@
 @media (max-width: 40rem) {
   .eco__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .eco__grid > .eco__fill[data-at~="2"] { display: block; }
+  /* Three rows, before "Show all" */
+  .eco__grid[data-short] > li:nth-child(n + 7) { display: none; }
   .eco .eco__search, .eco .eco__pick { flex: none; width: 100%; }
   .eco__caption b { white-space: normal; line-height: 1.25; }
   .eco__cell { height: 188px; }

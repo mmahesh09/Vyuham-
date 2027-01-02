@@ -60,6 +60,7 @@ export function EnquiryWidget() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(false);
   const [mac, setMac] = useState(true);
+  const [away, setAway] = useState(false); // scrolling down: on a phone the button steps aside (enquiry-widget.css)
   const launcher = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -82,6 +83,17 @@ export function EnquiryWidget() {
     keep();
     return onConsentChange(keep);
   }, [msgs]);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 8) return;
+      setAway(y > last && y > 120);
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   // ⌘K / Ctrl+K opens and closes the chat from anywhere on the site.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -151,7 +163,7 @@ export function EnquiryWidget() {
   const shortcut = mac ? "⌘K" : "Ctrl K";
 
   return (
-    <div className="ask" data-open={open || undefined}>
+    <div className="ask" data-open={open || undefined} data-away={away || undefined}>
       {open && (
         <section className="ask__panel" role="dialog" aria-labelledby={titleId}>
           <header className="ask__head">
@@ -297,7 +309,7 @@ export function EnquiryWidget() {
         onClick={() => (open ? close() : setOpen(true))}
       >
         <span className="ask__launcher-mark" aria-hidden><LogoMark className="size-4" /></span>
-        <span>{open ? "Close" : "Ask Vyuham"}</span>
+        <span className="ask__name">{open ? "Close" : "Ask Vyuham"}</span>
         <kbd className="ask__kbd" aria-hidden>{shortcut}</kbd>
       </button>
     </div>

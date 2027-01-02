@@ -52,7 +52,7 @@ const WORKING: Omit<IntegrationEntry, "works">[] = [
 const COMING: Omit<IntegrationEntry, "works">[] = [
   { id: "aws-s3", name: "Amazon S3", category: "storage", status: "coming_soon", description: "Files from your own S3 buckets." },
   { id: "kafka", name: "Apache Kafka", category: "engine", status: "coming_soon", description: "Messages from the topics you choose." },
-  { id: "claude", name: "Claude, by Anthropic", category: "ai", status: "coming_soon", description: "Writes and explains SQL, and drafts pipelines you approve.", docs: { href: "/docs/ai-data-flow", label: "See what it will read" } },
+  { id: "claude", name: "Claude, by Anthropic", category: "ai", status: "coming_soon", description: "Switched off on the live site while we test it. Will write and explain SQL, and draft pipelines you approve.", docs: { href: "/docs/ai-data-flow", label: "See what it will read" } },
 ];
 
 /** The connector catalog without its "on request" entries: those aren't built and have no date, so only the store in the app takes requests for them. */
@@ -70,5 +70,5 @@ export const directory = (statuses: IntegrationStatuses): IntegrationEntry[] =>
     const shown = statuses[e.id === "claude" ? "anthropic" : e.id];
     const works = (e.status === "available" || e.status === "beta") && shown !== "not_integrated";
     if (!shown) return { ...e, works };
-    return { ...e, works, status: shown === "integrated" ? "available" : shown === "not_integrated" ? "coming_soon" : "testing" };
+    return { ...e, works, status: shown === "integrated" ? "available" : shown === "not_integrated" ? "not_integrated" : "testing" };
   });
