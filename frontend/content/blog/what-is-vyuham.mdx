@@ -3,7 +3,7 @@ title: "What Vyuham is and how it brings analytics and data engineering together
 seoTitle: "What Vyuham is and what you can do with it"
 description: "Vyuham turns Excel files, CSVs and database tables into dashboards you can question in plain English. What it does, how it works and what it can't do yet."
 date: 2026-11-19
-updated: 2027-01-01
+updated: 2027-01-02
 author: The Vyuham team
 tags: [guides, dashboards, data-engineering, small-business]
 cover: /blog/covers/what-is-vyuham.webp
@@ -99,7 +99,7 @@ Vyuham keeps your rows and its own records in separate places, because each job 
 
 Your data lives in **Parquet files**, one folder per workspace. Each question opens a temporary **DuckDB** engine that can read only your folder, then closes. **PostgreSQL** holds accounts, dataset records and dashboards.
 
-Scheduled work runs in the background, so connected tables refresh and alerts run while nobody is logged in. A sync reads your database in a read-only session and saves a copy, so your charts never add load to it. [The architecture guide](/docs/architecture) explains each part.
+Scheduled work runs in the background, so connected tables refresh and alerts run while nobody is logged in. A sync only reads your database, and saves a copy, so your charts never add load to it. [The architecture guide](/docs/architecture) explains each part.
 
 ## Who is Vyuham for?
 
@@ -166,7 +166,7 @@ refresh hook lets them trigger Vyuham. There's a [comparison with four larger pl
 
 Each company's data is kept in its own workspace, and a dashboard only becomes public if you create a share link for it.
 
-For database connections, Vyuham opens read-only sessions, stores your password encrypted and asks for SSL by default. We
+For database connections, Vyuham only reads your data, stores your password encrypted and asks for SSL by default. We
 still recommend creating a separate database user that can only read the tables you want to analyze. Pipelines and dynamic
 tables write to tables inside Vyuham, never to your database.
 

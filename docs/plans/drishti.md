@@ -3,7 +3,7 @@
 Status: approved direction, **postponed on 2026-12-11** so the Iceberg Lakehouse could be built first. When Drishti resumes, it can also train on Iceberg tables, because those are registered as ordinary `Dataset` rows.
 
 ## Context
-Vyuham has two products: Kaveri (data engineering) and Vyuham (analytics). The owner wants a third, for ML engineering, built for real and not just described on the website. Decisions: the name is **Drishti** ("foresight"); the first version is **no-code**, covering **classification, regression and forecasting**. The only ML in the product today is chart forecasts and anomaly flags (`backend/app/forecast.py`, Holt's method). Drishti trains on the tables Kaveri already writes, under the same masking rules, and writes its predictions back as a managed table. Vyuham dashboards and Ask can then read those predictions like any other table.
+Vyuham has two parts: data engineering and analytics. The owner wants a third, for ML engineering, built for real and not just described on the website. Decisions: the name is **Drishti** ("foresight"); the first version is **no-code**, covering **classification, regression and forecasting**. The only ML in the product today is chart forecasts and anomaly flags (`backend/app/forecast.py`, Holt's method). Drishti trains on the tables pipelines already write, under the same masking rules, and writes its predictions back as a managed table. Vyuham dashboards and Ask can then read those predictions like any other table.
 
 Product loop: **pick a table and the column to predict → Drishti trains, checks against a baseline and explains → publish a version → predictions table refreshed on a schedule → drift flags a retrain.**
 

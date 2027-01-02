@@ -7,7 +7,7 @@ Status: APPROVED
 Mode: Discovery
 
 ## What we learned
-- Vyuham (analytics plus the Kaveri data-engineering workspace) is well built: four read-only database connectors, pipelines, masking, dashboards, a finished marketing site and SEO pages.
+- Vyuham (analytics plus data engineering) is well built: four read-only database connectors, pipelines, masking, dashboards, a finished marketing site and SEO pages.
 - No one outside the build has used it: no paying user, and no one who used it this week without being asked.
 - Zero conversations with target customers in the last two weeks.
 - The production backend has never been deployed, so a stranger cannot sign up or try the sample data on the live site.

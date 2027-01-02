@@ -37,7 +37,7 @@ Results are cached for a short time. The cache keeps each role's results apart, 
 
 An upload becomes a dataset straight away. A database table is copied once in full. After that, an incremental sync asks for rows with a newer date or ID than the last one it has, and either adds them or updates the matching rows.
 
-For PostgreSQL, each read happens in a read-only transaction. [Connect your data](/docs/connect-data) explains how to create a database user that can only read.
+PostgreSQL, MySQL, MariaDB and Redshift are read inside read-only transactions. SQL Server has none, so the user's own rights matter most there. [Connect your data](/docs/connect-data) explains how to create a database user that can only read.
 
 ## How pipelines run
 

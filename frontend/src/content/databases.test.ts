@@ -31,5 +31,5 @@ test("the sentences read as written", () => {
 test("the docs name the same databases", () => {
   const doc = (name: string) => readFileSync(`content/docs/${name}.mdx`, "utf8");
   for (const { name } of DATABASES) for (const page of ["connect-data", "overview"]) assert.ok(doc(page).includes(name), `${page}.mdx doesn't name ${name}`);
-  assert.ok(doc("security").includes(READ_ONLY_SESSIONS));
+  for (const page of ["security", "connect-data", "architecture"]) assert.ok(doc(page).includes(`${READ_ONLY_SESSIONS} are read inside read-only transactions`), `${page}.mdx names other databases as read-only sessions`);
 });

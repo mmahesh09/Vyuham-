@@ -31,8 +31,8 @@ Surface, in this order:
 - **Where data lives and who can see it**: self-hosting, storage, encryption, masking, roles, audit, anything a
   cautious customer asks about. Many Vyuham customers choose it because they don't want their data in someone
   else's cloud, so be exact here.
-- **Kaveri** (data engineering): connections, pipelines, quality checks, SQL Workbench, dynamic tables.
-- **Vyuham** (analytics): Ask, dashboards, metrics, alerts, reports, share links.
+- **Data engineering**: connections, pipelines, quality checks, SQL Workbench, dynamic tables.
+- **Analytics**: Ask, dashboards, metrics, alerts, reports, share links.
 - **Optional AI**: what it sees and when it is off.
 - **Accounts and security**: sign-in, two-factor, sessions, rate limits.
 - **The Windows app**.
@@ -42,8 +42,8 @@ Leave out marketing-site changes (homepage, blog, footer, fonts), refactors, too
 ## 3. Readers
 
 - An **administrator** who runs Vyuham on their own server with Docker Compose.
-- A **data engineer** who connects sources and builds pipelines in Kaveri.
-- An **analyst or business user** who asks questions and builds dashboards in Vyuham.
+- A **data engineer** who connects sources and builds pipelines.
+- An **analyst or business user** who asks questions and builds dashboards.
 - A **workspace owner** who manages the team, roles and sensitive data.
 
 ## 4. Write it

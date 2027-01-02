@@ -27,7 +27,7 @@ Vyuham doesn't write to your source database at any step.
 | Read-only sessions | PostgreSQL, MySQL, MariaDB and Redshift are read inside read-only transactions |
 | One checked `SELECT` | A custom query must be a single `SELECT`; statements that write or lock are refused |
 | Time limits | A query stops after 60 seconds, and waits at most 5 seconds for a locked table |
-| Write-access warning | If the user you connect with can change data, Vyuham says so and gives you the SQL for one that can't |
+| Write-access warning | On PostgreSQL, MySQL and MariaDB, if the user you connect with can change data, Vyuham says so and gives you the SQL for one that can't |
 | Public addresses only | Private network addresses are refused, and the address is checked again when connecting |
 
 <Callout tone="warning" title="SQL Server and Trino">

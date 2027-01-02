@@ -3,7 +3,7 @@
 Goal: the marketing site describes what Vyuham does today, and every product image is a real capture of the app.
 
 Diagnosis (copywriting skill): **B, real voice present.** The site already argues "one copy of your data, two teams"
-(Kaveri for engineering, Vyuham for analytics) in a plain, sentence-case voice with no invented numbers. Keep that
+(one for engineering, one for analytics) in a plain, sentence-case voice with no invented numbers. Keep that
 argument and vocabulary. Rewrite only what is out of date or vague, and add the features that shipped since 2026-12-06.
 
 ## 1. What shipped that the site doesn't say yet
@@ -73,7 +73,7 @@ Order of work (homepage first, one page per review round, shown on localhost bef
      "Is there a desktop app?".
    - Meta title/description and JSON-LD `featureList` in step with the page.
 2. **Product pages**: `/product/analytics` (Vyuham: Ask, dashboards, forecasts, alerts, reports) and
-   `/product/data-engineering` (Kaveri: connectors, pipelines, merge, versions, lineage, quality).
+   `/product/data-engineering` (connectors, pipelines, merge, versions, lineage, quality).
 3. **Integrations, pricing highlights, about, footer/nav** (What's new link, desktop download).
 4. **Docs** (`content/docs/*.mdx`): new guides for lineage, versions, merge destinations, forecasts; then
    `npm run content:sync` so the enquiry agent answers from the new text.

@@ -83,7 +83,7 @@
   .chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid color-mix(in srgb, var(--highlight) 45%, var(--line-strong)); background: var(--bg);
     border-radius: 4px; padding: 6px 10px; font-size: 13px; font-weight: 500; color: var(--white); }
   .chip svg { color: var(--highlight); }
-  /* vertical connectors: Kaveri writes (col 4, from above), Vyuham reads (col 1, going below) */
+  /* vertical connectors: Engineers write (col 4, from above), Analysts read (col 1, going below) */
   .flow { display: flex; align-items: center; gap: 8px; padding: 0 24px; }
   .flow.write { grid-column: 4; grid-row: 1; justify-content: flex-start; }
   .flow.read { grid-column: 1; grid-row: 1; }
@@ -139,16 +139,16 @@
         <span class="mono">Two teams</span>
         <h2 id="teams-title">Engineers build the tables. <span class="q">Analysts ask them questions.</span></h2>
       </div>
-      <p>Kaveri is where data engineers clean and check the data. Vyuham is where analysts read it. Both work from the same Gold tables, under the same masking rules.</p>
+      <p>In Vyuham, data engineers clean and check the data, and analysts read it. Both work from the same Gold tables, under the same masking rules.</p>
     </div>
 
     <!-- The diagram: engineering lane, shared strip, analytics lane -->
     <figure class="diagram" aria-label="How data engineers and analysts share one copy of the data">
 
-      <ol class="lane" data-animate aria-label="Engineering, in Kaveri">
+      <ol class="lane" data-animate aria-label="Data engineering">
         <li class="lane-head">
           <span class="mono"><span class="hl">01</span> — Engineering</span>
-          <h3>Kaveri</h3>
+          <h3>Data Engineering</h3>
           <span class="who">For data engineers</span>
         </li>
         <li class="step">
@@ -183,20 +183,20 @@
           <strong>One copy of the data</strong>
         </div>
         <div class="shared-body">
-          <div class="flow write" aria-hidden="true"><span class="line"></span><span class="mono">Kaveri writes</span></div>
+          <div class="flow write" aria-hidden="true"><span class="line"></span><span class="mono">Engineers write</span></div>
           <div class="chips">
             <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Gold tables</span>
             <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>One masking policy</span>
             <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Quality score</span>
           </div>
-          <div class="flow read" aria-hidden="true"><span class="line"></span><span class="mono">Vyuham reads</span></div>
+          <div class="flow read" aria-hidden="true"><span class="line"></span><span class="mono">Analysts read</span></div>
         </div>
       </div>
 
-      <ol class="lane" data-animate style="--d:240ms" aria-label="Analytics, in Vyuham">
+      <ol class="lane" data-animate style="--d:240ms" aria-label="Analytics">
         <li class="lane-head">
           <span class="mono"><span class="hl">02</span> — Analytics</span>
-          <h3>Vyuham</h3>
+          <h3>Analytics</h3>
           <span class="who">For analysts</span>
         </li>
         <li class="step">
