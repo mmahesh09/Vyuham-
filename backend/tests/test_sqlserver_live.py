@@ -39,7 +39,7 @@ def server():
                 cur.execute(s)
 
     drop = (f"IF DB_ID('{DB}') IS NOT NULL BEGIN ALTER DATABASE {DB} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE {DB} END",
-            "IF SUSER_ID('vyuham_reader') IS NOT NULL DROP LOGIN vyuham_reader")
+            *(f"IF SUSER_ID('{login}') IS NOT NULL DROP LOGIN {login}" for login in ("vyuham_reader", "vyuham_recipe")))
     run("master", *drop, f"CREATE DATABASE {DB}", f"CREATE LOGIN vyuham_reader WITH PASSWORD = '{reader_password}'")
     run(DB,
         "CREATE SCHEMA shop",
@@ -139,13 +139,10 @@ def test_the_read_only_recipe_works(spec, server):
     recipe = spec().connector.read_only_user_sql(spec()).replace("vyuham_reader", "vyuham_recipe").replace("choose-a-long-password", password)
     with pymssql.connect(server=u.host, port=str(u.port or 1433), user=u.username, password=u.password, database="master", autocommit=True) as con:
         cur = con.cursor()
-        try:
-            for line in recipe.splitlines():
-                cur.execute(line)
-            made = spec(username="vyuham_recipe", password=password)
-            assert count_rows(made, table="shop.orders") == 250 and check_access(made) == Access(can_write=False)
-        finally:
-            cur.execute(f"USE {DB}; DROP USER IF EXISTS vyuham_recipe; IF SUSER_ID('vyuham_recipe') IS NOT NULL DROP LOGIN vyuham_recipe")
+        for line in recipe.splitlines():
+            cur.execute(line)
+    made = spec(username="vyuham_recipe", password=password)  # the fixture removes this login, once its connections are closed
+    assert count_rows(made, table="shop.orders") == 250 and check_access(made) == Access(can_write=False)
 
 
 def test_slow_queries_are_stopped(spec, monkeypatch):
