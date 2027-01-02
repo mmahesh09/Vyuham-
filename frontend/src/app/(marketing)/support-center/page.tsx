@@ -70,7 +70,7 @@ export default async function SupportCenterPage() {
   const featured = usage.length > 0 ? usage : [...kb].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 6);
 
   return (
-    <div className="theme-dark dark flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col">
       <JsonLd data={{ "@context": "https://schema.org", "@graph": [webPage("/support-center", "Support center", DESCRIPTION, "ContactPage"), breadcrumbs([["Home", "/"], ["Support center", "/support-center"]])] }} />
       <SiteNav variant="bar" />
 

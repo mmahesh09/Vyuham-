@@ -13,7 +13,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   if (session.status === "signed-in") redirect("/home");
   if (session.status === "needs-onboarding") redirect("/onboarding");
   return (
-    <SiteProviders>
+    <SiteProviders switchable>
       <main className="grid min-h-screen lg:grid-cols-2">
         <section className="relative isolate flex flex-col px-4 py-6 sm:px-8">
           <header className="flex items-center justify-between">

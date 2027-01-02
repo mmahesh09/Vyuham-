@@ -1,11 +1,36 @@
 "use client";
 
+import { useTheme } from "next-themes";
 import { useEffect, useRef } from "react";
 
 /* The 404 backdrop: an arch of warm particles over dunes, with one small figure at the horizon. */
 
-const BACKGROUND = "#070504";
-const SPARK_COLOURS = ["255,236,218", "255,214,176", "255,154,61", "247,107,21"];
+/** Night, and the same dunes by day for the off-white theme. Colours that get an opacity are "r,g,b". */
+const NIGHT = {
+  background: "#070504",
+  sparks: ["255,236,218", "255,214,176", "255,154,61", "247,107,21"],
+  haze: "255,164,104",
+  sand: ["#2a1a12", "#160d09"],
+  fleck: "255,190,140",
+  figure: "#040201",
+  outline: "255,176,120",
+  glow: "255,164,96",
+  pool: "3,2,1",
+  poolStrength: 1,
+};
+type Palette = typeof NIGHT;
+const DAY: Palette = {
+  background: "#f5f5f3", // --bg of the light theme
+  sparks: ["154,62,16", "194,65,12", "214,104,40", "226,142,82"],
+  haze: "226,142,82",
+  sand: ["#ead9c9", "#f0e7dd"],
+  fleck: "160,84,36",
+  figure: "#1f1612",
+  outline: "120,60,24",
+  glow: "247,140,70",
+  pool: "96,56,30",
+  poolStrength: 0.34,
+};
 const FRAME_MS = 1000 / 24;
 
 type Star = { x: number; y: number; size: number; colour: string; phase: number; speed: number };
@@ -36,14 +61,14 @@ function sandTop(x: number, w: number, h: number) {
   return groundY;
 }
 
-function drawArch(ctx: CanvasRenderingContext2D, w: number, h: number, random: () => number, unit: number) {
+function drawArch(ctx: CanvasRenderingContext2D, w: number, h: number, random: () => number, unit: number, palette: Palette) {
   const { cx, cy, rx, ry } = layout(w, h);
   const count = Math.min(42000, Math.max(11000, (w * h) / (unit * unit * 28)));
 
   // A soft haze under the particles makes the arch read as one body of light.
   ctx.save();
   ctx.filter = `blur(${Math.round(rx * 0.05)}px)`;
-  ctx.strokeStyle = "rgba(255,164,104,0.075)";
+  ctx.strokeStyle = `rgba(${palette.haze},0.075)`;
   ctx.lineWidth = rx * 0.14;
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx * 0.93, ry * 0.93, 0, Math.PI - 0.1, Math.PI * 2 + 0.1);
@@ -59,16 +84,16 @@ function drawArch(ctx: CanvasRenderingContext2D, w: number, h: number, random: (
     const radius = inBand ? 1.035 - Math.abs(spread - 0.5) * 0.52 - random() * 0.05 : Math.sqrt(random()) * 0.98;
     const glow = inBand ? 0.34 + 0.66 * random() ** 1.6 : 0.08 + 0.5 * random() ** 3;
     const size = unit * (random() > 0.98 ? 2 : 0.7 + random() * 0.7);
-    ctx.fillStyle = `rgba(${SPARK_COLOURS[Math.floor(random() ** 1.4 * SPARK_COLOURS.length)]},${glow})`;
+    ctx.fillStyle = `rgba(${palette.sparks[Math.floor(random() ** 1.4 * palette.sparks.length)]},${glow})`;
     ctx.fillRect(cx + rx * radius * Math.cos(angle), cy + ry * radius * Math.sin(angle), size, size);
   }
 }
 
-function drawSand(ctx: CanvasRenderingContext2D, w: number, h: number, random: () => number, unit: number) {
+function drawSand(ctx: CanvasRenderingContext2D, w: number, h: number, random: () => number, unit: number, palette: Palette) {
   const fill = ctx.createLinearGradient(0, h * 0.62, 0, h);
-  fill.addColorStop(0, "#2a1a12");
-  fill.addColorStop(0.62, "#160d09");
-  fill.addColorStop(1, BACKGROUND);
+  fill.addColorStop(0, palette.sand[0]);
+  fill.addColorStop(0.62, palette.sand[1]);
+  fill.addColorStop(1, palette.background);
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.moveTo(0, h);
@@ -86,20 +111,20 @@ function drawSand(ctx: CanvasRenderingContext2D, w: number, h: number, random: (
     const depth = random() ** 2.2;
     const y = top + depth * (h - top);
     const alpha = (1 - depth) ** 3 * (0.08 + random() * 0.34);
-    ctx.fillStyle = `rgba(255,190,140,${alpha})`;
+    ctx.fillStyle = `rgba(${palette.fleck},${alpha})`;
     ctx.fillRect(x, y, unit * (1 + random() * 8), unit * 0.7);
   }
 }
 
-function drawFigure(ctx: CanvasRenderingContext2D, x: number, feetY: number, height: number, unit: number) {
+function drawFigure(ctx: CanvasRenderingContext2D, x: number, feetY: number, height: number, unit: number, palette: Palette) {
   const body = new Path2D(
     "M-.026-.885V-.855C-.055-.845-.09-.825-.098-.775L-.122-.5C-.125-.47-.105-.46-.1-.49L-.092-.56C-.1-.4-.13-.25-.12-.16L-.07-.15-.058-.02-.085 0H-.03L-.015-.15H.02L.03-.02.015 0H.075L.062-.15.118-.17C.125-.3.1-.42.09-.56L.1-.49C.105-.46.125-.47.122-.5L.098-.775C.09-.825.055-.845.026-.855V-.885Z",
   );
   ctx.save();
   ctx.translate(x, feetY);
   ctx.scale(height, height);
-  ctx.fillStyle = "#040201";
-  ctx.strokeStyle = "rgba(255,176,120,0.42)";
+  ctx.fillStyle = palette.figure;
+  ctx.strokeStyle = `rgba(${palette.outline},0.42)`;
   ctx.lineWidth = (0.8 * unit) / height;
   ctx.fill(body);
   ctx.stroke(body);
@@ -110,22 +135,22 @@ function drawFigure(ctx: CanvasRenderingContext2D, x: number, feetY: number, hei
   ctx.restore();
 }
 
-function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, unit: number) {
+function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, unit: number, palette: Palette) {
   const random = seededRandom(1977);
   const { cx, groundY } = layout(w, h);
-  ctx.fillStyle = BACKGROUND;
+  ctx.fillStyle = palette.background;
   ctx.fillRect(0, 0, w, h);
-  drawArch(ctx, w, h, random, unit);
+  drawArch(ctx, w, h, random, unit, palette);
 
   const glowRadius = Math.max(w * 0.2, h * 0.36);
   const glow = ctx.createRadialGradient(cx, groundY, 0, cx, groundY, glowRadius);
-  glow.addColorStop(0, "rgba(255,164,96,0.5)");
+  glow.addColorStop(0, `rgba(${palette.glow},0.5)`);
   glow.addColorStop(0.42, "rgba(247,107,21,0.15)");
   glow.addColorStop(1, "rgba(247,107,21,0)");
   ctx.fillStyle = glow;
   ctx.fillRect(cx - glowRadius, groundY - glowRadius, glowRadius * 2, glowRadius * 2);
 
-  drawSand(ctx, w, h, random, unit);
+  drawSand(ctx, w, h, random, unit, palette);
 
   // The dark pool the figure stands in.
   ctx.save();
@@ -133,17 +158,17 @@ function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, unit: nu
   ctx.scale(1, 0.2);
   const poolRadius = Math.max(w * 0.17, 130 * unit);
   const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, poolRadius);
-  pool.addColorStop(0, "rgba(3,2,1,0.96)");
-  pool.addColorStop(0.55, "rgba(3,2,1,0.72)");
-  pool.addColorStop(1, "rgba(3,2,1,0)");
+  pool.addColorStop(0, `rgba(${palette.pool},${0.96 * palette.poolStrength})`);
+  pool.addColorStop(0.55, `rgba(${palette.pool},${0.72 * palette.poolStrength})`);
+  pool.addColorStop(1, `rgba(${palette.pool},0)`);
   ctx.fillStyle = pool;
   ctx.fillRect(-poolRadius, -poolRadius, poolRadius * 2, poolRadius * 2);
   ctx.restore();
 
-  drawFigure(ctx, cx, groundY + 3 * unit, Math.min(104 * unit, Math.max(66 * unit, h * 0.115)), unit);
+  drawFigure(ctx, cx, groundY + 3 * unit, Math.min(104 * unit, Math.max(66 * unit, h * 0.115)), unit, palette);
 }
 
-function makeStars(w: number, h: number, unit: number): Star[] {
+function makeStars(w: number, h: number, unit: number, palette: Palette): Star[] {
   const random = seededRandom(404);
   const { cx, cy, rx, ry } = layout(w, h);
   return Array.from({ length: 120 }, () => {
@@ -153,7 +178,7 @@ function makeStars(w: number, h: number, unit: number): Star[] {
       x: cx + rx * radius * Math.cos(angle),
       y: cy + ry * radius * Math.sin(angle),
       size: unit * (1 + random() * 1.1),
-      colour: SPARK_COLOURS[Math.floor(random() * 3)],
+      colour: palette.sparks[Math.floor(random() * 3)],
       phase: random() * Math.PI * 2,
       speed: 0.5 + random() * 1.1,
     };
@@ -162,6 +187,7 @@ function makeStars(w: number, h: number, unit: number): Star[] {
 
 export function NotFoundScene() {
   const ref = useRef<HTMLCanvasElement>(null);
+  const palette = useTheme().resolvedTheme === "light" ? DAY : NIGHT;
 
   useEffect(() => {
     const canvas = ref.current;
@@ -186,12 +212,12 @@ export function NotFoundScene() {
       const unit = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(1, Math.round(rect.width * unit));
       const h = Math.max(1, Math.round(rect.height * unit));
-      if (canvas.width === w && canvas.height === h) return;
+      if (backdrop.width === w && backdrop.height === h) return;
       canvas.width = backdrop.width = w;
       canvas.height = backdrop.height = h;
       const backdropCtx = backdrop.getContext("2d");
-      if (backdropCtx) drawScene(backdropCtx, w, h, unit);
-      stars = makeStars(w, h, unit);
+      if (backdropCtx) drawScene(backdropCtx, w, h, unit, palette);
+      stars = makeStars(w, h, unit, palette);
       draw(1);
     };
     const tick = (now: number) => {
@@ -228,7 +254,7 @@ export function NotFoundScene() {
       document.removeEventListener("visibilitychange", sync);
       motion.removeEventListener("change", sync);
     };
-  }, []);
+  }, [palette]);
 
   return <canvas ref={ref} aria-hidden className="absolute inset-0 -z-10 size-full" />;
 }

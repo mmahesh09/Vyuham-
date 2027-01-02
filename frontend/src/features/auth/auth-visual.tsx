@@ -18,7 +18,7 @@ export function AuthVisual({ className }: { className?: string }) {
           An answer, and the orders it came from.
         </h2>
 
-        <div className="overflow-hidden rounded-xl border border-line-strong bg-bg shadow-[0_24px_64px_-32px_rgb(0_0_0/0.8)]">
+        <div className="overflow-hidden rounded-xl border border-line-strong bg-bg shadow-[0_24px_64px_-32px_rgb(0_0_0/0.3)] dark:shadow-[0_24px_64px_-32px_rgb(0_0_0/0.8)]">
           <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
             <p className="text-[15px] text-text">{PREVIEW.question}</p>
             <span className="shrink-0 text-[13px] text-muted">Sample data</span>

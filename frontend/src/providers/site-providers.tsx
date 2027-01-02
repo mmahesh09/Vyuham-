@@ -4,9 +4,6 @@ import { usePathname } from "next/navigation";
 import { ThemeProvider, useTheme } from "next-themes";
 import { useEffect } from "react";
 
-/** Marketing pages built as a dark app screen. */
-const DARK_ONLY = ["/try", "/support-center"];
-
 /** Keeps the phone's status bar the colour of the page (--bg in globals.css). */
 function ThemeColor() {
   const pathname = usePathname();
@@ -20,10 +17,8 @@ function ThemeColor() {
 
 /** Marketing, auth and public pages. Dark, except where `switchable`: there the visitor can pick the off-white theme. */
 export function SiteProviders({ children, switchable = false }: { children: React.ReactNode; switchable?: boolean }) {
-  const pathname = usePathname() ?? "/";
-  const dark = !switchable || DARK_ONLY.some((p) => pathname.startsWith(p));
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="vyuham-site-theme" forcedTheme={dark ? "dark" : undefined} disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="vyuham-site-theme" forcedTheme={switchable ? undefined : "dark"} disableTransitionOnChange>
       <ThemeColor />
       {children}
     </ThemeProvider>
