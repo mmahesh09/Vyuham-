@@ -10,7 +10,7 @@ export const revalidate = 60;
 
 const TITLE = "System status";
 const DESCRIPTION =
-  "Live status of the Vyuham API, database, background jobs and file storage, with 90 days of uptime history.";
+  "Live status of the Vyuham API, database, background jobs and file storage, with daily uptime history.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -42,6 +42,11 @@ function lastDays(n: number): string[] {
     out.push(d.toISOString().slice(0, 10));
   }
   return out;
+}
+
+/** "100% over 20 days": the days we have checks for, not the 90 the chart has room for. */
+function uptime(pct: number | null, measured: number) {
+  return pct === null || measured === 0 ? "No data yet" : `${pct}% over ${measured} ${measured === 1 ? "day" : "days"}`;
 }
 
 function Incident({ inc }: { inc: StatusIncident }) {
@@ -99,26 +104,34 @@ export default async function StatusPage() {
           <section aria-label="Components" className="s-section--s">
             <div className="s-container">
               <ul className="s-rows">
-                {s.components.map((c) => (
-                  <li key={c.id} className="s-uptime">
-                    <p className="s-rows__t">{c.name}</p>
-                    <p className="s-uptime__state">{STATE[c.state].label}</p>
-                    <div className="s-uptime__bars" role="img" aria-label={`${c.name}: ${c.uptime_90d ?? "no"} percent uptime over ${DAYS} days`}>
-                      {days.map((d) => {
-                        const pct = c.days[d];
-                        return (
-                          <span key={d} title={`${d}: ${pct === undefined ? "no data" : `${pct}% up`}`} className={barColor(pct)} />
-                        );
-                      })}
-                    </div>
-                    <p className="s-uptime__axis">
-                      <span>{DAYS} days ago</span>
-                      <span className="s-num">{c.uptime_90d == null ? "No data yet" : `${c.uptime_90d}% uptime`}</span>
-                      <span>Today</span>
-                    </p>
-                  </li>
-                ))}
+                {s.components.map((c) => {
+                  const measured = days.filter((d) => c.days[d] !== undefined).length;
+                  return (
+                    <li key={c.id} className="s-uptime">
+                      <p className="s-rows__t">{c.name}</p>
+                      <p className="s-uptime__state">{STATE[c.state].label}</p>
+                      <div className="s-uptime__bars" role="img" aria-label={`${c.name} uptime: ${uptime(c.uptime_90d, measured)}${measured < DAYS ? `. No data for the other ${DAYS - measured} of the last ${DAYS} days` : ""}`}>
+                        {days.map((d) => {
+                          const pct = c.days[d];
+                          return (
+                            <span key={d} title={`${d}: ${pct === undefined ? "No data" : `${pct}% up`}`} className={barColor(pct)} />
+                          );
+                        })}
+                      </div>
+                      <p className="s-uptime__axis">
+                        <span>{DAYS} days ago</span>
+                        <span className="s-num">{uptime(c.uptime_90d, measured)}</span>
+                        <span>Today</span>
+                      </p>
+                    </li>
+                  );
+                })}
               </ul>
+              {s.components.some((c) => days.some((d) => c.days[d] === undefined)) && (
+                <p className="s-uptime__key">
+                  <span aria-hidden className="bg-line" /> No data
+                </p>
+              )}
             </div>
           </section>
         )}

@@ -61,6 +61,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/blog/tag/:tag*", destination: "/blog", permanent: false },
       { source: "/blog/how-vyuham-works", destination: "/blog/what-is-vyuham", permanent: true },
+      { source: "/blog/kaveri-vs-other-data-engineering-platforms", destination: "/blog/vyuham-vs-databricks-snowflake-dbt", permanent: true },
       // Areas no longer offered as products (2026-12-21) lead to the platform page. Temporary, so they can return.
       { source: "/product/:area(ai-ml|automation|operations|governance)", destination: "/platform", permanent: false },
       { source: "/cookies", destination: "/cookie-policy", permanent: true },

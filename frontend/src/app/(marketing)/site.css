@@ -548,6 +548,8 @@ html, body { overflow-x: clip; }
 .s-uptime__state { grid-column: 9 / span 4; justify-self: end; margin: 0; font-size: var(--text-md); color: var(--color-ink); }
 .s-uptime__bars { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 2px; height: 32px; }
 .s-uptime__bars > span { flex: 1; min-width: 1px; border-radius: 2px; }
+.s-uptime__key { display: flex; align-items: center; gap: 8px; margin: var(--space-md) 0 0; font-size: var(--text-sm); color: var(--color-muted); }
+.s-uptime__key > span { width: 10px; height: 16px; border-radius: 2px; }
 .s-uptime__axis { grid-column: 1 / -1; display: flex; justify-content: space-between; margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
 
 @media (min-width: 60.01rem) { .s-steps.s-steps--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

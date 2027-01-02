@@ -10,7 +10,8 @@
   position: fixed;
   z-index: 55; /* under the cookie banner (60), which moves it up while it asks */
   right: max(16px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
+  --ask-bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: var(--ask-bottom);
   display: flex; flex-direction: column; align-items: flex-end; gap: 12px;
   font-family: var(--ask-body);
   color: var(--text);
@@ -35,8 +36,9 @@
   color: var(--text); font: 500 0.9375rem/1 var(--ask-display); letter-spacing: -0.01em;
   cursor: pointer;
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 16px 40px -18px rgb(0 0 0 / 0.8);
-  transition: border-color 220ms var(--ask-out), transform 140ms var(--ask-out), box-shadow 420ms var(--ask-out);
+  transition: border-color 220ms var(--ask-out), transform 140ms var(--ask-out), box-shadow 420ms var(--ask-out), padding 260ms var(--ask-out), gap 260ms var(--ask-out), opacity 200ms ease;
 }
+.ask__name { transition: max-width 260ms var(--ask-out), opacity 160ms ease; }
 .ask__launcher:hover { border-color: var(--muted); }
 .ask__launcher:active { transform: translateY(1px) scale(0.99); }
 .ask__launcher-mark {
@@ -44,6 +46,14 @@
   background: var(--bg); border: 1px solid var(--line);
 }
 .ask__kbd { margin-right: 4px; }
+.ask__name { max-width: 8em; overflow: hidden; white-space: nowrap; }
+
+/* Only the mark: while the page scrolls down, and where the whole bar would cover a price or a button */
+.ask[data-away]:not([data-open]) .ask__launcher, .ask[data-room="icon"]:not([data-open]) .ask__launcher { gap: 0; padding: 0 7px; }
+.ask[data-away]:not([data-open]) .ask__name, .ask[data-room="icon"]:not([data-open]) .ask__name { max-width: 0; opacity: 0; }
+.ask[data-away]:not([data-open]) .ask__kbd, .ask[data-room="icon"]:not([data-open]) .ask__kbd { display: none; }
+/* Even the mark would cover one: it makes room, unless it is open or has the keyboard's focus */
+.ask[data-room="none"]:not([data-open], :has(:focus-visible)) .ask__launcher { visibility: hidden; opacity: 0; }
 
 /* ---------- Panel ---------- */
 .ask__panel {
@@ -300,14 +310,17 @@
   .ask__source-path { display: none; }
   .ask__source { grid-template-columns: 20px 1fr; }
 }
-/* Phones: only the mark, so it covers as little as possible. It leaves while the page scrolls down, comes back on the
- * way up, and waits until the cookie banner is answered. */
+/* Phones: only the mark, so it covers as little as possible. It leaves while the page scrolls down, comes back when
+ * it stops or scrolls up, and waits until the cookie banner is answered. */
 @media (max-width: 40rem) {
   .ask:not([data-open]) .ask__launcher { justify-content: center; width: 48px; padding: 0; transition: translate 0.3s var(--ask-out), opacity 0.2s ease, visibility 0.3s; }
   .ask:not([data-open]) .ask__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ask .ask__kbd { display: none; }
   .ask[data-away]:not([data-open], :has(:focus-visible)) .ask__launcher { visibility: hidden; opacity: 0; translate: 0 72px; }
   body:has(.consent) .ask { display: none; }
+}
+@media (max-width: 48rem) {
+  .ask { --ask-bottom: calc(16px + env(safe-area-inset-bottom)); }
 }
 @media (hover: none) { .ask .ask__kbd, .ask .ask__hint { display: none; } .ask__launcher { padding-right: 18px; } }
 

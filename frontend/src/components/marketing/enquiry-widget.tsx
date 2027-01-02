@@ -2,6 +2,7 @@
 
 import { ArrowRight, ArrowUp, X } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { LogoMark } from "@/components/layout/logo";
@@ -51,6 +52,18 @@ async function readError(res: Response): Promise<string> {
   return "Ask Vyuham can't answer right now. Try again in a minute.";
 }
 
+/** What the button never covers: controls, prices, and the homepage's logo row. */
+const KEEP_CLEAR = "button, input, select, textarea, .s-btn, .d-btn, .p-price, .d-logos";
+const PILL = 212, ICON = 48, GAP = 8;
+
+/** Whether a button this wide, in its corner, would sit on one of those. */
+function covers(right: number, bottom: number, width: number) {
+  for (let x = right - width - GAP; x <= right; x += (width + GAP) / Math.ceil(width / 24))
+    for (let y = bottom - ICON - GAP; y <= bottom; y += (ICON + GAP) / 3)
+      if (document.elementsFromPoint(x, y).some((el) => !el.closest(".ask, .consent") && el.closest(KEEP_CLEAR))) return true;
+  return false;
+}
+
 export function EnquiryWidget() {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -60,7 +73,10 @@ export function EnquiryWidget() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(false);
   const [mac, setMac] = useState(true);
-  const [away, setAway] = useState(false); // scrolling down: on a phone the button steps aside (enquiry-widget.css)
+  const [away, setAway] = useState(false); // scrolling down: the button shrinks to its icon, and on a phone steps aside (enquiry-widget.css)
+  const [room, setRoom] = useState<"pill" | "icon" | "none">("pill"); // how much of the button fits without covering anything
+  const path = usePathname();
+  const root = useRef<HTMLDivElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -85,15 +101,43 @@ export function EnquiryWidget() {
   }, [msgs]);
   useEffect(() => {
     let last = window.scrollY;
+    let still: ReturnType<typeof setTimeout>;
     const onScroll = () => {
       const y = window.scrollY;
+      clearTimeout(still);
+      still = setTimeout(() => setAway(false), 400); // back once the page stands still
       if (Math.abs(y - last) < 8) return;
       setAway(y > last && y > 120);
       last = y;
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      clearTimeout(still);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
+  useEffect(() => {
+    let frame = 0;
+    const look = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const at = root.current?.getBoundingClientRect();
+        if (at) setRoom(covers(at.right, at.bottom, ICON) ? "none" : covers(at.right, at.bottom, PILL) ? "icon" : "pill");
+      });
+    };
+    const grown = new ResizeObserver(look); // content that arrives late, and the window's own size
+    grown.observe(document.body);
+    window.addEventListener("scroll", look, { passive: true });
+    window.addEventListener("resize", look);
+    const stop = onConsentChange(look); // the banner lifts the button
+    return () => {
+      cancelAnimationFrame(frame);
+      grown.disconnect();
+      window.removeEventListener("scroll", look);
+      window.removeEventListener("resize", look);
+      stop();
+    };
+  }, [path]);
   // ⌘K / Ctrl+K opens and closes the chat from anywhere on the site.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -163,7 +207,7 @@ export function EnquiryWidget() {
   const shortcut = mac ? "⌘K" : "Ctrl K";
 
   return (
-    <div className="ask" data-open={open || undefined} data-away={away || undefined}>
+    <div ref={root} className="ask" data-open={open || undefined} data-away={away || undefined} data-room={room}>
       {open && (
         <section className="ask__panel" role="dialog" aria-labelledby={titleId}>
           <header className="ask__head">

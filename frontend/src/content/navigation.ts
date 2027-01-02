@@ -1,3 +1,4 @@
+import { READY } from "@/content/databases";
 import { type FeatureId } from "@/content/features";
 import { area } from "@/content/platform";
 import { WAITLIST_OPEN } from "@/lib/site";
@@ -38,7 +39,7 @@ export const MENUS: NavMenu[] = [
     label: "Integrations",
     pages: ["/integrations"],
     items: [
-      { name: "Databases", text: "PostgreSQL, MySQL, MariaDB, SQL Server and Azure SQL.", href: "/integrations?category=database#all", figure: "databases" },
+      { name: "Databases", text: `${READY.join(", ")} and Azure SQL.`, href: "/integrations?category=database#all", figure: "databases" },
       { name: "Data Warehouses", text: "Amazon Redshift, in testing.", href: "/integrations?category=warehouse#all", figure: "warehouses" },
       { name: "Cloud Storage", text: "Google Sheets and files shared by link.", href: "/integrations?category=storage#all", figure: "storage" },
       { name: "AI Model Providers", text: "Claude, made by Anthropic.", href: "/integrations?category=ai#all", figure: "models", feature: "ai-help" },

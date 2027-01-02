@@ -14,7 +14,7 @@ One page for each question people ask, written once and linked from the others. 
 | What is Agent Studio? | `/product/agent-studio` (planned) |
 | Is there an AI Studio? | `/platform`, in the questions. The answer is no |
 | Which databases are supported? How is data integrated? | `/integrations`, then `/docs/connect-data` |
-| How does it compare with other platforms? | `/blog/kaveri-vs-other-data-engineering-platforms`, `/blog/data-engineering-platforms-compared` |
+| How does it compare with other platforms? | `/blog/vyuham-vs-databricks-snowflake-dbt`, `/blog/data-engineering-platforms-compared` |
 | How is it built? | `/docs/architecture` |
 | Is it secure? | `/docs/security`, `/docs/governance-and-roles` |
 | What does it cost? | `/pricing` |

@@ -26,7 +26,7 @@
 
 /* While it asks, the page's end and the chat button stay clear of it */
 body:has(.consent) .site { padding-bottom: var(--consent-h, 0px); }
-body:has(.consent) .ask { bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--consent-h, 0px)); }
+body:has(.consent) .ask { bottom: calc(var(--ask-bottom) + var(--consent-h, 0px)); }
 body:has(.n-sheet) .consent, body:has(.consent-panel) :is(.ask, .consent) { visibility: hidden; }
 
 .consent-panel__title { padding-right: 32px; font-family: var(--font-display-face), system-ui, sans-serif; font-size: 1.375rem; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; }

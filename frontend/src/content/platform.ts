@@ -1,3 +1,4 @@
+import { DATABASES_AND } from "@/content/databases";
 import type { FeatureId } from "@/content/features";
 
 /**
@@ -38,7 +39,7 @@ export const AREAS: Area[] = [
     short: "Pipelines and SQL",
     summary: "Connections, incremental sync, Bronze to Gold pipelines, quality gates and SQL.",
     now: [
-      "Read-only connections to PostgreSQL, MySQL, MariaDB, SQL Server and Amazon Redshift (in testing)",
+      `Read-only connections to ${DATABASES_AND}`,
       "Files, Google Sheets and URLs",
       "Incremental sync with append or upsert",
       "Pipelines on a canvas, with merge into Gold tables",

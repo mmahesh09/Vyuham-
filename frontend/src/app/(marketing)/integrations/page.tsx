@@ -7,6 +7,7 @@ import { FaqSection, type Faq } from "@/components/marketing/faq-section";
 import { JsonLd, breadcrumbs, faqPage } from "@/components/marketing/json-ld";
 import { FooterCta, SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
+import { READY } from "@/content/databases";
 import { directory, DIRECTORY_CATEGORIES } from "@/content/integrations-directory";
 import { integrationStatuses } from "@/lib/integration-status";
 import { openGraph, SITE_URL } from "@/lib/site";
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
 const HOSTS = "Supabase, Neon, Google Cloud, DigitalOcean, Render, Railway, Vultr or your own server";
 
 const FAQ: Faq = [
-  { q: "What databases does Vyuham support?", a: "PostgreSQL, MySQL, MariaDB, SQL Server and Azure SQL Database, plus Amazon Redshift, in testing. All connections are read-only." },
+  { q: "What databases does Vyuham support?", a: `${READY.join(", ")} and Azure SQL Database, plus Amazon Redshift, in testing. All connections are read-only.` },
   { q: "How does Vyuham bring data in?", a: "It copies the tables you choose once, then asks only for rows with a newer date or ID than the last one it has. New rows are added or matched to existing ones, and dashboards read the copy, not your database." },
   { q: "Can Vyuham work with Airflow or Airbyte?", a: "They can call a refresh hook, a secret URL, when their own job finishes, and Vyuham refreshes the datasets behind it. The hook works with anything that can send a web request. We haven't yet tested it with Airflow or Airbyte themselves." },
   { q: "Can it reach a database on a private network?", a: "Not today. The database has to accept connections from the internet, ideally only from the addresses you allow. A release for your own server is coming soon." },

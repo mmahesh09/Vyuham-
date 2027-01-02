@@ -58,7 +58,7 @@
     },
     {
       "integration_id": "mysql",
-      "name": "MySQL",
+      "name": "MySQL and MariaDB",
       "category": "database",
       "logo": "/connectors/mysql.svg",
       "description": "Read tables and views from a MySQL or MariaDB database.",
@@ -80,7 +80,7 @@
       "operations": [
         "Read"
       ],
-      "note": "Tested against a real MySQL server on every code change.",
+      "note": "Tested against a real MySQL server on every code change. MariaDB uses the same connector and isn't tested on its own yet.",
       "connector": "mysql",
       "code": null,
       "last_verified_at": "2027-01-01"

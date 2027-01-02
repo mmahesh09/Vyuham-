@@ -1,13 +1,13 @@
 import { Database } from "lucide-react";
 
 import { DATABASE_LOGOS } from "@/components/marketing/integration-grid";
+import { READY } from "@/content/databases";
 
 /*
- * Logo Cloud Marquee by @olewandowski1 (21st.dev), with the engines Vyuham reads and hosts that run them.
- * Logos are claims: name only what the product connects to. The second copy makes the loop seamless; with
- * reduced motion it is hidden and the row wraps.
+ * Logo Cloud Marquee by @olewandowski1 (21st.dev), with the databases Vyuham reads.
+ * Logos are claims: name only what the product connects to. The loop moves by half its width, so each
+ * half holds the names twice to fill a wide screen; with reduced motion only the first set shows, and the row wraps.
  */
-const NAMES = ["PostgreSQL", "MySQL", "MariaDB", "SQL Server", "Supabase", "Neon", "DigitalOcean"];
 
 const CSS = `
 @keyframes logo-cloud-marquee { to { transform: translateX(-50%); } }
@@ -31,9 +31,9 @@ export default function LogoCloud() {
       </h2>
       <div className="logo-cloud-mask min-w-0 overflow-hidden mask-[linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
         <div className="logo-cloud-track flex w-max">
-          {[0, 1].map((copy) => (
-            <ul key={copy} aria-hidden={copy === 1 || undefined} className="m-0 flex shrink-0 list-none items-center p-0">
-              {NAMES.map((name) => {
+          {[0, 1, 2, 3].map((copy) => (
+            <ul key={copy} aria-hidden={copy > 0 || undefined} className="m-0 flex shrink-0 list-none items-center p-0">
+              {READY.map((name) => {
                 const logo = DATABASE_LOGOS.find((l) => l.name === name);
                 return (
                   <li

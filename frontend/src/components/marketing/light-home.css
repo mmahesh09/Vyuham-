@@ -52,11 +52,11 @@
 .d-home .d-hero .d-act { justify-content: center; margin-top: 30px; }
 .d-watch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; padding-inline: 12px; font-size: 0.9375rem; font-weight: 500; color: var(--color-ink); text-underline-offset: 0.25em; }
 .d-watch svg { width: 15px; height: 15px; }
-.d-hero__shot { position: relative; z-index: 2; width: min(1080px, 100% - 2 * var(--d-side)); margin: clamp(44px, 6.5vh, 72px) 0 clamp(48px, 5vw, 72px); }
-.d-hero__shot > div { position: relative; overflow: hidden; border: 1px solid #ffffff24; border-radius: 14px; background: #0f0f11; box-shadow: 0 30px 80px #00000080; }
+.d-hero__shot { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); width: min(1080px, 100% - 2 * var(--d-side)); margin: clamp(44px, 6.5vh, 72px) 0 clamp(48px, 5vw, 72px); }
+.d-hero__shot > div { position: relative; grid-area: 1 / 1; overflow: hidden; border: 1px solid #ffffff24; border-radius: 14px; background: #0f0f11; box-shadow: 0 30px 80px #00000080; }
 :root.light .d-hero__shot > div { border-color: var(--color-rule-2); box-shadow: 0 24px 60px #0000002e; }
 .d-hero__shot video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
-.d-film__keys { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 8px; }
+.d-film__keys { position: relative; z-index: 1; grid-area: 1 / 1; place-self: end start; display: flex; gap: 8px; margin: 17px; }
 .d-film__keys button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #3a3a3d; border-radius: 12px; background: #161618; color: #f4f3f0; cursor: pointer; }
 .d-film__keys button:hover { background: #232326; }
 .d-film__keys button:focus-visible { outline: 2px solid #f76b15; outline-offset: 2px; }
@@ -80,7 +80,6 @@
 .d-hero:has(.d-pause[data-paused]) :is(.d-arc, .d-orb, .logo-cloud-track) { animation-play-state: paused !important; }
 /* With no room beside the screenshot, the button sits below it, level with the caption */
 @media (max-width: 82rem) { .d-pause { top: auto; bottom: calc(68px + clamp(48px, 5vw, 72px)); } }
-@media (max-width: 40rem) { .d-pause { bottom: 144px; } .d-hero__shot figcaption { padding-right: 56px; font-size: 0.8125rem; text-align: left; } }
 @media (prefers-reduced-motion: reduce) { .d-pause { display: none; } }
 
 .d-logos { position: relative; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 28px; width: min(var(--d-max), 100% - 2 * var(--d-side)); text-align: left; }
@@ -233,25 +232,33 @@
   .d-rules { gap: 56px; }
   .d-posts { grid-template-columns: minmax(0, 1fr); gap: 40px; }
 }
+/* Tablets and phones: the film is a card with its buttons under it, and its pause button also pauses the background */
+@media (max-width: 48rem) {
+  .d-pause { display: none; }
+  .d-hero__shot { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; width: calc(100% - 32px); }
+  .d-hero__shot > div { grid-column: 1 / -1; border-color: #ffffff1a; border-radius: 16px; }
+  .d-film__keys { grid-area: 2 / 1; margin: 12px 0 0; }
+  .d-hero__shot figcaption { position: relative; align-self: center; margin-top: 12px; color: var(--color-ink); text-align: left; } /* above the film's shadow */
+  .d-logos { grid-template-columns: minmax(0, 1fr); gap: 16px; text-align: center; }
+  .d-home .d-logos__title { max-width: none; padding: 0; border: 0; }
+  /* The clouds fade out from the film's lower half to just above the logo row, however tall the film and the row are */
+  :root:not(.light) .d-hero__shot::before { content: ""; position: absolute; z-index: -1; inset: auto -16px -48px; height: 208px; background: linear-gradient(to top, var(--color-paper) 20px, #0a0a0bcc 92px, #0a0a0b40 158px, #0000); }
+  :root:not(.light) .d-logos::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(-1 * var(--d-side)) -28px; background: var(--color-paper); }
+}
 @media (max-width: 40rem) {
   .d-act { gap: 10px; margin-top: 24px; }
   .d-btn { padding-inline: 18px; }
   .d-news { justify-content: space-between; font-size: 0.8125rem; }
   .d-hero { --d-sky-h: 1000px; padding-block: 124px 28px; }
   .d-hero__shot { margin-top: 40px; }
-  /* Edge to edge on a phone, so the film's words stay readable */
-  .d-hero__shot > div { margin-inline: calc(-1 * var(--d-side)); border-inline: 0; border-radius: 0; overflow: visible; }
-  .d-film__keys { left: var(--d-side); top: calc(100% + 12px); bottom: auto; }
-  .d-hero__shot figcaption { margin-top: 12px; padding-left: 108px; line-height: 44px; }
+  .d-hero__shot figcaption { font-size: 0.8125rem; }
   .d-home .d-hero .d-h1 { font-size: clamp(1.875rem, 8.6vw, 2.25rem); line-height: 1.1; letter-spacing: -0.035em; }
   .d-home .d-hero .d-lead { margin-top: 16px; font-size: 1rem; }
   .d-home .d-hero .d-act { gap: 8px; margin-top: 24px; }
   .d-hero .d-btn { padding-inline: 15px; }
   /* The clouds start under the words, so nothing is read over a bright one */
-  .d-sky { top: 340px; height: 500px; }
-  .d-sky::after { background: linear-gradient(var(--color-paper), #0a0a0bcc 18%, #0a0a0b40 36%, #0000 46%, #0000 66%, var(--color-paper) 90%); }
-  .d-logos { grid-template-columns: minmax(0, 1fr); gap: 16px; text-align: center; }
-  .d-home .d-logos__title { max-width: none; padding: 0; border: 0; }
+  .d-sky { top: 340px; bottom: 0; height: auto; }
+  .d-sky::after { background: linear-gradient(var(--color-paper), #0a0a0bcc 90px, #0a0a0b40 180px, #0000 230px); }
   .d-feature { row-gap: 36px; }
   .d-points { margin-top: 26px; }
   .d-points li { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 16px; }
@@ -261,5 +268,7 @@
   .d-closing__art { inset: 38% 0 0; mask-image: linear-gradient(#0000, #000 34%, #000 78%, #0000); }
 }
 /* The narrowest phones: two buttons that can't share a row stack at the same width */
-@media (max-width: 23.5rem) { :is(.d-hero, .d-closing) .d-act > .d-btn { flex: 1 1 auto; } }
-@media (max-width: 22rem) { .d-hero__shot figcaption { visibility: hidden; } } /* no room beside the buttons */
+@media (max-width: 23.5rem) {
+  :is(.d-hero, .d-closing) .d-act > .d-btn { flex: 1 1 auto; }
+  .d-sky { top: 396px; } /* the second button pushes the words down */
+}

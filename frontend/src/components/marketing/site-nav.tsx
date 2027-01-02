@@ -44,17 +44,20 @@ function MenuPanel({ menu: { items = [], all } }: { menu: NavMenu }) {
   );
 }
 
-const REST = 80, CLOSE = 400, SETTLE = 500;
+const REST = 80, CLOSE = 400;
 
 /**
  * Menus that open on hover without closing on the way to a card. The library switches the moment the pointer touches
  * another name, so its own hover is off: here the pointer has to rest on a name, which then counts as a click on it.
+ * A real click holds the menu open: the pointer can leave, and a second click, Escape or a click outside closes it.
  */
 function useHoverIntent() {
   const [open, setOpen] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
   const timer = useRef<number | undefined>(undefined);
-  const openedAt = useRef(0);
+  const byHover = useRef(false); // the click being handled is ours, from resting on a name
+  const held = useRef(false);
+  const shut = useRef(false); // closed by hand: the pointer resting on the name doesn't open it again until it has left
   const later = (ms: number, run: () => void) => {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(run, ms);
@@ -68,31 +71,47 @@ function useHoverIntent() {
       for (const type of ["mouseenter", "mouseleave"]) el?.removeEventListener(type, stop, true);
     };
   }, []);
-  const leave = (e: PointerEvent) => e.pointerType === "mouse" && later(CLOSE, () => setOpen(null));
+  // The library closes on Escape only while the focus is in the panel, and after a click it is still on the name
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.activeElement?.closest(".n-popup")) return;
+      window.clearTimeout(timer.current);
+      held.current = false;
+      shut.current = true;
+      setOpen(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+  const leave = (e: PointerEvent) => e.pointerType === "mouse" && !held.current && later(CLOSE, () => setOpen(null));
   const own = (e: BaseUIEvent<MouseEvent>) => e.preventBaseUIHandler();
 
   return {
     open,
     root,
     change: (next: string | null, { reason }: NavigationMenu.Root.ChangeEventDetails) => {
-      // Pressing a name just as its menu opens under the pointer means "open", not "close again"
-      if (next === null && reason === "trigger-press" && Date.now() - openedAt.current < SETTLE) return;
       window.clearTimeout(timer.current);
-      setOpen(next);
+      const closes = next === null && (reason !== "trigger-press" || held.current);
+      held.current = !closes && !byHover.current;
+      if (closes) shut.current = true;
+      if (next !== null || closes) setOpen(next);
     },
     trigger: (name: string) => ({
       onMouseEnter: own,
       onMouseMove: own,
       onMouseLeave: own,
       onPointerMove: (e: PointerEvent<HTMLButtonElement>) => {
-        if (e.pointerType !== "mouse") return;
+        if (e.pointerType !== "mouse" || held.current || shut.current) return;
         const el = e.currentTarget;
         if (open === name) return window.clearTimeout(timer.current);
         later(REST, () => {
-          openedAt.current = Date.now();
+          byHover.current = true;
           el.click();
+          byHover.current = false;
         });
       },
+      onPointerEnter: () => void (shut.current = false),
       onPointerLeave: leave,
     }),
     // Over and out, not enter and leave: React doesn't send those to a panel in a portal

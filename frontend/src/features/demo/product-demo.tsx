@@ -130,147 +130,157 @@ export function ProductDemo() {
             )}
           </div>
 
-          <div className="pd-tune" role="group" aria-label="Change the answer">
-            <label>
-              Show
-              <select value={plan.measure} onChange={(e) => change({ ...plan, measure: e.target.value as Measure })}>
-                {Object.entries(MEASURES).map(([key, name]) => (
-                  <option key={key} value={key}>
-                    {name}
-                  </option>
+          {!missed && (
+            <>
+              <div className="pd-tune" role="group" aria-label="Change the answer">
+                <label>
+                  Show
+                  <select value={plan.measure} onChange={(e) => change({ ...plan, measure: e.target.value as Measure })}>
+                    {Object.entries(MEASURES).map(([key, name]) => (
+                      <option key={key} value={key}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  by
+                  <select value={plan.group} onChange={(e) => change({ ...plan, group: e.target.value as Group, top: 0, lowest: false })}>
+                    {Object.entries(GROUPS).map(([key, name]) => (
+                      <option key={key} value={key}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {plan.period !== EVERYTHING.period && (
+                  <button type="button" className="pd-chip" onClick={() => change({ ...plan, ...EVERYTHING })} aria-label={`Remove the period ${plan.period}`}>
+                    {plan.period} <X aria-hidden />
+                  </button>
+                )}
+                {DIMENSIONS.filter((d) => plan.filters[d]).map((d: Dimension) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className="pd-chip"
+                    onClick={() => change({ ...plan, filters: { ...plan.filters, [d]: undefined } as Plan["filters"] })}
+                    aria-label={`Remove the filter ${plan.filters[d]}`}
+                  >
+                    {plan.filters[d]} <X aria-hidden />
+                  </button>
                 ))}
-              </select>
-            </label>
-            <label>
-              by
-              <select value={plan.group} onChange={(e) => change({ ...plan, group: e.target.value as Group, top: 0, lowest: false })}>
-                {Object.entries(GROUPS).map(([key, name]) => (
-                  <option key={key} value={key}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {plan.period !== EVERYTHING.period && (
-              <button type="button" className="pd-chip" onClick={() => change({ ...plan, ...EVERYTHING })} aria-label={`Remove the period ${plan.period}`}>
-                {plan.period} <X aria-hidden />
-              </button>
-            )}
-            {DIMENSIONS.filter((d) => plan.filters[d]).map((d: Dimension) => (
-              <button
-                key={d}
-                type="button"
-                className="pd-chip"
-                onClick={() => change({ ...plan, filters: { ...plan.filters, [d]: undefined } as Plan["filters"] })}
-                aria-label={`Remove the filter ${plan.filters[d]}`}
-              >
-                {plan.filters[d]} <X aria-hidden />
-              </button>
-            ))}
-          </div>
+              </div>
 
-          <ul className={plan.group === "month" ? "pd-chart pd-chart--time" : "pd-chart"} aria-label={`${MEASURES[plan.measure]} by ${GROUPS[plan.group].toLowerCase()}`}>
-            {answer.parts.map((p) => (
-              <li key={p.key}>
-                <button
-                  type="button"
-                  aria-pressed={picked === p.key}
-                  onClick={() => setPicked(picked === p.key ? null : p.key)}
-                  aria-label={`${p.label}: ${compact(p.value)}. Show its ${full.format(p.orders.length)} rows`}
-                  style={{ "--v": p.value / max } as React.CSSProperties}
-                >
-                  <span className="pd-name">{p.label}</span>
-                  <span className="pd-bar" />
-                  <span className="pd-val">{compact(p.value)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <section className="pd-proof" aria-label="How this was worked out">
-          <div className="d-views" role="group" aria-label="Evidence">
-            <button type="button" aria-pressed={view === "rows"} onClick={() => setView("rows")}>
-              Rows used
-            </button>
-            <button type="button" aria-pressed={view === "sql"} onClick={() => setView("sql")}>
-              SQL
-            </button>
-            <button type="button" aria-pressed={view === "checks"} onClick={() => setView("checks")}>
-              Checks
-            </button>
-          </div>
-          {view === "sql" ? (
-            <div className="pd-rows">
-              <pre tabIndex={0} aria-label="The query for this answer">
-                {answer.sql}
-              </pre>
-              <p className="pd-note">
-                The query that matches this answer, written from your question. This page does the same calculation in your browser. In a workspace,
-                Vyuham runs the query on your data.
-              </p>
-            </div>
-          ) : view === "checks" ? (
-            <div className="pd-rows">
-              <p>
-                <strong>
-                  {passed} of {checks.length}
-                </strong>{" "}
-                checks passed
-              </p>
-              <ul className="pd-checks">
-                {checks.map((c) => (
-                  <li key={c.name}>
-                    {c.ok ? <Check aria-hidden /> : <X aria-hidden />}
-                    <div>
-                      <h3>
-                        {c.name}
-                        <span className="sr-only">{c.ok ? ": passed" : ": failed"}</span>
-                      </h3>
-                      <p>{c.detail}</p>
-                    </div>
+              <ul className={plan.group === "month" ? "pd-chart pd-chart--time" : "pd-chart"} aria-label={`${MEASURES[plan.measure]} by ${GROUPS[plan.group].toLowerCase()}`}>
+                {answer.parts.map((p) => (
+                  <li key={p.key}>
+                    <button
+                      type="button"
+                      aria-pressed={picked === p.key}
+                      onClick={() => setPicked(picked === p.key ? null : p.key)}
+                      aria-label={`${p.label}: ${compact(p.value)}. Show its ${full.format(p.orders.length)} rows`}
+                      style={{ "--v": p.value / max } as React.CSSProperties}
+                    >
+                      <span className="pd-name">{p.label}</span>
+                      <span className="pd-bar" />
+                      <span className="pd-val">{compact(p.value)}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
-            </div>
+            </>
+          )}
+        </div>
+
+        <section className="pd-proof" aria-label="How this was worked out">
+          {missed ? (
+            <p className="pd-note">Nothing to show for that question. When the sample can answer one, its rows, SQL and checks appear here.</p>
           ) : (
-            <div className="pd-rows">
-              <p>
-                <strong>{full.format(rows.length)}</strong> {rows.length === 1 ? "order" : "orders"}
-                {part ? ` for ${part.label}` : " used"}
-                {share && rows.length > 0 && `, ${full.format(rows.reduce((n, o) => n + (plan.measure === "revenue" ? o.revenue : plan.measure === "units" ? o.quantity : 1), 0))} in total`}
-              </p>
-              <div className="pd-table">
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Order</th>
-                      <th scope="col">Date</th>
-                      <th scope="col">Channel</th>
-                      <th scope="col">Product</th>
-                      <th scope="col" className="pd-num">
-                        Revenue
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.slice(0, ROWS).map((o) => (
-                      <tr key={o.id}>
-                        <td>{o.id}</td>
-                        <td>{showDate(shop, o.day)}</td>
-                        <td>{o.channel}</td>
-                        <td>{o.product}</td>
-                        <td className="pd-num">{full.format(o.revenue)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <>
+              <div className="d-views" role="group" aria-label="Evidence">
+                <button type="button" aria-pressed={view === "rows"} onClick={() => setView("rows")}>
+                  Rows used
+                </button>
+                <button type="button" aria-pressed={view === "sql"} onClick={() => setView("sql")}>
+                  SQL
+                </button>
+                <button type="button" aria-pressed={view === "checks"} onClick={() => setView("checks")}>
+                  Checks
+                </button>
               </div>
-              <p className="pd-note">
-                {rows.length > ROWS ? `The first ${ROWS} are shown. ` : ""}
-                {part ? "Press the bar again to see every row." : "Press a bar to see only its rows."}
-              </p>
-            </div>
+              {view === "sql" ? (
+                <div className="pd-rows">
+                  <pre tabIndex={0} aria-label="The query for this answer">
+                    {answer.sql}
+                  </pre>
+                  <p className="pd-note">
+                    The query that matches this answer, written from your question. This page does the same calculation in your browser. In a workspace,
+                    Vyuham runs the query on your data.
+                  </p>
+                </div>
+              ) : view === "checks" ? (
+                <div className="pd-rows">
+                  <p>
+                    <strong>
+                      {passed} of {checks.length}
+                    </strong>{" "}
+                    checks passed
+                  </p>
+                  <ul className="pd-checks">
+                    {checks.map((c) => (
+                      <li key={c.name}>
+                        {c.ok ? <Check aria-hidden /> : <X aria-hidden />}
+                        <div>
+                          <h3>
+                            {c.name}
+                            <span className="sr-only">{c.ok ? ": passed" : ": failed"}</span>
+                          </h3>
+                          <p>{c.detail}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <div className="pd-rows">
+                  <p>
+                    <strong>{full.format(rows.length)}</strong> {rows.length === 1 ? "order" : "orders"}
+                    {part ? ` for ${part.label}` : " used"}
+                    {share && rows.length > 0 && `, ${full.format(rows.reduce((n, o) => n + (plan.measure === "revenue" ? o.revenue : plan.measure === "units" ? o.quantity : 1), 0))} in total`}
+                  </p>
+                  <div className="pd-table">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Order</th>
+                          <th scope="col">Date</th>
+                          <th scope="col">Channel</th>
+                          <th scope="col">Product</th>
+                          <th scope="col" className="pd-num">
+                            Revenue
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.slice(0, ROWS).map((o) => (
+                          <tr key={o.id}>
+                            <td>{o.id}</td>
+                            <td>{showDate(shop, o.day)}</td>
+                            <td>{o.channel}</td>
+                            <td>{o.product}</td>
+                            <td className="pd-num">{full.format(o.revenue)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="pd-note">
+                    {rows.length > ROWS ? `The first ${ROWS} are shown. ` : ""}
+                    {part ? "Press the bar again to see every row." : "Press a bar to see only its rows."}
+                  </p>
+                </div>
+              )}
+            </>
           )}
         </section>
       </div>

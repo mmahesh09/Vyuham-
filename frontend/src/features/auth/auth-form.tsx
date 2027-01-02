@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import { useForm, useWatch, type FieldValues, type Path, type UseFormSetError } from "react-hook-form";
 
+import { READ_ONLY_SESSIONS } from "@/content/databases";
 import type { SocialProvider } from "@/lib/auth";
 import { ApiError } from "@/lib/api/client";
 
@@ -98,8 +99,8 @@ export function LoginForm({ providers, initialError }: { providers: Providers; i
       </form>
       <p className="flex items-start gap-2.5 border-t border-line pt-5 text-[13px] leading-relaxed text-muted">
         <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden />
-        {/* SQL Server and Trino have no read-only session to open (backend/app/connectors), so they aren't named. */}
-        Vyuham opens PostgreSQL, MySQL, MariaDB and Redshift sessions as read-only.
+        {/* SQL Server and Trino have no read-only session to open (backend/app/connectors), so they aren't named (src/content/databases.ts). */}
+        Vyuham opens {READ_ONLY_SESSIONS} sessions as read-only.
       </p>
       <p className={footer}>
         Don&apos;t have an account?{" "}

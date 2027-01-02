@@ -1,3 +1,4 @@
+import { DATABASES_AND } from "@/content/databases";
 import { getAllPosts } from "@/lib/blog";
 import { getAllDocs } from "@/lib/docs";
 import { FEATURES, FEATURE_STATUS_LABEL } from "@/content/features";
@@ -24,7 +25,7 @@ Official website: ${SITE_URL}
 
 Key facts:
 - File uploads: CSV, Excel (.xlsx), JSON and Parquet, up to 10 MB per file during the beta.
-- Database connections: PostgreSQL, MySQL (and MariaDB), SQL Server (and Azure SQL Database) and Amazon Redshift (in testing), read-only. Vyuham never writes to a connected database.
+- Database connections: ${DATABASES_AND}, read-only. Azure SQL Database connects as SQL Server. Vyuham never writes to a connected database.
 - Analytics: plain-English questions, dashboards, a SQL Workbench, metrics, alerts and scheduled reports.
 - Data engineering: pipelines of SQL steps, dynamic tables that refresh on a schedule, data quality rules and lineage.
 - Governance: roles per workspace, column masking and hidden columns, enforced inside the query engine.

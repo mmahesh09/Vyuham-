@@ -123,37 +123,32 @@ export default async function SupportCenterPage() {
               </ul>
             </div>
 
-            <div id="articles" className="s-anchor col-span-12 lg:col-start-9 lg:col-span-4 s-stack-lg">
-              <h2 className="s-h3">{usage.length ? "Popular articles" : "Recently updated"}</h2>
-              {articles === null ? (
-                <p className="s-body" role="status">
-                  The help center isn&apos;t loading right now. Search above may still work, or{" "}
-                  <a href="#contact" className="s-link">
-                    contact us
-                  </a>
-                  .
-                </p>
-              ) : featured.length === 0 ? (
-                <p className="s-body">
-                  The first articles are being written.{" "}
-                  <a href="#contact" className="s-link">
-                    Ask the team directly
-                  </a>{" "}
-                  in the meantime.
-                </p>
-              ) : (
-                <>
-                  <ul className="s-list s-list--plain">
-                    {featured.map((a) => (
-                      <ArticleRow key={a.id} a={a} />
-                    ))}
-                  </ul>
-                  <Link href="/help" className="s-link w-fit text-[15px]">
-                    Browse all {kb.length} articles
-                  </Link>
-                </>
-              )}
-            </div>
+            {/* Hidden until there are articles to list */}
+            {(articles === null || featured.length > 0) && (
+              <div id="articles" className="s-anchor col-span-12 lg:col-start-9 lg:col-span-4 s-stack-lg">
+                {articles === null ? (
+                  <p className="s-body" role="status">
+                    The help center isn&apos;t loading right now. Search above may still work, or{" "}
+                    <a href="#contact" className="s-link">
+                      contact us
+                    </a>
+                    .
+                  </p>
+                ) : (
+                  <>
+                    <h2 className="s-h3">{usage.length ? "Popular articles" : "Recently updated"}</h2>
+                    <ul className="s-list s-list--plain">
+                      {featured.map((a) => (
+                        <ArticleRow key={a.id} a={a} />
+                      ))}
+                    </ul>
+                    <Link href="/help" className="s-link w-fit text-[15px]">
+                      Browse all {kb.length} articles
+                    </Link>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </section>
 
